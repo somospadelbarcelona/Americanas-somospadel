@@ -2067,157 +2067,50 @@ if (typeof window !== 'undefined') {
                 }
             }, 20);
 
+            const todayFormatted = new Intl.DateTimeFormat('es-ES', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            }).format(new Date());
+
             return `
-                <div class="blog-widget-main-container" style="background-color: #f1f5f9; background-image: radial-gradient(rgba(100, 116, 139, 0.10) 1px, transparent 1px), linear-gradient(145deg, #f8fafc 0%, #edf2f7 100%); background-size: 16px 16px, 100% 100%; border: 1.5px solid #cbd5e1; border-top: 3px solid #00C4FF; border-left: 4.5px solid #CCFF00; border-radius: 18px; padding: 11px 12px 10px 12px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05); position: relative; overflow: hidden;">
-                    
-                    <!-- Cabecera Editorial Compacta -->
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; padding-bottom: 7px; border-bottom: 1px solid #cbd5e1; position: relative; z-index: 2;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <div style="width: 30px; height: 30px; border-radius: 9px; background: #0f172a; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(204, 255, 0, 0.25); border: 1.5px solid #CCFF00; flex-shrink: 0;">
-                                <i class="fas fa-newspaper" style="font-size: 0.85rem; color: #CCFF00;"></i>
-                            </div>
-                            <div>
-                                <div style="display: flex; align-items: center; gap: 6px;">
-                                    <span style="font-size: 0.85rem; font-weight: 1000; color: #0f172a; letter-spacing: -0.2px; text-transform: uppercase; font-family: 'Outfit', sans-serif;">SOMOSPÁDEL <span style="color: #0284c7;">JOURNAL</span></span>
-                                    <span style="font-size: 0.50rem; background: #e0f2fe; border: 1px solid #7dd3fc; color: #0369a1; font-weight: 900; padding: 1.5px 5px; border-radius: 5px; letter-spacing: 0.4px;">PRO</span>
-                                </div>
-                                <div style="font-size: 0.56rem; color: #64748b; font-weight: 750; letter-spacing: 0.4px; text-transform: uppercase;">NOTICIAS & ACTUALIDAD DEL CLUB</div>
-                            </div>
-                        </div>
-                        <div style="background: #ffffff; border: 1px solid #cbd5e1; padding: 2.5px 7px; border-radius: 999px; font-size: 0.50rem; font-weight: 950; color: #16a34a; letter-spacing: 0.5px; text-transform: uppercase; display: flex; align-items: center; gap: 4px; flex-shrink: 0; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                            <span style="width: 5px; height: 5px; background: #22c55e; border-radius: 50%; display: inline-block; box-shadow: 0 0 5px #22c55e;"></span>ACTUALIZADO
-                        </div>
+                <section class="blog-widget-main-container sp-lv-paper" aria-label="SomosPádel Journal — Diario del Club">
+                    <!-- Cintillo superior de prensa -->
+                    <div class="sp-lv-topbar">
+                        <span>EDICIÓN BARCELONA · PÁDEL</span>
+                        <span class="sp-lv-live-tag"><span class="sp-lv-live-dot"></span> ÚLTIMA HORA</span>
                     </div>
 
-                    <!-- Fila de filtros de categoría: Botones blancos -->
-                    <div style="position: relative; margin-bottom: 9px; z-index: 2;">
-                        <div class="blog-categories-filter" style="display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -ms-overflow-style: none;">
-                            <button onclick="window.DashboardView.filterBlogCategory('ALL')" class="blog-filter-btn active" style="flex-shrink: 0; background: #0f172a; border: 1.5px solid #0f172a; color: #ffffff; padding: 4px 10px; border-radius: 8px; font-size: 0.60rem; font-weight: 950; cursor: pointer; transition: all 0.2s; font-family: 'Outfit'; box-shadow: 0 2px 6px rgba(15,23,42,0.20);">TODAS</button>
-                            <button onclick="window.DashboardView.filterBlogCategory('NOVEDADES')" class="blog-filter-btn" style="flex-shrink: 0; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 8px; font-size: 0.60rem; font-weight: 850; cursor: pointer; transition: all 0.2s; font-family: 'Outfit'; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">🚀 NOVEDADES</button>
-                            <button onclick="window.DashboardView.filterBlogCategory('TORNEOS')" class="blog-filter-btn" style="flex-shrink: 0; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 8px; font-size: 0.60rem; font-weight: 850; cursor: pointer; transition: all 0.2s; font-family: 'Outfit'; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">🏆 TORNEOS</button>
-                            <button onclick="window.DashboardView.filterBlogCategory('CONSEJOS')" class="blog-filter-btn" style="flex-shrink: 0; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 8px; font-size: 0.60rem; font-weight: 850; cursor: pointer; transition: all 0.2s; font-family: 'Outfit'; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">💡 CONSEJOS</button>
-                            <button onclick="window.DashboardView.filterBlogCategory('RANKING')" class="blog-filter-btn" style="flex-shrink: 0; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 8px; font-size: 0.60rem; font-weight: 850; cursor: pointer; transition: all 0.2s; font-family: 'Outfit'; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">📊 RANKING</button>
-                            <button onclick="window.DashboardView.filterBlogCategory('FAVORITOS')" class="blog-filter-btn" style="flex-shrink: 0; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 10px; border-radius: 8px; font-size: 0.60rem; font-weight: 850; cursor: pointer; transition: all 0.2s; font-family: 'Outfit'; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">⭐ GUARDADOS</button>
-                        </div>
-                    </div>
-                    
-                    <div id="dynamic-blog-posts-container" style="display: flex; flex-direction: column; gap: 7px; position: relative; z-index: 2;">
-                        <!-- Cargando posts dinámicos -->
-                        <div style="text-align: center; padding: 22px 14px; color: #64748b; font-size: 0.72rem; font-family: 'Outfit';">
-                            <i class="fas fa-circle-notch fa-spin" style="color: #0284c7; font-size: 1.1rem; margin-bottom: 6px; display: block;"></i>
-                            Sintonizando crónicas de SomosPádel Journal...
-                        </div>
-                    </div>
-                </div>
-                
-                <style>
-                    .blog-categories-filter::-webkit-scrollbar {
-                        display: none;
-                    }
-                    .premium-blog-3d-card:hover .featured-blog-bg-image {
-                        transform: scale(1.04);
-                    }
-                    .premium-blog-3d-card:hover .featured-blog-btn {
-                        background: #0284c7 !important;
-                        color: #ffffff !important;
-                    }
-                    .premium-blog-magazine-card:hover .compact-blog-thumb {
-                        transform: scale(1.05);
-                    }
-                    .premium-blog-magazine-card:hover .magazine-card-title {
-                        color: #0284c7 !important;
-                    }
-                    
-                    /* Botones táctiles optimizados para móvil y escritorio */
-                    .card-quick-actions {
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
-                    }
-                    .card-quick-btn {
-                        width: 36px;
-                        height: 36px;
-                        border-radius: 50%;
-                        display: inline-flex;
-                        align-items: center;
-                        justify-content: center;
-                        background: #ffffff;
-                        border: 1px solid #cbd5e1;
-                        color: #0f172a;
-                        cursor: pointer;
-                        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-                        font-size: 0.88rem;
-                        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-                        touch-action: manipulation;
-                        -webkit-tap-highlight-color: transparent;
-                        flex-shrink: 0;
-                    }
-                    .card-quick-btn:hover, .card-quick-btn:active {
-                        transform: scale(1.1);
-                        border-color: #0f172a;
-                    }
-                    .card-quick-btn.whatsapp-btn {
-                        background: #ffffff;
-                        border-color: #86efac;
-                        color: #16a34a;
-                    }
-                    .card-quick-btn.whatsapp-btn:hover, .card-quick-btn.whatsapp-btn:active {
-                        background: #22c55e !important;
-                        color: #ffffff !important;
-                        border-color: #22c55e !important;
-                        box-shadow: 0 0 12px rgba(34,197,94,0.4);
-                    }
-                    
-                    /* Responsive Móvil Exclusivo - Full-Width Experience */
-                    @media (max-width: 600px) {
-                        #blog-news-widget-root {
-                            margin: 0 6px 14px !important;
-                        }
-                        .blog-widget-main-container {
-                            padding: 16px 12px !important;
-                            border-radius: 20px !important;
-                        }
-                        .blog-categories-filter {
-                            gap: 7px !important;
-                            padding-bottom: 4px !important;
-                        }
-                        .blog-filter-btn {
-                            padding: 7px 14px !important;
-                            font-size: 0.72rem !important;
-                            border-radius: 12px !important;
-                        }
-                        .premium-blog-magazine-card {
-                            border-radius: 18px !important;
-                        }
-                        .magazine-card-thumb-wrap {
-                            height: 155px !important;
-                        }
-                        .magazine-card-title {
-                            font-size: 1.05rem !important;
-                            line-height: 1.3 !important;
-                        }
-                        .magazine-card-snippet {
-                            font-size: 0.78rem !important;
-                            line-height: 1.4 !important;
-                            -webkit-line-clamp: 2 !important;
-                        }
-                    }
+                    <!-- Cabecera clásica tipo La Vanguardia -->
+                    <header class="sp-lv-masthead">
+                        <h2 class="sp-lv-title">SOMOSPÁDEL JOURNAL</h2>
+                        <div class="sp-lv-motto">«La vanguardia del pádel en Barcelona · Crónicas, táctica y competición»</div>
+                    </header>
 
-                    /* Animación de desvanecimiento para las tarjetas del blog */
-                    .blog-animate-fade-in {
-                        animation: postFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-                    }
-                    @keyframes postFadeIn {
-                        from {
-                            opacity: 0;
-                            transform: translateY(10px);
-                        }
-                        to {
-                            opacity: 1;
-                            transform: translateY(0);
-                        }
-                    }
-                </style>
+                    <!-- Fecha y datos de edición -->
+                    <div class="sp-lv-edition-strip">
+                        <span>${todayFormatted}</span>
+                        <span style="text-transform: uppercase; letter-spacing: 0.4px; color: #00205b; font-weight: 800;">Diario Oficial</span>
+                    </div>
+
+                    <!-- Secciones del periódico -->
+                    <nav class="blog-categories-filter sp-lv-sections" aria-label="Secciones del Journal">
+                        <button type="button" onclick="window.DashboardView.filterBlogCategory('ALL')" class="blog-filter-btn sp-lv-tab active">Portada</button>
+                        <button type="button" onclick="window.DashboardView.filterBlogCategory('NOVEDADES')" class="blog-filter-btn sp-lv-tab">Novedades</button>
+                        <button type="button" onclick="window.DashboardView.filterBlogCategory('TORNEOS')" class="blog-filter-btn sp-lv-tab">Torneos</button>
+                        <button type="button" onclick="window.DashboardView.filterBlogCategory('CONSEJOS')" class="blog-filter-btn sp-lv-tab">Táctica</button>
+                        <button type="button" onclick="window.DashboardView.filterBlogCategory('RANKING')" class="blog-filter-btn sp-lv-tab">Ranking</button>
+                        <button type="button" onclick="window.DashboardView.filterBlogCategory('FAVORITOS')" class="blog-filter-btn sp-lv-tab">Guardados</button>
+                    </nav>
+
+                    <div id="dynamic-blog-posts-container" style="position: relative; z-index: 2;">
+                        <div style="text-align: center; padding: 26px 14px; color: #64748b; font-family: 'Source Serif 4', Georgia, serif; font-size: 0.80rem; font-style: italic;">
+                            <i class="fas fa-circle-notch fa-spin" style="color: #00205b; font-size: 1rem; margin-bottom: 8px; display: block;"></i>
+                            Maquetando la edición de hoy de SomosPádel Journal…
+                        </div>
+                    </div>
+                </section>
             `;
         }
 
@@ -2229,20 +2122,14 @@ if (typeof window !== 'undefined') {
                     const btnOnclick = btn.getAttribute('onclick') || '';
                     if (btnOnclick.includes(`'${category}'`)) {
                         btn.classList.add('active');
-                        btn.style.background = '#0f172a';
-                        btn.style.borderColor = '#0f172a';
-                        btn.style.color = '#ffffff';
-                        btn.style.boxShadow = '0 2px 8px rgba(15,23,42,0.25)';
-                        btn.style.fontWeight = '950';
                     } else {
                         btn.classList.remove('active');
-                        btn.style.background = '#ffffff';
-                        btn.style.borderColor = '#cbd5e1';
-                        btn.style.color = '#334155';
-                        btn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)';
-                        btn.style.fontWeight = '850';
                     }
                 });
+            }
+
+            if (window.HomeAnalytics) {
+                window.HomeAnalytics.track('journal_section_click', { section: category });
             }
 
             // Renderizar filtrado
@@ -2261,38 +2148,38 @@ if (typeof window !== 'undefined') {
             } else if (categoryFilter !== 'ALL') {
                 filtered = posts.filter(post => {
                     const postCat = (post.category || '').toUpperCase();
-                    return postCat.includes(categoryFilter) || 
+                    return postCat.includes(categoryFilter) ||
                            postCat.replace(/[^A-ZÁÉÍÓÚÑ]/g, '').includes(categoryFilter);
                 });
             }
 
             if (filtered.length === 0) {
-                const emptyMsg = categoryFilter === 'FAVORITOS' 
-                    ? `<span style="font-size: 0.82rem; font-weight: 850; display: block; color: #0f172a;">No tienes tácticas guardadas</span>
-                       <span style="font-size: 0.7rem; color: #64748b; display: block; margin-top: 4px; max-width: 280px; margin-left: auto; margin-right: auto;">Toca el marcador 🔖 en cualquier crónica para tenerla siempre a mano antes de tus partidos.</span>`
-                    : `<span style="font-size: 0.8rem; font-weight: 800; display: block; color: #0f172a;">No hay artículos en esta categoría</span>
-                       <span style="font-size: 0.68rem; color: #64748b; display: block; margin-top: 4px;">¡Pronto publicaremos nuevo contenido táctico exclusivo!</span>`;
+                const emptyMsg = categoryFilter === 'FAVORITOS'
+                    ? `<span style="font-family: 'Playfair Display', Georgia, serif; font-size: 1rem; font-weight: 700; display: block; color: #0f172a;">Tu hemeroteca personal está vacía</span>
+                       <span style="font-size: 0.74rem; color: #475569; display: block; margin-top: 5px; max-width: 280px; margin-left: auto; margin-right: auto;">Pulsa el marcador en cualquier crónica para conservarla en tu archivo personal.</span>`
+                    : `<span style="font-family: 'Playfair Display', Georgia, serif; font-size: 1rem; font-weight: 700; display: block; color: #0f172a;">Sin crónicas en esta sección</span>
+                       <span style="font-size: 0.74rem; color: #475569; display: block; margin-top: 5px;">La redacción está preparando nuevos análisis y resultados.</span>`;
 
                 container.innerHTML = `
-                    <div class="blog-animate-fade-in" style="text-align: center; padding: 40px 16px; color: #64748b; font-family: 'Outfit'; background: #ffffff; border-radius: 18px; border: 1px dashed #cbd5e1;">
-                        <i class="${categoryFilter === 'FAVORITOS' ? 'far fa-bookmark' : 'far fa-folder-open'}" style="font-size: 2.2rem; color: #0284c7; margin-bottom: 12px; display: block;"></i>
+                    <div class="blog-animate-fade-in" style="text-align: center; padding: 34px 16px; color: #64748b; background: #ffffff; border: 1px solid #e2dfd7; border-radius: 4px;">
+                        <i class="${categoryFilter === 'FAVORITOS' ? 'far fa-bookmark' : 'far fa-newspaper'}" style="font-size: 1.8rem; color: #00205b; margin-bottom: 10px; display: block;"></i>
                         ${emptyMsg}
                     </div>
                 `;
                 return;
             }
 
-            const visiblePosts = filtered.slice(0, 3);
+            const visiblePosts = filtered.slice(0, 4);
 
-            const postImagesMap = window.NewsCatalog 
+            const postImagesMap = window.NewsCatalog
                 ? window.NewsCatalog.assignUniquePhotos(visiblePosts)
                 : (() => {
                     const pool = [
-                        'img/blog_action_smash.png', 
-                        'img/blog_court_night.png', 
-                        'img/blog_racket_ball.png', 
-                        'img/blog_ball_glass.png', 
-                        'img/blog_player_victory.png', 
+                        'img/blog_action_smash.png',
+                        'img/blog_court_night.png',
+                        'img/blog_racket_ball.png',
+                        'img/blog_ball_glass.png',
+                        'img/blog_player_victory.png',
                         'img/blog_club_lounge.png',
                         'img/pista_padel_azul.png'
                     ];
@@ -2308,123 +2195,115 @@ if (typeof window !== 'undefined') {
             const featured = visiblePosts[0];
             const rest = visiblePosts.slice(1);
             const isFeaturedSaved = this.isPostSaved(featured.id);
+            const featuredCat = (featured.category || 'ACTUALIDAD').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'ACTUALIDAD';
+            const safeFeaturedTitle = (featured.title || '').replace(/'/g, "\\'");
 
-            // 🌟 1. PORTADA DESTACADA COMPACTA (FONDO BLANCO, TÍTULOS OSCUROS, METADATOS CLAROS)
+            // 📰 1. NOTICIA DE APERTURA (PORTADA DE PERIÓDICO)
             const featuredCard = `
-                <div onclick="window.DashboardView.openBlogPost('${featured.id}')"
-                     class="premium-blog-3d-card blog-animate-fade-in"
-                     style="background: #ffffff; border-radius: 14px; overflow: hidden; cursor: pointer; position: relative; box-shadow: 0 4px 14px rgba(15,23,42,0.06); transition: all 0.25s ease; border: 1.5px solid #cbd5e1; border-top: 3px solid #CCFF00; border-left: 4px solid #00C4FF;"
-                     onmouseover="this.style.transform='translateY(-2px)'; this.style.borderColor='#CCFF00'; this.style.boxShadow='0 8px 20px rgba(204,255,0,0.20)';"
-                     onmouseout="this.style.transform='translateY(0)'; this.style.borderColor='#cbd5e1'; this.style.borderTopColor='#CCFF00'; this.style.borderLeftColor='#00C4FF'; this.style.boxShadow='0 4px 14px rgba(15,23,42,0.06)';"
-                >
-                    <!-- Imagen panorámica de altura contenida (100px) -->
-                    <div style="position: relative; width: 100%; height: 100px; overflow: hidden; background: #0f172a;">
-                        <div class="featured-blog-bg-image" style="position: absolute; inset: 0; background-image: url('${postImagesMap[featured.id]}'); background-size: cover; background-position: center; transition: transform 0.4s ease;"></div>
-                        
-                        <!-- Controles rápidos superiores compactos -->
-                        <div style="position: absolute; top: 8px; right: 8px; z-index: 4; display: flex; align-items: center; gap: 6px;">
-                            <button onclick="window.DashboardView.shareToWhatsApp('${featured.id}', '${featured.title.replace(/'/g, "\\'")}', event, '${postImagesMap[featured.id]}')"
-                                    class="card-quick-btn whatsapp-btn"
-                                    style="width: 28px; height: 28px; font-size: 0.75rem;"
-                                    title="Enviar por WhatsApp">
-                                <i class="fab fa-whatsapp"></i>
-                            </button>
-                            <button onclick="window.DashboardView.toggleSaveBlogPost('${featured.id}', event)"
-                                    class="card-quick-btn journal-bookmark-btn"
-                                    data-post-id="${featured.id}"
-                                    style="width: 28px; height: 28px; font-size: 0.70rem; color: ${isFeaturedSaved ? '#f59e0b' : '#0f172a'};"
-                                    title="${isFeaturedSaved ? 'Eliminar de guardados' : 'Guardar táctica'}">
-                                <i class="${isFeaturedSaved ? 'fas' : 'far'} fa-bookmark"></i>
-                            </button>
-                        </div>
+                <article onclick="window.HomeAnalytics?.track('journal_article_open', { id: '${featured.id}', slot: 'lead' }); window.DashboardView.openBlogPost('${featured.id}')"
+                         class="sp-lv-lead blog-animate-fade-in">
+                    <div class="sp-lv-kicker">
+                        <span>PORTADA</span>
+                        <span style="color: #94a3b8;">·</span>
+                        <span class="sp-lv-kicker-cat">${featuredCat}</span>
                     </div>
 
-                    <!-- Contenido interior blanco con texto oscuro -->
-                    <div style="padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 5px; box-sizing: border-box;">
-                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            <span style="font-size: 0.50rem; font-weight: 1000; color: #ffffff; background: #0f172a; padding: 2px 7px; border-radius: 5px; letter-spacing: 0.5px; text-transform: uppercase;">PORTADA</span>
-                            <span style="font-size: 0.52rem; font-weight: 950; color: #0284c7; background: #e0f2fe; border: 1px solid #7dd3fc; padding: 1.5px 6px; border-radius: 5px; letter-spacing: 0.4px; text-transform: uppercase;">
-                                ${featured.category||'DESTACADO'}
+                    <h3 class="sp-lv-lead-headline">${featured.title}</h3>
+                    <p class="sp-lv-lead-deck">${featured.snippet || ''}</p>
+
+                    <figure class="sp-lv-lead-figure">
+                        <div class="sp-lv-lead-img-wrap">
+                            <img src="${postImagesMap[featured.id]}" alt="${safeFeaturedTitle}" loading="lazy" decoding="async"
+                                 class="sp-lv-lead-img"
+                                 onerror="this.onerror=null; this.src='img/pista_padel_azul.png';">
+                        </div>
+                        <figcaption class="sp-lv-caption">
+                            <span>Redacción SomosPádel · Barcelona</span>
+                            <span class="sp-lv-icon-actions" onclick="event.stopPropagation()">
+                                <button type="button"
+                                        onclick="window.DashboardView.shareToWhatsApp('${featured.id}', '${safeFeaturedTitle}', event, '${postImagesMap[featured.id]}')"
+                                        class="sp-lv-mini-btn wa"
+                                        title="Compartir por WhatsApp">
+                                    <i class="fab fa-whatsapp"></i>
+                                </button>
+                                <button type="button"
+                                        onclick="window.DashboardView.toggleSaveBlogPost('${featured.id}', event)"
+                                        class="sp-lv-mini-btn journal-bookmark-btn"
+                                        data-post-id="${featured.id}"
+                                        style="color: ${isFeaturedSaved ? '#b45309' : '#334155'};"
+                                        title="${isFeaturedSaved ? 'Quitar de guardados' : 'Guardar en hemeroteca'}">
+                                    <i class="${isFeaturedSaved ? 'fas' : 'far'} fa-bookmark"></i>
+                                </button>
                             </span>
-                        </div>
+                        </figcaption>
+                    </figure>
 
-                        <h3 style="margin: 0; color: #0f172a; font-weight: 950; font-size: 0.94rem; line-height: 1.25; letter-spacing: -0.2px; font-family: 'Outfit', sans-serif;">${featured.title}</h3>
-                        <p style="margin: 0; color: #475569; font-size: 0.72rem; font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-family: 'Inter', sans-serif;">${featured.snippet}</p>
-                        
-                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 2px; padding-top: 6px; border-top: 1px solid #f1f5f9;">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <span style="font-size: 0.60rem; color: #64748b; font-weight: 750; display: flex; align-items: center; gap: 4px;"><i class="far fa-calendar" style="font-size: 0.55rem; color: #0f172a;"></i>${featured.date||'Hoy'}</span>
-                                <span style="font-size: 0.60rem; color: #64748b; font-weight: 750; display: flex; align-items: center; gap: 4px;"><i class="far fa-clock" style="font-size: 0.55rem; color: #0284c7;"></i>${featured.readTime||'3 min'}</span>
-                            </div>
-                            <div style="background: #0f172a; color: #ffffff; border: none; border-radius: 8px; padding: 4.5px 11px; font-size: 0.60rem; font-weight: 950; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);"
-                                 class="featured-blog-btn">
-                                <span>LEER</span> <i class="fas fa-arrow-right" style="font-size: 0.50rem;"></i>
-                            </div>
-                        </div>
+                    <div class="sp-lv-byline-row">
+                        <span><strong class="sp-lv-byline">${featured.date || 'Hoy'}</strong> · ${featured.readTime || '3 min'} de lectura</span>
+                        <span class="sp-lv-read-link">Leer crónica <i class="fas fa-arrow-right" style="font-size: 0.56rem;"></i></span>
                     </div>
-                </div>`;
+                </article>`;
 
-            // 📰 2. TARJETAS SECUNDARIAS HORIZONTALES COMPACTAS (FONDO BLANCO, DETALLES LLAMATIVOS)
+            // 📰 2. NOTICIAS SECUNDARIAS (ESTILO PORTADA MÓVIL LA VANGUARDIA)
             const compactCards = rest.map((post, index) => {
                 const isSaved = this.isPostSaved(post.id);
-                const catName = (post.category || 'NOTICIAS').replace(/^[^\s]+\s/, '');
+                const catName = (post.category || 'ACTUALIDAD').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'ACTUALIDAD';
+                const safeTitle = (post.title || '').replace(/'/g, "\\'");
                 return `
-                    <div onclick="window.DashboardView.openBlogPost('${post.id}')"
-                         class="premium-blog-magazine-card blog-animate-fade-in"
-                         style="display: flex; align-items: center; gap: 10px; border-radius: 12px; cursor: pointer; background: #ffffff; border: 1.5px solid #e2e8f0; border-left: 4px solid #CCFF00; padding: 7px 9px; transition: all 0.2s ease; position: relative; overflow: hidden; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); animation-delay: ${(index + 1) * 0.04}s;"
-                         onmouseover="this.style.borderColor='#CCFF00'; this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 12px rgba(204, 255, 0, 0.16)';"
-                         onmouseout="this.style.borderColor='#e2e8f0'; this.style.borderLeftColor='#CCFF00'; this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 6px rgba(15, 23, 42, 0.04)';"
-                    >
-                        <!-- Miniatura Cuadrada -->
-                        <div style="position: relative; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: #0f172a; flex-shrink: 0; border: 1px solid #cbd5e1;">
-                            <div style="width: 100%; height: 100%; background-image: url('${postImagesMap[post.id]}'); background-size: cover; background-position: center;" class="compact-blog-thumb"></div>
-                        </div>
-                        
-                        <!-- Contenido Principal Central -->
-                        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;">
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <span style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; font-size: 0.50rem; font-weight: 950; padding: 1.5px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.4px; font-family: 'Outfit', sans-serif;">${catName}</span>
-                                <span style="font-size: 0.55rem; color: #64748b; font-weight: 700;">${post.date||'Hoy'} · ${post.readTime||'3m'}</span>
+                    <article onclick="window.HomeAnalytics?.track('journal_article_open', { id: '${post.id}', slot: 'brief' }); window.DashboardView.openBlogPost('${post.id}')"
+                             class="sp-lv-brief blog-animate-fade-in"
+                             style="animation-delay: ${(index + 1) * 0.04}s;">
+                        <div class="sp-lv-brief-body">
+                            <div class="sp-lv-brief-kicker">
+                                <span>${catName}</span>
                             </div>
-                            <h4 class="magazine-card-title" style="margin: 0; color: #0f172a; font-weight: 950; font-size: 0.80rem; line-height: 1.25; letter-spacing: -0.2px; font-family: 'Outfit', sans-serif; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${post.title}</h4>
+                            <h4 class="sp-lv-brief-title">${post.title}</h4>
+                            <div class="sp-lv-brief-meta">
+                                <span>${post.date || 'Hoy'}</span>
+                                <span>·</span>
+                                <span>${post.readTime || '3 min'}</span>
+                            </div>
                         </div>
 
-                        <!-- Acciones Rápidas -->
-                        <div style="display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;">
-                            <button onclick="window.DashboardView.shareToWhatsApp('${post.id}', '${post.title.replace(/'/g, "\\'")}', event, '${postImagesMap[post.id]}')"
-                                    class="card-quick-btn whatsapp-btn"
-                                    style="width: 26px; height: 26px; font-size: 0.70rem;"
-                                    title="Compartir por WhatsApp">
-                                <i class="fab fa-whatsapp"></i>
-                            </button>
-                            <button onclick="window.DashboardView.toggleSaveBlogPost('${post.id}', event)"
-                                    class="card-quick-btn journal-bookmark-btn"
-                                    data-post-id="${post.id}"
-                                    style="width: 26px; height: 26px; font-size: 0.65rem; color: ${isSaved ? '#f59e0b' : '#0f172a'};"
-                                    title="${isSaved ? 'Eliminar de guardados' : 'Guardar táctica'}">
-                                <i class="${isSaved ? 'fas' : 'far'} fa-bookmark"></i>
-                            </button>
+                        <div class="sp-lv-brief-thumb-col">
+                            <img src="${postImagesMap[post.id]}" alt="${safeTitle}" loading="lazy" decoding="async"
+                                 class="sp-lv-brief-thumb"
+                                 onerror="this.onerror=null; this.src='img/pista_padel_azul.png';">
+                            <div class="sp-lv-icon-actions" onclick="event.stopPropagation()">
+                                <button type="button"
+                                        onclick="window.DashboardView.shareToWhatsApp('${post.id}', '${safeTitle}', event, '${postImagesMap[post.id]}')"
+                                        class="sp-lv-mini-btn wa"
+                                        title="Compartir por WhatsApp">
+                                    <i class="fab fa-whatsapp"></i>
+                                </button>
+                                <button type="button"
+                                        onclick="window.DashboardView.toggleSaveBlogPost('${post.id}', event)"
+                                        class="sp-lv-mini-btn journal-bookmark-btn"
+                                        data-post-id="${post.id}"
+                                        style="color: ${isSaved ? '#b45309' : '#334155'};"
+                                        title="${isSaved ? 'Quitar de guardados' : 'Guardar en hemeroteca'}">
+                                    <i class="${isSaved ? 'fas' : 'far'} fa-bookmark"></i>
+                                </button>
+                            </div>
                         </div>
-                    </div>
+                    </article>
                 `;
             }).join('');
 
-            // 📚 3. BOTÓN DE HEMEROTECA COMPACTO
+            // 📚 3. BOTÓN DE HEMEROTECA EDITORIAL
             const historyButtonHtml = `
-                <div style="margin-top: 6px; text-align: center;" class="blog-animate-fade-in">
-                    <button onclick="window.DashboardView.openBlogHistory()"
+                <div class="blog-animate-fade-in">
+                    <button type="button"
+                            onclick="window.HomeAnalytics?.track('journal_archive_open'); window.DashboardView.openBlogHistory()"
                             id="blog-history-open-btn"
-                            style="width: 100%; background: #ffffff; border: 1.5px solid #cbd5e1; color: #0f172a; padding: 7px 14px; border-radius: 10px; font-size: 0.68rem; font-weight: 950; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; font-family: 'Outfit', sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,0.04);"
-                            onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#94a3b8';"
-                            onmouseout="this.style.background='#ffffff'; this.style.borderColor='#cbd5e1';"
-                    >
-                        <i class="fas fa-layer-group" style="font-size: 0.75rem; color: #0284c7;"></i>
-                        <span>EXPLORAR HEMEROTECA (35+ ARTÍCULOS)</span>
+                            class="sp-lv-archive-btn">
+                        <i class="fas fa-newspaper" style="font-size: 0.78rem;"></i>
+                        <span>Explorar Hemeroteca Completa (35+ Crónicas)</span>
                     </button>
                 </div>
             `;
 
-            container.innerHTML = featuredCard + `<div style="display:flex;flex-direction:column;gap:7px;margin-top:7px;">${compactCards}</div>` + historyButtonHtml;
+            container.innerHTML = featuredCard + `<div class="sp-lv-brief-list">${compactCards}</div>` + historyButtonHtml;
         }
 
         async openBlogHistory() {
@@ -3048,11 +2927,11 @@ if (typeof window !== 'undefined') {
                     formattedContent = `<p style="margin: 0 0 16px 0; line-height: 1.8;">${formattedContent.replace(/\n/g, '<br>')}</p>`;
                 }
 
-                // Drop-cap editorial de lujo en la primera letra del primer párrafo
-                const catColor = post.catColor || '#CCFF00';
+                // Drop-cap editorial clásica tipo La Vanguardia en la primera letra del primer párrafo
+                const catColor = post.catColor || '#00205b';
                 if (formattedContent && typeof formattedContent === 'string') {
                     formattedContent = formattedContent.replace(/<p([^>]*)>([A-Za-zÁÉÍÓÚáéíóúÑñ])/, (match, pAttrs, firstChar) => {
-                        return `<p${pAttrs}><span style="float: left; font-size: 2.75rem; line-height: 0.82; font-weight: 950; color: ${catColor}; margin: 4px 10px 0 0; font-family: 'Outfit', sans-serif; text-shadow: 0 0 18px ${catColor}55;">${firstChar}</span>`;
+                        return `<p${pAttrs}><span style="float: left; font-size: 3.1rem; line-height: 0.78; font-weight: 900; color: #00205b; margin: 4px 10px 0 0; font-family: 'Playfair Display', Georgia, serif;">${firstChar}</span>`;
                     });
                 }
 
@@ -3212,7 +3091,7 @@ if (typeof window !== 'undefined') {
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 28px; width: 100%; max-width: 530px; max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 25px 70px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.8); position: relative; overflow: hidden; animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);">
                         
                         <!-- Reading Progress Bar at the top edge -->
-                        <div id="blog-modal-progress-bar" style="position: absolute; top: 0; left: 0; width: 0%; height: 3.5px; background: linear-gradient(90deg, ${catColor}, #38bdf8); z-index: 1000; box-shadow: 0 0 12px ${catColor}; transition: width 0.08s ease-out; border-radius: 0 2px 2px 0;"></div>
+                        <div id="blog-modal-progress-bar" style="position: absolute; top: 0; left: 0; width: 0%; height: 3.5px; background: #00205b; z-index: 1000; transition: width 0.08s ease-out;"></div>
 
                         <!-- Sticky Frosted Glass Top Navigation Bar -->
                         <div style="position: absolute; top: 14px; left: 14px; right: 14px; z-index: 999; display: flex; align-items: center; justify-content: space-between; pointer-events: none;">
@@ -3278,30 +3157,30 @@ if (typeof window !== 'undefined') {
                                 </div>
                             </div>
 
-                            <!-- Editorial Article Container -->
-                            <div style="padding: 20px 24px 28px; background: #ffffff;">
+                            <!-- Editorial Article Container (Estilo Periódico La Vanguardia) -->
+                            <div style="padding: 18px 24px 28px; background: #fdfcf9;">
                                 <!-- Editorial Meta Subheader -->
-                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 0.72rem; color: #64748b; font-weight: 600;">
-                                    <span style="display: flex; align-items: center; gap: 6px;">
-                                        <i class="fas fa-feather-pointed" style="color: #65a30d;"></i>
-                                        <span>SomosPádel Editorial • BCN</span>
+                                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #d8d4ca; font-size: 0.68rem; color: #475569; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">
+                                    <span style="display: flex; align-items: center; gap: 6px; color: #00205b; font-weight: 900;">
+                                        <i class="fas fa-newspaper"></i>
+                                        <span>SomosPádel Journal · Barcelona</span>
                                     </span>
-                                    <span style="display: flex; align-items: center; gap: 6px;">
-                                        <i class="far fa-calendar-alt" style="color: #64748b;"></i>
+                                    <span style="display: flex; align-items: center; gap: 5px;">
+                                        <i class="far fa-calendar-alt"></i>
                                         <span>${post.date || 'Edición 2026-2027'}</span>
                                     </span>
                                 </div>
 
                                 <!-- Article Headline -->
-                                <h2 style="color: #0f172a; font-weight: 950; font-size: 1.45rem; line-height: 1.28; margin: 0 0 16px 0; letter-spacing: -0.4px;">
+                                <h2 style="color: #0f172a; font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; font-weight: 900; font-size: 1.56rem; line-height: 1.18; margin: 0 0 14px 0; letter-spacing: -0.3px;">
                                     ${post.title}
                                 </h2>
 
-                                <!-- Visual Accent Divider -->
-                                <div style="height: 2.5px; width: 60px; background: linear-gradient(90deg, ${catColor}, #cbd5e1); margin-bottom: 20px; border-radius: 2px;"></div>
+                                <!-- Visual Accent Divider (Filete doble de prensa) -->
+                                <div style="border-top: 2px solid #00205b; border-bottom: 1px solid #cbd5e1; height: 4px; width: 72px; margin-bottom: 18px;"></div>
 
                                 <!-- Formatted Editorial Content -->
-                                <div class="sp-editorial-body" style="color: #1e293b; font-size: 0.94rem; font-weight: 400; line-height: 1.78; margin: 0 0 24px 0; word-break: break-word;">
+                                <div class="sp-editorial-body sp-lv-article-body" style="margin: 0 0 24px 0; word-break: break-word;">
                                     ${formattedContent}
                                 </div>
 

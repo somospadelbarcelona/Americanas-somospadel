@@ -427,3 +427,413 @@
     min-width: 0;
     flex: 1 1 0;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   SOMOSPÁDEL JOURNAL — EDICIÓN PERIÓDICO (ESTILO LA VANGUARDIA)
+   ═══════════════════════════════════════════════════════════════ */
+.sp-lv-paper {
+    background: #fdfcf9;
+    border: 1px solid #d8d4ca;
+    border-top: 4px solid #00205b;
+    border-radius: 6px;
+    padding: 16px 15px 14px;
+    box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
+    color: #111827;
+    position: relative;
+    overflow: hidden;
+}
+
+.sp-lv-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.65px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e2dfd7;
+}
+
+.sp-lv-live-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #b91c1c;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+}
+
+.sp-lv-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #dc2626;
+    display: inline-block;
+    animation: spLvPulse 1.8s infinite;
+}
+
+@keyframes spLvPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+}
+
+.sp-lv-masthead {
+    text-align: center;
+    padding: 12px 4px 10px;
+    border-bottom: 3px double #00205b;
+}
+
+.sp-lv-title {
+    margin: 0;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    font-size: 1.58rem;
+    font-weight: 900;
+    color: #00205b;
+    letter-spacing: 0.6px;
+    line-height: 1.05;
+    text-transform: uppercase;
+}
+
+.sp-lv-motto {
+    margin-top: 5px;
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 0.66rem;
+    font-style: italic;
+    color: #475569;
+    letter-spacing: 0.3px;
+}
+
+.sp-lv-edition-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 2px;
+    border-bottom: 1px solid #d8d4ca;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.60rem;
+    font-weight: 600;
+    color: #334155;
+    text-transform: capitalize;
+}
+
+/* Barra de secciones estilo diario */
+.sp-lv-sections {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 8px 2px 0;
+    margin-bottom: 12px;
+    border-bottom: 1px solid #e2dfd7;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.sp-lv-sections::-webkit-scrollbar {
+    display: none;
+}
+
+.sp-lv-tab {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    padding: 4px 2px 8px;
+    font-family: 'Inter', -apple-system, sans-serif;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: #64748b;
+    cursor: pointer;
+    transition: color 0.18s ease, border-color 0.18s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sp-lv-tab:hover {
+    color: #00205b;
+}
+
+.sp-lv-tab.active {
+    color: #00205b;
+    border-bottom-color: #00205b;
+    font-weight: 900;
+}
+
+/* Portada / Noticia de Apertura */
+.sp-lv-lead {
+    padding-bottom: 14px;
+    border-bottom: 1px solid #d8d4ca;
+    cursor: pointer;
+}
+
+.sp-lv-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.60rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #b91c1c;
+    margin-bottom: 6px;
+}
+
+.sp-lv-kicker-cat {
+    color: #00205b;
+}
+
+.sp-lv-lead-headline {
+    margin: 0 0 8px;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    font-size: 1.34rem;
+    font-weight: 900;
+    line-height: 1.16;
+    color: #0f172a;
+    letter-spacing: -0.25px;
+    transition: color 0.18s ease;
+}
+
+.sp-lv-lead:hover .sp-lv-lead-headline {
+    color: #00205b;
+}
+
+.sp-lv-lead-deck {
+    margin: 0 0 11px;
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-size: 0.84rem;
+    line-height: 1.48;
+    color: #334155;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.sp-lv-lead-figure {
+    margin: 0 0 10px;
+    position: relative;
+}
+
+.sp-lv-lead-img-wrap {
+    position: relative;
+    width: 100%;
+    height: 170px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: #0f172a;
+    border: 1px solid #d8d4ca;
+}
+
+.sp-lv-lead-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.45s ease;
+}
+
+.sp-lv-lead:hover .sp-lv-lead-img {
+    transform: scale(1.03);
+}
+
+.sp-lv-caption {
+    margin-top: 5px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.62rem;
+    color: #64748b;
+    font-style: italic;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.sp-lv-byline-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.64rem;
+    color: #475569;
+}
+
+.sp-lv-byline {
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.sp-lv-read-link {
+    font-weight: 900;
+    color: #00205b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-size: 0.62rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* Noticias secundarias (Layout móvil clásico de La Vanguardia) */
+.sp-lv-brief-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.sp-lv-brief {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #e5e2da;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.sp-lv-brief:last-child {
+    border-bottom: none;
+}
+
+.sp-lv-brief-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.sp-lv-brief-kicker {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.58rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: #00205b;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.sp-lv-brief-title {
+    margin: 0 0 6px;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.24;
+    color: #0f172a;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    transition: color 0.18s ease;
+}
+
+.sp-lv-brief:hover .sp-lv-brief-title {
+    color: #00205b;
+}
+
+.sp-lv-brief-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.60rem;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.sp-lv-brief-thumb-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.sp-lv-brief-thumb {
+    width: 88px;
+    height: 68px;
+    border-radius: 3px;
+    object-fit: cover;
+    border: 1px solid #d8d4ca;
+    background: #0f172a;
+    display: block;
+}
+
+.sp-lv-icon-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.sp-lv-mini-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #d8d4ca;
+    background: #ffffff;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.sp-lv-mini-btn:hover {
+    border-color: #00205b;
+    color: #00205b;
+}
+
+.sp-lv-mini-btn.wa {
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+.sp-lv-mini-btn.wa:hover {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #16a34a;
+}
+
+/* Botón Hemeroteca Editorial */
+.sp-lv-archive-btn {
+    width: 100%;
+    margin-top: 8px;
+    background: #ffffff;
+    border: 1px solid #00205b;
+    border-radius: 4px;
+    color: #00205b;
+    padding: 9px 14px;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.66rem;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.18s ease;
+}
+
+.sp-lv-archive-btn:hover {
+    background: #00205b;
+    color: #ffffff;
+}
+
+/* Modal de lectura estilo prensa */
+.sp-lv-article-body {
+    font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif !important;
+    font-size: 0.98rem !important;
+    line-height: 1.78 !important;
+    color: #1e293b !important;
+}
