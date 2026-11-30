@@ -18,7 +18,6 @@ const requiredIds = [
     'nav-americanas',
     'nav-entrenos',
     'nav-ranking',
-    'nav-community',
     'nav-profile'
 ];
 
@@ -38,7 +37,8 @@ requiredIds.forEach(id => {
 const cssChecks = [
     { file: 'css/mobile-header-fix.css', selectors: ['.user-dropdown-container', '#side-drawer-menu'] },
     { file: 'css/nav-mobile.css', selectors: ['.bottom-nav-bar', '.nav-item'] },
-    { file: 'css/player-enterprise.css', selectors: ['.glass-card', '.americana-card', '.dashboard-card'] }
+    { file: 'css/player-enterprise.css', selectors: ['.glass-card', '.americana-card', '.dashboard-card'] },
+    { file: 'css/home-redesign.css', selectors: ['.sp-home-shell', '.sp-quick-dock', '.sp-nba-card', '.sp-power-card'] }
 ];
 
 console.log('\n--- AUDITORÍA DE SELECTORES CLAVE EN ARCHIVOS CSS ---');

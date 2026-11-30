@@ -825,244 +825,100 @@ if (typeof window !== 'undefined') {
             // Header is updated globally by AppInstance in app.js on user change.
             // We just ensure we have visibility on the level here.
 
-            // 2. Render IMMEDIATE SHELL (Experience-Focused — Layered Surface Hierarchy)
+            // 2. Render IMMEDIATE SHELL (Experience-Focused — Clean Layered Hierarchy 2026)
+            const userLevelFormatted = Number.isFinite(parseFloat(userLevel)) ? parseFloat(userLevel).toFixed(2) : '3.50';
+            const userStreak = user ? Number(user.streak || user.winStreak || 0) : 0;
+            const userHasTeam = !!(user && (user.team || user.teamId || user.equipo || (Array.isArray(user.equipos) && user.equipos.length > 0)));
+
             container.innerHTML = `
                 <!-- MAIN DASHBOARD SCROLL CONTENT -->
-                <div class="dashboard-v2-container fade-in full-width-mobile" style="
-                    background: #eef2f6 !important;
-                    min-height: 100vh;
-                    padding: 0 0 110px !important;
-                    color: #111827;
-                    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-                ">
+                <div class="dashboard-v2-container sp-home-shell fade-in full-width-mobile">
 
-                    <!-- ════════ CABECERA SUPERIOR UNIFICADA (SALUDO + CATEGORÍAS PRINCIPALES) ════════ -->
-                    <div class="sp-home-top-surface" style="
-                        background: #ffffff;
-                        padding: 14px 16px 18px;
-                        border-radius: 0 0 26px 26px;
-                        border-bottom: 1px solid #dbe4ee;
-                        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
-                        margin-bottom: 16px;
-                    ">
-                        <!-- ════════ BLOQUE 1: SALUDO LIMPIO ════════ -->
-                        <div class="sp-greeting-clean" style="
-                            display: flex;
-                            align-items: center;
-                            justify-content: space-between;
-                            padding: 2px 0 14px;
-                            border-bottom: 1px solid #f1f5f9;
-                            margin-bottom: 13px;
-                            background: transparent;
-                        ">
-                            <div style="display: flex; align-items: center; gap: 11px;">
-                                <!-- Avatar circular estilizado SomosPadel Barcelona -->
-                                <div style="
-                                    width: 42px;
-                                    height: 42px;
-                                    border-radius: 50%;
-                                    background: linear-gradient(135deg, #CCFF00 0%, #00e5ff 100%);
-                                    border: 2px solid #ffffff;
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: center;
-                                    color: #000000;
-                                    font-size: 1.1rem;
-                                    font-weight: 950;
-                                    box-shadow: 0 3px 10px rgba(0, 229, 255, 0.28), 0 2px 6px rgba(204, 255, 0, 0.32);
-                                    flex-shrink: 0;
-                                    text-shadow: 0 1px 1px rgba(255,255,255,0.6);
-                                ">
+                    <!-- ════════ CABECERA SUPERIOR UNIFICADA (SALUDO + ESTADO VIVO + ACCESOS RÁPIDOS) ════════ -->
+                    <div class="sp-home-top-surface">
+                        <!-- BLOQUE 1: SALUDO + ESTADO ELO VIVO (SIN BOTONES DUPLICADOS) -->
+                        <div class="sp-greeting-row">
+                            <div class="sp-greeting-left">
+                                <div class="sp-greeting-avatar" aria-hidden="true">
                                     ${userFirstName.charAt(0).toUpperCase()}
                                 </div>
-                                <div>
-                                    <h1 style="
-                                        margin: 0;
-                                        font-size: 1.24rem;
-                                        font-weight: 950;
-                                        color: #0f172a;
-                                        letter-spacing: -0.4px;
-                                        line-height: 1.15;
-                                    ">
+                                <div style="min-width: 0;">
+                                    <h1 class="sp-greeting-title">
                                         ¡Hola, <span id="sp-playtomic-user-name">${userFirstName}</span>! 👋
                                     </h1>
-                                    <div style="font-size: 0.72rem; color: #64748b; font-weight: 600; margin-top: 2px;">
-                                        Tu club de pádel en Barcelona
+                                    <div class="sp-greeting-pills">
+                                        <span class="sp-status-pill pill-elo">
+                                            <i class="fas fa-bolt" style="font-size: 0.56rem;"></i> Nivel ${userLevelFormatted}
+                                        </span>
+                                        ${userStreak > 0
+                                            ? `<span class="sp-status-pill pill-streak">🔥 Racha ${userStreak}</span>`
+                                            : `<span class="sp-status-pill pill-club">SomosPadel BCN</span>`
+                                        }
                                     </div>
                                     <span id="user-level-val" style="display: none;">${userLevel}</span>
                                 </div>
                             </div>
-                            <!-- Botón perfil / avatar compacto -->
-                            <div onclick="window.Router && window.Router.navigate('profile')" style="
-                                width: 38px;
-                                height: 38px;
-                                border-radius: 12px;
-                                background: #f8fafc;
-                                border: 1.5px solid #e2e8f0;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                cursor: pointer;
-                                color: #0f172a;
-                                box-shadow: 0 2px 6px rgba(15,23,42,0.04);
-                                transition: all 0.18s ease;
-                            "
-                            onmouseover="this.style.background='#f0fdf4'; this.style.borderColor='#CCFF00'; this.style.transform='scale(1.05)';"
-                            onmouseout="this.style.background='#f8fafc'; this.style.borderColor='#e2e8f0'; this.style.transform='none';">
-                                <i class="far fa-user" style="font-size: 0.95rem; color: #0f172a;"></i>
-                            </div>
                         </div>
 
-                        <!-- Etiqueta sutil de Categorías Principales -->
-                        <div style="
-                            display: flex;
-                            align-items: center;
-                            justify-content: space-between;
-                            margin-bottom: 9px;
-                            padding: 0 2px;
-                        ">
-                            <span style="
-                                font-size: 0.63rem;
-                                font-weight: 900;
-                                letter-spacing: 0.9px;
-                                text-transform: uppercase;
-                                color: #64748b;
-                                font-family: 'Montserrat', sans-serif;
-                            ">Accesos rápidos</span>
-                            <span style="font-size: 0.62rem; font-weight: 700; color: #94a3b8;">Categorías</span>
-                        </div>
-
-                        <!-- ════════ BLOQUE 2: ACCESOS RÁPIDOS CIRCULARES 3D PREMIUM SOMOSPADEL ════════ -->
-                        <div class="sp-playtomic-quick-actions" style="
-                            display: grid;
-                            grid-template-columns: repeat(4, 1fr);
-                            gap: 8px;
-                            align-items: start;
-                            text-align: center;
-                            margin-bottom: 0;
-                            padding: 10px 6px 8px;
-                            background: #f8fafc;
-                            border: 1px solid #e2e8f0;
-                            border-radius: 18px;
-                        ">
-                        <!-- 1. Americanas (Trofeo 3D Neón) -->
-                        <div class="sp-action-pod haptic-feedback"
-                            onclick="window.PlayerView?.haptic?.(20); window.Router && window.Router.navigate('americanas');"
-                            style="display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-                            <div style="
-                                width: 52px;
-                                height: 52px;
-                                border-radius: 50%;
-                                padding: 2px;
-                                background: linear-gradient(135deg, #a3e635 0%, #CCFF00 50%, #00d2ff 100%);
-                                box-shadow: 0 6px 16px rgba(163, 230, 53, 0.35), 0 2px 4px rgba(0,0,0,0.04);
-                                position: relative;
-                                transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
-                            "
-                            onmouseover="this.style.transform='scale(1.10)'; this.style.boxShadow='0 8px 20px rgba(163, 230, 53, 0.5)';"
-                            onmouseout="this.style.transform='none'; this.style.boxShadow='0 6px 16px rgba(163, 230, 53, 0.35), 0 2px 4px rgba(0,0,0,0.04)';">
-                                <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #070d1e;">
-                                    <img src="img/icon_story_americanas.png?v=3" alt="Americanas" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                        <!-- BLOQUE 2: ACCESOS RÁPIDOS LIMPIOS (4 VERTICALES CLAVE SIN RUIDO) -->
+                        <div class="sp-quick-dock" role="navigation" aria-label="Accesos rápidos">
+                            <div class="sp-quick-pod haptic-feedback"
+                                onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track('quick_action_click', { target: 'americanas' }); window.Router && window.Router.navigate('americanas');">
+                                <div class="sp-quick-icon-ring ring-americanas">
+                                    <div class="sp-quick-icon-inner">
+                                        <img src="img/icon_story_americanas.png?v=3" alt="Americanas" decoding="async">
+                                    </div>
                                 </div>
-                                <span style="position: absolute; top: -2px; right: -2px; background: linear-gradient(135deg, #ef4444, #dc2626); color: #ffffff; font-size: 0.44rem; font-weight: 950; padding: 1.5px 5px; border-radius: 6px; border: 1.5px solid #ffffff; box-shadow: 0 2px 6px rgba(239, 68, 68, 0.5); letter-spacing: 0.3px;">TOP</span>
+                                <span class="sp-quick-label">Americanas</span>
+                                <span class="sp-quick-sub">Torneos</span>
                             </div>
-                            <span style="margin-top: 7px; font-size: 0.74rem; font-weight: 900; color: #0F172A; line-height: 1.1; font-family: 'Outfit', sans-serif;">
-                                Americanas
-                            </span>
-                            <span style="font-size: 0.60rem; color: #64748b; font-weight: 600; margin-top: 1px;">Torneos</span>
-                        </div>
 
-                        <!-- 2. Entrenos (Pala & Pista 3D) -->
-                        <div class="sp-action-pod haptic-feedback"
-                            onclick="window.PlayerView?.haptic?.(20); window.Router && window.Router.navigate('entrenos');"
-                            style="display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-                            <div style="
-                                width: 52px;
-                                height: 52px;
-                                border-radius: 50%;
-                                padding: 2px;
-                                background: linear-gradient(135deg, #0284c7 0%, #38bdf8 50%, #00e5ff 100%);
-                                box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35), 0 2px 4px rgba(0,0,0,0.04);
-                                position: relative;
-                                transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
-                            "
-                            onmouseover="this.style.transform='scale(1.10)'; this.style.boxShadow='0 8px 20px rgba(56, 189, 248, 0.5)';"
-                            onmouseout="this.style.transform='none'; this.style.boxShadow='0 6px 16px rgba(2, 132, 199, 0.35), 0 2px 4px rgba(0,0,0,0.04)';">
-                                <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #021327;">
-                                    <img src="img/icon_story_entrenos.png?v=3" alt="Entrenos" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <div class="sp-quick-pod haptic-feedback"
+                                onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track('quick_action_click', { target: 'entrenos' }); window.Router && window.Router.navigate('entrenos');">
+                                <div class="sp-quick-icon-ring ring-entrenos">
+                                    <div class="sp-quick-icon-inner">
+                                        <img src="img/icon_story_entrenos.png?v=3" alt="Entrenos" decoding="async">
+                                    </div>
                                 </div>
-                                <span style="position: absolute; top: -2px; right: -2px; background: linear-gradient(135deg, #0284c7, #0369a1); color: #ffffff; font-size: 0.42rem; font-weight: 950; padding: 1.5px 5px; border-radius: 6px; border: 1.5px solid #ffffff; box-shadow: 0 2px 6px rgba(2, 132, 199, 0.5); letter-spacing: 0.3px;">PISTAS</span>
+                                <span class="sp-quick-label">Entrenos</span>
+                                <span class="sp-quick-sub">Academy</span>
                             </div>
-                            <span style="margin-top: 7px; font-size: 0.74rem; font-weight: 900; color: #0F172A; line-height: 1.1; font-family: 'Outfit', sans-serif;">
-                                Entrenos
-                            </span>
-                            <span style="font-size: 0.60rem; color: #64748b; font-weight: 600; margin-top: 1px;">Partidos</span>
-                        </div>
 
-                        <!-- 3. Ranking (Medalla Oro 3D) -->
-                        <div class="sp-action-pod haptic-feedback"
-                            onclick="window.PlayerView?.haptic?.(20); window.Router && window.Router.navigate('ranking');"
-                            style="display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-                            <div style="
-                                width: 52px;
-                                height: 52px;
-                                border-radius: 50%;
-                                padding: 2px;
-                                background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #fef08a 100%);
-                                box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35), 0 2px 4px rgba(0,0,0,0.04);
-                                position: relative;
-                                transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
-                            "
-                            onmouseover="this.style.transform='scale(1.10)'; this.style.boxShadow='0 8px 20px rgba(245, 158, 11, 0.5)';"
-                            onmouseout="this.style.transform='none'; this.style.boxShadow='0 6px 16px rgba(245, 158, 11, 0.35), 0 2px 4px rgba(0,0,0,0.04)';">
-                                <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #1c1304;">
-                                    <img src="img/icon_story_ranking.png?v=3" alt="Ranking" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <div class="sp-quick-pod haptic-feedback"
+                                onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track('quick_action_click', { target: 'equipos' }); window.openMyTeam ? window.openMyTeam() : (window.Router && window.Router.navigate('equipos'));">
+                                <div class="sp-quick-icon-ring ring-equipos">
+                                    <div class="sp-quick-icon-inner">
+                                        <img src="img/icon_story_equipo.png?v=3" alt="Equipos" decoding="async">
+                                    </div>
                                 </div>
-                                <span style="position: absolute; top: -2px; right: -2px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #ffffff; font-size: 0.42rem; font-weight: 950; padding: 1.5px 5px; border-radius: 6px; border: 1.5px solid #ffffff; box-shadow: 0 2px 6px rgba(245, 158, 11, 0.5); letter-spacing: 0.3px;">ORO</span>
+                                <span class="sp-quick-label">Equipos</span>
+                                <span class="sp-quick-sub">Liga 2027</span>
                             </div>
-                            <span style="margin-top: 7px; font-size: 0.74rem; font-weight: 900; color: #0F172A; line-height: 1.1; font-family: 'Outfit', sans-serif;">
-                                Ranking
-                            </span>
-                            <span style="font-size: 0.60rem; color: #64748b; font-weight: 600; margin-top: 1px;">Puntos</span>
-                        </div>
 
-                        <!-- 4. Mi Equipo (Insignia 3D) -->
-                        <div class="sp-action-pod haptic-feedback"
-                            onclick="window.PlayerView?.haptic?.(20); window.openMyTeam ? window.openMyTeam() : (window.Router && window.Router.navigate('my_team'));"
-                            style="display: flex; flex-direction: column; align-items: center; cursor: pointer;">
-                            <div style="
-                                width: 52px;
-                                height: 52px;
-                                border-radius: 50%;
-                                padding: 2px;
-                                background: linear-gradient(135deg, #8b5cf6 0%, #a855f7 50%, #ec4899 100%);
-                                box-shadow: 0 6px 16px rgba(139, 92, 246, 0.35), 0 2px 4px rgba(0,0,0,0.04);
-                                position: relative;
-                                transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
-                            "
-                            onmouseover="this.style.transform='scale(1.10)'; this.style.boxShadow='0 8px 20px rgba(168, 85, 247, 0.5)';"
-                            onmouseout="this.style.transform='none'; this.style.boxShadow='0 6px 16px rgba(139, 92, 246, 0.35), 0 2px 4px rgba(0,0,0,0.04)';">
-                                <div style="width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: #130728;">
-                                    <img src="img/icon_story_equipo.png?v=3" alt="Mi Equipo" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <div class="sp-quick-pod haptic-feedback"
+                                onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track('quick_action_click', { target: 'tienda' }); window.Router && window.Router.navigate('tienda');">
+                                <div class="sp-quick-icon-ring ring-tienda">
+                                    <div class="sp-quick-icon-inner" style="background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%); color: #34d399;">
+                                        <i class="fas fa-store"></i>
+                                    </div>
                                 </div>
-                                <span style="position: absolute; top: -2px; right: -2px; background: #CCFF00; color: #000000; font-size: 0.42rem; font-weight: 950; padding: 1.5px 5px; border-radius: 6px; border: 1.5px solid #ffffff; box-shadow: 0 2px 6px rgba(204, 255, 0, 0.6); letter-spacing: 0.3px;">2027</span>
+                                <span class="sp-quick-label">Tienda</span>
+                                <span class="sp-quick-sub">Club Pro</span>
                             </div>
-                            <span style="margin-top: 7px; font-size: 0.74rem; font-weight: 900; color: #0F172A; line-height: 1.1; font-family: 'Outfit', sans-serif;">
-                                Mi Equipo
-                            </span>
-                            <span style="font-size: 0.60rem; color: #64748b; font-weight: 600; margin-top: 1px;">Liga Summa</span>
-                        </div>
                         </div>
                     </div><!-- /sp-home-top-surface -->
 
                     <!-- ════════ CUERPO DEL FEED (SECCIONES EN CAPAS CONTRASTADAS) ════════ -->
-                    <div class="sp-home-feed-body" style="padding: 0 14px; display: flex; flex-direction: column; gap: 18px;">
+                    <div class="sp-home-feed-body">
 
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
 
-                    <!-- ════════ BLOQUE 3: HERO BANNER VISUAL (FOTOS REALES CLUB) ════════ -->
-                    <div id="season-campaign-banner-root" style="margin-bottom: 26px; animation: floatUp 0.4s ease-out forwards;">
+                    <!-- ════════ BLOQUE 2.5: NEXT BEST ACTION (IA PERSONALIZADA) ════════ -->
+                    <div id="sp-nba-card-root"></div>
+
+                    <!-- ════════ BLOQUE 3: HERO BANNER DINÁMICO (ADAPTADO AL ESTADO DEL JUGADOR) ════════ -->
+                    <div id="season-campaign-banner-root" style="margin-bottom: 4px; animation: floatUp 0.4s ease-out forwards;">
                         <div style="
                             position: relative;
                             border-radius: 20px;
@@ -1070,14 +926,14 @@ if (typeof window !== 'undefined') {
                             box-shadow: 0 6px 20px rgba(0,0,0,0.08);
                             border: 1px solid #e5e7eb;
                             background: #111827;
-                            min-height: 190px;
+                            min-height: 184px;
                             display: flex;
                             flex-direction: column;
                             justify-content: flex-end;
-                            padding: 20px;
+                            padding: 18px 20px;
                         ">
                             <!-- Imagen real de las pistas del club -->
-                            <img src="img/cem_tennis_hospitalet.png" alt="Pistas SomosPadel" style="
+                            <img src="img/cem_tennis_hospitalet.png" alt="Pistas SomosPadel" decoding="async" style="
                                 position: absolute;
                                 inset: 0;
                                 width: 100%;
@@ -1093,80 +949,75 @@ if (typeof window !== 'undefined') {
                                 background: linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.65) 55%, rgba(15,23,42,0.92) 100%);
                             "></div>
 
-                            <!-- Contenido del Banner -->
+                            <!-- Contenido del Banner Dinámico -->
                             <div style="position: relative; z-index: 2; color: #ffffff;">
                                 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
                                     <span style="
                                         background: #CCFF00;
                                         color: #000000;
-                                        font-size: 0.68rem;
+                                        font-size: 0.66rem;
                                         font-weight: 900;
                                         padding: 3px 8px;
                                         border-radius: 6px;
                                         letter-spacing: 0.5px;
                                         text-transform: uppercase;
                                     ">
-                                        🏆 LIGA SUMMAPADEL 2027
+                                        ${userHasTeam ? '✅ EQUIPO ACTIVO · LIGA 2027' : '🏆 LIGA SUMMAPADEL 2027'}
                                     </span>
                                     <span style="
                                         background: rgba(255,255,255,0.2);
                                         color: #ffffff;
-                                        font-size: 0.65rem;
+                                        font-size: 0.64rem;
                                         font-weight: 700;
                                         padding: 3px 8px;
                                         border-radius: 6px;
                                         backdrop-filter: blur(4px);
                                     ">
-                                        PLAZAS LIMITADAS
+                                        ${userHasTeam ? 'TEMPORADA EN CURSO' : 'PLAZAS LIMITADAS'}
                                     </span>
                                 </div>
                                 <h2 style="
                                     margin: 0 0 4px;
-                                    font-size: 1.30rem;
+                                    font-size: 1.26rem;
                                     font-weight: 900;
                                     color: #ffffff;
                                     letter-spacing: -0.3px;
-                                    line-height: 1.25;
+                                    line-height: 1.22;
                                 ">
-                                    Únete a los Equipos Oficiales
+                                    ${userHasTeam ? 'Tu equipo te espera en pista' : 'Únete a los Equipos Oficiales'}
                                 </h2>
                                 <p style="
-                                    margin: 0 0 14px;
-                                    font-size: 0.80rem;
+                                    margin: 0 0 13px;
+                                    font-size: 0.78rem;
                                     color: rgba(255,255,255,0.92);
                                     font-weight: 500;
-                                    line-height: 1.4;
+                                    line-height: 1.38;
                                 ">
-                                    Compite defendiendo nuestros colores en el mejor ambiente de club.
+                                    ${userHasTeam ? 'Consulta convocatorias, alineaciones y resultados de tu equipo.' : 'Compite defendiendo nuestros colores en el mejor ambiente de club.'}
                                 </p>
                                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                    ${userHasTeam ? `
+                                        <button type="button"
+                                            onclick="window.HomeAnalytics?.track('hero_cta_click', { action: 'my_team' }); window.openMyTeam ? window.openMyTeam() : (window.Router && window.Router.navigate('equipos'));"
+                                            style="background: #CCFF00; color: #111827; border: none; border-radius: 10px; padding: 9px 16px; font-size: 0.80rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                                            <i class="fas fa-shield-alt"></i> Ver Mi Equipo
+                                        </button>
+                                    ` : `
+                                        <button type="button"
+                                            onclick="window.HomeAnalytics?.track('hero_cta_click', { action: 'pre_register' }); window.SeasonCampaignView && window.SeasonCampaignView.openModal('equipos');"
+                                            style="background: #CCFF00; color: #111827; border: none; border-radius: 10px; padding: 9px 16px; font-size: 0.80rem; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);">
+                                            <i class="fas fa-rocket"></i> Pre-inscribirme
+                                        </button>
+                                    `}
                                     <button type="button"
-                                        onclick="window.SeasonCampaignView && window.SeasonCampaignView.openModal('equipos');"
-                                        style="
-                                            background: #CCFF00;
-                                            color: #111827;
-                                            border: none;
-                                            border-radius: 10px;
-                                            padding: 9px 16px;
-                                            font-size: 0.82rem;
-                                            font-weight: 900;
-                                            cursor: pointer;
-                                            display: inline-flex;
-                                            align-items: center;
-                                            gap: 6px;
-                                            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-                                        ">
-                                        <i class="fas fa-rocket"></i> Pre-inscribirme
-                                    </button>
-                                    <button type="button"
-                                        onclick="window.openSeasonFlyerModal();"
+                                        onclick="window.HomeAnalytics?.track('hero_cta_click', { action: 'view_flyer' }); window.openSeasonFlyerModal();"
                                         style="
                                             background: rgba(255,255,255,0.18);
                                             color: #ffffff;
                                             border: 1px solid rgba(255,255,255,0.35);
                                             border-radius: 10px;
                                             padding: 9px 14px;
-                                            font-size: 0.82rem;
+                                            font-size: 0.80rem;
                                             font-weight: 800;
                                             cursor: pointer;
                                             backdrop-filter: blur(6px);
@@ -1244,6 +1095,7 @@ if (typeof window !== 'undefined') {
                                             <i class="fas fa-bolt" style="color: #ea580c; font-size: 0.52rem;"></i>
                                             NON-STOP 2H
                                         </span>
+                                        <span id="americanas-compat-pill" class="sp-match-count-pill" style="display: none;"></span>
                                     </div>
                                     <div style="font-size: 0.72rem; color: #475569; font-weight: 600; margin-top: 3px; line-height: 1.3;">
                                         Torneos continuos con rotación de pista y puntos
@@ -1368,6 +1220,7 @@ if (typeof window !== 'undefined') {
                                             <i class="fas fa-graduation-cap" style="font-size: 0.52rem;"></i>
                                             ACADEMY PRO
                                         </span>
+                                        <span id="entrenos-compat-pill" class="sp-match-count-pill" style="display: none;"></span>
                                     </div>
                                     <div style="font-size: 0.72rem; color: #475569; font-weight: 600; margin-top: 3px; line-height: 1.3;">
                                         Clínics técnicos y sesiones guiadas por coaches
@@ -1515,22 +1368,56 @@ if (typeof window !== 'undefined') {
                     actionGridRoot.innerHTML = window.ActionGrid.render(fastContext);
                 }
 
-                // INSTANT PAINT (0ms): Cargar Blog News Widget de inmediato
-                const blogRoot = document.getElementById('blog-news-widget-root');
-                if (blogRoot) {
-                    blogRoot.innerHTML = this.renderBlogWidget();
+                // INSTANT PAINT (0ms): Next Best Action IA con eventos en caché local (antes de Firestore)
+                try {
+                    const cachedRaw = localStorage.getItem('sp_cached_active_events_v2');
+                    const cachedEvents = cachedRaw ? JSON.parse(cachedRaw) : [];
+                    this.renderNextBestAction(Array.isArray(cachedEvents) ? cachedEvents : []);
+                } catch (_) {
+                    this.renderNextBestAction([]);
                 }
 
-                // INSTANT PAINT (0ms): Disparar carga de Muro de Actividad Reciente de inmediato
+                // LAZY BELOW-THE-FOLD: Diferir Blog y Actividad hasta que el usuario se acerque (mejora LCP/TTI en 4G)
+                const mountBelowFold = (el, mountFn) => {
+                    if (!el) return;
+                    if (typeof IntersectionObserver === 'function') {
+                        const io = new IntersectionObserver((entries, obs) => {
+                            if (entries.some(e => e.isIntersecting)) {
+                                obs.disconnect();
+                                mountFn();
+                            }
+                        }, { rootMargin: '260px 0px' });
+                        io.observe(el);
+                    } else {
+                        mountFn();
+                    }
+                };
+
+                const blogRoot = document.getElementById('blog-news-widget-root');
+                mountBelowFold(blogRoot, () => {
+                    if (blogRoot && !blogRoot.dataset.lazyLoaded) {
+                        blogRoot.dataset.lazyLoaded = '1';
+                        blogRoot.innerHTML = this.renderBlogWidget();
+                    }
+                });
+
                 const activityContainer = document.getElementById('activity-feed-content');
-                if (activityContainer) {
-                    this.renderActivityFeed().then(html => {
-                        if (activityContainer.innerHTML !== html) {
-                            activityContainer.innerHTML = html;
-                        }
-                    }).catch(e => {
-                        console.error("Activity Feed instant render error:", e);
-                    });
+                mountBelowFold(activityContainer, () => {
+                    if (activityContainer && !activityContainer.dataset.lazyLoaded) {
+                        activityContainer.dataset.lazyLoaded = '1';
+                        this.renderActivityFeed().then(html => {
+                            if (activityContainer.innerHTML !== html) {
+                                activityContainer.innerHTML = html;
+                            }
+                        }).catch(e => {
+                            console.error("Activity Feed lazy render error:", e);
+                        });
+                    }
+                });
+
+                // Telemetría ligera de visita a la Home
+                if (window.HomeAnalytics) {
+                    window.HomeAnalytics.track('home_view', { hasTeam: userHasTeam });
                 }
 
                 // INSTANT PAINT (0ms): Promo Organizadores
@@ -5519,7 +5406,7 @@ if (typeof window !== 'undefined') {
                 onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 20px rgba(0,0,0,0.08)';"
                 onmouseout="this.style.transform='none'; this.style.boxShadow='${isJoined ? '0 6px 18px rgba(34, 197, 94, 0.18)' : '0 4px 14px rgba(0,0,0,0.04)'}';">
                     <div style="position: relative; height: 125px; overflow: hidden; background: #0f172a;">
-                        <img src="${photo}" alt="${ev.name || 'Americana'}" 
+                        <img src="${photo}" alt="${ev.name || 'Americana'}" loading="lazy" decoding="async"
                              onerror="this.onerror=null; this.src='img/americana mixta.jpg';"
                              style="width: 100%; height: 100%; object-fit: cover;">
                         <div style="position: absolute; top: 10px; left: 10px; background: #111827; color: #CCFF00; font-size: 0.65rem; font-weight: 900; padding: 3px 8px; border-radius: 6px;">
@@ -5528,6 +5415,10 @@ if (typeof window !== 'undefined') {
                         <div style="position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.95); color: #111827; font-size: 0.62rem; font-weight: 800; padding: 3px 7px; border-radius: 6px; box-shadow: 0 2px 5px rgba(0,0,0,0.15);">
                             ${levelDisplay}
                         </div>
+                        ${ev._isLevelMatch && !isJoined && spotsLeft > 0 ? `
+                        <div style="position: absolute; bottom: 8px; left: 10px;">
+                            <span class="sp-level-match-ribbon"><i class="fas fa-sparkles"></i> Ideal para tu nivel</span>
+                        </div>` : ''}
                         ${isJoined ? `
                             <div style="position: absolute; bottom: 8px; left: 10px; background: #CCFF00; color: #090f1e; font-size: 0.68rem; font-weight: 950; padding: 4px 10px; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.4); display: flex; align-items: center; gap: 5px; z-index: 5; border: 1.5px solid #ffffff; letter-spacing: 0.3px;">
                                 <i class="fas fa-check-circle" style="color: #16a34a; font-size: 0.85rem;"></i> ¡ESTÁS INSCRITO!
@@ -5767,7 +5658,118 @@ if (typeof window !== 'undefined') {
         }
         
         /**
-         * 🔄 Actualización dinámica de carruseles swipe en Inicio (Americanas y Entrenos con datos 100% reales)
+         * 🧠 Evalúa compatibilidad real del evento con el nivel ELO del jugador
+         */
+        evaluateEventLevelMatch(ev, userLevel) {
+            if (!ev || !Number.isFinite(userLevel)) return false;
+            const minL = parseFloat(ev.min_level ?? ev.minLevel ?? ev.level_min);
+            const maxL = parseFloat(ev.max_level ?? ev.maxLevel ?? ev.level_max);
+            if (Number.isFinite(minL) && Number.isFinite(maxL)) {
+                return userLevel >= (minL - 0.15) && userLevel <= (maxL + 0.15);
+            }
+            const label = `${this.getEventLevelDisplay ? this.getEventLevelDisplay(ev) : ''} ${ev.category || ''} ${ev.name || ''}`.toLowerCase();
+            if (label.includes('todos') || label.includes('open') || label.includes('abierto')) return true;
+
+            const rangeMatch = label.match(/(\d+(?:[.,]\d+)?)\s*(?:-|a|–)\s*(\d+(?:[.,]\d+)?)/);
+            if (rangeMatch) {
+                const a = parseFloat(rangeMatch[1].replace(',', '.'));
+                const b = parseFloat(rangeMatch[2].replace(',', '.'));
+                if (Number.isFinite(a) && Number.isFinite(b)) {
+                    return userLevel >= (Math.min(a, b) - 0.15) && userLevel <= (Math.max(a, b) + 0.15);
+                }
+            }
+            const plusMatch = label.match(/(\d+(?:[.,]\d+)?)\s*\+/);
+            if (plusMatch) {
+                const a = parseFloat(plusMatch[1].replace(',', '.'));
+                if (Number.isFinite(a)) return userLevel >= (a - 0.15);
+            }
+            return false;
+        }
+
+        /**
+         * ⚡ Calcula puntuación de afinidad y ordena eventos (Inscrito > Compatible con plazas > Con plazas > Completo)
+         */
+        rankEventsForUser(list, userLevel) {
+            return list.map(ev => {
+                const playersCount = (ev.players || ev.registeredPlayers || []).length;
+                const maxP = ev.max_players || ev.maxPlayers || ((ev.max_courts || 4) * 4);
+                const spotsLeft = Math.max(0, maxP - playersCount);
+                const isJoined = this.isUserRegisteredInEvent ? this.isUserRegisteredInEvent(ev) : false;
+                const isLevelMatch = this.evaluateEventLevelMatch(ev, userLevel);
+                let score = 0;
+                if (isJoined) score += 100;
+                if (spotsLeft > 0) score += 40;
+                if (isLevelMatch && spotsLeft > 0) score += 30;
+                if (spotsLeft > 0 && spotsLeft <= 3) score += 10; // Urgencia real
+                return { ...ev, _isLevelMatch: isLevelMatch, _spotsLeft: spotsLeft, _isJoined: isJoined, _affinityScore: score };
+            }).sort((a, b) => b._affinityScore - a._affinityScore);
+        }
+
+        /**
+         * 🤖 Tarjeta "Next Best Action" (IA / Data-Driven) arriba del feed
+         */
+        renderNextBestAction(events = []) {
+            const root = document.getElementById('sp-nba-card-root');
+            if (!root) return;
+
+            const user = window.Store ? window.Store.getState('currentUser') : null;
+            const userLevel = user && Number.isFinite(parseFloat(user.level)) ? parseFloat(user.level) : 3.5;
+            const active = (Array.isArray(events) ? events : []).filter(e => {
+                const st = (e.status || '').toLowerCase();
+                return !['finished', 'finalizado', 'cancelled', 'suspendido', 'anulado'].includes(st);
+            });
+            const ranked = this.rankEventsForUser(active, userLevel);
+            const joinedEv = ranked.find(e => e._isJoined);
+            const bestOpenEv = ranked.find(e => !e._isJoined && e._spotsLeft > 0 && e._isLevelMatch) || ranked.find(e => !e._isJoined && e._spotsLeft > 0);
+
+            let eyebrow = 'IA SOMOSPADEL · OBJETIVO ELO';
+            let title = `Sube hacia Nivel ${(Math.floor(userLevel) + 1).toFixed(1)}`;
+            let subtitle = 'Suma partidos oficiales esta semana para escalar en el ranking.';
+            let ctaLabel = 'Ver Torneos';
+            let onclickCode = "window.HomeAnalytics?.track('nba_cta_click', { mode: 'goal' }); window.Router && window.Router.navigate('americanas');";
+
+            if (joinedEv) {
+                const evId = (joinedEv.id || joinedEv.doc_id || '').replace(/'/g, "\\'");
+                const evType = ((joinedEv.type || '').toLowerCase() === 'entreno' || (joinedEv.name || '').toLowerCase().includes('entreno')) ? 'entreno' : 'americana';
+                const pLink = (joinedEv.playtomicUrl || joinedEv.playtomic_url || '').trim().replace(/'/g, "\\'");
+                const dStr = this.formatDateShort ? this.formatDateShort(joinedEv.date) : (joinedEv.date || 'Próximamente');
+                const tStr = joinedEv.time || joinedEv.hora || '';
+                eyebrow = 'TU PRÓXIMA CITA CONFIRMADA';
+                title = joinedEv.name || joinedEv.title || 'Evento SomosPadel';
+                subtitle = `📅 ${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · Plaza reservada`;
+                ctaLabel = 'Ver plaza';
+                onclickCode = `window.HomeAnalytics?.track('nba_cta_click', { mode: 'joined', evId: '${evId}' }); window.handleEventCardClick && window.handleEventCardClick('${evId}', '${evType}', '${pLink}');`;
+            } else if (bestOpenEv) {
+                const evId = (bestOpenEv.id || bestOpenEv.doc_id || '').replace(/'/g, "\\'");
+                const evType = ((bestOpenEv.type || '').toLowerCase() === 'entreno' || (bestOpenEv.name || '').toLowerCase().includes('entreno')) ? 'entreno' : 'americana';
+                const pLink = (bestOpenEv.playtomicUrl || bestOpenEv.playtomic_url || '').trim().replace(/'/g, "\\'");
+                const dStr = this.formatDateShort ? this.formatDateShort(bestOpenEv.date) : (bestOpenEv.date || 'Próximamente');
+                const tStr = bestOpenEv.time || bestOpenEv.hora || '';
+                eyebrow = bestOpenEv._isLevelMatch
+                    ? `✨ RECOMENDADO PARA TU NIVEL (${userLevel.toFixed(2)})`
+                    : '⚡ PLAZA DISPONIBLE HOY';
+                title = bestOpenEv.name || bestOpenEv.title || 'Americana SomosPadel';
+                subtitle = `${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · ${bestOpenEv._spotsLeft === 1 ? '¡Última plaza libre!' : `Quedan ${bestOpenEv._spotsLeft} plazas`}`;
+                ctaLabel = 'Apuntarme';
+                onclickCode = `window.HomeAnalytics?.track('nba_cta_click', { mode: 'recommend', evId: '${evId}' }); window.handleEventCardClick && window.handleEventCardClick('${evId}', '${evType}', '${pLink}');`;
+            }
+
+            root.innerHTML = `
+                <div class="sp-nba-card" onclick="${onclickCode}" role="button" tabindex="0">
+                    <div class="sp-nba-content">
+                        <div class="sp-nba-eyebrow"><i class="fas fa-bolt"></i> ${eyebrow}</div>
+                        <h3 class="sp-nba-title">${title}</h3>
+                        <p class="sp-nba-subtitle">${subtitle}</p>
+                    </div>
+                    <button type="button" class="sp-nba-cta" onclick="event.stopPropagation(); ${onclickCode}">
+                        ${ctaLabel} <i class="fas fa-arrow-right" style="font-size: 0.65rem;"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        /**
+         * 🔄 Actualización dinámica de carruseles swipe en Inicio (Americanas y Entrenos con afinidad por nivel)
          */
         updateDynamicCarousels(events) {
             if (!Array.isArray(events) || events.length === 0) return;
@@ -5776,14 +5778,32 @@ if (typeof window !== 'undefined') {
                 localStorage.setItem('sp_cached_active_events_v2', JSON.stringify(events));
             } catch (_) {}
 
-            // 1. Carrusel de Americanas sincronizado 100% con datos reales de Firestore
+            const user = window.Store ? window.Store.getState('currentUser') : null;
+            const userLevel = user && Number.isFinite(parseFloat(user.level)) ? parseFloat(user.level) : 3.5;
+
+            // Actualizar tarjeta Next Best Action IA con datos frescos
+            this.renderNextBestAction(events);
+
+            // 1. Carrusel de Americanas sincronizado y ordenado por afinidad/nivel
             const amTrack = document.getElementById('americanas-horizontal-track');
-            const amEvents = events.filter(e => {
+            const amEventsRaw = events.filter(e => {
                 const name = (e.name || e.title || '').toLowerCase();
                 const type = (e.type || '').toLowerCase();
                 const status = (e.status || '').toLowerCase();
                 return type !== 'entreno' && !name.includes('entreno') && !['finished', 'finalizado', 'cancelled', 'suspendido', 'anulado'].includes(status);
             });
+            const amEvents = this.rankEventsForUser(amEventsRaw, userLevel);
+
+            const amPill = document.getElementById('americanas-compat-pill');
+            if (amPill) {
+                const compatCount = amEvents.filter(e => e._isLevelMatch && e._spotsLeft > 0).length;
+                if (compatCount > 0) {
+                    amPill.textContent = `✨ ${compatCount} en tu nivel`;
+                    amPill.style.display = 'inline-flex';
+                } else {
+                    amPill.style.display = 'none';
+                }
+            }
 
             if (amTrack) {
                 if (amEvents.length > 0) {
@@ -5798,14 +5818,26 @@ if (typeof window !== 'undefined') {
                 }
             }
 
-            // 2. Carrusel de Entrenos sincronizado 100% con datos reales de Firestore
+            // 2. Carrusel de Entrenos sincronizado y ordenado por afinidad/nivel
             const entTrack = document.getElementById('entrenos-horizontal-track');
-            const entEvents = events.filter(e => {
+            const entEventsRaw = events.filter(e => {
                 const name = (e.name || e.title || '').toLowerCase();
                 const type = (e.type || '').toLowerCase();
                 const status = (e.status || '').toLowerCase();
                 return (type === 'entreno' || name.includes('entreno')) && !['finished', 'finalizado', 'cancelled', 'suspendido', 'anulado'].includes(status);
             });
+            const entEvents = this.rankEventsForUser(entEventsRaw, userLevel);
+
+            const entPill = document.getElementById('entrenos-compat-pill');
+            if (entPill) {
+                const compatEntCount = entEvents.filter(e => e._isLevelMatch && e._spotsLeft > 0).length;
+                if (compatEntCount > 0) {
+                    entPill.textContent = `✨ ${compatEntCount} en tu nivel`;
+                    entPill.style.display = 'inline-flex';
+                } else {
+                    entPill.style.display = 'none';
+                }
+            }
 
             if (entTrack) {
                 if (entEvents.length > 0) {
