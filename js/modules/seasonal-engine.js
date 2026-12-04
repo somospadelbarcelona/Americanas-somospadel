@@ -154,10 +154,35 @@
         const oldGarland = document.getElementById('sp-seasonal-garland');
         if (oldGarland) oldGarland.remove();
 
-        document.querySelectorAll('.sp-seasonal-logo-accent').forEach((el) => el.remove());
+        document.querySelectorAll('.sp-seasonal-corner, .sp-seasonal-logo-accent, .sp-seasonal-brand-pill').forEach((el) => el.remove());
         document.documentElement.removeAttribute('data-sp-season');
         document.documentElement.classList.remove('sp-seasonal-ready');
     }
+
+    const CHRISTMAS_CORNER_SVG = `<svg viewBox="0 0 110 110" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Ramas de abeto verde pino -->
+        <path d="M-4 6C22 10 48 6 74 2" stroke="#15803D" stroke-width="5" stroke-linecap="round"/>
+        <path d="M4 -4C8 24 10 50 4 76" stroke="#166534" stroke-width="5" stroke-linecap="round"/>
+        <path d="M6 8C24 22 42 36 58 44" stroke="#15803D" stroke-width="4" stroke-linecap="round"/>
+        <path d="M12 6C24 14 32 18 44 16" stroke="#22C55E" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M8 18C16 28 20 38 18 52" stroke="#22C55E" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M36 6C44 12 52 14 62 11" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M18 26C28 24 38 28 46 34" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round"/>
+        <!-- Hoja de acebo -->
+        <path d="M16 14C24 8 34 10 38 18C30 22 22 22 16 14Z" fill="#166534"/>
+        <path d="M14 18C22 24 24 34 16 40C10 32 10 24 14 18Z" fill="#15803D"/>
+        <!-- Bayas rojas brillantes -->
+        <circle cx="18" cy="18" r="5" fill="#DC2626"/>
+        <circle cx="16.5" cy="16.5" r="1.5" fill="#FCA5A5"/>
+        <circle cx="27" cy="21" r="4.5" fill="#EF4444"/>
+        <circle cx="25.5" cy="19.8" r="1.3" fill="#FCA5A5"/>
+        <circle cx="20" cy="27" r="4.2" fill="#B91C1C"/>
+        <circle cx="18.8" cy="25.8" r="1.2" fill="#FCA5A5"/>
+        <!-- Estrellitas / destellos dorados -->
+        <circle cx="48" cy="12" r="2.6" fill="#F59E0B"/>
+        <circle cx="38" cy="30" r="2.4" fill="#FBBF24"/>
+        <circle cx="12" cy="48" r="2.4" fill="#F59E0B"/>
+    </svg>`;
 
     function renderGarland(season) {
         const garland = document.createElement('div');
@@ -166,17 +191,66 @@
         garland.setAttribute('aria-hidden', 'true');
 
         if (season === 'christmas') {
-            const count = window.innerWidth < 640 ? 10 : 18;
-            const palette = ['c-gold', 'c-ice', 'c-lime', 'c-ruby', 'c-emerald'];
-            for (let i = 0; i < count; i++) {
-                const bulb = document.createElement('span');
-                bulb.className = 'sp-led-bulb ' + palette[i % palette.length];
-                bulb.style.animationDelay = ((i % 5) * 0.55).toFixed(2) + 's';
-                garland.appendChild(bulb);
+            const isMobile = window.innerWidth < 640;
+            const arches = isMobile ? 4 : 8;
+            const totalW = arches * 160;
+            const palette = ['#EF4444', '#F59E0B', '#10B981', '#0EA5E9', '#84CC16'];
+
+            let paths = '';
+            let bulbs = '';
+            let bulbIdx = 0;
+
+            for (let a = 0; a < arches; a++) {
+                const x0 = a * 160;
+                const xMid = x0 + 80;
+                const x1 = x0 + 160;
+                paths += `<path d="M${x0} 2 Q${xMid} 24 ${x1} 2" stroke="rgba(15,23,42,0.45)" stroke-width="2" fill="none"/>`;
+
+                // 3 bombillas colgando por cada arco
+                const pts = [
+                    { x: x0 + 40, y: 11 },
+                    { x: xMid, y: 13.5 },
+                    { x: x0 + 120, y: 11 }
+                ];
+                pts.forEach((pt) => {
+                    const color = palette[bulbIdx % palette.length];
+                    const delayClass = 'd' + ((bulbIdx % 5) + 1);
+                    bulbIdx++;
+                    bulbs += `
+                        <g class="sp-svg-bulb ${delayClass}" style="color:${color}">
+                            <rect x="${pt.x - 2.2}" y="${pt.y - 1}" width="4.4" height="4" rx="1" fill="#334155"/>
+                            <path d="M${pt.x - 4} ${pt.y + 6} C${pt.x - 4} ${pt.y + 2.5}, ${pt.x + 4} ${pt.y + 2.5}, ${pt.x + 4} ${pt.y + 6} C${pt.x + 4} ${pt.y + 11.5}, ${pt.x + 1.5} ${pt.y + 14}, ${pt.x} ${pt.y + 14.5} C${pt.x - 1.5} ${pt.y + 14}, ${pt.x - 4} ${pt.y + 11.5}, ${pt.x - 4} ${pt.y + 6} Z" fill="${color}"/>
+                            <circle cx="${pt.x - 1.2}" cy="${pt.y + 6.5}" r="1.2" fill="rgba(255,255,255,0.85)"/>
+                        </g>
+                    `;
+                });
             }
+
+            garland.innerHTML = `<svg class="sp-garland-svg" viewBox="0 0 ${totalW} 38" preserveAspectRatio="none">${paths}${bulbs}</svg>`;
+
+            // Esquinas discretas de abeto y acebo
+            ['left', 'right'].forEach((side) => {
+                const corner = document.createElement('div');
+                corner.className = 'sp-seasonal-corner sp-corner-' + side;
+                corner.setAttribute('aria-hidden', 'true');
+                corner.innerHTML = CHRISTMAS_CORNER_SVG;
+                document.body.appendChild(corner);
+            });
         }
 
         document.body.appendChild(garland);
+    }
+
+    function attachBrandPill(season) {
+        const meta = SEASONS_META[season];
+        if (!meta || season === 'off') return;
+        document.querySelectorAll('.header-brand-title-text').forEach((el) => {
+            if (el.querySelector('.sp-seasonal-brand-pill')) return;
+            const pill = document.createElement('span');
+            pill.className = 'sp-seasonal-brand-pill pill-' + season;
+            pill.textContent = `${meta.emoji} ${meta.name}`;
+            el.appendChild(pill);
+        });
     }
 
     function attachLogoAccents(season) {
@@ -218,35 +292,92 @@
     function createParticles(season, width, height) {
         const isMobile = width < 768;
         const counts = {
-            christmas: isMobile ? 22 : 38,
-            summer: isMobile ? 16 : 28,
-            sant_jordi: isMobile ? 9 : 15,
-            sant_joan: isMobile ? 18 : 30,
-            halloween: isMobile ? 14 : 24,
-            gala: isMobile ? 18 : 32
+            christmas: isMobile ? 34 : 56,
+            summer: isMobile ? 18 : 30,
+            sant_jordi: isMobile ? 10 : 16,
+            sant_joan: isMobile ? 20 : 32,
+            halloween: isMobile ? 16 : 26,
+            gala: isMobile ? 20 : 34
         };
         const total = counts[season] || 20;
         const arr = [];
 
         for (let i = 0; i < total; i++) {
+            const rnd = Math.random();
+            // En Navidad: 45% cristal 6 puntas, 35% copo hielo suave, 20% estrella dorada
+            const kind = season === 'christmas'
+                ? (rnd < 0.45 ? 'crystal' : (rnd < 0.8 ? 'soft' : 'star'))
+                : 'dot';
             arr.push({
+                kind,
                 x: Math.random() * width,
                 y: Math.random() * height,
                 r: season === 'christmas'
-                    ? 1.5 + Math.random() * 2.6
-                    : (season === 'sant_jordi' ? 3 + Math.random() * 2.5 : 1.4 + Math.random() * 2.2),
+                    ? (kind === 'crystal' ? 5 + Math.random() * 5.5 : (kind === 'star' ? 3.5 + Math.random() * 3 : 2.2 + Math.random() * 2.8))
+                    : (season === 'sant_jordi' ? 3 + Math.random() * 2.5 : 1.8 + Math.random() * 2.4),
                 vy: season === 'christmas'
-                    ? 0.35 + Math.random() * 0.75
+                    ? 0.4 + Math.random() * 0.85
                     : (season === 'sant_jordi'
                         ? 0.45 + Math.random() * 0.6
-                        : -(0.22 + Math.random() * 0.55)), // summer, sant_joan, halloween, gala flotan suave hacia arriba
-                vx: (Math.random() - 0.5) * 0.35,
+                        : -(0.24 + Math.random() * 0.55)),
+                vx: (Math.random() - 0.5) * 0.4,
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 0.018,
                 phase: Math.random() * Math.PI * 2,
-                alpha: 0.35 + Math.random() * 0.5,
+                alpha: season === 'christmas' ? 0.55 + Math.random() * 0.35 : 0.4 + Math.random() * 0.48,
                 hueIdx: i % 3
             });
         }
         return arr;
+    }
+
+    function drawSnowCrystal(context, x, y, radius, rotation, alpha) {
+        context.save();
+        context.translate(x, y);
+        context.rotate(rotation);
+        context.strokeStyle = `rgba(14, 165, 233, ${alpha.toFixed(3)})`;
+        context.lineWidth = Math.max(1.1, radius * 0.16);
+        context.lineCap = 'round';
+
+        for (let b = 0; b < 6; b++) {
+            context.rotate(Math.PI / 3);
+            context.beginPath();
+            context.moveTo(0, 0);
+            context.lineTo(0, -radius);
+            // Pequeñas ramitas en V del cristal de nieve
+            context.moveTo(0, -radius * 0.58);
+            context.lineTo(-radius * 0.26, -radius * 0.82);
+            context.moveTo(0, -radius * 0.58);
+            context.lineTo(radius * 0.26, -radius * 0.82);
+            context.stroke();
+        }
+        context.beginPath();
+        context.arc(0, 0, Math.max(1.2, radius * 0.2), 0, Math.PI * 2);
+        context.fillStyle = `rgba(255, 255, 255, ${Math.min(0.95, alpha + 0.15).toFixed(3)})`;
+        context.fill();
+        context.restore();
+    }
+
+    function drawGoldStar(context, x, y, radius, rotation, alpha) {
+        context.save();
+        context.translate(x, y);
+        context.rotate(rotation);
+        context.beginPath();
+        for (let i = 0; i < 4; i++) {
+            const angle = (i * Math.PI) / 2;
+            const nextAngle = angle + Math.PI / 4;
+            const ox = Math.cos(angle) * radius;
+            const oy = Math.sin(angle) * radius;
+            const ix = Math.cos(nextAngle) * (radius * 0.32);
+            const iy = Math.sin(nextAngle) * (radius * 0.32);
+            if (i === 0) context.moveTo(ox, oy);
+            else context.lineTo(ox, oy);
+            context.lineTo(ix, iy);
+        }
+        context.closePath();
+        context.fillStyle = `rgba(245, 158, 11, ${alpha.toFixed(3)})`;
+        context.fill();
+        context.restore();
     }
 
     function startCanvas(season) {
@@ -307,16 +438,23 @@
                 const a = Math.min(0.9, p.alpha * twinkle);
 
                 if (season === 'christmas') {
-                    // Copo de nieve visible tanto sobre blanco como sobre oscuro
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.r + 0.8, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(148, 184, 218, ${(a * 0.45).toFixed(3)})`;
-                    ctx.fill();
+                    p.rot += p.vRot;
+                    if (p.kind === 'crystal') {
+                        drawSnowCrystal(ctx, p.x, p.y, p.r, p.rot, a * 0.82);
+                    } else if (p.kind === 'star') {
+                        drawGoldStar(ctx, p.x, p.y, p.r, p.rot, a * 0.85);
+                    } else {
+                        // Copo suave azul glaciar visible sobre blanco y oscuro
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.r + 1.1, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(56, 189, 248, ${(a * 0.42).toFixed(3)})`;
+                        ctx.fill();
 
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-                    ctx.fillStyle = `rgba(255, 255, 255, ${a.toFixed(3)})`;
-                    ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.r * 0.75, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.95, a + 0.1).toFixed(3)})`;
+                        ctx.fill();
+                    }
                 } else if (season === 'summer') {
                     const colors = [
                         `rgba(251, 191, 36, ${a.toFixed(3)})`,
@@ -384,6 +522,7 @@
             }
             if (activeSeason === 'christmas') {
                 const oldG = document.getElementById('sp-seasonal-garland');
+                document.querySelectorAll('.sp-seasonal-corner').forEach((el) => el.remove());
                 if (oldG) {
                     oldG.remove();
                     renderGarland('christmas');
@@ -414,6 +553,7 @@
         }
         if (effectiveCfg.logo !== false) {
             attachLogoAccents(activeSeason);
+            attachBrandPill(activeSeason);
         }
         if (effectiveCfg.particles !== false) {
             startCanvas(activeSeason);

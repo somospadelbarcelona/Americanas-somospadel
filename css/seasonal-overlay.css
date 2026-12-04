@@ -1,9 +1,10 @@
 /* ============================================================================
-   SOMOSPADEL BCN — SEASONAL OVERLAY ENGINE (CSS NO INVASIVO)
-   Conserva 100% el tema y layout base. Solo añade capas estacionales sutiles.
+   SOMOSPADEL BCN — SEASONAL OVERLAY ENGINE (CSS NO INVASIVO v2)
+   Conserva 100% el tema y layout base. Optimizado para lucir tanto sobre
+   fondo blanco (Light Mode Pro) como sobre tarjetas/paneles oscuros.
    ============================================================================ */
 
-/* Canvas global de partículas (nieve, luz solar, pétalos, chispas) */
+/* Canvas global de partículas (cristales de nieve, estrellas doradas, sol, etc.) */
 #sp-seasonal-canvas {
     position: fixed;
     inset: 0;
@@ -12,116 +13,187 @@
     pointer-events: none !important;
     z-index: 9400;
     opacity: 0;
-    transition: opacity 0.8s ease;
+    transition: opacity 0.7s ease;
 }
 
 html.sp-seasonal-ready #sp-seasonal-canvas {
     opacity: 1;
 }
 
-/* Barra decorativa ultrafina en el borde superior (pointer-events: none) */
+/* Barra decorativa superior (pointer-events: none) */
 #sp-seasonal-garland {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: 22px;
+    height: 36px;
     pointer-events: none !important;
     z-index: 9550;
     overflow: hidden;
-    display: flex;
-    justify-content: space-around;
-    align-items: flex-start;
-    padding: 0 8px;
 }
 
-/* --- NAVIDAD: Micro-guirnalda LED elegante (Dorado, Hielo, Lima, Esmeralda, Rubí) --- */
-#sp-seasonal-garland.sp-garland-christmas::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: linear-gradient(
-        90deg,
-        rgba(204, 255, 0, 0.35),
-        rgba(253, 224, 71, 0.55),
-        rgba(186, 230, 253, 0.5),
-        rgba(253, 224, 71, 0.55),
-        rgba(204, 255, 0, 0.35)
-    );
+/* --- NAVIDAD: Guirnalda colgante con cable curvo y bombillas LED visibles sobre blanco --- */
+#sp-seasonal-garland.sp-garland-christmas {
+    height: 36px;
 }
 
-.sp-led-bulb {
-    position: relative;
-    width: 6px;
-    height: 8px;
-    border-radius: 50% 50% 60% 60%;
-    margin-top: 2px;
-    flex-shrink: 0;
-    animation: spLedTwinkle 3.2s ease-in-out infinite;
-    will-change: opacity, transform;
+.sp-garland-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
 }
 
-.sp-led-bulb::before {
-    content: "";
-    position: absolute;
-    top: -3px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 3px;
-    height: 3px;
-    background: rgba(15, 23, 42, 0.45);
-    border-radius: 1px;
+.sp-svg-bulb {
+    animation: spBulbGlow 2.8s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center top;
 }
 
-.sp-led-bulb.c-gold {
-    background: #fde047;
-    box-shadow: 0 0 8px 2px rgba(253, 224, 71, 0.75);
-}
+.sp-svg-bulb.d1 { animation-delay: 0s; }
+.sp-svg-bulb.d2 { animation-delay: 0.55s; }
+.sp-svg-bulb.d3 { animation-delay: 1.1s; }
+.sp-svg-bulb.d4 { animation-delay: 1.65s; }
+.sp-svg-bulb.d5 { animation-delay: 2.2s; }
 
-.sp-led-bulb.c-ice {
-    background: #e0f2fe;
-    box-shadow: 0 0 8px 2px rgba(125, 211, 252, 0.75);
-}
-
-.sp-led-bulb.c-lime {
-    background: #ccff00;
-    box-shadow: 0 0 8px 2px rgba(204, 255, 0, 0.7);
-}
-
-.sp-led-bulb.c-ruby {
-    background: #fb7185;
-    box-shadow: 0 0 7px 2px rgba(244, 63, 94, 0.65);
-}
-
-.sp-led-bulb.c-emerald {
-    background: #34d399;
-    box-shadow: 0 0 7px 2px rgba(16, 185, 129, 0.65);
-}
-
-@keyframes spLedTwinkle {
+@keyframes spBulbGlow {
     0%, 100% {
-        opacity: 0.42;
-        transform: scale(0.92);
+        opacity: 0.58;
+        filter: drop-shadow(0 0 2px currentColor);
     }
     50% {
         opacity: 1;
-        transform: scale(1.12);
+        filter: drop-shadow(0 2px 6px currentColor);
     }
+}
+
+/* --- ESQUINAS DE ABETO Y ACEBO (NAVIDAD) --- */
+.sp-seasonal-corner {
+    position: fixed;
+    top: 0;
+    width: 86px;
+    height: 86px;
+    pointer-events: none !important;
+    z-index: 9560;
+    opacity: 0.94;
+    filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.2));
+}
+
+.sp-seasonal-corner.sp-corner-left {
+    left: 0;
+}
+
+.sp-seasonal-corner.sp-corner-right {
+    right: 0;
+    transform: scaleX(-1);
+}
+
+.sp-seasonal-corner svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+@media (max-width: 768px) {
+    #sp-seasonal-garland.sp-garland-christmas {
+        height: 28px;
+    }
+    .sp-seasonal-corner {
+        width: 54px;
+        height: 54px;
+        opacity: 0.9;
+    }
+}
+
+/* --- TOQUE ESCARCHA / NIEVE EN LA BARRA INFERIOR (.bottom-nav-bar) --- */
+html[data-sp-season="christmas"] .bottom-nav-bar {
+    border-top: 2px solid rgba(56, 189, 248, 0.45) !important;
+    box-shadow: 0 -4px 18px rgba(56, 189, 248, 0.16), 0 -1px 0 rgba(255, 255, 255, 0.9) inset !important;
+}
+
+html[data-sp-season="christmas"] .bottom-nav-bar::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 8%;
+    right: 8%;
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(56, 189, 248, 0.75) 20%,
+        rgba(255, 255, 255, 0.95) 50%,
+        rgba(245, 158, 11, 0.75) 80%,
+        transparent 100%
+    );
+    pointer-events: none;
+}
+
+/* --- MICRO-ETIQUETA ESTACIONAL DISCRETA JUNTO A LA MARCA --- */
+.sp-seasonal-brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 5px;
+    padding: 1.5px 6px;
+    border-radius: 999px;
+    font-size: 0.56rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    vertical-align: middle;
+    line-height: 1.2;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.sp-seasonal-brand-pill.pill-christmas {
+    background: linear-gradient(135deg, #fee2e2 0%, #fef3c7 100%);
+    color: #b91c1c;
+    border: 1px solid rgba(220, 38, 38, 0.28);
+    box-shadow: 0 1px 4px rgba(220, 38, 38, 0.12);
+}
+
+.sp-seasonal-brand-pill.pill-summer {
+    background: linear-gradient(135deg, #fef3c7 0%, #ecfccb 100%);
+    color: #b45309;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.sp-seasonal-brand-pill.pill-sant_jordi {
+    background: #ffe4e6;
+    color: #be123c;
+    border: 1px solid rgba(225, 29, 72, 0.3);
+}
+
+.sp-seasonal-brand-pill.pill-sant_joan {
+    background: #ffedd5;
+    color: #c2410c;
+    border: 1px solid rgba(249, 115, 22, 0.35);
+}
+
+.sp-seasonal-brand-pill.pill-halloween {
+    background: #f3e8ff;
+    color: #6b21a8;
+    border: 1px solid rgba(147, 51, 234, 0.3);
+}
+
+.sp-seasonal-brand-pill.pill-gala {
+    background: linear-gradient(135deg, #fef9c3 0%, #fde68a 100%);
+    color: #92400e;
+    border: 1px solid rgba(217, 119, 6, 0.35);
 }
 
 /* --- VERANO: Halo solar mediterráneo sutil --- */
 #sp-seasonal-garland.sp-garland-summer {
     height: 4px;
-    padding: 0;
     background: linear-gradient(
         90deg,
         rgba(251, 191, 36, 0.15) 0%,
-        rgba(251, 146, 60, 0.75) 28%,
-        rgba(204, 255, 0, 0.85) 50%,
-        rgba(251, 191, 36, 0.8) 72%,
+        rgba(251, 146, 60, 0.85) 28%,
+        rgba(204, 255, 0, 0.9) 50%,
+        rgba(251, 191, 36, 0.85) 72%,
         rgba(251, 191, 36, 0.15) 100%
     );
     box-shadow: 0 2px 14px rgba(251, 191, 36, 0.45);
@@ -131,7 +203,6 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 /* --- SANT JORDI: Cinta sutil rosa/dorado --- */
 #sp-seasonal-garland.sp-garland-sant_jordi {
     height: 3px;
-    padding: 0;
     background: linear-gradient(90deg, #e11d48 0%, #fbbf24 50%, #e11d48 100%);
     box-shadow: 0 1px 10px rgba(225, 29, 72, 0.35);
 }
@@ -139,7 +210,6 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 /* --- SANT JOAN: Resplandor verbena cálido --- */
 #sp-seasonal-garland.sp-garland-sant_joan {
     height: 4px;
-    padding: 0;
     background: linear-gradient(90deg, #f97316 0%, #fde047 50%, #f59e0b 100%);
     box-shadow: 0 2px 14px rgba(249, 115, 22, 0.55);
     animation: spWarmPulse 2.6s ease-in-out infinite;
@@ -148,7 +218,6 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 /* --- HALLOWEEN: Halo nocturno púrpura-lima --- */
 #sp-seasonal-garland.sp-garland-halloween {
     height: 3px;
-    padding: 0;
     background: linear-gradient(90deg, #7c3aed 0%, #ccff00 50%, #9333ea 100%);
     box-shadow: 0 2px 12px rgba(147, 51, 234, 0.5);
 }
@@ -156,7 +225,6 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 /* --- GALA VIP: Shimmer dorado metálico --- */
 #sp-seasonal-garland.sp-garland-gala {
     height: 3px;
-    padding: 0;
     background: linear-gradient(90deg, #b45309, #fde047, #ffffff, #fde047, #b45309);
     background-size: 200% 100%;
     box-shadow: 0 2px 12px rgba(253, 224, 71, 0.45);
@@ -164,7 +232,7 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 }
 
 @keyframes spWarmPulse {
-    0%, 100% { opacity: 0.7; }
+    0%, 100% { opacity: 0.72; }
     50% { opacity: 1; }
 }
 
@@ -446,7 +514,7 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 /* Respeto absoluto a accesibilidad / movimiento reducido */
 @media (prefers-reduced-motion: reduce) {
     #sp-seasonal-canvas,
-    .sp-led-bulb,
+    .sp-svg-bulb,
     #sp-seasonal-garland,
     .sp-seasonal-logo-accent {
         animation: none !important;
