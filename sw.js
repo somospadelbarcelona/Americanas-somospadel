@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.11.27-convo-pro-v2';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.04-seasonal-v1';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [
@@ -46,6 +46,8 @@ const PRECACHE_ASSETS = [
     './css/responsive-global.css',
     './css/sp-chat-modal.css',
     './css/side-drawer-pro.css',
+    './css/seasonal-overlay.css',
+    './js/modules/seasonal-engine.js',
     './img/logo_somospadel.png',
     './img/badge_somospadel.png',
     './img/ball.png',

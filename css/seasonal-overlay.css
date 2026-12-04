@@ -1,0 +1,457 @@
+/* ============================================================================
+   SOMOSPADEL BCN — SEASONAL OVERLAY ENGINE (CSS NO INVASIVO)
+   Conserva 100% el tema y layout base. Solo añade capas estacionales sutiles.
+   ============================================================================ */
+
+/* Canvas global de partículas (nieve, luz solar, pétalos, chispas) */
+#sp-seasonal-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none !important;
+    z-index: 9400;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+}
+
+html.sp-seasonal-ready #sp-seasonal-canvas {
+    opacity: 1;
+}
+
+/* Barra decorativa ultrafina en el borde superior (pointer-events: none) */
+#sp-seasonal-garland {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 22px;
+    pointer-events: none !important;
+    z-index: 9550;
+    overflow: hidden;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    padding: 0 8px;
+}
+
+/* --- NAVIDAD: Micro-guirnalda LED elegante (Dorado, Hielo, Lima, Esmeralda, Rubí) --- */
+#sp-seasonal-garland.sp-garland-christmas::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(
+        90deg,
+        rgba(204, 255, 0, 0.35),
+        rgba(253, 224, 71, 0.55),
+        rgba(186, 230, 253, 0.5),
+        rgba(253, 224, 71, 0.55),
+        rgba(204, 255, 0, 0.35)
+    );
+}
+
+.sp-led-bulb {
+    position: relative;
+    width: 6px;
+    height: 8px;
+    border-radius: 50% 50% 60% 60%;
+    margin-top: 2px;
+    flex-shrink: 0;
+    animation: spLedTwinkle 3.2s ease-in-out infinite;
+    will-change: opacity, transform;
+}
+
+.sp-led-bulb::before {
+    content: "";
+    position: absolute;
+    top: -3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 3px;
+    height: 3px;
+    background: rgba(15, 23, 42, 0.45);
+    border-radius: 1px;
+}
+
+.sp-led-bulb.c-gold {
+    background: #fde047;
+    box-shadow: 0 0 8px 2px rgba(253, 224, 71, 0.75);
+}
+
+.sp-led-bulb.c-ice {
+    background: #e0f2fe;
+    box-shadow: 0 0 8px 2px rgba(125, 211, 252, 0.75);
+}
+
+.sp-led-bulb.c-lime {
+    background: #ccff00;
+    box-shadow: 0 0 8px 2px rgba(204, 255, 0, 0.7);
+}
+
+.sp-led-bulb.c-ruby {
+    background: #fb7185;
+    box-shadow: 0 0 7px 2px rgba(244, 63, 94, 0.65);
+}
+
+.sp-led-bulb.c-emerald {
+    background: #34d399;
+    box-shadow: 0 0 7px 2px rgba(16, 185, 129, 0.65);
+}
+
+@keyframes spLedTwinkle {
+    0%, 100% {
+        opacity: 0.42;
+        transform: scale(0.92);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.12);
+    }
+}
+
+/* --- VERANO: Halo solar mediterráneo sutil --- */
+#sp-seasonal-garland.sp-garland-summer {
+    height: 4px;
+    padding: 0;
+    background: linear-gradient(
+        90deg,
+        rgba(251, 191, 36, 0.15) 0%,
+        rgba(251, 146, 60, 0.75) 28%,
+        rgba(204, 255, 0, 0.85) 50%,
+        rgba(251, 191, 36, 0.8) 72%,
+        rgba(251, 191, 36, 0.15) 100%
+    );
+    box-shadow: 0 2px 14px rgba(251, 191, 36, 0.45);
+    animation: spWarmPulse 4.5s ease-in-out infinite;
+}
+
+/* --- SANT JORDI: Cinta sutil rosa/dorado --- */
+#sp-seasonal-garland.sp-garland-sant_jordi {
+    height: 3px;
+    padding: 0;
+    background: linear-gradient(90deg, #e11d48 0%, #fbbf24 50%, #e11d48 100%);
+    box-shadow: 0 1px 10px rgba(225, 29, 72, 0.35);
+}
+
+/* --- SANT JOAN: Resplandor verbena cálido --- */
+#sp-seasonal-garland.sp-garland-sant_joan {
+    height: 4px;
+    padding: 0;
+    background: linear-gradient(90deg, #f97316 0%, #fde047 50%, #f59e0b 100%);
+    box-shadow: 0 2px 14px rgba(249, 115, 22, 0.55);
+    animation: spWarmPulse 2.6s ease-in-out infinite;
+}
+
+/* --- HALLOWEEN: Halo nocturno púrpura-lima --- */
+#sp-seasonal-garland.sp-garland-halloween {
+    height: 3px;
+    padding: 0;
+    background: linear-gradient(90deg, #7c3aed 0%, #ccff00 50%, #9333ea 100%);
+    box-shadow: 0 2px 12px rgba(147, 51, 234, 0.5);
+}
+
+/* --- GALA VIP: Shimmer dorado metálico --- */
+#sp-seasonal-garland.sp-garland-gala {
+    height: 3px;
+    padding: 0;
+    background: linear-gradient(90deg, #b45309, #fde047, #ffffff, #fde047, #b45309);
+    background-size: 200% 100%;
+    box-shadow: 0 2px 12px rgba(253, 224, 71, 0.45);
+    animation: spGalaShimmer 3.5s linear infinite;
+}
+
+@keyframes spWarmPulse {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 1; }
+}
+
+@keyframes spGalaShimmer {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+}
+
+/* --- ACCESORIO VECTORIAL POSADO DIRECTAMENTE EN LA PELOTA DEL LOGO --- */
+.sp-seasonal-ball-wrap {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    overflow: visible !important;
+    line-height: 0 !important;
+}
+
+.sp-seasonal-logo-accent {
+    position: absolute;
+    top: -20%;
+    right: -18%;
+    width: 54%;
+    height: auto;
+    pointer-events: none !important;
+    z-index: 20;
+    filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.35));
+    transform-origin: center bottom;
+    animation: spAccentFloat 4s ease-in-out infinite;
+}
+
+.sp-seasonal-logo-accent svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+/* Sombrero de Navidad encajado sobre la coronilla de la pelota */
+.sp-seasonal-logo-accent.sp-season-christmas {
+    top: -36%;
+    left: 50%;
+    right: auto;
+    width: 92%;
+    transform: translateX(-46%) rotate(7deg);
+    filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.42));
+    animation: spSantaHatBob 4.5s ease-in-out infinite;
+}
+
+@keyframes spAccentFloat {
+    0%, 100% { transform: rotate(-6deg) translateY(0); }
+    50% { transform: rotate(2deg) translateY(-1px); }
+}
+
+@keyframes spSantaHatBob {
+    0%, 100% { transform: translateX(-46%) rotate(7deg) translateY(0); }
+    50% { transform: translateX(-46%) rotate(10deg) translateY(-1px); }
+}
+
+/* --- MODAL DE GESTIÓN ESTACIONAL EN ADMIN --- */
+#sp-seasonal-admin-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 99990;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    font-family: 'Outfit', 'Inter', sans-serif;
+}
+
+#sp-seasonal-admin-modal.open {
+    display: flex;
+}
+
+.sp-seasonal-modal-card {
+    width: 100%;
+    max-width: 640px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: linear-gradient(165deg, #0f172a 0%, #090d16 100%);
+    border: 1.5px solid rgba(204, 255, 0, 0.28);
+    border-radius: 22px;
+    padding: 22px;
+    color: #f8fafc;
+    box-shadow: 0 28px 65px rgba(0, 0, 0, 0.72);
+}
+
+.sp-seasonal-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sp-seasonal-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sp-seasonal-modal-title h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    color: #ffffff;
+}
+
+.sp-seasonal-modal-title p {
+    margin: 2px 0 0;
+    font-size: 0.74rem;
+    color: #94a3b8;
+}
+
+.sp-seasonal-close-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: #cbd5e1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+}
+
+.sp-seasonal-close-btn:hover {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #ffffff;
+}
+
+.sp-seasonal-status-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: rgba(204, 255, 0, 0.07);
+    border: 1px solid rgba(204, 255, 0, 0.22);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    font-size: 0.8rem;
+}
+
+.sp-seasonal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.sp-season-option {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1.5px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    padding: 12px 10px;
+    text-align: left;
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.sp-season-option:hover {
+    background: rgba(255, 255, 255, 0.07);
+    border-color: rgba(204, 255, 0, 0.35);
+    transform: translateY(-1px);
+}
+
+.sp-season-option.selected {
+    background: rgba(204, 255, 0, 0.13);
+    border-color: #ccff00;
+    box-shadow: 0 0 0 1px rgba(204, 255, 0, 0.35);
+}
+
+.sp-season-option .sp-opt-emoji {
+    font-size: 1.35rem;
+    line-height: 1;
+}
+
+.sp-season-option .sp-opt-name {
+    font-weight: 800;
+    font-size: 0.82rem;
+    color: #ffffff;
+}
+
+.sp-season-option .sp-opt-dates {
+    font-size: 0.68rem;
+    color: #94a3b8;
+}
+
+.sp-seasonal-toggles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.sp-seasonal-toggle-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    cursor: pointer;
+}
+
+.sp-seasonal-toggle-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #ccff00;
+    cursor: pointer;
+}
+
+.sp-seasonal-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sp-seasonal-save-btn {
+    background: #ccff00;
+    color: #090d16;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 20px;
+    font-weight: 900;
+    font-size: 0.82rem;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 6px 18px rgba(204, 255, 0, 0.25);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sp-seasonal-save-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px rgba(204, 255, 0, 0.4);
+}
+
+.sp-seasonal-save-btn:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.sp-seasonal-feedback {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #34d399;
+    min-height: 18px;
+}
+
+/* Respeto absoluto a accesibilidad / movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+    #sp-seasonal-canvas,
+    .sp-led-bulb,
+    #sp-seasonal-garland,
+    .sp-seasonal-logo-accent {
+        animation: none !important;
+    }
+    #sp-seasonal-canvas {
+        display: none !important;
+    }
+}
