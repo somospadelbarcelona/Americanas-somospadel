@@ -155,6 +155,12 @@
         if (oldGarland) oldGarland.remove();
 
         document.querySelectorAll('.sp-seasonal-corner, .sp-seasonal-logo-accent, .sp-seasonal-brand-pill').forEach((el) => el.remove());
+        document.querySelectorAll('.sp-seasonal-brand-text-col').forEach((col) => {
+            const parent = col.parentNode;
+            if (!parent) return;
+            while (col.firstChild) parent.insertBefore(col.firstChild, col);
+            col.remove();
+        });
         document.documentElement.removeAttribute('data-sp-season');
         document.documentElement.classList.remove('sp-seasonal-ready');
     }
@@ -245,11 +251,23 @@
         const meta = SEASONS_META[season];
         if (!meta || season === 'off') return;
         document.querySelectorAll('.header-brand-title-text').forEach((el) => {
-            if (el.querySelector('.sp-seasonal-brand-pill')) return;
+            let textCol = el.parentElement;
+            if (!textCol) return;
+
+            // Agrupamos título y píldora estacional en una columna limpia al lado de la pelota
+            if (!textCol.classList.contains('sp-seasonal-brand-text-col')) {
+                const wrap = document.createElement('div');
+                wrap.className = 'sp-seasonal-brand-text-col';
+                textCol.insertBefore(wrap, el);
+                wrap.appendChild(el);
+                textCol = wrap;
+            }
+
+            if (textCol.querySelector('.sp-seasonal-brand-pill')) return;
             const pill = document.createElement('span');
             pill.className = 'sp-seasonal-brand-pill pill-' + season;
             pill.textContent = `${meta.emoji} ${meta.name}`;
-            el.appendChild(pill);
+            textCol.appendChild(pill);
         });
     }
 
