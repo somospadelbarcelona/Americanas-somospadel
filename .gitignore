@@ -45,6 +45,11 @@ story_modal_pro.png
 story_nav_verified.png
 story_widget_pro.png
 
+# Playtomic: credenciales y sesion privadas (NUNCA subir)
+scraper/playtomic_secrets.json
+scraper/playtomic_token_cache.json
+scraper/playtomic_sync_status.json
+
 # Agent & Temp Folders
 .agent/
 .antigravity/

@@ -51,12 +51,18 @@ if _PARENT not in sys.path:
     sys.path.insert(0, _PARENT)
 
 try:
-    from scraper.playtomic_authenticated_fetcher import playtomic_login, fetch_tournament_participants, fetch_club_tournaments
+    from scraper.playtomic_authenticated_fetcher import (
+        fetch_tournament_participants, fetch_club_tournaments, get_cached_token, invalidate_cached_token
+    )
 except ImportError:
-    from playtomic_authenticated_fetcher import playtomic_login, fetch_tournament_participants, fetch_club_tournaments
+    from playtomic_authenticated_fetcher import (
+        fetch_tournament_participants, fetch_club_tournaments, get_cached_token, invalidate_cached_token
+    )
 
-_TOKEN_CACHE = {"token": None, "ts": 0}
+_TOKEN_CACHE = {"token": None, "error": None, "checked": False}
 _API_TOURNAMENT_CACHE = {}
+# Corta-circuito: si la web pública de Playtomic devuelve 403 una vez, no se insiste en el resto del ciclo.
+_HTML_BLOCKED = {"blocked": False, "reason": None}
 
 def utc_iso_to_madrid(iso_str):
     """Convierte fecha/hora ISO UTC de la API de Playtomic a hora local de Madrid (Europe/Madrid)."""
@@ -79,17 +85,19 @@ def utc_iso_to_madrid(iso_str):
             return None
 
 def get_playtomic_auth_token():
-    """Obtiene y cachea el token de sesión autenticada de Playtomic."""
-    import time
-    now = time.time()
-    if _TOKEN_CACHE["token"] and (now - _TOKEN_CACHE["ts"]) < 3000:
+    """
+    Token de Playtomic Manager (cuenta somospadeleugestion@gmail.com, credenciales en playtomic_secrets.json).
+    Con esta única sesión se leen las DOS sedes (Hospitalet y El Prat).
+    La sesión se guarda en disco y solo se consulta una vez por ejecución.
+    """
+    if _TOKEN_CACHE["checked"]:
         return _TOKEN_CACHE["token"]
-    auth = playtomic_login('somospadeleugestion@gmail.com', 'Factor2000!')
-    if auth.get("success"):
-        _TOKEN_CACHE["token"] = auth["access_token"]
-        _TOKEN_CACHE["ts"] = now
-        return _TOKEN_CACHE["token"]
-    return None
+    token, err = get_cached_token()
+    _TOKEN_CACHE.update({"token": token, "error": err, "checked": True})
+    if not token:
+        log(f"❌ [AUTH PLAYTOMIC] Sin sesión: {err}")
+        log("   👉 Entra a mano en https://manager.playtomic.io con somospadeleugestion@gmail.com y completa la verificación que pida.")
+    return token
 
 def fetch_playtomic_real_players(tournament_id, sede="Club Oficial", organizer="Somospadel", force_fixed=False, api_data=None):
     """Descarga de forma 100% autónoma los nombres, fotos y niveles reales de los inscritos, respetando parejas oficiales y balanceando los libres."""
@@ -358,6 +366,7 @@ URLS_FILE = os.path.join(SCRAPER_DIR, "playtomic_tournaments_urls.txt")
 DELETED_FILE = os.path.join(SCRAPER_DIR, "playtomic_deleted_uuids.txt")
 OUTPUT_JSON = os.path.join(SCRAPER_DIR, "playtomic_extracted.json")
 LOG_FILE = os.path.join(SCRAPER_DIR, "playtomic_daemon.log")
+STATUS_FILE = os.path.join(SCRAPER_DIR, "playtomic_sync_status.json")
 
 FIRESTORE_BASE = "https://firestore.googleapis.com/v1/projects/americanas-somospadel/databases/(default)/documents/americanas"
 FIREBASE_API_KEY = "AIzaSyBCy8nN4wKL2Cqvxp_mkmYpsA923N1g5iE"
@@ -395,10 +404,19 @@ def fetch_html(url):
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "es-ES,es;q=0.9,en;q=0.8"
     }
+    if _HTML_BLOCKED["blocked"]:
+        return None
     req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.read().decode('utf-8', errors='ignore')
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            _HTML_BLOCKED.update({"blocked": True, "reason": f"HTTP {e.code}"})
+            log(f"⛔ Playtomic bloquea la web pública (HTTP {e.code}). No se insiste más en este ciclo.")
+        else:
+            log(f"⚠️ Error descargando HTML de {url}: {e}")
+        return None
     except Exception as e:
         log(f"⚠️ Error descargando HTML de {url}: {e}")
         return None
@@ -801,6 +819,10 @@ def parse_playtomic_tournament(tournament_id):
             if res.get("success") and res.get("data"):
                 api_data = res["data"]
                 _API_TOURNAMENT_CACHE[tid_clean] = api_data
+            elif res.get("code") == 401:
+                log("   ⚠️ Sesión de Playtomic caducada (401). Se renovará en la próxima ejecución.")
+                invalidate_cached_token()
+                _TOKEN_CACHE.update({"token": None, "error": "401 sesión caducada", "checked": True})
 
     if api_data:
         api_status = str(api_data.get("status") or "").upper()
@@ -933,75 +955,12 @@ def parse_playtomic_tournament(tournament_id):
             category = "open"
 
     else:
-        # Fallback HTML si la API no devolvió el torneo
-        html = fetch_html(url)
-        if not html:
-            return None
-
-        html_lower = html.lower()
-        poster_url = None
-        poster_matches = re.findall(r'https://res\.cloudinary\.com/playtomic/image/upload/[^\s"\'<>]+\.(?:jpg|jpeg|png|webp)', html)
-        if poster_matches:
-            p_candidates = [p for p in poster_matches if f'poster_{tid_clean}' in p or 'tournaments' in p]
-            poster_url = p_candidates[0] if p_candidates else poster_matches[0]
-        if not poster_url:
-            poster_url = "img/padel-event.jpg"
-
-        name = "AMERICANA PLAYTOMIC"
-        m_name = re.search(r'"alt":"([^"]+)","src":"https://res\.cloudinary\.com/playtomic', html)
-        if not m_name:
-            m_name = re.search(r'<h1[^>]*>([^<]+)</h1>', html)
-        if m_name:
-            name = m_name.group(1).strip()
-
-        name_lower = name.lower()
-        m_tenant = re.search(r'data-tracking-property-tenant-name="([^"]+)"', html)
-        tenant_name = m_tenant.group(1).strip() if m_tenant else ""
-        m_tenant_id = re.search(r'data-tracking-property-tenant-id="([^"]+)"', html)
-        tenant_id = m_tenant_id.group(1).strip() if m_tenant_id else ""
-
-        is_el_prat = (
-            "prat" in tenant_name.lower() or
-            "bainad" in html_lower or
-            "eduard" in html_lower or
-            "prat" in name_lower or
-            "el prat" in html_lower or
-            tenant_id == "da77c69a-43b3-11e8-8674-52540049669c"
-        )
-
-        if any(b in name_lower for b in external_brands):
-            log(f"   ⛔ FILTRADO / DESCARTADO: '{name}' pertenece a una marca externa ajena a Somos Pádel.")
-            return None
-
-        if is_el_prat:
-            sede = "Barcelona Pádel El Prat"
-            organizer = "Eduard Bainad Puig"
-            if not (tid_clean in configured_uuids or "somos" in name_lower):
-                return None
-        else:
-            sede = "NEW Play Padel Pro Hospitalet"
-            organizer = "somospadel barcelona"
-            if not (tid_clean in configured_uuids or "somos" in name_lower or "americana" in name_lower):
-                return None
-
-        is_fixed_candidate = ("pareja fija" in html_lower or "halloween" in name_lower)
-        is_fixed = is_fixed_candidate
-        pair_mode = "fixed" if is_fixed else "twister"
-        format_type = "fixed" if is_fixed else "twister"
-        category = "femenina" if "femenin" in name_lower else "open"
-        date_str, time_str, time_end_str = extract_playtomic_datetime(html)
-        spots_left = 20
-        total_spots = 20
-        m_spots = re.search(r'(\d+)\s*(?:de|of)\s*(\d+)\s*(?:plazas|spots)', html, re.I)
-        if m_spots:
-            spots_left = int(m_spots.group(1))
-            total_spots = int(m_spots.group(2))
-            occupied_spots = max(0, total_spots - spots_left)
-        else:
-            occupied_spots = 0
-        courts_count = max(2, int(total_spots / 4))
-        price_val = "12"
-        api_status = "PENDING"
+        # PROTECCIÓN ANTI-CORRUPCIÓN:
+        # Si la API autenticada de Playtomic no devolvió el torneo, NO caemos al scraping HTML
+        # público porque Playtomic devuelve páginas sin fecha ni jugadores y eso sobreescribiría
+        # Firestore con la fecha de hoy 18:00, 0 inscritos y status 'finished'.
+        log(f"   ⚠️ [PROTECCIÓN] Sin datos API para {tid_clean}; se omite para no corromper Firestore.")
+        return None
 
     # Doc ID coherente
     if tid_clean == "46011a01-68b4-433f-b2e3-581ca5fabfdb" or "halloween" in name_lower:
@@ -1234,6 +1193,11 @@ def run_sync_cycle(deep_discovery=True):
     log("==================================================================")
     log(f"🚀 SINCRONIZACIÓN PLAYTOMIC [MODO {mode_str}]")
     log("==================================================================")
+
+    # Estado por ciclo (en modo daemon el proceso no se reinicia)
+    _TOKEN_CACHE.update({"token": None, "error": None, "checked": False})
+    _HTML_BLOCKED.update({"blocked": False, "reason": None})
+    _API_TOURNAMENT_CACHE.clear()
     
     uuids = get_all_target_uuids(deep_discovery=deep_discovery)
     log(f"📋 Torneos a sincronizar: {len(uuids)}")
@@ -1249,7 +1213,14 @@ def run_sync_cycle(deep_discovery=True):
             pass
 
     results = []
+    failed = []
+    aborted = False
     for uid in uuids:
+        if not _TOKEN_CACHE["token"] and _HTML_BLOCKED["blocked"] and _TOKEN_CACHE["checked"]:
+            aborted = True
+            failed.extend(u for u in uuids[uuids.index(uid):])
+            log(f"⛔ Sin sesión API y con la web bloqueada: se omiten {len(uuids) - uuids.index(uid)} torneos restantes.")
+            break
         t_data = parse_playtomic_tournament(uid)
         if t_data:
             # Detección inteligente de bajas / plazas liberadas
@@ -1272,6 +1243,7 @@ def run_sync_cycle(deep_discovery=True):
             remember_tournament_uuid(uid)
             results.append(t_data)
         else:
+            failed.append(uid)
             log(f"   ⚠️ Torneo {uid} descartado o no accesible")
 
     # Guardar snapshot completo en scraper/playtomic_extracted.json
@@ -1280,22 +1252,54 @@ def run_sync_cycle(deep_discovery=True):
             json.dump(results, f, indent=2, ensure_ascii=False)
         log(f"💾 Snapshot actualizado en {OUTPUT_JSON} ({len(results)} torneos)")
 
+    ok = bool(results) or not uuids
+    status = {
+        "last_run": datetime.now().isoformat(timespec="seconds"),
+        "ok": ok,
+        "synced": len(results),
+        "failed": len(failed),
+        "total": len(uuids),
+        "auth_ok": bool(_TOKEN_CACHE["token"]),
+        "auth_error": _TOKEN_CACHE["error"],
+        "html_blocked": _HTML_BLOCKED["reason"],
+        "aborted": aborted,
+    }
+    prev_status = {}
+    try:
+        with open(STATUS_FILE, "r", encoding="utf-8") as f_st:
+            prev_status = json.load(f_st)
+    except Exception:
+        pass
+    status["last_success"] = status["last_run"] if ok else prev_status.get("last_success")
+    try:
+        with open(STATUS_FILE, "w", encoding="utf-8") as f_st:
+            json.dump(status, f_st, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
     log("==================================================================")
-    log("✅ CICLO DE SINCRONIZACIÓN COMPLETADO")
+    if ok:
+        log(f"✅ CICLO COMPLETADO: {len(results)} sincronizados, {len(failed)} sin acceso (de {len(uuids)})")
+    else:
+        log(f"❌ CICLO FALLIDO: 0 de {len(uuids)} torneos sincronizados. La app sigue con los últimos datos buenos ({status['last_success'] or 'fecha desconocida'}).")
+        if _TOKEN_CACHE["error"]:
+            log(f"   Motivo: login Playtomic -> {_TOKEN_CACHE['error']}")
+        if _HTML_BLOCKED["reason"]:
+            log(f"   Web pública de Playtomic bloqueada ({_HTML_BLOCKED['reason']}).")
     log("==================================================================")
-    return results
+    return results if ok else None
 
 def main():
     parser = argparse.ArgumentParser(description="Automatismo Playtomic Somos Pádel")
     parser.add_argument("--once", action="store_true", help="Ejecutar una sola vez y salir")
     parser.add_argument("--daily", action="store_true", help="Modo autónomo diario: ejecuta un ciclo cada 24h")
     parser.add_argument("--interval-hours", type=float, default=None, help="Intervalo en horas")
-    parser.add_argument("--interval-minutes", type=float, default=2.0, help="Intervalo en minutos (por defecto 2 min)")
+    parser.add_argument("--interval-minutes", type=float, default=15.0, help="Intervalo en minutos (por defecto 15 min)")
     args = parser.parse_args()
 
     if args.once:
-        run_sync_cycle(deep_discovery=True)
-        sys.exit(0)
+        res = run_sync_cycle(deep_discovery=True)
+        sys.exit(0 if res is not None else 2)
 
     if args.daily:
         sleep_secs = 24 * 3600

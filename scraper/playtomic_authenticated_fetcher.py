@@ -5,6 +5,8 @@ Utiliza la API oficial de Playtomic Manager (manager.playtomic.io/api) para obte
 jugadores, parejas, nombres y fotos reales inscritos en cualquier torneo a partir de su ID.
 """
 
+import os
+import base64
 import urllib.request
 import urllib.error
 import json
@@ -12,8 +14,120 @@ import time
 
 PLAYTOMIC_API_BASE = "https://manager.playtomic.io/api"
 
-def playtomic_login(email="somospadeleugestion@gmail.com", password="Factor2000!"):
+_SCRAPER_DIR = os.path.dirname(os.path.abspath(__file__))
+SECRETS_FILE = os.path.join(_SCRAPER_DIR, "playtomic_secrets.json")       # privado, en .gitignore
+TOKEN_CACHE_FILE = os.path.join(_SCRAPER_DIR, "playtomic_token_cache.json")  # privado, en .gitignore
+
+# Tras un login fallido no se vuelve a intentar hasta pasado este tiempo,
+# para no machacar a Playtomic con logins (eso es lo que provoca los bloqueos).
+AUTH_FAILURE_COOLDOWN_SECS = 60 * 60
+DEFAULT_TOKEN_TTL_SECS = 50 * 60
+
+
+def load_credentials():
+    """Lee email/contraseña de playtomic_secrets.json o de las variables PLAYTOMIC_EMAIL / PLAYTOMIC_PASSWORD."""
+    email = os.environ.get("PLAYTOMIC_EMAIL")
+    password = os.environ.get("PLAYTOMIC_PASSWORD")
+    if os.path.exists(SECRETS_FILE):
+        try:
+            with open(SECRETS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            email = email or data.get("email")
+            password = password or data.get("password")
+        except Exception:
+            pass
+    return (email or "").strip(), (password or "").strip()
+
+
+def _read_token_cache():
+    try:
+        with open(TOKEN_CACHE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def _write_token_cache(data):
+    try:
+        with open(TOKEN_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def _jwt_expiry(token):
+    """Devuelve el 'exp' (epoch) del JWT si se puede leer, o None."""
+    try:
+        payload = token.split(".")[1]
+        payload += "=" * (-len(payload) % 4)
+        return float(json.loads(base64.urlsafe_b64decode(payload)).get("exp"))
+    except Exception:
+        return None
+
+
+def get_cached_token(force_login=False):
+    """
+    Devuelve (token, error). Reutiliza la sesión guardada en disco mientras sea válida,
+    de modo que cada ejecución programada NO hace un login nuevo.
+    Si el último login falló, espera AUTH_FAILURE_COOLDOWN_SECS antes de reintentar.
+    """
+    now = time.time()
+    cache = _read_token_cache()
+
+    token = cache.get("access_token")
+    expires_at = float(cache.get("expires_at") or 0)
+    if token and not force_login and now < expires_at - 120:
+        return token, None
+
+    blocked_until = float(cache.get("auth_blocked_until") or 0)
+    if not force_login and now < blocked_until:
+        mins = int((blocked_until - now) / 60) + 1
+        return None, f"login en pausa {mins} min tras error previo: {cache.get('last_error', '')}"
+
+    email, password = load_credentials()
+    if not email or not password:
+        return None, f"faltan credenciales en {SECRETS_FILE}"
+
+    auth = playtomic_login(email, password)
+    if auth.get("success") and auth.get("access_token"):
+        tok = auth["access_token"]
+        exp = _jwt_expiry(tok) or (now + DEFAULT_TOKEN_TTL_SECS)
+        _write_token_cache({
+            "access_token": tok,
+            "refresh_token": auth.get("refresh_token"),
+            "obtained_at": now,
+            "expires_at": exp,
+            "auth_blocked_until": 0,
+            "last_error": None,
+        })
+        return tok, None
+
+    err = f"HTTP {auth.get('code', '?')}: {str(auth.get('error', ''))[:200]}"
+    cache.update({
+        "access_token": None,
+        "expires_at": 0,
+        "auth_blocked_until": now + AUTH_FAILURE_COOLDOWN_SECS,
+        "last_error": err,
+        "last_error_at": now,
+    })
+    _write_token_cache(cache)
+    return None, err
+
+
+def invalidate_cached_token():
+    """Borra el token guardado (p. ej. si la API responde 401)."""
+    cache = _read_token_cache()
+    cache["access_token"] = None
+    cache["expires_at"] = 0
+    _write_token_cache(cache)
+
+
+def playtomic_login(email=None, password=None):
     """Inicia sesión en la API oficial de Playtomic y obtiene el access_token."""
+    if not email or not password:
+        c_email, c_pass = load_credentials()
+        email = email or c_email
+        password = password or c_pass
     url = f"{PLAYTOMIC_API_BASE}/v3/auth/login"
     payload = json.dumps({
         "requested_user_scopes": [{"role": "ROLE_CUSTOMER", "scope_id": None}],

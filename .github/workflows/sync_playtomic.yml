@@ -1,9 +1,9 @@
 name: Sincronización Playtomic 24/7 en la Nube
 
 on:
-  schedule:
-    # Se ejecuta de forma autónoma cada 5 minutos día y noche (24/7/365)
-    - cron: '*/5 * * * *'
+  # Pausado temporalmente: el cron cada 5 min provocaba bloqueos de login en Playtomic
+  # y machacaba Firestore al caer en fallback HTML. Reactivar con */30 solo tras configurar
+  # los secrets PLAYTOMIC_EMAIL y PLAYTOMIC_PASSWORD en GitHub.
   workflow_dispatch: # Permite forzar la sincronización en vivo desde la web de GitHub
 
 env:
@@ -24,6 +24,9 @@ jobs:
           python-version: '3.11'
 
       - name: Ejecutar motor autónomo Playtomic
+        env:
+          PLAYTOMIC_EMAIL: ${{ secrets.PLAYTOMIC_EMAIL }}
+          PLAYTOMIC_PASSWORD: ${{ secrets.PLAYTOMIC_PASSWORD }}
         run: |
           python scraper/playtomic_auto_daemon.py --once
 
