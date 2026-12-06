@@ -17,6 +17,7 @@ PLAYTOMIC_API_BASE = "https://manager.playtomic.io/api"
 _SCRAPER_DIR = os.path.dirname(os.path.abspath(__file__))
 SECRETS_FILE = os.path.join(_SCRAPER_DIR, "playtomic_secrets.json")       # privado, en .gitignore
 TOKEN_CACHE_FILE = os.path.join(_SCRAPER_DIR, "playtomic_token_cache.json")  # privado, en .gitignore
+STORAGE_STATE_FILE = os.path.join(_SCRAPER_DIR, "manager_storage_state.json")
 
 # Tras un login fallido no se vuelve a intentar hasta pasado este tiempo,
 # para no machacar a Playtomic con logins (eso es lo que provoca los bloqueos).
@@ -65,6 +66,28 @@ def _jwt_expiry(token):
         return None
 
 
+def _load_refresh_token_from_storage_state():
+    """Lee el refreshToken de manager_storage_state.json si existe (respaldo si falta en caché)."""
+    if not os.path.exists(STORAGE_STATE_FILE):
+        return None
+    try:
+        with open(STORAGE_STATE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        for origin in data.get("origins", []):
+            if "playtomic" in str(origin.get("origin", "")):
+                for item in origin.get("localStorage", []):
+                    if item.get("name") == "playtomic:auth":
+                        auth_obj = json.loads(item.get("value", "{}"))
+                        rt = auth_obj.get("refreshToken")
+                        if isinstance(rt, dict):
+                            return rt.get("value")
+                        if isinstance(rt, str) and rt.strip():
+                            return rt.strip()
+    except Exception:
+        pass
+    return None
+
+
 def get_cached_token(force_login=False):
     """
     Devuelve (token, error). Reutiliza la sesión guardada en disco mientras sea válida,
@@ -81,7 +104,7 @@ def get_cached_token(force_login=False):
 
     # Intentar renovar sesión con refresh_token antes de hacer un login completo
     # (reduce logins repetidos y evita bloqueos 429 / LOGIN_NOT_COMPLETED).
-    refresh_tok = cache.get("refresh_token")
+    refresh_tok = cache.get("refresh_token") or _load_refresh_token_from_storage_state()
     if refresh_tok and not force_login:
         ref = playtomic_refresh_token(refresh_tok)
         if ref.get("success") and ref.get("access_token"):
@@ -145,7 +168,10 @@ def playtomic_refresh_token(refresh_token):
     if not refresh_token:
         return {"success": False, "error": "sin refresh_token"}
     url = f"{PLAYTOMIC_API_BASE}/v3/auth/token"
-    payload = json.dumps({"refresh_token": str(refresh_token).strip()}).encode("utf-8")
+    payload = json.dumps({
+        "refresh_token": str(refresh_token).strip(),
+        "requested_user_scopes": [{"scope_type": "CUSTOMER", "scope_id": None, "role": "ROLE_CUSTOMER"}],
+    }).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=payload,
@@ -182,7 +208,7 @@ def playtomic_login(email=None, password=None):
         password = password or c_pass
     url = f"{PLAYTOMIC_API_BASE}/v3/auth/login"
     payload = json.dumps({
-        "requested_user_scopes": [{"role": "ROLE_CUSTOMER", "scope_id": None}],
+        "requested_user_scopes": [{"scope_type": "CUSTOMER", "role": "ROLE_CUSTOMER", "scope_id": None}],
         "email": email.strip(),
         "password": password.strip()
     }).encode('utf-8')

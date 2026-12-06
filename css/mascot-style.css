@@ -658,13 +658,19 @@
 /* Contenedor principal scrollable del modo "Mi Centro" */
 .hub-panel {
     flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    padding: 10px 12px 16px;
+    padding: 10px 12px 18px;
     display: flex;
     flex-direction: column;
     gap: 11px;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+}
+
+/* Evitar que Flexbox comprima o recorte ninguna tarjeta cuando el contenido hace scroll */
+.hub-panel > * {
+    flex-shrink: 0;
 }
 
 .hub-panel.is-hidden,
@@ -777,14 +783,32 @@
     margin-top: 2px;
 }
 
+.hub-kpi-mini-bar {
+    height: 3px;
+    width: 68%;
+    margin: 5px auto 0;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.hub-kpi-mini-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #84cc16, #10b981);
+}
+
 /* Tarjeta Compacta y Llamativa: Próxima Cita / Sin Partido Aún */
 .hub-next-card {
     position: relative;
+    flex-shrink: 0;
+    min-height: fit-content;
     border-radius: 18px;
-    padding: 10px 12px;
+    padding: 11px 13px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
     overflow: hidden;
     cursor: pointer;
     transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
@@ -985,7 +1009,136 @@
     font-size: 0.56rem;
 }
 
-/* Radar de Plazas Abiertas (Tarjetas Pro con barra de ocupación) */
+/* Barra de Club / Sede Favorito (guardado en localStorage) */
+.hub-club-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    padding: 5px 7px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 13px;
+    box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.08);
+}
+
+.hub-club-label {
+    font-size: 0.62rem;
+    font-weight: 900;
+    color: #475569;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.hub-club-label i {
+    color: #f59e0b;
+    font-size: 0.65rem;
+}
+
+.hub-club-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    flex: 1 1 auto;
+}
+
+.hub-club-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.hub-club-pill {
+    flex-shrink: 0;
+    border: 1px solid transparent;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 999px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 0.64rem;
+    font-weight: 850;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.hub-club-pill:hover:not(.active) {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.hub-club-pill.active {
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    color: #92400e;
+    border-color: #f59e0b;
+    box-shadow: 0 2px 6px -2px rgba(245, 158, 11, 0.4);
+}
+
+/* Filtros Interactivos del Radar */
+.hub-radar-filters {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 1px 1px 8px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.hub-radar-filters::-webkit-scrollbar {
+    display: none;
+}
+
+.hub-filter-pill {
+    flex-shrink: 0;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: #ffffff;
+    color: #475569;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: 0.68rem;
+    font-weight: 850;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+    transition: all 0.16s ease;
+}
+
+.hub-filter-pill:hover:not(.active) {
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.hub-filter-pill.active {
+    background: #0f172a;
+    color: #ccff00;
+    border-color: #0f172a;
+    box-shadow: 0 6px 12px -4px rgba(15, 23, 42, 0.28);
+}
+
+.hub-filter-count {
+    background: rgba(15, 23, 42, 0.08);
+    color: inherit;
+    font-size: 0.59rem;
+    font-weight: 950;
+    padding: 1px 5px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.hub-filter-pill.active .hub-filter-count {
+    background: rgba(204, 255, 0, 0.2);
+    color: #ccff00;
+}
+
+/* Radar de Plazas Abiertas (Tarjetas Pro con Date Chip y barra de ocupación) */
 .hub-radar-list {
     display: flex;
     flex-direction: column;
@@ -994,10 +1147,11 @@
 
 .hub-event-card {
     position: relative;
+    flex-shrink: 0;
     background: #ffffff;
     border: 1px solid rgba(15, 23, 42, 0.07);
     border-radius: 16px;
-    padding: 10px 10px 10px 14px;
+    padding: 10px 10px 10px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1006,6 +1160,84 @@
     overflow: hidden;
     box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.09);
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+/* Mini calendario lateral en cada tarjeta */
+.hub-ev-datebox {
+    width: 46px;
+    flex-shrink: 0;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%);
+    border: 1px solid #bae6fd;
+    padding: 5px 3px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1;
+}
+
+.hub-ev-datebox.is-entreno {
+    background: linear-gradient(180deg, #fdf2f8 0%, #fce7f3 100%);
+    border-color: #fbcfe8;
+}
+
+.hub-ev-datebox.is-hot {
+    background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+    border-color: #fdba74;
+}
+
+.hub-ev-day {
+    font-size: 1.02rem;
+    font-weight: 950;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.hub-ev-month {
+    font-size: 0.54rem;
+    font-weight: 950;
+    letter-spacing: 0.05em;
+    color: #0369a1;
+    margin-top: 1px;
+}
+
+.hub-ev-datebox.is-entreno .hub-ev-month {
+    color: #be185d;
+}
+
+.hub-ev-datebox.is-hot .hub-ev-month {
+    color: #c2410c;
+}
+
+.hub-ev-time {
+    font-size: 0.56rem;
+    font-weight: 850;
+    color: #475569;
+    margin-top: 3px;
+    padding-top: 3px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    width: 82%;
+    font-variant-numeric: tabular-nums;
+}
+
+.hub-ev-joined-pill {
+    font-size: 0.56rem;
+    font-weight: 950;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #0f172a;
+    color: #ccff00;
+}
+
+.hub-ev-solo-pill {
+    font-size: 0.56rem;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #eef2ff;
+    color: #4338ca;
 }
 
 .hub-event-card::before {
@@ -1183,6 +1415,208 @@
     background: linear-gradient(135deg, #ea580c 0%, #ef4444 100%);
     color: #ffffff;
     box-shadow: 0 5px 12px -4px rgba(239, 68, 68, 0.45);
+}
+
+.hub-ev-btn.is-joined-btn {
+    background: #e2e8f0;
+    color: #0f172a;
+    box-shadow: none;
+}
+
+/* Resumen: Tu Semana en Pista (Gráfica + Medalla Dinámica) */
+.hub-week-card {
+    flex-shrink: 0;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    border-radius: 18px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 5px 16px -6px rgba(15, 23, 42, 0.09);
+}
+
+.hub-week-card.is-fire {
+    background: linear-gradient(135deg, #fff7ed 0%, #ffffff 55%, #fefce8 100%);
+    border-color: rgba(249, 115, 22, 0.28);
+}
+
+.hub-week-card.is-elo,
+.hub-week-card.is-pro {
+    background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 55%, #ecfeff 100%);
+    border-color: rgba(16, 185, 129, 0.28);
+}
+
+.hub-week-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.hub-week-medal {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.hub-week-medal-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.hub-week-card.is-fire .hub-week-medal-icon {
+    background: linear-gradient(135deg, #ffedd5, #fef08a);
+}
+
+.hub-week-card.is-elo .hub-week-medal-icon,
+.hub-week-card.is-pro .hub-week-medal-icon {
+    background: linear-gradient(135deg, #dcfce7, #d9f99d);
+}
+
+.hub-week-medal-copy {
+    min-width: 0;
+}
+
+.hub-week-title {
+    font-size: 0.8rem;
+    font-weight: 950;
+    color: #0f172a;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hub-week-sub {
+    font-size: 0.65rem;
+    font-weight: 650;
+    color: #64748b;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hub-week-pill {
+    flex-shrink: 0;
+    font-size: 0.6rem;
+    font-weight: 950;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.hub-week-card.is-fire .hub-week-pill {
+    background: #ffedd5;
+    color: #c2410c;
+}
+
+.hub-week-card.is-elo .hub-week-pill,
+.hub-week-card.is-pro .hub-week-pill {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.hub-week-chart {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    padding: 4px 2px 0;
+}
+
+.hub-week-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.hub-week-bar-track {
+    width: 100%;
+    max-width: 22px;
+    height: 36px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    display: flex;
+    align-items: flex-end;
+    padding: 2px;
+    overflow: hidden;
+}
+
+.hub-week-day.is-today .hub-week-bar-track {
+    box-shadow: 0 0 0 1.5px #0f172a;
+}
+
+.hub-week-bar-fill {
+    width: 100%;
+    border-radius: 999px;
+    background: #cbd5e1;
+    transition: height 0.25s ease;
+}
+
+.hub-week-day.is-open .hub-week-bar-fill {
+    background: linear-gradient(180deg, #38bdf8, #0284c7);
+}
+
+.hub-week-day.is-joined .hub-week-bar-fill {
+    background: linear-gradient(180deg, #ccff00, #16a34a);
+}
+
+.hub-week-lbl {
+    font-size: 0.6rem;
+    font-weight: 850;
+    color: #64748b;
+}
+
+.hub-week-day.is-today .hub-week-lbl {
+    color: #0f172a;
+    font-weight: 950;
+}
+
+.hub-week-legend {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    font-size: 0.6rem;
+    font-weight: 750;
+    color: #64748b;
+    padding-top: 2px;
+    border-top: 1px solid rgba(15, 23, 42, 0.05);
+}
+
+.hub-week-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.hub-leg-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.hub-leg-dot.is-joined {
+    background: #16a34a;
+}
+
+.hub-leg-dot.is-open {
+    background: #0ea5e9;
 }
 
 /* Tip Táctico del Día */

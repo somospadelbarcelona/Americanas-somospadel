@@ -7,6 +7,8 @@
         constructor() {
             this.isOpen = false;
             this.activeTab = 'hub'; // 'hub' | 'chat'
+            this.radarFilter = 'all'; // 'all' | 'americana' | 'entreno' | 'hot' | 'solo'
+            this.favClub = this.loadFavClub(); // 'all' | 'prat' | 'hospitalet' | 'delfos'
             this.bubbleDismissed = false;
             this.bubbleTimer = null;
             this.badgeTimer = null;
@@ -210,6 +212,170 @@
             if (!iso) return ev.date;
             const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
             return `${parseInt(iso[3], 10)} ${months[parseInt(iso[2], 10) - 1] || ''}`;
+        }
+
+        getDateParts(ev) {
+            if (!ev || !ev.date) return { day: '--', month: '' };
+            const iso = String(ev.date).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (!iso) return { day: String(ev.date).slice(0, 2), month: '' };
+            const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+            return {
+                day: String(parseInt(iso[3], 10)),
+                month: months[parseInt(iso[2], 10) - 1] || ''
+            };
+        }
+
+        getSoloPlayersCount(ev) {
+            const list = ev?.players || ev?.registeredPlayers || [];
+            if (!Array.isArray(list)) return 0;
+            return list.filter(p => typeof p === 'object' && p && !p.partner_id && !p.partner_name && !p.pair_id).length;
+        }
+
+        setRadarFilter(filter) {
+            this.radarFilter = filter || 'all';
+            this.renderPlayerHub();
+        }
+
+        loadFavClub() {
+            try {
+                const saved = localStorage.getItem('sp_hub_fav_club');
+                if (['all', 'prat', 'hospitalet', 'delfos'].includes(saved)) return saved;
+            } catch (_) {}
+            return 'all';
+        }
+
+        setFavClub(clubKey) {
+            const valid = ['all', 'prat', 'hospitalet', 'delfos'].includes(clubKey) ? clubKey : 'all';
+            // Si pulsa el club que ya estaba activo, vuelve a 'all'
+            this.favClub = (this.favClub === valid && valid !== 'all') ? 'all' : valid;
+            try {
+                localStorage.setItem('sp_hub_fav_club', this.favClub);
+            } catch (_) {}
+            window.PlayerView?.haptic?.(12);
+            this.renderPlayerHub();
+        }
+
+        matchesClub(ev, clubKey) {
+            if (!clubKey || clubKey === 'all') return true;
+            const hay = this.normalize(`${ev?.sede || ''} ${ev?.location || ''} ${ev?.name || ''}`);
+            if (clubKey === 'prat') return hay.includes('prat');
+            if (clubKey === 'hospitalet') return hay.includes('hospitalet') || hay.includes('play padel pro');
+            if (clubKey === 'delfos') return hay.includes('delfos') || hay.includes('cornella');
+            return true;
+        }
+
+        async quickJoinEvent(id, type = 'americana') {
+            window.PlayerView?.haptic?.(16);
+            this.closeWindow();
+            if (window.EventsController && typeof window.EventsController.joinEvent === 'function') {
+                try {
+                    await window.EventsController.joinEvent(id, type);
+                } catch (err) {
+                    console.error('[PadelMascotBot] quickJoinEvent error:', err);
+                }
+                this.updateBallBadge();
+                return;
+            }
+            this.openEvent(id, type);
+        }
+
+        renderWeeklySummary(allEvents, joinedEvents, rawLvl, streak) {
+            const dayLabels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+            const now = new Date();
+            const todayDow = (now.getDay() + 6) % 7; // 0 = Lunes ... 6 = Domingo
+            const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayDow, 0, 0, 0, 0);
+            const endOfWeek = new Date(startOfWeek.getTime() + 7 * 86400000);
+
+            const dayCounts = [0, 0, 0, 0, 0, 0, 0];
+            const dayOpenCounts = [0, 0, 0, 0, 0, 0, 0];
+
+            joinedEvents.forEach(ev => {
+                const d = this.getEventDateObj(ev);
+                if (d && d >= startOfWeek && d < endOfWeek) {
+                    const idx = (d.getDay() + 6) % 7;
+                    dayCounts[idx] += 1;
+                }
+            });
+
+            allEvents.forEach(ev => {
+                const d = this.getEventDateObj(ev);
+                if (d && d >= startOfWeek && d < endOfWeek && this.getEventStats(ev).spotsLeft > 0) {
+                    const idx = (d.getDay() + 6) % 7;
+                    dayOpenCounts[idx] += 1;
+                }
+            });
+
+            const weekJoinedTotal = dayCounts.reduce((a, b) => a + b, 0);
+            const eloDelta = Number(this.getCurrentUser()?.eloDelta || this.getCurrentUser()?.lastEloChange || 0);
+
+            // Medalla dinámica según racha, subida de ELO o partidos esta semana
+            let medalIcon = '🎯';
+            let medalTitle = 'Reto Semanal';
+            let medalSub = 'Apúntate a 1 partido para activar tu semana';
+            let medalClass = 'is-starter';
+
+            if (streak >= 3) {
+                medalIcon = '🏅';
+                medalTitle = `¡En Llamas! Racha x${streak}`;
+                medalSub = 'Mantén el ritmo ganador esta semana';
+                medalClass = 'is-fire';
+            } else if (eloDelta > 0) {
+                medalIcon = '📈';
+                medalTitle = `Subida ELO +${eloDelta.toFixed(2)}`;
+                medalSub = 'Tu nivel sigue creciendo en pista';
+                medalClass = 'is-elo';
+            } else if (weekJoinedTotal >= 2) {
+                medalIcon = '⚡';
+                medalTitle = `Semana Pro · ${weekJoinedTotal} citas`;
+                medalSub = 'Ritmo de competición activado';
+                medalClass = 'is-pro';
+            } else if (weekJoinedTotal === 1 || joinedEvents.length > 0) {
+                medalIcon = '🎾';
+                medalTitle = 'En Marcha esta semana';
+                medalSub = `${joinedEvents.length} evento${joinedEvents.length === 1 ? '' : 's'} confirmado${joinedEvents.length === 1 ? '' : 's'}`;
+                medalClass = 'is-active';
+            } else if (Number.isFinite(rawLvl) && rawLvl >= 4.0) {
+                medalIcon = '👑';
+                medalTitle = `Nivel Top · ELO ${rawLvl.toFixed(2)}`;
+                medalSub = 'Elige sede y salta a pista';
+                medalClass = 'is-pro';
+            }
+
+            const barsHtml = dayLabels.map((lbl, idx) => {
+                const isToday = idx === todayDow;
+                const hasJoined = dayCounts[idx] > 0;
+                const hasOpen = dayOpenCounts[idx] > 0;
+                const heightPct = hasJoined ? Math.min(100, 58 + dayCounts[idx] * 22) : (hasOpen ? 36 : 16);
+                const stateClass = hasJoined ? 'is-joined' : (hasOpen ? 'is-open' : 'is-empty');
+                return `
+                    <div class="hub-week-day ${isToday ? 'is-today' : ''} ${stateClass}" title="${lbl}: ${hasJoined ? `${dayCounts[idx]} inscrito(s)` : (hasOpen ? `${dayOpenCounts[idx]} con plazas` : 'Sin eventos')}">
+                        <div class="hub-week-bar-track">
+                            <span class="hub-week-bar-fill" style="height:${heightPct}%"></span>
+                        </div>
+                        <span class="hub-week-lbl">${lbl}</span>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="hub-week-card ${medalClass}">
+                    <div class="hub-week-head">
+                        <div class="hub-week-medal">
+                            <span class="hub-week-medal-icon">${medalIcon}</span>
+                            <div class="hub-week-medal-copy">
+                                <div class="hub-week-title">${this.escape(medalTitle)}</div>
+                                <div class="hub-week-sub">${this.escape(medalSub)}</div>
+                            </div>
+                        </div>
+                        <span class="hub-week-pill">${weekJoinedTotal > 0 ? `${weekJoinedTotal} en pista` : 'Tu semana'}</span>
+                    </div>
+                    <div class="hub-week-chart">${barsHtml}</div>
+                    <div class="hub-week-legend">
+                        <span><i class="hub-leg-dot is-joined"></i> Tus partidos</span>
+                        <span><i class="hub-leg-dot is-open"></i> Con plazas</span>
+                    </div>
+                </div>
+            `;
         }
 
         getDynamicBubbleMessages() {
@@ -466,7 +632,7 @@
                         </div>
                         <div class="bot-info">
                             <h3>Centro SomosPadel BCN</h3>
-                            <span><div class="online-dot"></div> Tu motor de juego en vivo</span>
+                            <span id="bot-header-subtitle"><div class="online-dot"></div> Tu motor de juego en vivo</span>
                         </div>
                         <button type="button" id="bot-close-btn" class="bot-close-btn" aria-label="Cerrar centro">
                             <i class="fas fa-times"></i>
@@ -565,23 +731,89 @@
             if (!container) return;
 
             const user = this.getCurrentUser();
-            const lvl = user?.level ? parseFloat(user.level).toFixed(2) : '--';
+            const firstName = user?.name ? String(user.name).trim().split(/\s+/)[0] : '';
+            const subEl = document.getElementById('bot-header-subtitle');
+            if (subEl) {
+                subEl.innerHTML = firstName
+                    ? `<div class="online-dot"></div> Hola, ${this.escape(firstName)} · En vivo`
+                    : `<div class="online-dot"></div> Tu motor de juego en vivo`;
+            }
+
+            const rawLvl = user?.level ? parseFloat(user.level) : null;
+            const lvl = Number.isFinite(rawLvl) ? rawLvl.toFixed(2) : '--';
+            const eloProgressPct = Number.isFinite(rawLvl)
+                ? Math.min(100, Math.max(8, Math.round(((rawLvl % 0.25) / 0.25) * 100)))
+                : 0;
             const streak = Number(user?.streak || user?.winStreak || 0);
             const all = this.getAllActiveEvents();
             const joined = all
                 .filter(ev => this.isUserInEvent(ev))
                 .sort((a, b) => (this.getEventDateObj(a)?.getTime() || 9e15) - (this.getEventDateObj(b)?.getTime() || 9e15));
 
-            const radarEvents = all
-                .map(ev => ({ ev, stats: this.getEventStats(ev), isJoined: this.isUserInEvent(ev) }))
+            const allOpen = all
+                .map(ev => ({
+                    ev,
+                    stats: this.getEventStats(ev),
+                    isJoined: this.isUserInEvent(ev),
+                    soloCount: this.getSoloPlayersCount(ev)
+                }))
                 .filter(x => x.stats.spotsLeft > 0)
                 .sort((a, b) => {
                     const aHot = a.stats.spotsLeft <= 3 ? 0 : 1;
                     const bHot = b.stats.spotsLeft <= 3 ? 0 : 1;
                     if (aHot !== bHot) return aHot - bHot;
                     return (this.getEventDateObj(a.ev)?.getTime() || 9e15) - (this.getEventDateObj(b.ev)?.getTime() || 9e15);
-                })
-                .slice(0, 4);
+                });
+
+            const countAms = allOpen.filter(x => x.ev._kind === 'americana').length;
+            const countEnts = allOpen.filter(x => x.ev._kind === 'entreno').length;
+            const countHot = allOpen.filter(x => x.stats.spotsLeft <= 3).length;
+            const countSolo = allOpen.filter(x => x.soloCount > 0).length;
+
+            // Si el filtro activo ya no tiene resultados, volver a 'all'
+            if (
+                (this.radarFilter === 'americana' && countAms === 0) ||
+                (this.radarFilter === 'entreno' && countEnts === 0) ||
+                (this.radarFilter === 'hot' && countHot === 0) ||
+                (this.radarFilter === 'solo' && countSolo === 0)
+            ) {
+                this.radarFilter = 'all';
+            }
+
+            let filteredOpen = allOpen;
+            if (this.favClub !== 'all') {
+                filteredOpen = filteredOpen.filter(x => this.matchesClub(x.ev, this.favClub));
+            }
+            if (this.radarFilter === 'americana') {
+                filteredOpen = filteredOpen.filter(x => x.ev._kind === 'americana');
+            } else if (this.radarFilter === 'entreno') {
+                filteredOpen = filteredOpen.filter(x => x.ev._kind === 'entreno');
+            } else if (this.radarFilter === 'hot') {
+                filteredOpen = filteredOpen.filter(x => x.stats.spotsLeft <= 3);
+            } else if (this.radarFilter === 'solo') {
+                filteredOpen = filteredOpen.filter(x => x.soloCount > 0);
+            }
+
+            const radarEvents = filteredOpen.slice(0, 5);
+
+            // Barra de Club / Sede Favorito (guardado en localStorage)
+            const clubs = [
+                { id: 'all', label: 'Todas' },
+                { id: 'prat', label: 'El Prat' },
+                { id: 'hospitalet', label: 'Hospitalet' },
+                { id: 'delfos', label: 'Delfos' }
+            ];
+            const clubBarHtml = `
+                <div class="hub-club-bar" role="group" aria-label="Sede favorita">
+                    <span class="hub-club-label"><i class="fas fa-star"></i> Mi club:</span>
+                    <div class="hub-club-pills">
+                        ${clubs.map(c => {
+                            const active = this.favClub === c.id;
+                            return `<button type="button" class="hub-club-pill ${active ? 'active' : ''}" onclick="window.padelBot.setFavClub('${c.id}')">${active && c.id !== 'all' ? '★ ' : ''}${c.label}</button>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
 
             // Bloque Próximo Evento Confirmado (Compacto y llamativo)
             let nextEventHtml = '';
@@ -611,20 +843,30 @@
                     </div>
                 `;
             } else {
-                const openTotal = all.filter(ev => this.getEventStats(ev).spotsLeft > 0).length;
+                const openTotal = allOpen.length;
+                const hotLead = allOpen.find(x => x.stats.spotsLeft <= 3);
+                const bannerTitle = hotLead
+                    ? `¡Últimas ${hotLead.stats.spotsLeft} plaza${hotLead.stats.spotsLeft === 1 ? '' : 's'} libres!`
+                    : '¡Salta a pista esta semana!';
+                const bannerMeta = hotLead
+                    ? `${this.escape(this.formatEventName(hotLead.ev.name || 'Evento', hotLead.ev))} · Reserva en 1 clic`
+                    : 'Entrenos y americanas listos en 1 clic';
+                const bannerAction = hotLead
+                    ? `window.padelBot.openEvent('${this.escape(hotLead.ev.id || '')}', '${hotLead.ev._kind === 'entreno' ? 'entreno' : 'americana'}')`
+                    : `window.padelBot.navigateTo('entrenos')`;
                 nextEventHtml = `
-                    <div class="hub-next-card is-empty" onclick="window.padelBot.navigateTo('entrenos')">
+                    <div class="hub-next-card is-empty" onclick="${bannerAction}">
                         <div class="hub-next-top">
                             <span class="hub-next-badge">⚡ SIN PARTIDO AÚN</span>
                             <span class="hub-next-countdown">${openTotal > 0 ? `${openTotal} con plazas` : 'Cartelera activa'}</span>
                         </div>
                         <div class="hub-next-row">
                             <div class="hub-next-copy">
-                                <div class="hub-next-title">¡Salta a pista esta semana!</div>
-                                <div class="hub-next-meta">Reserva tu plaza en 1 clic</div>
+                                <div class="hub-next-title">${bannerTitle}</div>
+                                <div class="hub-next-meta">${bannerMeta}</div>
                             </div>
-                            <button type="button" class="hub-next-cta" onclick="event.stopPropagation(); window.padelBot.navigateTo('entrenos')">
-                                <span>Explorar</span>
+                            <button type="button" class="hub-next-cta" onclick="event.stopPropagation(); ${bannerAction}">
+                                <span>${hotLead ? 'Reservar' : 'Explorar'}</span>
                                 <i class="fas fa-bolt"></i>
                             </button>
                         </div>
@@ -632,38 +874,76 @@
                 `;
             }
 
-            // Bloque Radar de Plazas Abiertas
+            // Chips de filtro en vivo para el Radar
+            const filterChips = [
+                { id: 'all', label: `Todos`, count: allOpen.length, show: allOpen.length > 0 },
+                { id: 'hot', label: `🔥 Últimas`, count: countHot, show: countHot > 0 },
+                { id: 'americana', label: `🎾 Americanas`, count: countAms, show: countAms > 0 },
+                { id: 'entreno', label: `🏋️ Entrenos`, count: countEnts, show: countEnts > 0 },
+                { id: 'solo', label: `🤝 Sin pareja`, count: countSolo, show: countSolo > 0 }
+            ].filter(f => f.show);
+
+            const filtersHtml = filterChips.length > 1 ? `
+                <div class="hub-radar-filters" role="group" aria-label="Filtrar eventos">
+                    ${filterChips.map(f => `
+                        <button type="button" class="hub-filter-pill ${this.radarFilter === f.id ? 'active' : ''}" onclick="window.padelBot.setRadarFilter('${f.id}')">
+                            <span>${f.label}</span>
+                            <span class="hub-filter-count">${f.count}</span>
+                        </button>
+                    `).join('')}
+                </div>
+            ` : '';
+
+            // Bloque Radar de Plazas Abiertas con Date Chip + Barra + Parejas
             let radarHtml = '';
             if (radarEvents.length > 0) {
-                radarHtml = radarEvents.map(({ ev, stats }) => {
+                radarHtml = radarEvents.map(({ ev, stats, isJoined, soloCount }) => {
                     const isHot = stats.spotsLeft <= 3;
                     const isEnt = ev._kind === 'entreno';
                     const title = this.escape(this.formatEventName(ev.name || (isEnt ? 'Entreno' : 'Americana'), ev));
                     const sede = this.escape(ev.sede || ev.location || 'SomosPadel');
                     const safeId = this.escape(ev.id || '');
+                    const dateParts = this.getDateParts(ev);
                     const fillPct = stats.maxP > 0 ? Math.min(100, Math.max(8, Math.round((stats.playersCount / stats.maxP) * 100))) : 0;
                     const spotsText = stats.spotsLeft === 1 ? '🔥 ¡1 plaza!' : (isHot ? `🔥 ¡${stats.spotsLeft} plazas!` : `${stats.spotsLeft} libres`);
                     return `
                         <div class="hub-event-card ${isHot ? 'is-hot' : ''} ${isEnt ? 'is-entreno-card' : 'is-americana-card'}" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">
+                            <div class="hub-ev-datebox ${isEnt ? 'is-entreno' : ''} ${isHot ? 'is-hot' : ''}">
+                                <span class="hub-ev-day">${this.escape(dateParts.day)}</span>
+                                <span class="hub-ev-month">${this.escape(dateParts.month)}</span>
+                                <span class="hub-ev-time">${this.escape(ev.time || '')}</span>
+                            </div>
                             <div class="hub-ev-info">
                                 <div class="hub-ev-tags">
                                     <span class="hub-ev-type ${isEnt ? 'is-entreno' : ''}">${isEnt ? 'Entreno' : 'Americana'}</span>
                                     <span class="hub-ev-spots ${isHot ? 'is-hot' : ''}">${!isHot ? '<span class="hub-spots-dot"></span>' : ''}${spotsText}</span>
+                                    ${isJoined ? '<span class="hub-ev-joined-pill">✓ Inscrito</span>' : ''}
+                                    ${soloCount > 0 ? `<span class="hub-ev-solo-pill">🤝 ${soloCount} sin pareja</span>` : ''}
                                 </div>
                                 <div class="hub-ev-name">${title}</div>
-                                <div class="hub-ev-meta">${this.escape(this.getShortDate(ev))} · ${this.escape(ev.time || '')} · ${sede}</div>
+                                <div class="hub-ev-meta"><i class="fas fa-map-marker-alt"></i> ${sede}</div>
                                 <div class="hub-ev-bar-row">
                                     <div class="hub-ev-progress"><span class="hub-ev-progress-fill ${isHot ? 'is-hot' : ''}" style="width:${fillPct}%"></span></div>
                                     <span class="hub-ev-count">${stats.playersCount}/${stats.maxP}</span>
                                 </div>
                             </div>
-                            <button type="button" class="hub-ev-btn" aria-label="Entrar a ${title}">
-                                <span>Entrar</span>
-                                <i class="fas fa-arrow-right"></i>
+                            <button type="button" class="hub-ev-btn ${isJoined ? 'is-joined-btn' : 'is-express-btn'}" onclick="event.stopPropagation(); ${isJoined ? `window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')` : `window.padelBot.quickJoinEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')`}" aria-label="${isJoined ? `Ver ${title}` : `Apuntarme a ${title}`}">
+                                <span>${isJoined ? 'Ver' : '⚡ 1-Clic'}</span>
+                                <i class="fas ${isJoined ? 'fa-arrow-right' : 'fa-bolt'}"></i>
                             </button>
                         </div>
                     `;
                 }).join('');
+            } else if (this.favClub !== 'all') {
+                radarHtml = `
+                    <div class="hub-event-card" onclick="window.padelBot.setFavClub('all')">
+                        <div class="hub-ev-info">
+                            <div class="hub-ev-name">Sin plazas abiertas en esta sede ahora</div>
+                            <div class="hub-ev-meta">Pulsa aquí para ver las ${allOpen.length} convocatorias en todas las sedes</div>
+                        </div>
+                        <button type="button" class="hub-ev-btn"><span>Ver todas</span><i class="fas fa-arrow-right"></i></button>
+                    </div>
+                `;
             } else {
                 radarHtml = `
                     <div class="hub-event-card" onclick="window.padelBot.navigateTo('americanas')">
@@ -685,6 +965,7 @@
                         <div class="hub-kpi-icon">🏆</div>
                         <div class="hub-kpi-val">${this.escape(lvl)}</div>
                         <div class="hub-kpi-lbl">Nivel ELO</div>
+                        ${Number.isFinite(rawLvl) ? `<div class="hub-kpi-mini-bar"><span style="width:${eloProgressPct}%"></span></div>` : ''}
                     </div>
                     <div class="hub-kpi hub-kpi-streak ${streak > 0 ? 'has-streak' : ''}" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi racha">
                         <div class="hub-kpi-icon">🔥</div>
@@ -707,8 +988,13 @@
                         <span class="hub-section-title"><span class="hub-live-ping"></span> RADAR DE PLAZAS EN VIVO</span>
                         <button type="button" class="hub-section-link" onclick="window.padelBot.navigateTo('americanas')">Ver todo <i class="fas fa-chevron-right"></i></button>
                     </div>
+                    ${clubBarHtml}
+                    ${filtersHtml}
                     <div class="hub-radar-list">${radarHtml}</div>
                 </div>
+
+                <!-- 4. RESUMEN: TU SEMANA EN PISTA -->
+                ${this.renderWeeklySummary(all, joined, rawLvl, streak)}
 
                 <!-- 4. ACCESOS DIRECTOS -->
                 <div class="bot-quick-nav" aria-label="Accesos rápidos de la app">
