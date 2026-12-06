@@ -207,18 +207,18 @@
     gap: 16px;
 }
 
-/* ── NEXT BEST ACTION (AI / DATA-DRIVEN CARD) ── */
+/* ── NEXT BEST ACTION (AI / DATA-DRIVEN CARD — COMPACT & VIBRANT) ── */
 .sp-nba-card {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 52%, #06b6d4 100%);
     color: #ffffff;
-    border-radius: 20px;
-    padding: 14px 16px;
-    border: 1px solid rgba(204, 255, 0, 0.28);
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14);
+    border-radius: 15px;
+    padding: 9px 12px;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.28), 0 0 0 1px rgba(14, 165, 233, 0.25);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
     position: relative;
     overflow: hidden;
     cursor: pointer;
@@ -229,7 +229,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 0% 0%, rgba(204, 255, 0, 0.16) 0%, transparent 55%);
+    background: radial-gradient(circle at 0% 0%, rgba(204, 255, 0, 0.26) 0%, transparent 58%);
     pointer-events: none;
 }
 
@@ -247,30 +247,40 @@
 .sp-nba-eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 0.58rem;
+    gap: 4px;
+    font-size: 0.56rem;
     font-weight: 900;
     text-transform: uppercase;
-    letter-spacing: 0.7px;
-    color: #CCFF00;
-    margin-bottom: 4px;
+    letter-spacing: 0.6px;
+    color: #fef08a;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
 }
 
 .sp-nba-title {
     margin: 0;
-    font-size: 0.92rem;
+    font-size: 0.82rem;
     font-weight: 900;
     color: #ffffff;
-    line-height: 1.25;
+    line-height: 1.2;
     letter-spacing: -0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sp-nba-subtitle {
-    margin: 3px 0 0;
-    font-size: 0.72rem;
-    color: #cbd5e1;
-    font-weight: 500;
-    line-height: 1.3;
+    margin: 1px 0 0;
+    font-size: 0.67rem;
+    color: #e0f2fe;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sp-nba-cta {
@@ -279,16 +289,16 @@
     background: #CCFF00;
     color: #0f172a;
     border: none;
-    border-radius: 12px;
-    padding: 9px 13px;
-    font-size: 0.74rem;
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 0.70rem;
     font-weight: 950;
     white-space: nowrap;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    box-shadow: 0 4px 12px rgba(204, 255, 0, 0.28);
+    gap: 4px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
     flex-shrink: 0;
 }
 

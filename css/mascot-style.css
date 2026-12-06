@@ -149,25 +149,39 @@
     box-shadow: 0 0 20px rgba(204, 255, 0, 0.85), 0 4px 14px rgba(15, 23, 42, 0.25);
 }
 
-/* Bocadillo Pop-Up interactivo de alto impacto */
+/* Bocadillo Pop-Up interactivo DINÁMICO (colores, fuentes y estilos cambiantes) */
 .padel-ball-bubble {
+    --pbb-bg: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+    --pbb-arrow-bg: #0284c7;
+    --pbb-border: #ccff00;
+    --pbb-text: #ffffff;
+    --pbb-tag-bg: #ccff00;
+    --pbb-tag-text: #0f172a;
+    --pbb-cta-bg: rgba(255, 255, 255, 0.18);
+    --pbb-cta-text: #ffffff;
+    --pbb-cta-border: rgba(255, 255, 255, 0.55);
+    --pbb-close-bg: rgba(255, 255, 255, 0.22);
+    --pbb-close-text: #ffffff;
+    --pbb-shadow: 0 14px 30px rgba(2, 132, 199, 0.36), 0 0 0 3px rgba(204, 255, 0, 0.28);
+    --pbb-font: 'Outfit', 'Inter', sans-serif;
+
     position: absolute;
     top: calc(100% + 11px);
     right: -28px;
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    color: #ffffff;
-    border: 2px solid #ccff00;
-    border-radius: 16px;
-    padding: 0.5rem 0.58rem 0.5rem 0.72rem;
-    font-size: 0.76rem;
+    background: var(--pbb-bg);
+    color: var(--pbb-text);
+    border: 2px solid var(--pbb-border);
+    border-radius: 17px;
+    padding: 0.48rem 0.56rem 0.48rem 0.7rem;
+    font-family: var(--pbb-font);
+    font-size: 0.77rem;
     font-weight: 800;
-    line-height: 1.28;
+    line-height: 1.26;
+    letter-spacing: -0.01em;
     white-space: normal;
     width: max-content;
-    max-width: min(295px, 82vw);
-    box-shadow:
-        0 14px 32px rgba(15, 23, 42, 0.36),
-        0 0 0 3px rgba(204, 255, 0, 0.22);
+    max-width: min(295px, 84vw);
+    box-shadow: var(--pbb-shadow);
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
@@ -176,7 +190,7 @@
     opacity: 0;
     visibility: hidden;
     transform: translateY(-8px) scale(0.9);
-    transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0.26s;
+    transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), visibility 0.26s, background 0.3s ease;
 }
 
 .padel-ball-bubble::before {
@@ -186,23 +200,129 @@
     right: 43px;
     width: 11px;
     height: 11px;
-    background: #0f172a;
-    border-left: 2px solid #ccff00;
-    border-top: 2px solid #ccff00;
+    background: var(--pbb-arrow-bg);
+    border-left: 2px solid var(--pbb-border);
+    border-top: 2px solid var(--pbb-border);
     transform: rotate(45deg);
 }
 
-.padel-ball-bubble.is-urgent {
-    background: linear-gradient(135deg, #7c2d12 0%, #991b1b 100%);
-    border-color: #fde047;
-    box-shadow:
-        0 14px 32px rgba(153, 27, 27, 0.42),
-        0 0 0 3px rgba(253, 224, 71, 0.28);
+/* 7 Temas Dinámicos Novedosos (sin fondo negro aburrido) */
+.padel-ball-bubble.theme-electric {
+    --pbb-bg: linear-gradient(135deg, #0284c7 0%, #0ea5e9 55%, #06b6d4 100%);
+    --pbb-arrow-bg: #0284c7;
+    --pbb-border: #ccff00;
+    --pbb-text: #ffffff;
+    --pbb-tag-bg: #ccff00;
+    --pbb-tag-text: #0f172a;
+    --pbb-cta-bg: #ccff00;
+    --pbb-cta-text: #0f172a;
+    --pbb-cta-border: #ccff00;
+    --pbb-shadow: 0 14px 30px rgba(2, 132, 199, 0.38), 0 0 0 3px rgba(204, 255, 0, 0.28);
+    --pbb-font: 'Outfit', sans-serif;
 }
 
-.padel-ball-bubble.is-urgent::before {
-    background: #7c2d12;
-    border-color: #fde047;
+.padel-ball-bubble.theme-sunset {
+    --pbb-bg: linear-gradient(135deg, #f97316 0%, #ef4444 52%, #ec4899 100%);
+    --pbb-arrow-bg: #f97316;
+    --pbb-border: #fef08a;
+    --pbb-text: #ffffff;
+    --pbb-tag-bg: #fef08a;
+    --pbb-tag-text: #7c2d12;
+    --pbb-cta-bg: #ffffff;
+    --pbb-cta-text: #be123c;
+    --pbb-cta-border: #ffffff;
+    --pbb-shadow: 0 14px 30px rgba(236, 72, 153, 0.36), 0 0 0 3px rgba(254, 240, 138, 0.32);
+    --pbb-font: 'Montserrat', 'Outfit', sans-serif;
+}
+
+.padel-ball-bubble.theme-volt {
+    --pbb-bg: linear-gradient(135deg, #d9f99d 0%, #ccff00 55%, #a3e635 100%);
+    --pbb-arrow-bg: #ccff00;
+    --pbb-border: #0f172a;
+    --pbb-text: #0f172a;
+    --pbb-tag-bg: #0f172a;
+    --pbb-tag-text: #ccff00;
+    --pbb-cta-bg: #0f172a;
+    --pbb-cta-text: #ccff00;
+    --pbb-cta-border: #0f172a;
+    --pbb-close-bg: rgba(15, 23, 42, 0.14);
+    --pbb-close-text: #0f172a;
+    --pbb-shadow: 0 14px 30px rgba(132, 204, 22, 0.42), 0 0 0 3px rgba(15, 23, 42, 0.12);
+    --pbb-font: 'Outfit', sans-serif;
+}
+
+.padel-ball-bubble.theme-royal {
+    --pbb-bg: linear-gradient(135deg, #7c3aed 0%, #9333ea 55%, #d946ef 100%);
+    --pbb-arrow-bg: #7c3aed;
+    --pbb-border: #fde047;
+    --pbb-text: #ffffff;
+    --pbb-tag-bg: #fde047;
+    --pbb-tag-text: #4c1d95;
+    --pbb-cta-bg: #ffffff;
+    --pbb-cta-text: #6b21a8;
+    --pbb-cta-border: #ffffff;
+    --pbb-shadow: 0 14px 30px rgba(147, 51, 234, 0.38), 0 0 0 3px rgba(253, 224, 71, 0.28);
+    --pbb-font: 'Montserrat', 'Inter', sans-serif;
+}
+
+.padel-ball-bubble.theme-emerald {
+    --pbb-bg: linear-gradient(135deg, #059669 0%, #10b981 55%, #14b8a6 100%);
+    --pbb-arrow-bg: #059669;
+    --pbb-border: #fef08a;
+    --pbb-text: #ffffff;
+    --pbb-tag-bg: #fef08a;
+    --pbb-tag-text: #064e3b;
+    --pbb-cta-bg: #ffffff;
+    --pbb-cta-text: #047857;
+    --pbb-cta-border: #ffffff;
+    --pbb-shadow: 0 14px 30px rgba(16, 185, 129, 0.36), 0 0 0 3px rgba(167, 243, 208, 0.32);
+    --pbb-font: 'Inter', 'Outfit', sans-serif;
+}
+
+.padel-ball-bubble.theme-gold {
+    --pbb-bg: linear-gradient(135deg, #fef08a 0%, #facc15 55%, #f59e0b 100%);
+    --pbb-arrow-bg: #facc15;
+    --pbb-border: #7c2d12;
+    --pbb-text: #1e1b4b;
+    --pbb-tag-bg: #7c2d12;
+    --pbb-tag-text: #fef08a;
+    --pbb-cta-bg: #1e1b4b;
+    --pbb-cta-text: #fef08a;
+    --pbb-cta-border: #1e1b4b;
+    --pbb-close-bg: rgba(30, 27, 75, 0.14);
+    --pbb-close-text: #1e1b4b;
+    --pbb-shadow: 0 14px 30px rgba(245, 158, 11, 0.40), 0 0 0 3px rgba(254, 240, 138, 0.45);
+    --pbb-font: 'Outfit', sans-serif;
+}
+
+.padel-ball-bubble.theme-sky {
+    --pbb-bg: linear-gradient(135deg, #ffffff 0%, #e0f2fe 60%, #bae6fd 100%);
+    --pbb-arrow-bg: #e0f2fe;
+    --pbb-border: #0284c7;
+    --pbb-text: #0c4a6e;
+    --pbb-tag-bg: #0284c7;
+    --pbb-tag-text: #ffffff;
+    --pbb-cta-bg: #0284c7;
+    --pbb-cta-text: #ffffff;
+    --pbb-cta-border: #0284c7;
+    --pbb-close-bg: rgba(2, 132, 199, 0.14);
+    --pbb-close-text: #0c4a6e;
+    --pbb-shadow: 0 14px 30px rgba(2, 132, 199, 0.25), 0 0 0 3px rgba(56, 189, 248, 0.28);
+    --pbb-font: 'Inter', 'Outfit', sans-serif;
+}
+
+.padel-ball-bubble.is-urgent {
+    --pbb-bg: linear-gradient(135deg, #dc2626 0%, #ea580c 55%, #f59e0b 100%);
+    --pbb-arrow-bg: #dc2626;
+    --pbb-border: #fef08a;
+    --pbb-text: #ffffff;
+    --pbb-tag-bg: #fef08a;
+    --pbb-tag-text: #991b1b;
+    --pbb-cta-bg: #ffffff;
+    --pbb-cta-text: #b91c1c;
+    --pbb-cta-border: #ffffff;
+    --pbb-shadow: 0 14px 32px rgba(220, 38, 38, 0.45), 0 0 0 3px rgba(254, 240, 138, 0.35);
+    --pbb-font: 'Montserrat', 'Outfit', sans-serif;
 }
 
 .padel-ball-bubble.show {
@@ -212,8 +332,8 @@
 }
 
 .pbb-tag {
-    background: #ccff00;
-    color: #0f172a;
+    background: var(--pbb-tag-bg);
+    color: var(--pbb-tag-text);
     font-size: 0.6rem;
     font-weight: 950;
     letter-spacing: 0.04em;
@@ -223,22 +343,17 @@
     flex-shrink: 0;
 }
 
-.padel-ball-bubble.is-urgent .pbb-tag {
-    background: #fde047;
-    color: #7c2d12;
-}
-
 #padel-ball-bubble-text {
-    color: #f8fafc;
+    color: var(--pbb-text);
     flex: 1 1 auto;
     min-width: 0;
 }
 
 .pbb-cta {
-    background: rgba(204, 255, 0, 0.16);
-    color: #ccff00;
-    border: 1px solid rgba(204, 255, 0, 0.45);
-    padding: 2px 7px;
+    background: var(--pbb-cta-bg);
+    color: var(--pbb-cta-text);
+    border: 1px solid var(--pbb-cta-border);
+    padding: 2px 8px;
     border-radius: 999px;
     font-size: 0.65rem;
     font-weight: 900;
@@ -248,8 +363,8 @@
 
 .pbb-close {
     border: none;
-    background: rgba(255, 255, 255, 0.14);
-    color: #e2e8f0;
+    background: var(--pbb-close-bg);
+    color: var(--pbb-close-text);
     width: 19px;
     height: 19px;
     border-radius: 50%;
@@ -263,8 +378,8 @@
 }
 
 .pbb-close:hover {
-    background: rgba(255, 255, 255, 0.28);
-    color: #ffffff;
+    filter: brightness(1.12);
+    transform: scale(1.08);
 }
 
 /* Botón Selector de Idioma ES / CAT */

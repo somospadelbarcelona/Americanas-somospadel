@@ -14,19 +14,49 @@
             this.bubbleIdx = 0;
             this.tipIdx = Math.floor(Math.random() * 10);
 
+            this.bubbleThemes = [
+                'theme-electric',
+                'theme-sunset',
+                'theme-volt',
+                'theme-royal',
+                'theme-emerald',
+                'theme-gold',
+                'theme-sky'
+            ];
+            this.lastTheme = null;
+            this.lastShownKey = null;
+
             this.funPhrases = [
-                { tag: '👀 OJO', text: 'Si no me clicas, pierdes el punto de oro 😄' },
-                { tag: '❄️ RELAX', text: 'Prometo no hacerte nevera... ¡tócame!' },
-                { tag: '😂 GLOBO', text: '¿Otro globo al cristal? Mejor pulsa aquí' },
-                { tag: '🎾 BANDEJA', text: '¡Saca la bandeja! Tengo info fresca para ti' },
-                { tag: '😜 COMPI', text: '¿Tu compi falla las fáciles? Busca otro aquí' },
-                { tag: '🏆 SALSEO', text: 'Shhh... tengo novedades de tu ranking' },
-                { tag: '🐍 VÍBORA', text: 'Más rápida que una víbora al rincón ⚡' },
-                { tag: '🔥 PLAN', text: '¿Hoy toca pista o sofá? ¡Tócame y decide!' },
-                { tag: '🚀 HUB', text: '¡Todo SomosPadel a 1 solo toque aquí!' },
-                { tag: '🎯 PRO', text: 'No muerdo, ¡pero boto mejor que tus bolas viejas!' },
-                { tag: '⚡ LIVE', text: 'Entrenos, americanas y tu nivel en 1 segundo' },
-                { tag: '💡 TIP', text: 'Tengo un truco táctico para tu próximo partido' }
+                { tag: '👀 OJO', text: 'Si no me clicas, pierdes el punto de oro 😄', cta: '¡Voy! →' },
+                { tag: '❄️ RELAX', text: 'Prometo no hacerte nevera... ¡tócame!', cta: 'Entrar →' },
+                { tag: '😂 GLOBO', text: '¿Otro globo al cristal? Mejor pulsa aquí', cta: 'Ver →' },
+                { tag: '🎾 BANDEJA', text: '¡Saca la bandeja! Tengo info fresca para ti', cta: '¡Dale! →' },
+                { tag: '😜 COMPI', text: '¿Tu compi falla las fáciles? Busca otro aquí', cta: 'Buscar →' },
+                { tag: '🏆 SALSEO', text: 'Shhh... tengo novedades de tu ranking', cta: 'Chafardear →' },
+                { tag: '🐍 VÍBORA', text: 'Más rápida que una víbora al rincón ⚡', cta: '¡Zas! →' },
+                { tag: '🔥 PLAN', text: '¿Hoy toca pista o sofá? ¡Tócame y decide!', cta: 'Ver plan →' },
+                { tag: '🚀 HUB', text: '¡Todo SomosPadel a 1 solo toque aquí!', cta: 'Abrir →' },
+                { tag: '🎯 PRO', text: 'No muerdo, ¡pero boto mejor que tus bolas viejas!', cta: 'Púlsame →' },
+                { tag: '⚡ LIVE', text: 'Entrenos, americanas y tu nivel en 1 segundo', cta: 'Ver →' },
+                { tag: '💡 TIP', text: 'Tengo un truco táctico para tu próximo partido', cta: 'Leer →' },
+                { tag: '🍺 POST', text: 'Primero ganamos el set, luego cae la caña 😎', cta: '¡Vamos! →' },
+                { tag: '💥 X3', text: 'Si me clicas hoy, la sacas por 3 seguro 🚀', cta: 'Probar →' },
+                { tag: '🫣 SECRET', text: 'No se lo digas a tu rival, pero aquí hay plazas...', cta: 'Mirar →' },
+                { tag: '🧊 FRÍO', text: '¿Te han metido un 6-0? Aquí se remonta todo 💪', cta: 'Remontar →' },
+                { tag: '🧲 IMÁN', text: '¿Por qué miras el menú si lo bueno está en mí? 😉', cta: 'Clicar →' },
+                { tag: '🎪 SHOW', text: '¡Alerta de puntazo! Púlsame y entra al mando', cta: 'Entrar →' },
+                { tag: '🦊 ASTUTO', text: 'Chiquita a los pies y clic a la pelotita 🎾', cta: '¡Toma! →' },
+                { tag: '👑 REY', text: 'La pista central te está llamando por tu nombre', cta: 'Ir →' },
+                { tag: '🔋 100%', text: 'Bote nuevo, presión a tope y ganas de jugar', cta: '¡Dale! →' },
+                { tag: '🎭 DRAMA', text: '¡Ojo! Que el cristal no perdona… pero yo sí 😄', cta: 'Ver →' },
+                { tag: '🎲 SUERTE', text: 'Tócame y te digo dónde hay huecos hoy mismo', cta: 'Descubrir →' },
+                { tag: '🚨 RADAR', text: 'Radar activado: hay partidos buscando crack', cta: 'Ver radar →' },
+                { tag: '⚡ RAYO', text: '¿Calentamos en 5 minutos o entras ya?', cta: '¡Ya! →' },
+                { tag: '🥳 FIESTA', text: 'Pádel, risas y jamón... ¿qué más quieres? 🍖', cta: '¡Apúntame! →' },
+                { tag: '🧠 MENTE', text: 'El 80% del pádel es cabeza… ¡y el 20% clicarme!', cta: 'Abrir →' },
+                { tag: '🕺 RITMO', text: 'Split-step, sonrisa y un toque aquí arriba ✨', cta: '¡Vamos! →' },
+                { tag: '🎯 DIANA', text: 'Mejor puntería que un globo a la línea de fondo', cta: 'Ver →' },
+                { tag: '🕶️ COOL', text: 'Los pros siempre pasan por la pelotita antes de jugar', cta: 'Entrar →' }
             ];
 
             this.padelTips = [
@@ -277,10 +307,50 @@
             }
         }
 
+        pickNextUniqueBubble(messages) {
+            if (!Array.isArray(messages) || !messages.length) return null;
+            const storageKey = 'sp_mascot_seen_bubbles_v2';
+            let seen = [];
+            try {
+                seen = JSON.parse(localStorage.getItem(storageKey) || '[]');
+                if (!Array.isArray(seen)) seen = [];
+            } catch (_) {
+                seen = [];
+            }
+
+            const msgKey = (m) => `${m.tag || ''}|${m.text || ''}`;
+            let unseen = messages.filter(m => !seen.includes(msgKey(m)) && msgKey(m) !== this.lastShownKey);
+
+            // Si ya se han visto todos, reiniciar ciclo evitando repetir el último mostrado
+            if (!unseen.length) {
+                seen = this.lastShownKey ? [this.lastShownKey] : [];
+                unseen = messages.filter(m => msgKey(m) !== this.lastShownKey);
+                if (!unseen.length) unseen = messages;
+            }
+
+            const chosen = unseen[Math.floor(Math.random() * unseen.length)];
+            const chosenKey = msgKey(chosen);
+            this.lastShownKey = chosenKey;
+            seen.push(chosenKey);
+            try {
+                localStorage.setItem(storageKey, JSON.stringify(seen.slice(-80)));
+            } catch (_) {}
+            return chosen;
+        }
+
+        pickNextTheme(isUrgent = false) {
+            if (isUrgent) return null;
+            const candidates = this.bubbleThemes.filter(t => t !== this.lastTheme);
+            const chosen = candidates[Math.floor(Math.random() * candidates.length)] || this.bubbleThemes[0];
+            this.lastTheme = chosen;
+            return chosen;
+        }
+
         initInteractiveBubble() {
             const bubble = document.getElementById('padel-ball-bubble');
             const textEl = document.getElementById('padel-ball-bubble-text');
             const tagEl = document.getElementById('padel-ball-bubble-tag');
+            const ctaEl = bubble ? bubble.querySelector('.pbb-cta') : null;
             const btn = document.getElementById('header-padel-hub-btn');
             if (!bubble || !textEl) return;
 
@@ -289,16 +359,24 @@
             const showNextBubble = () => {
                 if (this.isOpen || this.bubbleDismissed) return;
                 const messages = this.getDynamicBubbleMessages();
-                const item = messages[this.bubbleIdx % messages.length];
-                this.bubbleIdx++;
+                const item = this.pickNextUniqueBubble(messages);
+                if (!item) return;
 
                 if (tagEl) tagEl.textContent = item.tag || '🎾 EH!';
                 textEl.textContent = item.text;
-                bubble.classList.toggle('is-urgent', Boolean(item.urgent));
+                if (ctaEl) ctaEl.textContent = item.cta || 'Ver →';
+
+                // Rotar tema visual dinámico (fondo, borde, letra y tipografía)
+                this.bubbleThemes.forEach(t => bubble.classList.remove(t));
+                const isUrg = Boolean(item.urgent);
+                bubble.classList.toggle('is-urgent', isUrg);
+                const nextTheme = this.pickNextTheme(isUrg);
+                if (nextTheme) bubble.classList.add(nextTheme);
+
                 bubble.classList.add('show');
 
                 if (btn) {
-                    const animClass = item.urgent ? 'is-excited' : 'is-wiggling';
+                    const animClass = isUrg ? 'is-excited' : 'is-wiggling';
                     btn.classList.remove('is-wiggling', 'is-excited');
                     void btn.offsetWidth;
                     btn.classList.add(animClass);
