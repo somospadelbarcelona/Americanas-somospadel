@@ -346,6 +346,28 @@
             return chosen;
         }
 
+        positionBubble() {
+            const bubble = document.getElementById('padel-ball-bubble');
+            const btn = document.getElementById('header-padel-hub-btn');
+            if (!bubble || !btn) return;
+
+            const rect = btn.getBoundingClientRect();
+            if (!rect.width && !rect.height) return;
+
+            const vw = window.innerWidth || document.documentElement.clientWidth || 390;
+            const topPx = Math.round(rect.bottom + 10);
+            const btnCenterFromRight = vw - (rect.left + rect.width / 2);
+            const desiredRight = Math.max(8, Math.round(btnCenterFromRight - 52));
+
+            bubble.style.top = `${topPx}px`;
+            bubble.style.right = `${desiredRight}px`;
+            bubble.style.left = 'auto';
+
+            // Alinear la flechita exactamente con el centro de la pelotita
+            const arrowRight = Math.max(16, Math.round(btnCenterFromRight - desiredRight - 6));
+            bubble.style.setProperty('--pbb-arrow-right', `${arrowRight}px`);
+        }
+
         initInteractiveBubble() {
             const bubble = document.getElementById('padel-ball-bubble');
             const textEl = document.getElementById('padel-ball-bubble-text');
@@ -353,6 +375,16 @@
             const ctaEl = bubble ? bubble.querySelector('.pbb-cta') : null;
             const btn = document.getElementById('header-padel-hub-btn');
             if (!bubble || !textEl) return;
+
+            // Mover el bocadillo directamente a document.body para que NUNCA quede por debajo
+            // de barras sticky o headers de otras secciones (Entrenos, Americanas, Equipos, etc.)
+            if (bubble.parentElement !== document.body) {
+                document.body.appendChild(bubble);
+            }
+
+            window.addEventListener('resize', () => {
+                if (bubble.classList.contains('show')) this.positionBubble();
+            });
 
             bubble.addEventListener('click', () => this.onBallClick());
 
@@ -373,6 +405,7 @@
                 const nextTheme = this.pickNextTheme(isUrg);
                 if (nextTheme) bubble.classList.add(nextTheme);
 
+                this.positionBubble();
                 bubble.classList.add('show');
 
                 if (btn) {
@@ -550,7 +583,7 @@
                 })
                 .slice(0, 4);
 
-            // Bloque Próximo Evento Confirmado
+            // Bloque Próximo Evento Confirmado (Compacto y llamativo)
             let nextEventHtml = '';
             if (joined.length > 0) {
                 const ev = joined[0];
@@ -560,32 +593,41 @@
                 const evType = ev._kind === 'entreno' ? 'entreno' : 'americana';
                 const safeId = this.escape(ev.id || '');
                 nextEventHtml = `
-                    <div class="hub-next-card">
+                    <div class="hub-next-card is-confirmed" onclick="window.padelBot.openEvent('${safeId}', '${evType}')">
                         <div class="hub-next-top">
-                            <span class="hub-next-badge">${evType === 'entreno' ? '🎾 TU PRÓXIMO ENTRENO' : '🏆 TU PRÓXIMA AMERICANA'}</span>
+                            <span class="hub-next-badge">${evType === 'entreno' ? '🎾 PRÓXIMO ENTRENO' : '🏆 PRÓXIMA AMERICANA'}</span>
                             <span class="hub-next-countdown">${this.escape(this.getCountdownLabel(ev))}</span>
                         </div>
-                        <div class="hub-next-title">${title}</div>
-                        <div class="hub-next-meta">📅 ${this.escape(this.getShortDate(ev))} · 🕒 ${this.escape(ev.time || '10:00')} · 📍 ${sede} · 👥 ${stats.playersCount}/${stats.maxP}</div>
-                        <button type="button" class="hub-next-cta" onclick="window.padelBot.openEvent('${safeId}', '${evType}')">
-                            <span>Ver inscritos, parejas y pistas</span>
-                            <i class="fas fa-arrow-right"></i>
-                        </button>
+                        <div class="hub-next-row">
+                            <div class="hub-next-copy">
+                                <div class="hub-next-title">${title}</div>
+                                <div class="hub-next-meta">${this.escape(this.getShortDate(ev))} · ${this.escape(ev.time || '10:00')} · ${sede} · ${stats.playersCount}/${stats.maxP}</div>
+                            </div>
+                            <button type="button" class="hub-next-cta" onclick="event.stopPropagation(); window.padelBot.openEvent('${safeId}', '${evType}')">
+                                <span>Entrar</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
                     </div>
                 `;
             } else {
+                const openTotal = all.filter(ev => this.getEventStats(ev).spotsLeft > 0).length;
                 nextEventHtml = `
-                    <div class="hub-next-card">
+                    <div class="hub-next-card is-empty" onclick="window.padelBot.navigateTo('entrenos')">
                         <div class="hub-next-top">
-                            <span class="hub-next-badge">🎾 SIN PARTIDO AÚN</span>
-                            <span class="hub-next-countdown">${radarEvents.length > 0 ? `${radarEvents.length} con plazas` : 'Mira cartelera'}</span>
+                            <span class="hub-next-badge">⚡ SIN PARTIDO AÚN</span>
+                            <span class="hub-next-countdown">${openTotal > 0 ? `${openTotal} con plazas` : 'Cartelera activa'}</span>
                         </div>
-                        <div class="hub-next-title">¡No te quedes fuera de pista esta semana!</div>
-                        <div class="hub-next-meta">Tienes entrenos y americanas activas listos para reservar en 1 clic.</div>
-                        <button type="button" class="hub-next-cta" onclick="window.padelBot.navigateTo('entrenos')">
-                            <span>Explorar Entrenos y Americanas</span>
-                            <i class="fas fa-bolt"></i>
-                        </button>
+                        <div class="hub-next-row">
+                            <div class="hub-next-copy">
+                                <div class="hub-next-title">¡Salta a pista esta semana!</div>
+                                <div class="hub-next-meta">Reserva tu plaza en 1 clic</div>
+                            </div>
+                            <button type="button" class="hub-next-cta" onclick="event.stopPropagation(); window.padelBot.navigateTo('entrenos')">
+                                <span>Explorar</span>
+                                <i class="fas fa-bolt"></i>
+                            </button>
+                        </div>
                     </div>
                 `;
             }
@@ -599,18 +641,26 @@
                     const title = this.escape(this.formatEventName(ev.name || (isEnt ? 'Entreno' : 'Americana'), ev));
                     const sede = this.escape(ev.sede || ev.location || 'SomosPadel');
                     const safeId = this.escape(ev.id || '');
-                    const spotsText = stats.spotsLeft === 1 ? '🔥 ¡1 PLAZA!' : (isHot ? `🔥 ¡${stats.spotsLeft} plazas!` : `🟢 ${stats.spotsLeft} libres`);
+                    const fillPct = stats.maxP > 0 ? Math.min(100, Math.max(8, Math.round((stats.playersCount / stats.maxP) * 100))) : 0;
+                    const spotsText = stats.spotsLeft === 1 ? '🔥 ¡1 plaza!' : (isHot ? `🔥 ¡${stats.spotsLeft} plazas!` : `${stats.spotsLeft} libres`);
                     return `
-                        <div class="hub-event-card ${isHot ? 'is-hot' : ''}" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">
+                        <div class="hub-event-card ${isHot ? 'is-hot' : ''} ${isEnt ? 'is-entreno-card' : 'is-americana-card'}" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">
                             <div class="hub-ev-info">
                                 <div class="hub-ev-tags">
                                     <span class="hub-ev-type ${isEnt ? 'is-entreno' : ''}">${isEnt ? 'Entreno' : 'Americana'}</span>
-                                    <span class="hub-ev-spots ${isHot ? 'is-hot' : ''}">${spotsText}</span>
+                                    <span class="hub-ev-spots ${isHot ? 'is-hot' : ''}">${!isHot ? '<span class="hub-spots-dot"></span>' : ''}${spotsText}</span>
                                 </div>
                                 <div class="hub-ev-name">${title}</div>
-                                <div class="hub-ev-meta">${this.escape(this.getShortDate(ev))} · ${this.escape(ev.time || '')} · ${sede} (${stats.playersCount}/${stats.maxP})</div>
+                                <div class="hub-ev-meta">${this.escape(this.getShortDate(ev))} · ${this.escape(ev.time || '')} · ${sede}</div>
+                                <div class="hub-ev-bar-row">
+                                    <div class="hub-ev-progress"><span class="hub-ev-progress-fill ${isHot ? 'is-hot' : ''}" style="width:${fillPct}%"></span></div>
+                                    <span class="hub-ev-count">${stats.playersCount}/${stats.maxP}</span>
+                                </div>
                             </div>
-                            <button type="button" class="hub-ev-btn">Entrar →</button>
+                            <button type="button" class="hub-ev-btn" aria-label="Entrar a ${title}">
+                                <span>Entrar</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
                         </div>
                     `;
                 }).join('');
@@ -621,7 +671,7 @@
                             <div class="hub-ev-name">Todo completo ahora mismo 🔥</div>
                             <div class="hub-ev-meta">Entra a cartelera para apuntarte en lista de reserva</div>
                         </div>
-                        <button type="button" class="hub-ev-btn">Ver →</button>
+                        <button type="button" class="hub-ev-btn"><span>Ver</span><i class="fas fa-arrow-right"></i></button>
                     </div>
                 `;
             }
@@ -631,28 +681,31 @@
             container.innerHTML = `
                 <!-- 1. TU PULSO HOY -->
                 <div class="hub-pulse-grid">
-                    <div class="hub-kpi" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi ranking">
+                    <div class="hub-kpi hub-kpi-elo" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi ranking">
+                        <div class="hub-kpi-icon">🏆</div>
                         <div class="hub-kpi-val">${this.escape(lvl)}</div>
-                        <div class="hub-kpi-lbl">🏆 Nivel ELO</div>
+                        <div class="hub-kpi-lbl">Nivel ELO</div>
                     </div>
-                    <div class="hub-kpi" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi racha">
-                        <div class="hub-kpi-val">${streak > 0 ? `🔥 ${streak}` : '0'}</div>
-                        <div class="hub-kpi-lbl">⚡ Racha</div>
+                    <div class="hub-kpi hub-kpi-streak ${streak > 0 ? 'has-streak' : ''}" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi racha">
+                        <div class="hub-kpi-icon">🔥</div>
+                        <div class="hub-kpi-val">${streak}</div>
+                        <div class="hub-kpi-lbl">Racha</div>
                     </div>
-                    <div class="hub-kpi" onclick="window.padelBot.navigateTo('entrenos')" title="Mis eventos activos">
+                    <div class="hub-kpi hub-kpi-joined ${joined.length > 0 ? 'has-joined' : ''}" onclick="window.padelBot.navigateTo('entrenos')" title="Mis eventos activos">
+                        <div class="hub-kpi-icon">📅</div>
                         <div class="hub-kpi-val">${joined.length}</div>
-                        <div class="hub-kpi-lbl">📅 Inscrito</div>
+                        <div class="hub-kpi-lbl">Inscrito</div>
                     </div>
                 </div>
 
-                <!-- 2. TU PRÓXIMA CITA -->
+                <!-- 2. TU PRÓXIMA CITA / CTA COMPACTO -->
                 ${nextEventHtml}
 
                 <!-- 3. RADAR EN VIVO DE PLAZAS -->
-                <div>
+                <div class="hub-radar-section">
                     <div class="hub-section-head">
-                        <span class="hub-section-title">📡 RADAR DE PLAZAS EN VIVO</span>
-                        <button type="button" class="hub-section-link" onclick="window.padelBot.navigateTo('americanas')">Ver todo →</button>
+                        <span class="hub-section-title"><span class="hub-live-ping"></span> RADAR DE PLAZAS EN VIVO</span>
+                        <button type="button" class="hub-section-link" onclick="window.padelBot.navigateTo('americanas')">Ver todo <i class="fas fa-chevron-right"></i></button>
                     </div>
                     <div class="hub-radar-list">${radarHtml}</div>
                 </div>
