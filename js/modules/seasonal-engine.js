@@ -91,6 +91,52 @@
     let sleighLoopTimer = null;
     let toastTimer = null;
     let lastSparkleTs = 0;
+    let homeObserver = null;
+
+    const HOME_BANNERS = {
+        christmas: {
+            icon: '🎄',
+            kicker: 'EDICIÓN NAVIDAD • SOMOSPADEL BCN',
+            title: '¡Felices Fiestas en pista!',
+            sub: 'Disfruta las Americanas y entrenos navideños con la comunidad ❄️',
+            badge: 'Navidad 2026'
+        },
+        summer: {
+            icon: '☀️',
+            kicker: 'SUMMER PADEL EDITION • BCN',
+            title: '¡Verano a tope en pista!',
+            sub: 'Atardeceres, americanas de verano y buen rollo en cada partido 🎾',
+            badge: 'Verano'
+        },
+        sant_jordi: {
+            icon: '🌹',
+            kicker: 'ESPECIAL SANT JORDI • BARCELONA',
+            title: '¡Feliç Diada de Sant Jordi!',
+            sub: 'Rosas, pádel y ambiente top en nuestras pistas 🎾',
+            badge: 'Sant Jordi'
+        },
+        sant_joan: {
+            icon: '🔥',
+            kicker: 'REVETLLA DE SANT JOAN • BCN',
+            title: '¡Bona Revetlla de Sant Joan!',
+            sub: 'Arranca el verano jugando con Somospadel ✨',
+            badge: 'Sant Joan'
+        },
+        halloween: {
+            icon: '🎃',
+            kicker: 'HALLOWEEN NIGHT • SOMOSPADEL',
+            title: '¡Especial Halloween en pista!',
+            sub: 'Partidos de miedo y puntos de infarto esta semana 🎾',
+            badge: 'Halloween'
+        },
+        gala: {
+            icon: '🏆',
+            kicker: 'EDICIÓN GALA VIP • SOMOSPADEL BCN',
+            title: '¡Noche de Gala y Gran Final!',
+            sub: 'Momento especial para los mejores jugadores del club ✨',
+            badge: 'VIP'
+        }
+    };
 
     const SEASON_GREETINGS = {
         christmas: '🎄 ¡Felices Fiestas, Somospadel BCN! Nos vemos en pista ✨',
@@ -240,7 +286,7 @@
         const oldToast = document.getElementById('sp-seasonal-toast');
         if (oldToast) oldToast.remove();
 
-        document.querySelectorAll('.sp-seasonal-corner, .sp-ornament-drop, .sp-seasonal-logo-accent, .sp-seasonal-brand-pill').forEach((el) => el.remove());
+        document.querySelectorAll('.sp-seasonal-corner, .sp-ornament-drop, .sp-seasonal-logo-accent, .sp-seasonal-brand-pill, .sp-seasonal-home-banner').forEach((el) => el.remove());
         document.querySelectorAll('.sp-seasonal-brand-text-col').forEach((col) => {
             const parent = col.parentNode;
             if (!parent) return;
@@ -339,6 +385,60 @@
         document.body.appendChild(garland);
     }
 
+    // Inyecta la tarjeta festiva dentro de la interfaz Home del jugador (.sp-home-top-surface / #content-area)
+    function injectPlayerHomeBanner(season) {
+        const data = HOME_BANNERS[season];
+        if (!data) return;
+
+        // Evitar duplicados
+        if (document.querySelector('.sp-seasonal-home-banner')) return;
+
+        const topSurface = document.querySelector('.sp-home-top-surface');
+        const contentArea = document.getElementById('content-area');
+        if (!topSurface && !contentArea) return;
+
+        const banner = document.createElement('div');
+        banner.className = 'sp-seasonal-home-banner banner-' + season;
+        banner.innerHTML = `
+            <div class="sp-seasonal-home-banner-deco" aria-hidden="true"></div>
+            <div class="sp-seasonal-home-banner-left">
+                <div class="sp-seasonal-home-banner-icon">${data.icon}</div>
+                <div class="sp-seasonal-home-banner-text">
+                    <span class="sp-seasonal-home-banner-kicker">${data.kicker}</span>
+                    <h4 class="sp-seasonal-home-banner-title">${data.title}</h4>
+                    <p class="sp-seasonal-home-banner-sub">${data.sub}</p>
+                </div>
+            </div>
+            <span class="sp-seasonal-home-banner-badge">${data.badge}</span>
+        `;
+
+        if (topSurface) {
+            const greetingRow = topSurface.querySelector('.sp-greeting-row');
+            if (greetingRow && greetingRow.nextSibling) {
+                topSurface.insertBefore(banner, greetingRow.nextSibling);
+            } else {
+                topSurface.insertBefore(banner, topSurface.firstChild);
+            }
+        } else if (contentArea && contentArea.firstElementChild) {
+            contentArea.firstElementChild.insertBefore(banner, contentArea.firstElementChild.firstChild);
+        }
+    }
+
+    function ensureHomeObserver() {
+        if (homeObserver) return;
+        const contentArea = document.getElementById('content-area');
+        if (!contentArea || typeof MutationObserver !== 'function') return;
+
+        homeObserver = new MutationObserver(() => {
+            if (activeSeason === 'off') return;
+            if (isUserMuted() && !isPreviewing) return;
+            if (currentConfig.header === false) return;
+            if (document.querySelector('.sp-home-top-surface') && !document.querySelector('.sp-seasonal-home-banner')) {
+                injectPlayerHomeBanner(activeSeason);
+            }
+        });
+        homeObserver.observe(contentArea, { childList: true, subtree: true });
+    }
     // 3. Saludo festivo tipo Dynamic Island (1 vez por sesión o al previsualizar)
     function showSeasonalToast(season, forceShow) {
         const message = SEASON_GREETINGS[season];
@@ -789,6 +889,8 @@
 
         if (effectiveCfg.header !== false) {
             renderGarland(activeSeason);
+            injectPlayerHomeBanner(activeSeason);
+            ensureHomeObserver();
         }
         if (effectiveCfg.logo !== false) {
             attachLogoAccents(activeSeason);

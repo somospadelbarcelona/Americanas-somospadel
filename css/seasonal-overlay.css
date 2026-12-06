@@ -258,6 +258,198 @@ html[data-sp-season="christmas"] .bottom-nav-bar {
     box-shadow: 0 -4px 18px rgba(56, 189, 248, 0.16), 0 -1px 0 rgba(255, 255, 255, 0.9) inset !important;
 }
 
+/* ============================================================================
+   DECORACIÓN VISIBLE EN LA INTERFAZ DEL JUGADOR (HOME / DASHBOARD)
+   Mantiene el estilo base intacto pero hace que la época se sienta al entrar.
+   ============================================================================ */
+
+/* Cabecera blanca del jugador con leve aura invernal / navideña */
+html[data-sp-season="christmas"] .cmd-bar {
+    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 62%) !important;
+    border-bottom: 1.5px solid rgba(56, 189, 248, 0.28) !important;
+}
+
+/* Superficie superior de bienvenida del jugador (.sp-home-top-surface) */
+html[data-sp-season="christmas"] .sp-home-top-surface {
+    background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 58%) !important;
+    border-bottom: 1.5px solid rgba(56, 189, 248, 0.3) !important;
+    box-shadow: 0 8px 26px rgba(14, 165, 233, 0.08) !important;
+    position: relative;
+}
+
+/* Halo festivo sutil en el avatar del jugador */
+html[data-sp-season="christmas"] .sp-greeting-avatar {
+    position: relative !important;
+    overflow: visible !important;
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.55), 0 4px 14px rgba(220, 38, 38, 0.22) !important;
+}
+
+/* Mini gorrito en el avatar de bienvenida del jugador */
+html[data-sp-season="christmas"] .sp-greeting-avatar::after {
+    content: "🎅";
+    position: absolute;
+    top: -11px;
+    right: -9px;
+    font-size: 0.95rem;
+    line-height: 1;
+    filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.3));
+    pointer-events: none;
+}
+
+/* Banner estacional premium integrado en el Home del jugador */
+.sp-seasonal-home-banner {
+    position: relative;
+    overflow: hidden;
+    margin: 0 0 14px 0;
+    padding: 13px 16px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #ffffff;
+    font-family: 'Outfit', 'Inter', sans-serif;
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+}
+
+.sp-seasonal-home-banner.banner-christmas {
+    background: linear-gradient(125deg, #0f172a 0%, #172554 52%, #7f1d1d 100%);
+    border: 1.5px solid rgba(253, 224, 71, 0.45);
+}
+
+.sp-seasonal-home-banner.banner-summer {
+    background: linear-gradient(125deg, #0f172a 0%, #0369a1 55%, #d97706 100%);
+    border: 1.5px solid rgba(204, 255, 0, 0.5);
+}
+
+.sp-seasonal-home-banner.banner-sant_jordi {
+    background: linear-gradient(125deg, #0f172a 0%, #881337 60%, #b45309 100%);
+    border: 1.5px solid rgba(251, 191, 36, 0.45);
+}
+
+.sp-seasonal-home-banner.banner-sant_joan {
+    background: linear-gradient(125deg, #0f172a 0%, #9a3412 58%, #ca8a04 100%);
+    border: 1.5px solid rgba(253, 224, 71, 0.5);
+}
+
+.sp-seasonal-home-banner.banner-halloween {
+    background: linear-gradient(125deg, #090d16 0%, #4c1d95 62%, #1e1b4b 100%);
+    border: 1.5px solid rgba(204, 255, 0, 0.45);
+}
+
+.sp-seasonal-home-banner.banner-gala {
+    background: linear-gradient(125deg, #090d16 0%, #451a03 55%, #854d0e 100%);
+    border: 1.5px solid rgba(253, 224, 71, 0.65);
+}
+
+.sp-seasonal-home-banner-deco {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.28;
+    background-image:
+        radial-gradient(circle at 15% 30%, #ffffff 1.5px, transparent 2px),
+        radial-gradient(circle at 42% 72%, #fde047 1.8px, transparent 2.5px),
+        radial-gradient(circle at 68% 24%, #38bdf8 2px, transparent 2.6px),
+        radial-gradient(circle at 86% 65%, #ffffff 1.6px, transparent 2.2px);
+}
+
+.sp-seasonal-home-banner-left {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.sp-seasonal-home-banner-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(253, 224, 71, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.sp-seasonal-home-banner-text {
+    min-width: 0;
+}
+
+.sp-seasonal-home-banner-kicker {
+    display: inline-block;
+    font-size: 0.6rem;
+    font-weight: 900;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: #ccff00;
+    margin-bottom: 2px;
+}
+
+.sp-seasonal-home-banner-title {
+    margin: 0;
+    font-size: 0.92rem;
+    font-weight: 900;
+    line-height: 1.2;
+    color: #ffffff;
+}
+
+.sp-seasonal-home-banner-sub {
+    margin: 2px 0 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: rgba(241, 245, 249, 0.86);
+    line-height: 1.3;
+}
+
+.sp-seasonal-home-banner-badge {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(253, 224, 71, 0.16);
+    border: 1px solid rgba(253, 224, 71, 0.48);
+    color: #fef08a;
+    font-size: 0.65rem;
+    font-weight: 900;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+@media (max-width: 480px) {
+    .sp-seasonal-home-banner {
+        padding: 11px 12px;
+        border-radius: 16px;
+    }
+    .sp-seasonal-home-banner-badge {
+        display: none;
+    }
+}
+
+/* Fondo sutil escarchado en el shell del Home en Navidad */
+html[data-sp-season="christmas"] .sp-home-shell {
+    background: linear-gradient(180deg, #e0f2fe 0%, #eef2f6 28%, #eef2f6 100%) !important;
+}
+
+/* Detalle invernal sutil en tarjetas del Home */
+html[data-sp-season="christmas"] .sp-home-shell [class*="card"] {
+    border-top-color: rgba(56, 189, 248, 0.32);
+}
+
+/* Verano en la interfaz del jugador */
+html[data-sp-season="summer"] .cmd-bar,
+html[data-sp-season="summer"] .sp-home-top-surface {
+    background: linear-gradient(180deg, #fffbeb 0%, #ffffff 60%) !important;
+    border-bottom-color: rgba(245, 158, 11, 0.3) !important;
+}
+
 html[data-sp-season="christmas"] .bottom-nav-bar::before {
     content: "";
     position: absolute;
