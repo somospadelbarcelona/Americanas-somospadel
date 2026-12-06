@@ -1400,6 +1400,34 @@
             return '10:00';
         }
 
+        /**
+         * Formatea fechas tipo DD/MM dentro del nombre del evento (ej. "ENTRENO MASCULINO 13/12" -> "ENTRENO MASCULINO 13 DIC")
+         * para evitar confusiones visuales con el contador de plazas (ej. 12/12 inscritos).
+         */
+        formatEventName(rawName, evt = null) {
+            if (!rawName) return '';
+            const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+            let evtDay = null;
+            let evtMonth = null;
+            if (evt && evt.date) {
+                const iso = String(evt.date).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                if (iso) {
+                    evtMonth = parseInt(iso[2], 10);
+                    evtDay = parseInt(iso[3], 10);
+                }
+            }
+            return String(rawName).replace(/(^|[^\d.])(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])(?:\/(\d{2,4}))?(?![\d.])/g, (match, prefix, dayStr, monthStr, yearStr) => {
+                const dNum = parseInt(dayStr, 10);
+                const mNum = parseInt(monthStr, 10);
+                const matchesEventDate = (evtDay !== null && evtMonth !== null && dNum === evtDay && mNum === evtMonth);
+                const looksLikeDate = monthStr.length === 2 || dayStr.length === 2 || Boolean(yearStr) || matchesEventDate;
+                if (looksLikeDate && mNum >= 1 && mNum <= 12) {
+                    return `${prefix}${dNum} ${months[mNum - 1]}`;
+                }
+                return match;
+            });
+        }
+
         checkAutoStartEvents() {
             if (!this.state.americanas || !this.state.entrenos) return;
             const allEvents = [
@@ -3994,7 +4022,7 @@
                                                                 <div style="font-size: 0.58rem; color: #fff; opacity: 0.85;">${this.formatEventTime(evt)}</div>
                                                             </div>
                                                             <div style="min-width: 0;">
-                                                                <div style="font-size: 0.80rem; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${evt.name}</div>
+                                                                <div style="font-size: 0.80rem; font-weight: 900; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${this.formatEventName(evt.name, evt)}</div>
                                                                 <div style="font-size: 0.66rem; color: #64748b; font-weight: 600;">${isEntreno ? 'Entreno (Pozo)' : 'Americana'} • <span style="color: ${spotsLeft <= 4 ? '#ef4444' : '#15803d'}; font-weight: 800;">${spotsLeft} plazas libres</span></div>
                                                             </div>
                                                         </div>
@@ -4029,7 +4057,7 @@
                                             ${isLive ? `<div style="position: absolute; top: 0; right: 0; background: #FF2D55; color: white; padding: 3px 10px; font-size: 0.58rem; font-weight: 900; border-bottom-left-radius: 10px; animation: pulse 2s infinite;">LIVE NOW</div>` : ''}
                                             
                                             <div style="font-size: 0.62rem; font-weight: 800; color: #84cc16; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.8px;">${evt.type === 'entreno' ? 'Entreno' : 'Americana'}</div>
-                                            <h3 style="margin: 0; font-size: 1.05rem; color: #0f172a; font-weight: 900; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${evt.name}</h3>
+                                            <h3 style="margin: 0; font-size: 1.05rem; color: #0f172a; font-weight: 900; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${this.formatEventName(evt.name, evt)}</h3>
                                             
                                             <div style="display: flex; gap: 12px; margin: 10px 0 14px; color: #64748b; font-size: 0.76rem; font-weight: 600;">
                                                 <span><i class="far fa-clock" style="color: #65a30d; margin-right: 4px;"></i> ${this.formatEventTime(evt)}</span>
@@ -4890,8 +4918,8 @@
                                         ${levelFeedbackHtml}
                                     </div>
 
-                                    <div style="font-size: 1rem; font-weight: 950; color: #0f172a; line-height: 1.2; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${evt.name}">
-                                        ${evt.name}
+                                    <div style="font-size: 1rem; font-weight: 950; color: #0f172a; line-height: 1.2; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${this.formatEventName(evt.name, evt)}">
+                                        ${this.formatEventName(evt.name, evt)}
                                     </div>
 
                                     <div style="display: flex; align-items: center; gap: 7px; font-size: 0.74rem; color: #64748b; font-weight: 600; white-space: nowrap; overflow: hidden;">
@@ -5044,7 +5072,7 @@
                             <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
                                 <h3 onclick="event.stopPropagation(); window.EventsController.openLiveEvent('${evt.id}', 'entreno');"
                                     style="margin: 0; font-size: 1.15rem; font-weight: 950; color: #0f172a; line-height: 1.25; letter-spacing: -0.3px; text-transform: uppercase; cursor: pointer;">
-                                    ${evt.name}
+                                    ${this.formatEventName(evt.name, evt)}
                                 </h3>
                                 <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end;">
                                     ${levelBadgeHtml}
@@ -5232,8 +5260,8 @@
                                 </div>
 
                                 <!-- Event Title (Enlarged) -->
-                                <div style="font-size: 1.06rem; font-weight: 950; color: #0f172a; line-height: 1.25; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.2px;" title="${evt.name}">
-                                    ${evt.name}
+                                <div style="font-size: 1.06rem; font-weight: 950; color: #0f172a; line-height: 1.25; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.2px;" title="${this.formatEventName(evt.name, evt)}">
+                                    ${this.formatEventName(evt.name, evt)}
                                 </div>
 
                                 <!-- Micro Meta: Time, Club, Plazas, Price (Spacious & Clean) -->
@@ -5514,7 +5542,7 @@
                                  onmouseout="const h = this.querySelector('h3'); if(h) h.style.color='#0f172a';"
                             >
                                 <h3 style="margin: 0; font-size: 1.28rem; font-weight: 950; color: #0f172a; line-height: 1.25; letter-spacing: -0.3px; text-transform: uppercase; word-break: break-word; transition: color 0.15s ease;">
-                                    ${evt.name}
+                                    ${this.formatEventName(evt.name, evt)}
                                 </h3>
                             </div>
 
@@ -6560,7 +6588,7 @@
 
                             <!-- Gran Título en Negro Pro -->
                             <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.25rem; font-weight: 950; color: #0f172a; text-transform: uppercase; margin: 0; line-height: 1.15; letter-spacing: -0.3px;">
-                                ${evt.name}
+                                ${this.formatEventName(evt.name, evt)}
                             </h2>
 
                             <!-- Promo / Perk Banner Opcional -->
@@ -8176,7 +8204,7 @@
             // --- REDESIGN: NEON BROADCAST WITH PAIR GROUPING ---
             const eventLocation = evt.sede || evt.location || evt.club || evt.venue || 'Barcelona Pádel el Prat';
             const isEntrenoModal = (evt.type === 'entreno' || type === 'entreno');
-            const eventTitle = (evt.name || (isEntrenoModal ? 'Entreno Masculino' : 'Torneo Americano')).toUpperCase();
+            const eventTitle = this.formatEventName(evt.name || (isEntrenoModal ? 'Entreno Masculino' : 'Torneo Americano'), evt).toUpperCase();
             const eventPriceText = isEntrenoModal 
                 ? `${evt.price || evt.price_socio || evt.price_members || 6.5}€`
                 : `${evt.price_members || 18}€ / ${evt.price_external || 22}€`;
@@ -8576,8 +8604,9 @@
 
             // Global Share Convocatoria Action
             const eventFormattedTime = this.formatEventTime(evt);
+            const formattedShareTitle = this.formatEventName(evt.name || 'Torneo', evt).toUpperCase();
             window.shareConvocatoriaBattleReady = function() {
-                const eventTitle = (evt.name || 'Torneo').toUpperCase();
+                const eventTitle = formattedShareTitle;
                 const timeText = eventFormattedTime;
                 
                 let playersList = '';

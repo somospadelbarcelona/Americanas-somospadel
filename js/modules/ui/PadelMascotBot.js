@@ -1,0 +1,864 @@
+/**
+ * SomosPadel BCN — Pelotita Interactiva y Centro de Mando Principal del Jugador
+ * Conectado en tiempo real con Firestore / EventsController / DashboardView / Store / Router
+ */
+(function () {
+    class PadelMascotBot {
+        constructor() {
+            this.isOpen = false;
+            this.activeTab = 'hub'; // 'hub' | 'chat'
+            this.bubbleDismissed = false;
+            this.bubbleTimer = null;
+            this.badgeTimer = null;
+            this.bubbleHideTimeout = null;
+            this.bubbleIdx = 0;
+            this.tipIdx = Math.floor(Math.random() * 10);
+
+            this.funPhrases = [
+                { tag: '👀 OJO', text: 'Si no me clicas, pierdes el punto de oro 😄' },
+                { tag: '❄️ RELAX', text: 'Prometo no hacerte nevera... ¡tócame!' },
+                { tag: '😂 GLOBO', text: '¿Otro globo al cristal? Mejor pulsa aquí' },
+                { tag: '🎾 BANDEJA', text: '¡Saca la bandeja! Tengo info fresca para ti' },
+                { tag: '😜 COMPI', text: '¿Tu compi falla las fáciles? Busca otro aquí' },
+                { tag: '🏆 SALSEO', text: 'Shhh... tengo novedades de tu ranking' },
+                { tag: '🐍 VÍBORA', text: 'Más rápida que una víbora al rincón ⚡' },
+                { tag: '🔥 PLAN', text: '¿Hoy toca pista o sofá? ¡Tócame y decide!' },
+                { tag: '🚀 HUB', text: '¡Todo SomosPadel a 1 solo toque aquí!' },
+                { tag: '🎯 PRO', text: 'No muerdo, ¡pero boto mejor que tus bolas viejas!' },
+                { tag: '⚡ LIVE', text: 'Entrenos, americanas y tu nivel en 1 segundo' },
+                { tag: '💡 TIP', text: 'Tengo un truco táctico para tu próximo partido' }
+            ];
+
+            this.padelTips = [
+                '🎯 **Regla del 70%:** En restos difíciles, busca un globo profundo al revés rival antes que arriesgar una paralela.',
+                '🧱 **Defensa en cristal:** Acompaña la bola hacia atrás con pasos cortos; nunca la esperes clavado en la línea.',
+                '⚡ **Bandeja inteligente:** No busques el winner con la bandeja; busca mantener la red y obligar a defender abajo.',
+                '🤝 **Comunicación:** Canta siempre "tuya", "mía" y avisa si los rivales suben o se quedan en el fondo.',
+                '🎾 **Punto de oro:** En 40-40, asegura el primer saque al cuerpo o a la T; un resto incómodo vale oro.',
+                '🦶 **Split-step:** Haz un pequeño salto justo cuando el rival golpea para salir explosivo a cualquier lado.',
+                '🌀 **Chiquita al centro:** Cuando te presionen en la red, una chiquita suave a los pies te devuelve la iniciativa.',
+                '🧊 **Cabeza fría:** Si fallas 2 seguidas, juega 3 bolas seguidas cruzadas al medio para recuperar sensaciones.',
+                '📍 **Posición en red:** Sube y baja siempre en bloque con tu pareja; nunca dejéis un pasillo abierto en diagonal.',
+                '🔥 **Saque + 1:** Saca al 80% buscando profundidad al cristal lateral y sube decidido a volear el resto.'
+            ];
+
+            this.suggestions = [
+                '🔥 Últimas plazas',
+                '📅 ¿Cuándo juego?',
+                '🤝 Buscan pareja',
+                '🏋️ Entrenos abiertos',
+                '🎾 Americanas',
+                '🏆 Mi nivel y racha',
+                '📍 Delfos / Prat',
+                '💡 Tip pádel'
+            ];
+
+            this.init();
+        }
+
+        init() {
+            if (document.getElementById('padel-bot-window')) return;
+            this.createUI();
+            this.addEventListeners();
+            this.welcomeMessage();
+            this.initInteractiveBubble();
+            this.updateBallBadge();
+            this.badgeTimer = setInterval(() => this.updateBallBadge(), 18000);
+        }
+
+        formatEventName(rawName, evt = null) {
+            if (!rawName) return '';
+            if (window.EventsController && typeof window.EventsController.formatEventName === 'function') {
+                return window.EventsController.formatEventName(rawName, evt);
+            }
+            const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+            return String(rawName).replace(/(^|[^\d.])(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])(?:\/(\d{2,4}))?(?![\d.])/g, (match, prefix, dStr, mStr, yStr) => {
+                const mNum = parseInt(mStr, 10);
+                const dNum = parseInt(dStr, 10);
+                if ((mStr.length === 2 || dStr.length === 2 || Boolean(yStr)) && mNum >= 1 && mNum <= 12) {
+                    return `${prefix}${dNum} ${months[mNum - 1]}`;
+                }
+                return match;
+            });
+        }
+
+        escape(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        normalize(text) {
+            return text ? text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() : '';
+        }
+
+        getCurrentUser() {
+            return (window.Store && typeof window.Store.getState === 'function' ? window.Store.getState('currentUser') : null)
+                || window.EventsController?.state?.currentUser
+                || window.currentUser
+                || null;
+        }
+
+        getActiveAmericanas() {
+            const list = window.DashboardView?._cachedAms
+                || window.EventsController?.state?.americanas
+                || [];
+            return list.filter(ev => {
+                const st = (ev.status || '').toLowerCase();
+                return !['finished', 'finalizado', 'cancelled', 'suspendido', 'anulado'].includes(st);
+            }).map(ev => ({ ...ev, _kind: 'americana' }));
+        }
+
+        getActiveEntrenos() {
+            const list = window.DashboardView?._cachedEnts
+                || window.EventsController?.state?.entrenos
+                || [];
+            return list.filter(ev => {
+                const st = (ev.status || '').toLowerCase();
+                return !['finished', 'finalizado', 'cancelled', 'suspendido', 'anulado'].includes(st);
+            }).map(ev => ({ ...ev, _kind: 'entreno' }));
+        }
+
+        getAllActiveEvents() {
+            return [...this.getActiveEntrenos(), ...this.getActiveAmericanas()];
+        }
+
+        getEventStats(ev) {
+            if (window.DashboardView && typeof window.DashboardView.getEventCapacityStats === 'function') {
+                return window.DashboardView.getEventCapacityStats(ev);
+            }
+            const arr = (ev.players && ev.players.length > 0) ? ev.players : (ev.registeredPlayers || []);
+            const maxP = parseInt(ev.max_players || ev.maxPlayers || ((ev.max_courts || ev.courts || 4) * 4), 10) || 16;
+            const occ = Math.max(arr.length, parseInt(ev.occupied_players || 0, 10) || 0);
+            const playersCount = Math.min(maxP, occ);
+            return { playersCount, maxP, spotsLeft: Math.max(0, maxP - playersCount) };
+        }
+
+        isUserInEvent(ev) {
+            if (window.DashboardView && typeof window.DashboardView.isUserRegisteredInEvent === 'function') {
+                return Boolean(window.DashboardView.isUserRegisteredInEvent(ev));
+            }
+            const user = this.getCurrentUser();
+            if (!user) return false;
+            const uid = String(user.uid || user.id || '');
+            const list = ev.players || ev.registeredPlayers || [];
+            return list.some(p => {
+                if (typeof p === 'string') return p === uid;
+                return String(p.uid || p.id || p.user_id || '') === uid;
+            });
+        }
+
+        getEventDateObj(ev) {
+            if (!ev || !ev.date) return null;
+            const iso = String(ev.date).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (!iso) return null;
+            const tMatch = String(ev.time || '10:00').match(/(\d{1,2}):(\d{2})/);
+            const hh = tMatch ? parseInt(tMatch[1], 10) : 10;
+            const mm = tMatch ? parseInt(tMatch[2], 10) : 0;
+            return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10), hh, mm, 0);
+        }
+
+        getCountdownLabel(ev) {
+            const d = this.getEventDateObj(ev);
+            if (!d) return ev.date || 'Próximamente';
+            const diffMs = d.getTime() - Date.now();
+            if (diffMs <= 0) return '🔴 ¡EN JUEGO!';
+            const totalMins = Math.floor(diffMs / 60000);
+            const days = Math.floor(totalMins / (60 * 24));
+            const hrs = Math.floor((totalMins % (60 * 24)) / 60);
+            const mins = totalMins % 60;
+            if (days > 0) return `⏳ En ${days}d ${hrs}h`;
+            if (hrs > 0) return `⏳ En ${hrs}h ${mins}m`;
+            return `🔥 ¡En ${mins} min!`;
+        }
+
+        getShortDate(ev) {
+            if (!ev || !ev.date) return '';
+            const iso = String(ev.date).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (!iso) return ev.date;
+            const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+            return `${parseInt(iso[3], 10)} ${months[parseInt(iso[2], 10) - 1] || ''}`;
+        }
+
+        getDynamicBubbleMessages() {
+            const pool = [];
+            const user = this.getCurrentUser();
+            const firstName = user?.name ? user.name.split(' ')[0] : '';
+            const all = this.getAllActiveEvents();
+            const joined = all.filter(ev => this.isUserInEvent(ev))
+                .sort((a, b) => (this.getEventDateObj(a)?.getTime() || 9e15) - (this.getEventDateObj(b)?.getTime() || 9e15));
+
+            if (joined.length > 0) {
+                const nextEv = joined[0];
+                const title = this.formatEventName(nextEv.name || 'Tu partido', nextEv);
+                pool.push({
+                    tag: '⏰ TU CITA',
+                    text: `${firstName ? `¡${firstName}! ` : ''}Juegas ${title} (${this.getCountdownLabel(nextEv)})`,
+                    urgent: false
+                });
+            }
+
+            const hotEvents = all
+                .map(ev => ({ ev, stats: this.getEventStats(ev) }))
+                .filter(x => x.stats.spotsLeft > 0 && x.stats.spotsLeft <= 3)
+                .sort((a, b) => a.stats.spotsLeft - b.stats.spotsLeft);
+
+            if (hotEvents.length > 0) {
+                const top = hotEvents[0];
+                const title = this.formatEventName(top.ev.name || 'Evento', top.ev);
+                const pl = top.stats.spotsLeft === 1 ? '1 plaza' : `${top.stats.spotsLeft} plazas`;
+                pool.push({
+                    tag: '🔥 ÚLTIMAS',
+                    text: `¡Solo queda${top.stats.spotsLeft === 1 ? '' : 'n'} ${pl} en ${title}!`,
+                    urgent: true
+                });
+            }
+
+            const openCount = all.filter(ev => this.getEventStats(ev).spotsLeft > 0).length;
+            if (openCount > 0) {
+                pool.push({
+                    tag: '🎾 LIVE',
+                    text: `Hay ${openCount} convocatoria${openCount === 1 ? '' : 's'} con plazas abiertas`,
+                    urgent: false
+                });
+            }
+
+            const lvl = user?.level ? parseFloat(user.level).toFixed(2) : null;
+            const streak = Number(user?.streak || user?.winStreak || 0);
+            if (streak >= 2) {
+                pool.push({
+                    tag: '🔥 RACHA',
+                    text: `¡Llevas racha de ${streak}! Mira tu Centro de Mando`,
+                    urgent: false
+                });
+            } else if (lvl) {
+                pool.push({
+                    tag: '📈 NIVEL',
+                    text: `Tu nivel está en ${lvl} · ¿Vemos cómo subir hoy?`,
+                    urgent: false
+                });
+            }
+
+            // Intercalar mensajes reales con frases graciosas
+            const merged = [];
+            const maxLen = Math.max(pool.length, this.funPhrases.length);
+            for (let i = 0; i < maxLen; i++) {
+                if (pool[i]) merged.push(pool[i]);
+                if (this.funPhrases[i]) merged.push({ ...this.funPhrases[i], urgent: false });
+            }
+            return merged.length ? merged : this.funPhrases;
+        }
+
+        updateBallBadge() {
+            const badge = document.getElementById('padel-ball-badge');
+            if (!badge) return;
+            const all = this.getAllActiveEvents();
+            const hotCount = all.filter(ev => {
+                const s = this.getEventStats(ev);
+                return s.spotsLeft > 0 && s.spotsLeft <= 3;
+            }).length;
+            const openCount = all.filter(ev => this.getEventStats(ev).spotsLeft > 0).length;
+            const joinedCount = all.filter(ev => this.isUserInEvent(ev)).length;
+
+            if (hotCount > 0) {
+                badge.textContent = '🔥';
+                badge.classList.remove('is-hidden');
+            } else if (joinedCount > 0) {
+                badge.textContent = String(joinedCount);
+                badge.classList.remove('is-hidden');
+            } else if (openCount > 0) {
+                badge.textContent = String(Math.min(openCount, 9));
+                badge.classList.remove('is-hidden');
+            } else {
+                badge.textContent = '⚡';
+                badge.classList.remove('is-hidden');
+            }
+        }
+
+        initInteractiveBubble() {
+            const bubble = document.getElementById('padel-ball-bubble');
+            const textEl = document.getElementById('padel-ball-bubble-text');
+            const tagEl = document.getElementById('padel-ball-bubble-tag');
+            const btn = document.getElementById('header-padel-hub-btn');
+            if (!bubble || !textEl) return;
+
+            bubble.addEventListener('click', () => this.onBallClick());
+
+            const showNextBubble = () => {
+                if (this.isOpen || this.bubbleDismissed) return;
+                const messages = this.getDynamicBubbleMessages();
+                const item = messages[this.bubbleIdx % messages.length];
+                this.bubbleIdx++;
+
+                if (tagEl) tagEl.textContent = item.tag || '🎾 EH!';
+                textEl.textContent = item.text;
+                bubble.classList.toggle('is-urgent', Boolean(item.urgent));
+                bubble.classList.add('show');
+
+                if (btn) {
+                    const animClass = item.urgent ? 'is-excited' : 'is-wiggling';
+                    btn.classList.remove('is-wiggling', 'is-excited');
+                    void btn.offsetWidth;
+                    btn.classList.add(animClass);
+                    setTimeout(() => btn.classList.remove(animClass), 980);
+                }
+
+                clearTimeout(this.bubbleHideTimeout);
+                this.bubbleHideTimeout = setTimeout(() => {
+                    if (!this.isOpen) bubble.classList.remove('show');
+                }, 6500);
+            };
+
+            setTimeout(showNextBubble, 2200);
+            this.bubbleTimer = setInterval(showNextBubble, 15500);
+        }
+
+        dismissBubble() {
+            this.bubbleDismissed = true;
+            const bubble = document.getElementById('padel-ball-bubble');
+            if (bubble) bubble.classList.remove('show');
+        }
+
+        onBallClick() {
+            const bubble = document.getElementById('padel-ball-bubble');
+            const btn = document.getElementById('header-padel-hub-btn');
+            if (bubble) bubble.classList.remove('show');
+            if (btn) {
+                btn.classList.remove('is-boing');
+                void btn.offsetWidth;
+                btn.classList.add('is-boing');
+                setTimeout(() => btn.classList.remove('is-boing'), 440);
+            }
+            window.PlayerView?.haptic?.(18);
+            this.toggleWindow();
+        }
+
+        createUI() {
+            const botHTML = `
+                <div id="padel-bot-backdrop" class="padel-bot-backdrop"></div>
+
+                <div id="padel-bot-window" role="dialog" aria-label="Centro de Mando y Asistente SomosPadel">
+                    <div class="bot-header">
+                        <div class="bot-avatar-ball" aria-hidden="true">
+                            <svg viewBox="0 0 64 64" width="34" height="34">
+                                <circle cx="32" cy="32" r="29" fill="#dff91d" stroke="#84cc16" stroke-width="2"/>
+                                <path d="M14 4 C20 18, 20 46, 14 60" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                                <path d="M50 4 C44 18, 44 46, 50 60" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                                <ellipse cx="23.5" cy="29" rx="3.4" ry="4.2" fill="#0f172a"/>
+                                <circle cx="24.8" cy="27.2" r="1.35" fill="#ffffff"/>
+                                <ellipse cx="40.5" cy="29" rx="3.4" ry="4.2" fill="#0f172a"/>
+                                <circle cx="41.8" cy="27.2" r="1.35" fill="#ffffff"/>
+                                <path d="M25.5 38.5 Q32 45 38.5 38.5" fill="none" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="bot-info">
+                            <h3>Centro SomosPadel BCN</h3>
+                            <span><div class="online-dot"></div> Tu motor de juego en vivo</span>
+                        </div>
+                        <button type="button" id="bot-close-btn" class="bot-close-btn" aria-label="Cerrar centro">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+
+                    <div class="hub-tabs" role="tablist">
+                        <button type="button" class="hub-tab-btn active" id="hub-tab-center" data-hub-tab="hub" role="tab" aria-selected="true">
+                            <span>⚡</span> Mi Centro
+                        </button>
+                        <button type="button" class="hub-tab-btn" id="hub-tab-chat" data-hub-tab="chat" role="tab" aria-selected="false">
+                            <span>🤖</span> Asistente IA
+                        </button>
+                    </div>
+
+                    <!-- VISTA 1: CENTRO DE MANDO EN VIVO -->
+                    <div id="padel-hub-panel" class="hub-panel"></div>
+
+                    <!-- VISTA 2: ASISTENTE INTELIGENTE -->
+                    <div id="padel-chat-panel" class="bot-chat-panel is-hidden">
+                        <div id="bot-messages" class="bot-messages"></div>
+                        <div class="bot-suggestions" id="bot-suggestions"></div>
+                        <div class="bot-input-area">
+                            <input type="text" id="bot-input" placeholder="Pregunta por plazas, entrenos, sede, nivel...">
+                            <button type="button" id="bot-send" class="bot-send-btn" aria-label="Enviar">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.insertAdjacentHTML('beforeend', botHTML);
+            this.renderSuggestions();
+            this.renderPlayerHub();
+        }
+
+        switchTab(tab) {
+            this.activeTab = tab === 'chat' ? 'chat' : 'hub';
+            const hubPanel = document.getElementById('padel-hub-panel');
+            const chatPanel = document.getElementById('padel-chat-panel');
+            const tabCenter = document.getElementById('hub-tab-center');
+            const tabChat = document.getElementById('hub-tab-chat');
+
+            if (hubPanel) hubPanel.classList.toggle('is-hidden', this.activeTab !== 'hub');
+            if (chatPanel) chatPanel.classList.toggle('is-hidden', this.activeTab !== 'chat');
+            if (tabCenter) {
+                tabCenter.classList.toggle('active', this.activeTab === 'hub');
+                tabCenter.setAttribute('aria-selected', String(this.activeTab === 'hub'));
+            }
+            if (tabChat) {
+                tabChat.classList.toggle('active', this.activeTab === 'chat');
+                tabChat.setAttribute('aria-selected', String(this.activeTab === 'chat'));
+            }
+            if (this.activeTab === 'hub') {
+                this.renderPlayerHub();
+            }
+        }
+
+        openEvent(id, type = 'americana') {
+            this.closeWindow();
+            if (window.EventsController && typeof window.EventsController.showInscritosModal === 'function') {
+                window.EventsController.showInscritosModal(id, type);
+                return;
+            }
+            const route = type === 'entreno' ? 'entrenos' : 'americanas';
+            if (window.Router && typeof window.Router.navigate === 'function') {
+                window.Router.navigate(route);
+            }
+        }
+
+        navigateTo(route) {
+            this.closeWindow();
+            if (route === 'dashboard' && typeof window.goToHome === 'function') {
+                window.goToHome();
+            } else if (route === 'equipos' && typeof window.openMyTeam === 'function') {
+                window.openMyTeam();
+            } else if (route === 'chat') {
+                window.ChatView?.openInbox?.();
+            } else if (route === 'notifications') {
+                window.NotificationUi?.toggle?.();
+            } else if (window.Router && typeof window.Router.navigate === 'function') {
+                window.Router.navigate(route);
+            }
+        }
+
+        nextTip() {
+            this.tipIdx = (this.tipIdx + 1) % this.padelTips.length;
+            const tipEl = document.getElementById('hub-tip-text-el');
+            if (tipEl) {
+                tipEl.innerHTML = this.escape(this.padelTips[this.tipIdx]).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            }
+        }
+
+        renderPlayerHub() {
+            const container = document.getElementById('padel-hub-panel');
+            if (!container) return;
+
+            const user = this.getCurrentUser();
+            const lvl = user?.level ? parseFloat(user.level).toFixed(2) : '--';
+            const streak = Number(user?.streak || user?.winStreak || 0);
+            const all = this.getAllActiveEvents();
+            const joined = all
+                .filter(ev => this.isUserInEvent(ev))
+                .sort((a, b) => (this.getEventDateObj(a)?.getTime() || 9e15) - (this.getEventDateObj(b)?.getTime() || 9e15));
+
+            const radarEvents = all
+                .map(ev => ({ ev, stats: this.getEventStats(ev), isJoined: this.isUserInEvent(ev) }))
+                .filter(x => x.stats.spotsLeft > 0)
+                .sort((a, b) => {
+                    const aHot = a.stats.spotsLeft <= 3 ? 0 : 1;
+                    const bHot = b.stats.spotsLeft <= 3 ? 0 : 1;
+                    if (aHot !== bHot) return aHot - bHot;
+                    return (this.getEventDateObj(a.ev)?.getTime() || 9e15) - (this.getEventDateObj(b.ev)?.getTime() || 9e15);
+                })
+                .slice(0, 4);
+
+            // Bloque Próximo Evento Confirmado
+            let nextEventHtml = '';
+            if (joined.length > 0) {
+                const ev = joined[0];
+                const stats = this.getEventStats(ev);
+                const title = this.escape(this.formatEventName(ev.name || 'Evento confirmado', ev));
+                const sede = this.escape(ev.sede || ev.location || 'SomosPadel BCN');
+                const evType = ev._kind === 'entreno' ? 'entreno' : 'americana';
+                const safeId = this.escape(ev.id || '');
+                nextEventHtml = `
+                    <div class="hub-next-card">
+                        <div class="hub-next-top">
+                            <span class="hub-next-badge">${evType === 'entreno' ? '🎾 TU PRÓXIMO ENTRENO' : '🏆 TU PRÓXIMA AMERICANA'}</span>
+                            <span class="hub-next-countdown">${this.escape(this.getCountdownLabel(ev))}</span>
+                        </div>
+                        <div class="hub-next-title">${title}</div>
+                        <div class="hub-next-meta">📅 ${this.escape(this.getShortDate(ev))} · 🕒 ${this.escape(ev.time || '10:00')} · 📍 ${sede} · 👥 ${stats.playersCount}/${stats.maxP}</div>
+                        <button type="button" class="hub-next-cta" onclick="window.padelBot.openEvent('${safeId}', '${evType}')">
+                            <span>Ver inscritos, parejas y pistas</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                `;
+            } else {
+                nextEventHtml = `
+                    <div class="hub-next-card">
+                        <div class="hub-next-top">
+                            <span class="hub-next-badge">🎾 SIN PARTIDO AÚN</span>
+                            <span class="hub-next-countdown">${radarEvents.length > 0 ? `${radarEvents.length} con plazas` : 'Mira cartelera'}</span>
+                        </div>
+                        <div class="hub-next-title">¡No te quedes fuera de pista esta semana!</div>
+                        <div class="hub-next-meta">Tienes entrenos y americanas activas listos para reservar en 1 clic.</div>
+                        <button type="button" class="hub-next-cta" onclick="window.padelBot.navigateTo('entrenos')">
+                            <span>Explorar Entrenos y Americanas</span>
+                            <i class="fas fa-bolt"></i>
+                        </button>
+                    </div>
+                `;
+            }
+
+            // Bloque Radar de Plazas Abiertas
+            let radarHtml = '';
+            if (radarEvents.length > 0) {
+                radarHtml = radarEvents.map(({ ev, stats }) => {
+                    const isHot = stats.spotsLeft <= 3;
+                    const isEnt = ev._kind === 'entreno';
+                    const title = this.escape(this.formatEventName(ev.name || (isEnt ? 'Entreno' : 'Americana'), ev));
+                    const sede = this.escape(ev.sede || ev.location || 'SomosPadel');
+                    const safeId = this.escape(ev.id || '');
+                    const spotsText = stats.spotsLeft === 1 ? '🔥 ¡1 PLAZA!' : (isHot ? `🔥 ¡${stats.spotsLeft} plazas!` : `🟢 ${stats.spotsLeft} libres`);
+                    return `
+                        <div class="hub-event-card ${isHot ? 'is-hot' : ''}" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">
+                            <div class="hub-ev-info">
+                                <div class="hub-ev-tags">
+                                    <span class="hub-ev-type ${isEnt ? 'is-entreno' : ''}">${isEnt ? 'Entreno' : 'Americana'}</span>
+                                    <span class="hub-ev-spots ${isHot ? 'is-hot' : ''}">${spotsText}</span>
+                                </div>
+                                <div class="hub-ev-name">${title}</div>
+                                <div class="hub-ev-meta">${this.escape(this.getShortDate(ev))} · ${this.escape(ev.time || '')} · ${sede} (${stats.playersCount}/${stats.maxP})</div>
+                            </div>
+                            <button type="button" class="hub-ev-btn">Entrar →</button>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                radarHtml = `
+                    <div class="hub-event-card" onclick="window.padelBot.navigateTo('americanas')">
+                        <div class="hub-ev-info">
+                            <div class="hub-ev-name">Todo completo ahora mismo 🔥</div>
+                            <div class="hub-ev-meta">Entra a cartelera para apuntarte en lista de reserva</div>
+                        </div>
+                        <button type="button" class="hub-ev-btn">Ver →</button>
+                    </div>
+                `;
+            }
+
+            const tipText = this.escape(this.padelTips[this.tipIdx]).replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+            container.innerHTML = `
+                <!-- 1. TU PULSO HOY -->
+                <div class="hub-pulse-grid">
+                    <div class="hub-kpi" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi ranking">
+                        <div class="hub-kpi-val">${this.escape(lvl)}</div>
+                        <div class="hub-kpi-lbl">🏆 Nivel ELO</div>
+                    </div>
+                    <div class="hub-kpi" onclick="window.padelBot.navigateTo('ranking')" title="Ver mi racha">
+                        <div class="hub-kpi-val">${streak > 0 ? `🔥 ${streak}` : '0'}</div>
+                        <div class="hub-kpi-lbl">⚡ Racha</div>
+                    </div>
+                    <div class="hub-kpi" onclick="window.padelBot.navigateTo('entrenos')" title="Mis eventos activos">
+                        <div class="hub-kpi-val">${joined.length}</div>
+                        <div class="hub-kpi-lbl">📅 Inscrito</div>
+                    </div>
+                </div>
+
+                <!-- 2. TU PRÓXIMA CITA -->
+                ${nextEventHtml}
+
+                <!-- 3. RADAR EN VIVO DE PLAZAS -->
+                <div>
+                    <div class="hub-section-head">
+                        <span class="hub-section-title">📡 RADAR DE PLAZAS EN VIVO</span>
+                        <button type="button" class="hub-section-link" onclick="window.padelBot.navigateTo('americanas')">Ver todo →</button>
+                    </div>
+                    <div class="hub-radar-list">${radarHtml}</div>
+                </div>
+
+                <!-- 4. ACCESOS DIRECTOS -->
+                <div class="bot-quick-nav" aria-label="Accesos rápidos de la app">
+                    <div class="bqn-title"><i class="fas fa-bolt"></i> ACCESO DIRECTO A TODA LA APP</div>
+                    <div class="bqn-grid">
+                        <button type="button" class="bqn-item bqn-hub" onclick="window.padelBot.navigateTo('dashboard')"><i class="fas fa-home"></i><span>Inicio</span></button>
+                        <button type="button" class="bqn-item bqn-americanas" onclick="window.padelBot.navigateTo('americanas')"><i class="fas fa-trophy"></i><span>Americanas</span></button>
+                        <button type="button" class="bqn-item bqn-entrenos" onclick="window.padelBot.navigateTo('entrenos')"><i class="fas fa-dumbbell"></i><span>Entrenos</span></button>
+                        <button type="button" class="bqn-item bqn-ranking" onclick="window.padelBot.navigateTo('ranking')"><i class="fas fa-medal"></i><span>Ranking</span></button>
+                        <button type="button" class="bqn-item bqn-equipos" onclick="window.padelBot.navigateTo('equipos')"><i class="fas fa-users"></i><span>Equipos</span></button>
+                        <button type="button" class="bqn-item bqn-matches" onclick="window.padelBot.navigateTo('open_matches')"><i class="fas fa-table-tennis"></i><span>Partidos</span></button>
+                        <button type="button" class="bqn-item bqn-chat" onclick="window.padelBot.navigateTo('chat')"><i class="fas fa-comment-dots"></i><span>Mensajes</span></button>
+                        <button type="button" class="bqn-item bqn-notifs" onclick="window.padelBot.navigateTo('notifications')"><i class="fas fa-bell"></i><span>Avisos</span></button>
+                        <button type="button" class="bqn-item bqn-tienda" onclick="window.padelBot.navigateTo('tienda')"><i class="fas fa-store"></i><span>Tienda</span></button>
+                    </div>
+                </div>
+
+                <!-- 5. TIP TÁCTICO DEL DÍA -->
+                <div class="hub-tip-card">
+                    <div class="hub-section-head" style="margin-bottom: 0;">
+                        <span class="hub-section-title">💡 TIP TÁCTICO DEL DÍA</span>
+                        <button type="button" class="hub-section-link" onclick="window.padelBot.nextTip()">Otro tip 🎲</button>
+                    </div>
+                    <div id="hub-tip-text-el" class="hub-tip-text">${tipText}</div>
+                </div>
+            `;
+        }
+
+        addEventListeners() {
+            const closeBtn = document.getElementById('bot-close-btn');
+            const backdrop = document.getElementById('padel-bot-backdrop');
+            if (closeBtn) closeBtn.addEventListener('click', () => this.closeWindow());
+            if (backdrop) backdrop.addEventListener('click', () => this.closeWindow());
+
+            document.querySelectorAll('[data-hub-tab]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    this.switchTab(btn.getAttribute('data-hub-tab'));
+                });
+            });
+
+            const sendBtn = document.getElementById('bot-send');
+            const input = document.getElementById('bot-input');
+            const sugg = document.getElementById('bot-suggestions');
+
+            if (sendBtn) sendBtn.addEventListener('click', () => this.handleUserInput());
+            if (input) {
+                input.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.handleUserInput();
+                });
+            }
+            if (sugg) {
+                sugg.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('suggestion-tag')) {
+                        this.handleUserInput(e.target.innerText);
+                    }
+                });
+            }
+        }
+
+        closeWindow() {
+            this.isOpen = false;
+            document.getElementById('padel-bot-window')?.classList.remove('open');
+            document.getElementById('padel-bot-backdrop')?.classList.remove('open');
+            document.getElementById('header-padel-hub-btn')?.classList.remove('active');
+        }
+
+        toggleWindow() {
+            this.isOpen = !this.isOpen;
+            if (this.isOpen) {
+                this.renderPlayerHub();
+                this.updateBallBadge();
+            }
+            document.getElementById('padel-bot-window')?.classList.toggle('open', this.isOpen);
+            document.getElementById('padel-bot-backdrop')?.classList.toggle('open', this.isOpen);
+            document.getElementById('header-padel-hub-btn')?.classList.toggle('active', this.isOpen);
+        }
+
+        welcomeMessage() {
+            setTimeout(() => {
+                const user = this.getCurrentUser();
+                const name = user?.name ? user.name.split(' ')[0] : '';
+                const hi = name ? `¡Hola **${name}**! 👋` : '¡Hola! 👋';
+                this.addMessage(
+                    'bot',
+                    `${hi} Soy tu **Pelotita SomosPadel**.\n\nPregúntame por últimas plazas, quién busca pareja, eventos por sede (Delfos, Prat, Hospitalet), tus inscripciones o pídeme un tip táctico. ¡Cada respuesta trae botones directos!`
+                );
+            }, 600);
+        }
+
+        addMessage(sender, text, isRawHtml = false) {
+            const container = document.getElementById('bot-messages');
+            if (!container) return;
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg msg-${sender}`;
+            if (isRawHtml) {
+                msgDiv.innerHTML = text;
+            } else {
+                const safe = this.escape(text);
+                msgDiv.innerHTML = safe
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\n/g, '<br>');
+            }
+            container.appendChild(msgDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        renderSuggestions() {
+            const container = document.getElementById('bot-suggestions');
+            if (!container) return;
+            container.innerHTML = this.suggestions
+                .map(s => `<div class="suggestion-tag">${this.escape(s)}</div>`)
+                .join('');
+        }
+
+        renderInlineEventCards(events, emptyText) {
+            if (!events.length) return { text: emptyText, html: false };
+            const cards = events.slice(0, 5).map(ev => {
+                const { playersCount, maxP, spotsLeft } = this.getEventStats(ev);
+                const isEnt = ev._kind === 'entreno';
+                const title = this.escape(this.formatEventName(ev.name || 'Evento', ev));
+                const sede = this.escape(ev.sede || ev.location || 'SomosPadel');
+                const estado = spotsLeft > 0 ? `🟢 ${spotsLeft} libres` : '🔴 Completo';
+                const safeId = this.escape(ev.id || '');
+                return `
+                    <div class="bot-inline-card">
+                        <div style="min-width:0;">
+                            <div style="font-weight:900; font-size:0.78rem; color:#0f172a;">${title}</div>
+                            <div style="font-size:0.68rem; color:#475569;">📅 ${this.escape(this.getShortDate(ev))} ${this.escape(ev.time || '')} · ${sede} · ${playersCount}/${maxP} (${estado})</div>
+                        </div>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">Abrir →</button>
+                    </div>
+                `;
+            }).join('');
+            return { text: cards, html: true };
+        }
+
+        async handleUserInput(textOverride = null) {
+            try {
+                if (this.activeTab !== 'chat') this.switchTab('chat');
+                const input = document.getElementById('bot-input');
+                const val = (textOverride || (input ? input.value : '') || '').trim();
+                if (!val) return;
+                if (input && !textOverride) input.value = '';
+                this.addMessage('user', val);
+
+                const result = await this.processAI(val);
+                setTimeout(() => {
+                    if (typeof result === 'string') {
+                        this.addMessage('bot', result, false);
+                    } else {
+                        this.addMessage('bot', result.text, Boolean(result.html));
+                    }
+                }, 240);
+            } catch (e) {
+                console.error('[PadelMascotBot] Error:', e);
+                this.addMessage('bot', 'Ups, me he comido un cristal 😵 Prueba a preguntarme de otra forma.');
+            }
+        }
+
+        async processAI(query) {
+            const q = this.normalize(query);
+            const user = this.getCurrentUser();
+            const ams = this.getActiveAmericanas();
+            const ents = this.getActiveEntrenos();
+            const all = [...ents, ...ams];
+
+            if (q === 'hola' || q === 'buenos dias' || q === 'buenas tardes' || q === 'bon dia') {
+                return '¡Hola crack! 👋 Pregúntame por **últimas plazas**, **tus inscripciones**, **quién busca pareja**, **entrenos**, **sedes** o pídeme un **tip de pádel**.';
+            }
+
+            if (q.includes('tip') || q.includes('consejo') || q.includes('truco') || q.includes('tactica')) {
+                const tip = this.padelTips[Math.floor(Math.random() * this.padelTips.length)];
+                return `💡 **Consejo de la Pelotita:**\n\n${tip}`;
+            }
+
+            if (q.includes('mensaje') || q.includes('chat')) {
+                setTimeout(() => this.navigateTo('chat'), 450);
+                return '💬 Abriendo tu bandeja de **Mensajes**...';
+            }
+
+            if (q.includes('notific') || q.includes('aviso')) {
+                setTimeout(() => this.navigateTo('notifications'), 450);
+                return '🔔 Abriendo tu centro de **Avisos**...';
+            }
+
+            if (q.includes('ultima') || q.includes('libre') || q.includes('hueco') || q.includes('plaza')) {
+                const withSpots = all
+                    .filter(ev => this.getEventStats(ev).spotsLeft > 0)
+                    .sort((a, b) => this.getEventStats(a).spotsLeft - this.getEventStats(b).spotsLeft);
+                if (!withSpots.length) {
+                    return '🔥 ¡Ahora mismo está todo completo! Puedes entrar en cartelera para apuntarte en lista de reserva.';
+                }
+                const header = `<div><strong>🔥 Convocatorias con plazas libres (${withSpots.length}):</strong></div>`;
+                const cards = this.renderInlineEventCards(withSpots, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('pareja') || q.includes('compi') || q.includes('companero') || q.includes('solo')) {
+                const withSolos = all.filter(ev => {
+                    const list = ev.players || ev.registeredPlayers || [];
+                    return list.some(p => typeof p === 'object' && !p.partner_id && !p.partner_name && !p.pair_id);
+                });
+                if (!withSolos.length) {
+                    return '🤝 Ahora mismo no veo jugadores sueltos buscando pareja en los eventos activos. Entra en cualquier evento desde **Mi Centro** para comprobarlo.';
+                }
+                const header = `<div><strong>🤝 Eventos con jugadores buscando pareja (${withSolos.length}):</strong></div>`;
+                const cards = this.renderInlineEventCards(withSolos, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('inscrip') || q.includes('apuntado') || q.includes('mis partidos') || q.includes('cuando juego')) {
+                const joined = all.filter(ev => this.isUserInEvent(ev));
+                if (!joined.length) {
+                    return '📅 Ahora mismo no apareces inscrito en ningún entreno o americana próxima.\n\nCambia a **⚡ Mi Centro** arriba para ver el Radar de Plazas en vivo y apuntarte en 1 clic.';
+                }
+                const header = `<div><strong>✅ Estás inscrito en ${joined.length} evento(s):</strong></div>`;
+                const cards = this.renderInlineEventCards(joined, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('nivel') || q.includes('ranking') || q.includes('elo') || q.includes('racha')) {
+                const lvl = user?.level ? parseFloat(user.level).toFixed(2) : '--';
+                const streak = Number(user?.streak || user?.winStreak || 0);
+                return {
+                    text: `<div><strong>🏆 Tu ficha en vivo:</strong><br>• Nivel ELO: <strong>${this.escape(lvl)}</strong><br>• Racha actual: <strong>${streak > 0 ? `🔥 ${streak}` : 'Sin racha activa'}</strong></div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Ver clasificación completa</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.navigateTo('ranking')">Ir al Ranking →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('delfos') || q.includes('cornella') || q.includes('prat') || q.includes('hospitalet') || q.includes('sede')) {
+                let filtered = all;
+                if (q.includes('delfos') || q.includes('cornella')) {
+                    filtered = all.filter(e => this.normalize(e.sede || e.location || '').match(/delfos|cornella/));
+                } else if (q.includes('prat')) {
+                    filtered = all.filter(e => this.normalize(e.sede || e.location || '').includes('prat'));
+                } else if (q.includes('hospitalet')) {
+                    filtered = all.filter(e => this.normalize(e.sede || e.location || '').includes('hospitalet'));
+                }
+                if (!filtered.length) {
+                    return '📍 No he encontrado convocatorias activas en esa sede ahora mismo.';
+                }
+                const header = `<div><strong>📍 Eventos encontrados (${filtered.length}):</strong></div>`;
+                const cards = this.renderInlineEventCards(filtered, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('entreno')) {
+                if (!ents.length) {
+                    return '🏋️ Ahora mismo no hay entrenos abiertos cargados. Pulsa **Entrenos** en Mi Centro para consultar el calendario.';
+                }
+                const header = `<div><strong>🏋️ Próximos Entrenos (${ents.length}):</strong></div>`;
+                const cards = this.renderInlineEventCards(ents, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('americana') || q.includes('torneo')) {
+                if (!ams.length) {
+                    return '🎾 No hay americanas abiertas cargadas ahora mismo. Revisa la cartelera en unos minutos.';
+                }
+                const header = `<div><strong>🎾 Próximas Americanas (${ams.length}):</strong></div>`;
+                const cards = this.renderInlineEventCards(ams, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            return '🎾 Puedo ayudarte al instante con:\n• **Últimas plazas libres**\n• **¿Cuándo juego?** (tus inscripciones)\n• **Quién busca pareja**\n• **Entrenos y Americanas** (por sede: *Delfos*, *Prat*, *Hospitalet*)\n• **Mi nivel y racha**\n• **Tip táctico de pádel**\n\n¡También tienes tu radar en vivo en la pestaña **⚡ Mi Centro**!';
+        }
+    }
+
+    function bootMascot() {
+        if (!window.padelBot) {
+            window.padelBot = new PadelMascotBot();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootMascot);
+    } else {
+        bootMascot();
+    }
+})();

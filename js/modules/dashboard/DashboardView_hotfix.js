@@ -836,7 +836,7 @@ if (typeof window !== 'undefined') {
 
                     <!-- ════════ CABECERA SUPERIOR UNIFICADA (SALUDO + ESTADO VIVO + ACCESOS RÁPIDOS) ════════ -->
                     <div class="sp-home-top-surface">
-                        <!-- BLOQUE 1: SALUDO + ESTADO ELO VIVO (SIN BOTONES DUPLICADOS) -->
+                        <!-- BLOQUE 1: SALUDO + ESTADO ELO VIVO + MENSAJES Y NOTIFICACIONES -->
                         <div class="sp-greeting-row">
                             <div class="sp-greeting-left">
                                 <div class="sp-greeting-avatar" aria-hidden="true">
@@ -857,6 +857,28 @@ if (typeof window !== 'undefined') {
                                     </div>
                                     <span id="user-level-val" style="display: none;">${userLevel}</span>
                                 </div>
+                            </div>
+
+                            <!-- ACCESOS RÁPIDOS DE MENSAJES Y NOTIFICACIONES EN LA LÍNEA DE SALUDO -->
+                            <div class="sp-greeting-actions" aria-label="Mensajes y notificaciones">
+                                <button type="button"
+                                    class="header-notif-btn haptic-feedback sp-chat-header-btn"
+                                    id="btn-header-chat"
+                                    title="Mis Mensajes"
+                                    aria-label="Abrir mis mensajes"
+                                    onclick="if(window.ChatView) window.ChatView.openInbox();">
+                                    <i class="fas fa-comment-dots" id="chat-header-icon" style="color: #0f172a;"></i>
+                                    <span id="chat-unread-badge" class="notif-header-badge sp-unread-chat-badge" style="display: none; background: #CCFF00; color: #0a0f1d; border: 1.5px solid #0f172a;">0</span>
+                                </button>
+                                <button type="button"
+                                    class="header-notif-btn haptic-feedback"
+                                    id="btn-header-notifications"
+                                    title="Centro de Notificaciones"
+                                    aria-label="Abrir centro de notificaciones"
+                                    onclick="if(window.NotificationUi) window.NotificationUi.toggle();">
+                                    <i class="fas fa-bell" id="notif-bell-icon"></i>
+                                    <span id="notif-badge" class="notif-header-badge" style="display: none;">0</span>
+                                </button>
                             </div>
                         </div>
 
@@ -1425,6 +1447,19 @@ if (typeof window !== 'undefined') {
                 if (promoRoot) {
                     promoRoot.innerHTML = this.renderClubOrganizersPromo();
                 }
+
+                // INSTANT PAINT (0ms): Sincronizar badges de notificaciones y mensajes en la fila de saludo
+                try {
+                    const drawerBadge = document.getElementById('drawer-notif-badge');
+                    const greetingNotifBadge = document.getElementById('notif-badge');
+                    if (drawerBadge && greetingNotifBadge && drawerBadge.style.display !== 'none' && drawerBadge.textContent.trim() && drawerBadge.textContent.trim() !== '0') {
+                        greetingNotifBadge.textContent = drawerBadge.textContent;
+                        greetingNotifBadge.style.display = 'inline-block';
+                    }
+                    if (window.NotificationUi && typeof window.NotificationUi.updateBadge === 'function') {
+                        window.NotificationUi.updateBadge();
+                    }
+                } catch (_) {}
 
                 // INSTANT PAINT (0ms): Hidratar tracks de Americanas y Entrenos con eventos reales de Firestore
                 this.hydrateRealEventsTracks();
@@ -3562,7 +3597,7 @@ if (typeof window !== 'undefined') {
                     `<div style="background: rgba(6, 182, 212, 0.1); color: var(--brand-accent); padding: 4px 10px; border-radius: 8px; font-size: 0.6rem; font-weight: 900;">CONFIRMADO</div>`
                 }
                     </div>
-                    <h4 style="margin: 0; color: var(--text-primary); font-size: 1.3rem; font-weight: 950; letter-spacing: -0.5px; line-height: 1.2; pointer-events: none;">${am.name}</h4>
+                    <h4 style="margin: 0; color: var(--text-primary); font-size: 1.3rem; font-weight: 950; letter-spacing: -0.5px; line-height: 1.2; pointer-events: none;">${this.formatEventName(am.name, am)}</h4>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 25px; padding-top: 15px; border-top: 1px solid var(--border-subtle); pointer-events: none;">
                         <span style="color: var(--text-secondary); font-size: 0.85rem; font-weight: 800;"><i class="far fa-clock" style="color: var(--brand-neon); margin-right: 8px;"></i> ${am.time}</span>
                         <div style="width: 36px; height: 36px; background: var(--brand-navy); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 0.9rem; box-shadow: var(--shadow-sm);">
@@ -4172,7 +4207,7 @@ if (typeof window !== 'undefined') {
                                           !!evt.isMyEntreno;
                         const catFilter = isEntreno ? 'entrenos' : 'americanas';
                         
-                        const eventNameText = (evt.name || evt.title || (isEntreno ? 'Entreno Pistas' : 'Americana Oficial')).trim();
+                        const eventNameText = this.formatEventName((evt.name || evt.title || (isEntreno ? 'Entreno Pistas' : 'Americana Oficial')).trim(), evt);
                         const dateText = this.formatDateShort ? this.formatDateShort(evt.date) : 'Hoy';
                         const timeStr = evt.time ? (evt.time_end && !evt.time.includes('-') ? `${evt.time} - ${evt.time_end}` : evt.time) : (evt.userMatchTime || '19:30');
                         const timeDisplay = `${dateText === 'HOY' ? 'Hoy' : dateText} ${timeStr}`;
@@ -4402,6 +4437,33 @@ if (typeof window !== 'undefined') {
 
             const days = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
             return `${days[date.getDay()]} ${date.getDate()} `;
+        }
+
+        formatEventName(rawName, evt = null) {
+            if (!rawName) return '';
+            if (window.EventsController && typeof window.EventsController.formatEventName === 'function') {
+                return window.EventsController.formatEventName(rawName, evt);
+            }
+            const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+            let evtDay = null;
+            let evtMonth = null;
+            if (evt && evt.date) {
+                const iso = String(evt.date).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+                if (iso) {
+                    evtMonth = parseInt(iso[2], 10);
+                    evtDay = parseInt(iso[3], 10);
+                }
+            }
+            return String(rawName).replace(/(^|[^\d.])(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])(?:\/(\d{2,4}))?(?![\d.])/g, (match, prefix, dayStr, monthStr, yearStr) => {
+                const dNum = parseInt(dayStr, 10);
+                const mNum = parseInt(monthStr, 10);
+                const matchesEventDate = (evtDay !== null && evtMonth !== null && dNum === evtDay && mNum === evtMonth);
+                const looksLikeDate = monthStr.length === 2 || dayStr.length === 2 || Boolean(yearStr) || matchesEventDate;
+                if (looksLikeDate && mNum >= 1 && mNum <= 12) {
+                    return `${prefix}${dNum} ${months[mNum - 1]}`;
+                }
+                return match;
+            });
         }
 
         /**
@@ -5161,6 +5223,26 @@ if (typeof window !== 'undefined') {
         }
 
         /**
+         * 📊 Calcula inscritos reales, plazas totales y plazas libres de forma consistente
+         * reconciliando players/registeredPlayers con occupied_players y spots_left de Playtomic.
+         */
+        getEventCapacityStats(ev) {
+            const playersArr = (ev?.players && ev.players.length > 0)
+                ? ev.players
+                : (ev?.registeredPlayers || []);
+            const maxP = parseInt(ev?.max_players || ev?.maxPlayers || ((ev?.max_courts || ev?.courts || 4) * 4), 10) || 16;
+            const occDeclared = parseInt(ev?.occupied_players || 0, 10) || 0;
+            const hasSpotsLeft = ev?.spots_left !== undefined && ev?.spots_left !== null && ev?.spots_left !== '';
+            const occFromSpots = hasSpotsLeft
+                ? Math.max(0, maxP - (parseInt(ev.spots_left, 10) || 0))
+                : 0;
+            const playersCount = Math.min(maxP, Math.max(playersArr.length, occDeclared, occFromSpots));
+            const spotsLeft = Math.max(0, maxP - playersCount);
+            const pct = Math.min(100, Math.round((playersCount / Math.max(1, maxP)) * 100));
+            return { playersCount, maxP, spotsLeft, pct };
+        }
+
+        /**
          * 🎾 Renderiza una tarjeta real individual de Americana (100% sincronizada con estado de inscripción)
          */
         renderAmericanaTrackCard(ev) {
@@ -5171,10 +5253,7 @@ if (typeof window !== 'undefined') {
             const photo = this.getAmericanaPoster(ev);
             const dateStr = this.formatDateShort ? this.formatDateShort(ev.date) : (ev.date || 'Próximamente');
             const timeStr = ev.time || ev.hora || '19:30';
-            const playersCount = (ev.players || ev.registeredPlayers || []).length;
-            const maxP = ev.max_players || ev.maxPlayers || ((ev.max_courts || 4) * 4);
-            const spotsLeft = Math.max(0, maxP - playersCount);
-            const pct = Math.min(100, Math.round((playersCount / Math.max(1, maxP)) * 100));
+            const { playersCount, maxP, spotsLeft, pct } = this.getEventCapacityStats(ev);
             const isAlmostFull = spotsLeft <= 3 && spotsLeft > 0;
             const cleanName = (ev.name || ev.title || 'Americana').replace(/'/g, "\\'");
             const cleanSede = (ev.sede || ev.location || 'SomosPadel BCN').replace(/'/g, "\\'");
@@ -5315,7 +5394,7 @@ if (typeof window !== 'undefined') {
                             ${ev.format ? ev.format.toUpperCase() : 'TORNEO OFICIAL'}
                         </div>
                         <h4 style="margin: 0 0 6px; font-size: 0.95rem; font-weight: 900; color: #111827; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                            ${ev.name || ev.title || 'Americana Express'}
+                            ${this.formatEventName(ev.name || ev.title || 'Americana Express', ev)}
                         </h4>
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                             <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">
@@ -5500,7 +5579,7 @@ if (typeof window !== 'undefined') {
                             CLINIC & ENTRENAMIENTO
                         </div>
                         <h4 style="margin: 0 0 6px; font-size: 0.95rem; font-weight: 900; color: #111827; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                            ${ev.name || ev.title || 'Entrenamiento Oficial'}
+                            ${this.formatEventName(ev.name || ev.title || 'Entrenamiento Oficial', ev)}
                         </h4>
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                             <span style="font-size: 0.72rem; color: #64748b; font-weight: 600;">
@@ -5570,9 +5649,7 @@ if (typeof window !== 'undefined') {
          */
         rankEventsForUser(list, userLevel) {
             return list.map(ev => {
-                const playersCount = (ev.players || ev.registeredPlayers || []).length;
-                const maxP = ev.max_players || ev.maxPlayers || ((ev.max_courts || 4) * 4);
-                const spotsLeft = Math.max(0, maxP - playersCount);
+                const { playersCount, maxP, spotsLeft } = this.getEventCapacityStats(ev);
                 const isJoined = this.isUserRegisteredInEvent ? this.isUserRegisteredInEvent(ev) : false;
                 const isLevelMatch = this.evaluateEventLevelMatch(ev, userLevel);
                 let score = 0;

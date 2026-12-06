@@ -79,6 +79,24 @@ def get_cached_token(force_login=False):
     if token and not force_login and now < expires_at - 120:
         return token, None
 
+    # Intentar renovar sesión con refresh_token antes de hacer un login completo
+    # (reduce logins repetidos y evita bloqueos 429 / LOGIN_NOT_COMPLETED).
+    refresh_tok = cache.get("refresh_token")
+    if refresh_tok and not force_login:
+        ref = playtomic_refresh_token(refresh_tok)
+        if ref.get("success") and ref.get("access_token"):
+            tok = ref["access_token"]
+            exp = _jwt_expiry(tok) or (now + DEFAULT_TOKEN_TTL_SECS)
+            _write_token_cache({
+                "access_token": tok,
+                "refresh_token": ref.get("refresh_token") or refresh_tok,
+                "obtained_at": now,
+                "expires_at": exp,
+                "auth_blocked_until": 0,
+                "last_error": None,
+            })
+            return tok, None
+
     blocked_until = float(cache.get("auth_blocked_until") or 0)
     if not force_login and now < blocked_until:
         mins = int((blocked_until - now) / 60) + 1
@@ -120,6 +138,40 @@ def invalidate_cached_token():
     cache["access_token"] = None
     cache["expires_at"] = 0
     _write_token_cache(cache)
+
+
+def playtomic_refresh_token(refresh_token):
+    """Renueva el access_token usando el refresh_token sin disparar un login completo."""
+    if not refresh_token:
+        return {"success": False, "error": "sin refresh_token"}
+    url = f"{PLAYTOMIC_API_BASE}/v3/auth/token"
+    payload = json.dumps({"refresh_token": str(refresh_token).strip()}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Content-Type": "application/json; charset=utf-8",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+            "x-requested-with": "com.playtomic.manager 1.328.0+build.5972",
+            "referer": "https://manager.playtomic.io/"
+        },
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if data.get("access_token"):
+                return {
+                    "success": True,
+                    "access_token": data.get("access_token"),
+                    "refresh_token": data.get("refresh_token") or refresh_token,
+                }
+            return {"success": False, "error": "respuesta sin access_token"}
+    except urllib.error.HTTPError as e:
+        return {"success": False, "code": e.code, "error": e.read().decode("utf-8", errors="ignore")}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
 
 
 def playtomic_login(email=None, password=None):

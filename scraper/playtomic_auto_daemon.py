@@ -340,23 +340,23 @@ def fetch_playtomic_real_players(tournament_id, sede="Club Oficial", organizer="
                     "_p1": p_high,
                     "_p2": p_low
                 })
-                
-                all_combined_pairs = official_pairs + balanced_pairs
-                # Ordenar todas las parejas por nivel medio descendente para cruce equitativo
-                all_combined_pairs.sort(key=lambda fp: fp["avg_level"], reverse=True)
-                
-                for idx, fp in enumerate(all_combined_pairs):
-                    court_num = (idx // 2) + 1
-                    fp["current_court"] = court_num
-                    fp["initial_court"] = court_num
-                    fp["court"] = court_num
-                    if "_p1" in fp:
-                        fp["_p1"]["court"] = court_num
-                    if "_p2" in fp:
-                        fp["_p2"]["court"] = court_num
-                    
-                    fp_clean = {k: v for k, v in fp.items() if not k.startswith("_")}
-                    fixed_pairs_list.append(fp_clean)
+
+            all_combined_pairs = official_pairs + balanced_pairs
+            # Ordenar todas las parejas por nivel medio descendente para cruce equitativo
+            all_combined_pairs.sort(key=lambda fp: fp["avg_level"], reverse=True)
+
+            for idx, fp in enumerate(all_combined_pairs):
+                court_num = (idx // 2) + 1
+                fp["current_court"] = court_num
+                fp["initial_court"] = court_num
+                fp["court"] = court_num
+                if "_p1" in fp:
+                    fp["_p1"]["court"] = court_num
+                if "_p2" in fp:
+                    fp["_p2"]["court"] = court_num
+
+                fp_clean = {k: v for k, v in fp.items() if not k.startswith("_")}
+                fixed_pairs_list.append(fp_clean)
                 
     return all_players, fixed_pairs_list, is_pairs_tournament
 
@@ -983,11 +983,31 @@ def parse_playtomic_tournament(tournament_id):
         pair_mode = "fixed"
         format_type = "fixed"
     
+    api_occupied = occupied_spots
     if real_players:
-        players_list = real_players
-        occupied_spots = len(real_players)
+        players_list = list(real_players)
+        # Reconciliar: si available_places indica más plazas ocupadas que jugadores visibles en teams,
+        # conservar el total real de ocupados y rellenar las plazas anónimas/ocultas faltantes.
+        if avail is not None and api_occupied > len(players_list):
+            for i in range(len(players_list) + 1, api_occupied + 1):
+                players_list.append({
+                    "id": f"pt_playtomic_{tid_clean[:8]}_{i}",
+                    "name": f"Plaza Playtomic #{i}",
+                    "display_name": f"Plaza Playtomic #{i}",
+                    "level": 3.5,
+                    "position": "Drive" if i % 2 != 0 else "Revés",
+                    "source": "playtomic",
+                    "is_external": True,
+                    "is_playtomic": True,
+                    "playtomic_status": "confirmed",
+                    "price_paid": float(price_val),
+                    "club": sede,
+                    "organizer": organizer,
+                    "joinedAt": now_iso
+                })
+        occupied_spots = len(players_list)
         spots_left = max(0, total_spots - occupied_spots)
-        log(f"   🌟 [PLAYTOMIC AUTÓNOMO] {len(real_players)} jugadores REALES extraídos con éxito ({len(fixed_pairs)} parejas configuradas)")
+        log(f"   🌟 [PLAYTOMIC AUTÓNOMO] {len(real_players)} jugadores REALES extraídos ({occupied_spots}/{total_spots} plazas ocupadas, {len(fixed_pairs)} parejas)")
     else:
         players_list = []
         for i in range(1, occupied_spots + 1):

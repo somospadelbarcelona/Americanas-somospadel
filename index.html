@@ -309,6 +309,7 @@
     <link rel="stylesheet" href="css/teams-pro.css?v=20261127_CONVO_PRO_V6">
     <link rel="stylesheet" href="css/seasonal-overlay.css?v=20261206_V7">
     <link rel="stylesheet" href="css/side-drawer-pro.css?v=3.1.0_LIGHT">
+    <link rel="stylesheet" href="css/mascot-style.css?v=2026.2_PLAYER_HUB">
 
     <script>
         // registry initialization
@@ -771,26 +772,66 @@
                 <!-- DESTACADOS & EN VIVO (2 ESFERAS DINÁMICAS AUTO-ROTATIVAS EN EL HEADER) -->
                 <div id="header-story-rotator" class="header-story-rotator"></div>
 
-                <!-- ACCESO A MIS MENSAJES / CHAT (PLAYTOMIC STYLE) -->
-                <button type="button"
-                    class="header-notif-btn haptic-feedback sp-chat-header-btn"
-                    id="btn-header-chat"
-                    title="Mis Mensajes"
-                    aria-label="Abrir mis mensajes"
-                    onclick="if(window.ChatView) window.ChatView.openInbox();">
-                    <i class="fas fa-comment-dots" id="chat-header-icon" style="color: #0f172a;"></i>
-                    <span id="chat-unread-badge" class="notif-header-badge sp-unread-chat-badge" style="display: none; background: #CCFF00; color: #0a0f1d; border: 1.5px solid #0f172a;">0</span>
-                </button>
+                <!-- PELOTITA ASISTENTE Y CENTRO DE MANDO SOMOSPADEL -->
+                <div class="header-padel-hub-wrap">
+                    <span class="padel-ball-halo" aria-hidden="true"></span>
+                    <button type="button" id="header-padel-hub-btn" class="header-padel-hub-btn haptic-feedback"
+                        onclick="window.padelBot && window.padelBot.onBallClick()"
+                        title="¡Tócame! Tu Centro de Mando y Asistente SomosPadel"
+                        aria-label="Abrir Centro de Mando y asistente SomosPadel">
+                        <svg class="padel-mascot-svg" viewBox="0 0 64 64" aria-hidden="true">
+                            <defs>
+                                <radialGradient id="spBallGrad" cx="34%" cy="28%" r="68%">
+                                    <stop offset="0%" stop-color="#f7ff70"/>
+                                    <stop offset="48%" stop-color="#dff91d"/>
+                                    <stop offset="85%" stop-color="#b8e00a"/>
+                                    <stop offset="100%" stop-color="#96be06"/>
+                                </radialGradient>
+                                <linearGradient id="spSeamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+                                    <stop offset="50%" stop-color="#f1f5f9" stop-opacity="0.88"/>
+                                    <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.92"/>
+                                </linearGradient>
+                                <clipPath id="spBallClip">
+                                    <circle cx="32" cy="32" r="29"/>
+                                </clipPath>
+                            </defs>
+                            <circle cx="32" cy="32" r="29" fill="url(#spBallGrad)" stroke="#84cc16" stroke-width="1.6"/>
+                            <g clip-path="url(#spBallClip)">
+                                <path d="M14 4 C20 18, 20 46, 14 60" fill="none" stroke="url(#spSeamGrad)" stroke-width="3.6" stroke-linecap="round"/>
+                                <path d="M50 4 C44 18, 44 46, 50 60" fill="none" stroke="url(#spSeamGrad)" stroke-width="3.6" stroke-linecap="round"/>
+                                <ellipse cx="26" cy="14" rx="12" ry="6" fill="#ffffff" opacity="0.34"/>
+                            </g>
+                            <ellipse cx="19.5" cy="36.5" rx="3.4" ry="2.1" fill="#fb7185" opacity="0.45"/>
+                            <ellipse cx="44.5" cy="36.5" rx="3.4" ry="2.1" fill="#fb7185" opacity="0.45"/>
+                            <g class="pf-eye">
+                                <ellipse cx="23.5" cy="29" rx="3.5" ry="4.3" fill="#0f172a"/>
+                                <circle cx="24.8" cy="27.2" r="1.4" fill="#ffffff"/>
+                                <circle cx="22.4" cy="30.6" r="0.65" fill="#ffffff" opacity="0.75"/>
+                            </g>
+                            <g class="pf-eye">
+                                <ellipse cx="40.5" cy="29" rx="3.5" ry="4.3" fill="#0f172a"/>
+                                <circle cx="41.8" cy="27.2" r="1.4" fill="#ffffff"/>
+                                <circle cx="39.4" cy="30.6" r="0.65" fill="#ffffff" opacity="0.75"/>
+                            </g>
+                            <path class="pf-smile" d="M25.5 38.5 Q32 45.5 38.5 38.5" fill="none" stroke="#0f172a" stroke-width="2.9" stroke-linecap="round"/>
+                        </svg>
+                        <span id="padel-ball-badge" class="padel-ball-badge" aria-hidden="true">🔥</span>
+                    </button>
+                    <div id="padel-ball-bubble" class="padel-ball-bubble" role="status" aria-live="polite">
+                        <span id="padel-ball-bubble-tag" class="pbb-tag">🎾 EH!</span>
+                        <span id="padel-ball-bubble-text">¡Tócame! Todo tu pádel está aquí</span>
+                        <span class="pbb-cta">Ver →</span>
+                        <button type="button" class="pbb-close" onclick="event.stopPropagation(); window.padelBot && window.padelBot.dismissBubble()" aria-label="Cerrar aviso">×</button>
+                    </div>
+                </div>
 
-                <!-- CENTRO DE NOTIFICACIONES (OFICIAL SOMOSPADEL CYBER-PADEL) -->
-                <button type="button"
-                    class="header-notif-btn haptic-feedback"
-                    id="btn-header-notifications"
-                    title="Centro de Notificaciones"
-                    aria-label="Abrir centro de notificaciones"
-                    onclick="if(window.NotificationUi) window.NotificationUi.toggle();">
-                    <i class="fas fa-bell" id="notif-bell-icon"></i>
-                    <span id="notif-badge" class="notif-header-badge" style="display: none;">0</span>
+                <!-- SELECTOR DE IDIOMA ES / CAT -->
+                <button type="button" id="lang-toggle-btn" class="lang-toggle-btn haptic-feedback"
+                    onclick="window.toggleAppLanguage && window.toggleAppLanguage()"
+                    title="Cambiar idioma (Castellano / Català)"
+                    aria-label="Cambiar idioma">
+                    ES
                 </button>
 
                 <!-- USER PROFILE DROPDOWN (PRO ATHLETE EDITION) -->
@@ -6344,7 +6385,7 @@
     <script src="js/modules/dashboard/PadelPulse.js?v=6.2" defer></script>
     <script src="js/modules/dashboard/NewsCatalog.js?v=1.2" defer></script>
     <script src="js/modules/dashboard/HomeAnalytics.js?v=1.0" defer></script>
-    <script src="js/modules/dashboard/DashboardView_hotfix.js?v=SOMOSPADEL_LIGHT_THEME_v29" defer></script>
+    <script src="js/modules/dashboard/DashboardView_hotfix.js?v=SOMOSPADEL_LIGHT_THEME_v30" defer></script>
     <script src="js/modules/dashboard/DashboardController.js" defer></script>
     <script src="js/utils/RoleService.js?v=ROLES_V2" defer></script>
     <script src="js/modules/stats/AchievementsService.js?v=1.0" defer></script>
@@ -6361,7 +6402,7 @@
     <script src="js/modules/chat/ChatService.js?v=3.0_PREMIUM_REDESIGN" defer></script>
     <script src="js/modules/chat/ChatView.js?v=3.0_PREMIUM_REDESIGN" defer></script>
     <script src="js/modules/americanas/EntrenoLiveView.js" defer></script>
-    <script src="js/modules/americanas/EventsController_V6.js?v=CARTELERA_PLAYTOMIC_V6" defer></script>
+    <script src="js/modules/americanas/EventsController_V6.js?v=CARTELERA_PLAYTOMIC_V6_1" defer></script>
     <script src="js/modules/common/SocialShareService.js" defer></script>
     <script src="js/modules/admin/SocialShareView.js" defer></script>
 
@@ -6376,6 +6417,8 @@
     <script src="js/modules/ui/PlayerAutocomplete.js" defer></script>
     <script src="js/modules/ui/MatchCard.js?v=3.0" defer></script>
     <script src="js/modules/ui/EventHeader.js?v=3.0_POSTER_PRO" defer></script>
+    <script src="js/modules/ui/PadelMascotBot.js?v=2026.2_PLAYER_HUB" defer></script>
+    <script src="js/modules/common/LanguageService.js?v=2026.1" defer></script>
 
     <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
