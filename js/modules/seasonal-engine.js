@@ -81,11 +81,85 @@
     let canvasEl = null;
     let ctx = null;
     let particles = [];
+    let touchBursts = [];
     let rafId = null;
     let isPaused = false;
     let firestoreUnsub = null;
     let firestoreRetryTimer = null;
     let isPreviewing = false;
+    let sleighStartTimer = null;
+    let sleighLoopTimer = null;
+    let toastTimer = null;
+    let lastSparkleTs = 0;
+
+    const SEASON_GREETINGS = {
+        christmas: '🎄 ¡Felices Fiestas, Somospadel BCN! Nos vemos en pista ✨',
+        summer: '☀️ ¡Modo Verano Somospadel BCN! A darlo todo en pista 🎾',
+        sant_jordi: '🌹 ¡Feliç Sant Jordi, Somospadel BCN! 🎾',
+        sant_joan: '🔥 ¡Bona Revetlla de Sant Joan! ✨',
+        halloween: '🎃 ¡Especial Halloween en pista! 🎾',
+        gala: '✨ ¡Edición Gala VIP Somospadel BCN! 🏆'
+    };
+
+    const ORNAMENT_RUBY_SVG = `<svg viewBox="0 0 36 105" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <line x1="18" y1="0" x2="18" y2="62" stroke="#D97706" stroke-width="1.6"/>
+        <rect x="13.5" y="61" width="9" height="6" rx="1.8" fill="#F59E0B" stroke="#B45309" stroke-width="0.8"/>
+        <circle cx="18" cy="83" r="15.5" fill="url(#spRubyGrad)" stroke="#991B1B" stroke-width="0.9"/>
+        <ellipse cx="12.5" cy="77" rx="4.2" ry="6.2" transform="rotate(-24 12.5 77)" fill="rgba(255,255,255,0.42)"/>
+        <path d="M18 76L19.4 80.2L23.6 81.5L19.4 82.8L18 87L16.6 82.8L12.4 81.5L16.6 80.2L18 76Z" fill="#FEF08A" opacity="0.9"/>
+        <defs>
+            <radialGradient id="spRubyGrad" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(13 76) rotate(50) scale(24)">
+                <stop stop-color="#FB7185"/>
+                <stop offset="0.5" stop-color="#DC2626"/>
+                <stop offset="1" stop-color="#991B1B"/>
+            </radialGradient>
+        </defs>
+    </svg>`;
+
+    const ORNAMENT_GOLD_SVG = `<svg viewBox="0 0 36 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <line x1="18" y1="0" x2="18" y2="54" stroke="#B45309" stroke-width="1.6"/>
+        <rect x="13.5" y="53" width="9" height="6" rx="1.8" fill="#EAB308" stroke="#A16207" stroke-width="0.8"/>
+        <circle cx="18" cy="74" r="14.5" fill="url(#spGoldGrad)" stroke="#B45309" stroke-width="0.9"/>
+        <ellipse cx="13" cy="68.5" rx="3.8" ry="5.5" transform="rotate(-24 13 68.5)" fill="rgba(255,255,255,0.52)"/>
+        <circle cx="18" cy="74" r="7" stroke="#CCFF00" stroke-width="1.2" stroke-dasharray="2.5 2.5" opacity="0.85"/>
+        <defs>
+            <radialGradient id="spGoldGrad" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(13 68) rotate(50) scale(23)">
+                <stop stop-color="#FEF08A"/>
+                <stop offset="0.55" stop-color="#F59E0B"/>
+                <stop offset="1" stop-color="#B45309"/>
+            </radialGradient>
+        </defs>
+    </svg>`;
+
+    const SANTA_SLEIGH_SVG = `<svg viewBox="0 0 220 62" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M4 38 Q26 30 48 36" stroke="#F59E0B" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" opacity="0.75"/>
+        <circle cx="12" cy="30" r="2.2" fill="#FDE047"/>
+        <circle cx="24" cy="43" r="1.8" fill="#38BDF8"/>
+        <circle cx="36" cy="27" r="2" fill="#F59E0B"/>
+        <path d="M46 44 C56 46 84 46 96 38" stroke="#F59E0B" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M54 44 L56 38 M84 43 L85 37" stroke="#F59E0B" stroke-width="2"/>
+        <path d="M50 28 C52 38 60 40 86 38 C90 38 92 34 90 29 L82 31 C76 33 66 32 60 25 L50 28 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1"/>
+        <circle cx="60" cy="26" r="6" fill="#15803D"/>
+        <circle cx="72" cy="25" r="5" fill="#DC2626"/>
+        <circle cx="73" cy="18.5" r="3.4" fill="#FDE68A"/>
+        <path d="M69 17.5 C71 12.5 76 12.5 78 16.5 Z" fill="#DC2626"/>
+        <circle cx="68.5" cy="16" r="1.4" fill="#FFFFFF"/>
+        <path d="M77 24 Q112 31 142 26 M77 24 Q132 34 182 24" stroke="#B45309" stroke-width="1.1" opacity="0.8"/>
+        <g transform="translate(124, 16)">
+            <ellipse cx="14" cy="16" rx="9.5" ry="4.6" fill="#78350F"/>
+            <path d="M21 14 L26 7 L31 8 L29 12 L24 16 Z" fill="#78350F"/>
+            <path d="M25 7 L23 2 M25 6 L28 3 M27 7 L29 2" stroke="#451A03" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M8 19 L5 26 M12 20 L13 27 M19 19 L22 26 M21 18 L27 23" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <g transform="translate(168, 12)">
+            <ellipse cx="14" cy="16" rx="10" ry="4.8" fill="#92400E"/>
+            <path d="M22 14 L27 7 L33 8 L31 12 L25 16 Z" fill="#92400E"/>
+            <path d="M26 7 L24 1.5 M26 6 L29 2.5 M28 7 L31 2" stroke="#451A03" stroke-width="1.3" stroke-linecap="round"/>
+            <path d="M8 19 L4 26 M12 20 L14 27 M19 19 L23 26 M22 18 L28 23" stroke="#92400E" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="33.5" cy="9.5" r="2.5" fill="#EF4444"/>
+            <circle cx="33.5" cy="9.5" r="4.5" fill="rgba(239,68,68,0.35)"/>
+        </g>
+    </svg>`;
 
     function loadCachedConfig() {
         try {
@@ -144,7 +218,15 @@
             cancelAnimationFrame(rafId);
             rafId = null;
         }
+        clearTimeout(sleighStartTimer);
+        clearInterval(sleighLoopTimer);
+        clearTimeout(toastTimer);
+        sleighStartTimer = null;
+        sleighLoopTimer = null;
+        toastTimer = null;
+
         particles = [];
+        touchBursts = [];
         if (canvasEl && canvasEl.parentNode) {
             canvasEl.parentNode.removeChild(canvasEl);
         }
@@ -153,8 +235,12 @@
 
         const oldGarland = document.getElementById('sp-seasonal-garland');
         if (oldGarland) oldGarland.remove();
+        const oldSleigh = document.getElementById('sp-santa-sleigh');
+        if (oldSleigh) oldSleigh.remove();
+        const oldToast = document.getElementById('sp-seasonal-toast');
+        if (oldToast) oldToast.remove();
 
-        document.querySelectorAll('.sp-seasonal-corner, .sp-seasonal-logo-accent, .sp-seasonal-brand-pill').forEach((el) => el.remove());
+        document.querySelectorAll('.sp-seasonal-corner, .sp-ornament-drop, .sp-seasonal-logo-accent, .sp-seasonal-brand-pill').forEach((el) => el.remove());
         document.querySelectorAll('.sp-seasonal-brand-text-col').forEach((col) => {
             const parent = col.parentNode;
             if (!parent) return;
@@ -234,17 +320,120 @@
 
             garland.innerHTML = `<svg class="sp-garland-svg" viewBox="0 0 ${totalW} 38" preserveAspectRatio="none">${paths}${bulbs}</svg>`;
 
-            // Esquinas discretas de abeto y acebo
+            // Esquinas discretas de abeto y acebo + 1. Bolas colgantes
             ['left', 'right'].forEach((side) => {
                 const corner = document.createElement('div');
                 corner.className = 'sp-seasonal-corner sp-corner-' + side;
                 corner.setAttribute('aria-hidden', 'true');
                 corner.innerHTML = CHRISTMAS_CORNER_SVG;
                 document.body.appendChild(corner);
+
+                const ornament = document.createElement('div');
+                ornament.className = 'sp-ornament-drop sp-orn-' + side;
+                ornament.setAttribute('aria-hidden', 'true');
+                ornament.innerHTML = side === 'left' ? ORNAMENT_RUBY_SVG : ORNAMENT_GOLD_SVG;
+                document.body.appendChild(ornament);
             });
         }
 
         document.body.appendChild(garland);
+    }
+
+    // 3. Saludo festivo tipo Dynamic Island (1 vez por sesión o al previsualizar)
+    function showSeasonalToast(season, forceShow) {
+        const message = SEASON_GREETINGS[season];
+        if (!message) return;
+
+        const sessionKey = 'sp_seasonal_greeted_' + season;
+        if (!forceShow) {
+            try {
+                if (sessionStorage.getItem(sessionKey) === '1') return;
+                sessionStorage.setItem(sessionKey, '1');
+            } catch (e) { /* noop */ }
+        }
+
+        const existing = document.getElementById('sp-seasonal-toast');
+        if (existing) existing.remove();
+
+        const toast = document.createElement('div');
+        toast.id = 'sp-seasonal-toast';
+        toast.setAttribute('role', 'status');
+        toast.textContent = message;
+        toast.title = 'Toca para cerrar';
+
+        function dismiss() {
+            toast.classList.remove('visible');
+            setTimeout(() => toast.remove(), 450);
+        }
+        toast.addEventListener('click', dismiss);
+        document.body.appendChild(toast);
+
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => toast.classList.add('visible'));
+        });
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(dismiss, 5500);
+    }
+
+    // 4. Easter Egg: Trineo de Papá Noel cruzando suavemente
+    function launchSantaSleigh() {
+        if (isPaused || prefersReducedMotion() || activeSeason !== 'christmas') return;
+        const old = document.getElementById('sp-santa-sleigh');
+        if (old) old.remove();
+
+        const sleigh = document.createElement('div');
+        sleigh.id = 'sp-santa-sleigh';
+        sleigh.setAttribute('aria-hidden', 'true');
+        sleigh.innerHTML = SANTA_SLEIGH_SVG;
+        document.body.appendChild(sleigh);
+
+        requestAnimationFrame(() => sleigh.classList.add('flying'));
+        setTimeout(() => {
+            if (sleigh.parentNode) sleigh.remove();
+        }, 8600);
+    }
+
+    function scheduleSantaSleigh() {
+        if (prefersReducedMotion()) return;
+        clearTimeout(sleighStartTimer);
+        clearInterval(sleighLoopTimer);
+        sleighStartTimer = setTimeout(() => {
+            launchSantaSleigh();
+            sleighLoopTimer = setInterval(launchSantaSleigh, 52000);
+        }, 6000);
+    }
+
+    // 2. Chispas mágicas al tocar/hacer clic en la pantalla
+    function handlePointerSparkle(e) {
+        if (!ctx || !canvasEl || isPaused || activeSeason === 'off' || prefersReducedMotion()) return;
+        const now = Date.now();
+        if (now - lastSparkleTs < 140) return;
+        lastSparkleTs = now;
+
+        const x = e.clientX;
+        const y = e.clientY;
+        if (typeof x !== 'number' || typeof y !== 'number') return;
+
+        const count = 6;
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+            const speed = 1.1 + Math.random() * 1.9;
+            touchBursts.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 0.4,
+                r: 2.6 + Math.random() * 2.6,
+                life: 1,
+                decay: 0.028 + Math.random() * 0.015,
+                rot: Math.random() * Math.PI,
+                hueIdx: i % 3
+            });
+        }
+        if (touchBursts.length > 48) {
+            touchBursts.splice(0, touchBursts.length - 48);
+        }
     }
 
     function attachBrandPill(season) {
@@ -524,6 +713,38 @@
                     ctx.fill();
                 }
             }
+
+            // 2. Renderizado de chispas táctiles mágicas (0 nodos DOM)
+            for (let j = touchBursts.length - 1; j >= 0; j--) {
+                const b = touchBursts[j];
+                b.x += b.vx;
+                b.y += b.vy;
+                b.vx *= 0.94;
+                b.vy = b.vy * 0.94 + 0.03;
+                b.life -= b.decay;
+                b.rot += 0.08;
+
+                if (b.life <= 0) {
+                    touchBursts.splice(j, 1);
+                    continue;
+                }
+
+                if (season === 'christmas') {
+                    if (b.hueIdx === 0) {
+                        drawGoldStar(ctx, b.x, b.y, b.r * 1.25, b.rot, b.life);
+                    } else if (b.hueIdx === 1) {
+                        drawSnowCrystal(ctx, b.x, b.y, b.r * 1.15, b.rot, b.life * 0.9);
+                    } else {
+                        ctx.beginPath();
+                        ctx.arc(b.x, b.y, b.r * 0.65, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(204, 255, 0, ${b.life.toFixed(3)})`;
+                        ctx.fill();
+                    }
+                } else {
+                    drawGoldStar(ctx, b.x, b.y, b.r * 1.1, b.rot, b.life);
+                }
+            }
+
             rafId = requestAnimationFrame(frame);
         }
 
@@ -540,7 +761,7 @@
             }
             if (activeSeason === 'christmas') {
                 const oldG = document.getElementById('sp-seasonal-garland');
-                document.querySelectorAll('.sp-seasonal-corner').forEach((el) => el.remove());
+                document.querySelectorAll('.sp-seasonal-corner, .sp-ornament-drop').forEach((el) => el.remove());
                 if (oldG) {
                     oldG.remove();
                     renderGarland('christmas');
@@ -575,7 +796,13 @@
         }
         if (effectiveCfg.particles !== false) {
             startCanvas(activeSeason);
+            if (activeSeason === 'christmas') {
+                scheduleSantaSleigh();
+            }
         }
+
+        // Saludo festivo tipo Dynamic Island
+        showSeasonalToast(activeSeason, !!opts.preview);
     }
 
     function updateAdminBadge(cfg, resolved) {
@@ -816,6 +1043,7 @@
     document.addEventListener('visibilitychange', () => {
         isPaused = document.hidden;
     });
+    document.addEventListener('pointerdown', handlePointerSparkle, { passive: true });
 
     function init() {
         applyConfig(currentConfig);

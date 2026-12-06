@@ -105,6 +105,153 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
     }
 }
 
+/* --- 1. BOLAS DE NAVIDAD COLGANTES CON BALANCEO SUAVE --- */
+.sp-ornament-drop {
+    position: fixed;
+    top: 0;
+    pointer-events: none !important;
+    z-index: 9555;
+    transform-origin: top center;
+    filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.25));
+}
+
+.sp-ornament-drop.sp-orn-left {
+    left: 28px;
+    width: 30px;
+    height: 92px;
+    animation: spPendulumA 4.4s ease-in-out infinite;
+}
+
+.sp-ornament-drop.sp-orn-right {
+    right: 28px;
+    width: 28px;
+    height: 82px;
+    animation: spPendulumB 5.2s ease-in-out infinite;
+}
+
+.sp-ornament-drop svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+@keyframes spPendulumA {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4.5deg); }
+}
+
+@keyframes spPendulumB {
+    0%, 100% { transform: rotate(4.2deg); }
+    50% { transform: rotate(-3.8deg); }
+}
+
+@media (max-width: 768px) {
+    .sp-ornament-drop.sp-orn-left {
+        left: 14px;
+        width: 22px;
+        height: 62px;
+    }
+    .sp-ornament-drop.sp-orn-right {
+        right: 14px;
+        width: 21px;
+        height: 56px;
+    }
+}
+
+/* --- 3. SALUDO FESTIVO TIPO DYNAMIC ISLAND --- */
+#sp-seasonal-toast {
+    position: fixed;
+    top: 42px;
+    left: 50%;
+    transform: translate(-50%, -18px) scale(0.94);
+    z-index: 9700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100vw - 32px);
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(253, 224, 71, 0.42);
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.38), 0 0 18px rgba(253, 224, 71, 0.14);
+    color: #f8fafc;
+    font-family: 'Outfit', 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    cursor: pointer;
+    transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#sp-seasonal-toast.visible {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+}
+
+@media (max-width: 640px) {
+    #sp-seasonal-toast {
+        top: 34px;
+        font-size: 0.71rem;
+        padding: 7px 13px;
+    }
+}
+
+/* --- 4. EASTER EGG: TRINEO DE PAPÁ NOEL CRUZANDO --- */
+#sp-santa-sleigh {
+    position: fixed;
+    top: 46px;
+    left: -240px;
+    width: 195px;
+    height: 54px;
+    pointer-events: none !important;
+    z-index: 9580;
+    opacity: 0;
+    filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.22));
+    will-change: transform, opacity;
+}
+
+#sp-santa-sleigh.flying {
+    animation: spSleighFly 8.2s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+}
+
+@keyframes spSleighFly {
+    0% {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0) rotate(-3deg);
+    }
+    8% {
+        opacity: 0.96;
+    }
+    30% {
+        transform: translate3d(34vw, -8px, 0) rotate(2deg);
+    }
+    65% {
+        transform: translate3d(72vw, 10px, 0) rotate(-2deg);
+    }
+    92% {
+        opacity: 0.96;
+    }
+    100% {
+        opacity: 0;
+        transform: translate3d(calc(100vw + 280px), -14px, 0) rotate(-4deg);
+    }
+}
+
+@media (max-width: 768px) {
+    #sp-santa-sleigh {
+        top: 36px;
+        width: 145px;
+        height: 40px;
+    }
+}
+
 /* --- TOQUE ESCARCHA / NIEVE EN LA BARRA INFERIOR (.bottom-nav-bar) --- */
 html[data-sp-season="christmas"] .bottom-nav-bar {
     border-top: 2px solid rgba(56, 189, 248, 0.45) !important;
@@ -601,10 +748,13 @@ html[data-sp-season] .sp-seasonal-brand-text-col .header-brand-title-text {
     #sp-seasonal-canvas,
     .sp-svg-bulb,
     #sp-seasonal-garland,
-    .sp-seasonal-logo-accent {
+    .sp-seasonal-logo-accent,
+    .sp-ornament-drop,
+    #sp-santa-sleigh {
         animation: none !important;
     }
-    #sp-seasonal-canvas {
+    #sp-seasonal-canvas,
+    #sp-santa-sleigh {
         display: none !important;
     }
 }
