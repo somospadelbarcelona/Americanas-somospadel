@@ -11,7 +11,7 @@
     width: 100vw;
     height: 100vh;
     pointer-events: none !important;
-    z-index: 9400;
+    z-index: 36000;
     opacity: 0;
     transition: opacity 0.7s ease;
 }
@@ -28,7 +28,7 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
     right: 0;
     height: 36px;
     pointer-events: none !important;
-    z-index: 9550;
+    z-index: 36100;
     overflow: hidden;
 }
 
@@ -74,7 +74,7 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
     width: 86px;
     height: 86px;
     pointer-events: none !important;
-    z-index: 9560;
+    z-index: 36150;
     opacity: 0.94;
     filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.2));
 }
@@ -110,7 +110,7 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
     position: fixed;
     top: 0;
     pointer-events: none !important;
-    z-index: 9555;
+    z-index: 36120;
     transform-origin: top center;
     filter: drop-shadow(0 4px 6px rgba(15, 23, 42, 0.25));
 }
@@ -165,7 +165,7 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
     top: 42px;
     left: 50%;
     transform: translate(-50%, -18px) scale(0.94);
-    z-index: 9700;
+    z-index: 36300;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -206,12 +206,12 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 /* --- 4. EASTER EGG: TRINEO DE PAPÁ NOEL CRUZANDO --- */
 #sp-santa-sleigh {
     position: fixed;
-    top: 46px;
+    top: 62px;
     left: -240px;
     width: 195px;
     height: 54px;
     pointer-events: none !important;
-    z-index: 9580;
+    z-index: 36200;
     opacity: 0;
     filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.22));
     will-change: transform, opacity;
@@ -246,9 +246,9 @@ html.sp-seasonal-ready #sp-seasonal-canvas {
 
 @media (max-width: 768px) {
     #sp-santa-sleigh {
-        top: 36px;
-        width: 145px;
-        height: 40px;
+        top: 56px;
+        width: 150px;
+        height: 42px;
     }
 }
 
