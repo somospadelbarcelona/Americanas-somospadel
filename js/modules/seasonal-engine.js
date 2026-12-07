@@ -889,8 +889,8 @@
 
         if (effectiveCfg.header !== false) {
             renderGarland(activeSeason);
-            injectPlayerHomeBanner(activeSeason);
-            ensureHomeObserver();
+            // Banner interno en Inicio ("¡Felices Fiestas en pista!") desactivado:
+            // el saludo estacional permanece únicamente en la ticketera/cabecera superior.
         }
         if (effectiveCfg.logo !== false) {
             attachLogoAccents(activeSeason);

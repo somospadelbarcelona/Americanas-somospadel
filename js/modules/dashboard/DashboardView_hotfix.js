@@ -933,6 +933,175 @@ if (typeof window !== 'undefined') {
                     <!-- ════════ CUERPO DEL FEED (SECCIONES EN CAPAS CONTRASTADAS) ════════ -->
                     <div class="sp-home-feed-body">
 
+                    <!-- ════════ BLOQUE 2.2: FLYER DESTACADO 5º OPEN SOMOS PÁDEL BCN ════════ -->
+                    <div id="sp-5open-flyer-card" style="
+                        position: relative;
+                        border-radius: 18px;
+                        overflow: hidden;
+                        background: linear-gradient(135deg, #05112b 0%, #0b2a66 56%, #06183d 100%);
+                        border: 1.5px solid rgba(255, 234, 0, 0.55);
+                        box-shadow: 0 10px 24px rgba(5, 17, 43, 0.22), 0 0 0 1px rgba(56, 189, 248, 0.16) inset;
+                        padding: 12px;
+                        margin-bottom: 6px;
+                        display: flex;
+                        align-items: stretch;
+                        gap: 12px;
+                        animation: floatUp 0.35s ease-out forwards;
+                    ">
+                        <!-- Halo decorativo sutil -->
+                        <div aria-hidden="true" style="
+                            position: absolute;
+                            top: -35px;
+                            right: -25px;
+                            width: 130px;
+                            height: 130px;
+                            border-radius: 50%;
+                            background: radial-gradient(circle, rgba(255, 234, 0, 0.22) 0%, rgba(255, 234, 0, 0) 70%);
+                            pointer-events: none;
+                        "></div>
+
+                        <!-- Miniatura clicable del flyer completo -->
+                        <div role="button"
+                             tabindex="0"
+                             aria-label="Ampliar cartel 5º Open Somos Pádel BCN"
+                             onclick="window.PlayerView?.haptic?.(15); window.openOpenTournamentFlyerModal && window.openOpenTournamentFlyerModal();"
+                             style="
+                                position: relative;
+                                width: 92px;
+                                min-width: 92px;
+                                border-radius: 12px;
+                                overflow: hidden;
+                                border: 1.5px solid rgba(255, 234, 0, 0.65);
+                                background: #020817;
+                                cursor: pointer;
+                                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+                                flex-shrink: 0;
+                             ">
+                            <img src="img/flyer-5-open-somospadel.jpg"
+                                 alt="Cartel 5º Open Somos Pádel BCN"
+                                 decoding="async"
+                                 style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <span style="
+                                position: absolute;
+                                left: 0;
+                                right: 0;
+                                bottom: 0;
+                                background: rgba(2, 8, 23, 0.84);
+                                color: #FFEA00;
+                                font-size: 0.56rem;
+                                font-weight: 900;
+                                text-align: center;
+                                padding: 3px 2px;
+                                letter-spacing: 0.3px;
+                            ">
+                                <i class="fas fa-search-plus"></i> VER FLYER
+                            </span>
+                        </div>
+
+                        <!-- Información clave y botón Apúntate aquí -->
+                        <div style="position: relative; z-index: 2; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
+                                    <span style="
+                                        background: #FFEA00;
+                                        color: #05112b;
+                                        font-size: 0.60rem;
+                                        font-weight: 950;
+                                        padding: 2px 7px;
+                                        border-radius: 6px;
+                                        letter-spacing: 0.4px;
+                                        text-transform: uppercase;
+                                    ">
+                                        🏆 5º OPEN
+                                    </span>
+                                    <span style="
+                                        background: rgba(56, 189, 248, 0.22);
+                                        color: #e0f2fe;
+                                        border: 1px solid rgba(56, 189, 248, 0.4);
+                                        font-size: 0.60rem;
+                                        font-weight: 800;
+                                        padding: 2px 7px;
+                                        border-radius: 6px;
+                                    ">
+                                        📅 2 ENE 2027
+                                    </span>
+                                </div>
+
+                                <h3 style="
+                                    margin: 0 0 3px;
+                                    font-size: 0.98rem;
+                                    font-weight: 950;
+                                    color: #ffffff;
+                                    line-height: 1.15;
+                                    letter-spacing: -0.2px;
+                                ">
+                                    5º Open Somos Pádel BCN
+                                </h3>
+
+                                <div style="
+                                    font-size: 0.72rem;
+                                    font-weight: 850;
+                                    color: #fde047;
+                                    line-height: 1.25;
+                                    margin-bottom: 3px;
+                                ">
+                                    🍖 Jamón ganadores · 🎁 Premio finalistas
+                                </div>
+
+                                <div style="
+                                    font-size: 0.66rem;
+                                    font-weight: 600;
+                                    color: #cbd5e1;
+                                    line-height: 1.25;
+                                ">
+                                    Barcelona Pádel El Prat · 13:30h–20:00h · 27€
+                                </div>
+                            </div>
+
+                            <div style="display: flex; align-items: center; gap: 6px; margin-top: 9px; flex-wrap: wrap;">
+                                <a href="https://forms.gle/pq34v6D8ehwL2EHw6"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   onclick="window.PlayerView?.haptic?.(25); window.HomeAnalytics?.track('open_5_signup_click', { source: 'home_flyer_card' });"
+                                   style="
+                                        flex: 1;
+                                        min-width: 118px;
+                                        background: linear-gradient(135deg, #FFEA00 0%, #CCFF00 100%);
+                                        color: #05112b;
+                                        border: none;
+                                        border-radius: 10px;
+                                        padding: 8px 12px;
+                                        font-size: 0.78rem;
+                                        font-weight: 950;
+                                        text-decoration: none;
+                                        display: inline-flex;
+                                        align-items: center;
+                                        justify-content: center;
+                                        gap: 6px;
+                                        box-shadow: 0 4px 12px rgba(255, 234, 0, 0.32);
+                                        white-space: nowrap;
+                                   ">
+                                    <i class="fas fa-pen-to-square"></i> Apúntate aquí
+                                </a>
+                                <button type="button"
+                                        onclick="window.PlayerView?.haptic?.(15); window.openOpenTournamentFlyerModal && window.openOpenTournamentFlyerModal();"
+                                        style="
+                                            background: rgba(255, 255, 255, 0.12);
+                                            color: #ffffff;
+                                            border: 1px solid rgba(255, 255, 255, 0.28);
+                                            border-radius: 10px;
+                                            padding: 8px 10px;
+                                            font-size: 0.73rem;
+                                            font-weight: 800;
+                                            cursor: pointer;
+                                            white-space: nowrap;
+                                        ">
+                                    Ver cartel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
 
@@ -8489,6 +8658,148 @@ if (typeof window !== 'undefined') {
             }
         };
     }
+
+    /**
+     * 🏆 Lightbox Exclusivo del Flyer 5º Open Somos Pádel BCN con botón "Apúntate aquí"
+     */
+    window.openOpenTournamentFlyerModal = function() {
+        const formUrl = 'https://forms.gle/pq34v6D8ehwL2EHw6';
+        const flyerImg = 'img/flyer-5-open-somospadel.jpg';
+
+        let overlay = document.getElementById('sp-5open-flyer-modal');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'sp-5open-flyer-modal';
+            overlay.style.cssText = `
+                position: fixed;
+                inset: 0;
+                background: rgba(4, 10, 24, 0.92);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                z-index: 9999999;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 16px;
+                box-sizing: border-box;
+                opacity: 0;
+                transition: opacity 0.22s ease;
+                font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            `;
+            document.body.appendChild(overlay);
+
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay) window.closeOpenTournamentFlyerModal();
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && overlay.style.display !== 'none') {
+                    window.closeOpenTournamentFlyerModal();
+                }
+            });
+        }
+
+        overlay.innerHTML = `
+            <div style="
+                position: relative;
+                width: 100%;
+                max-width: 440px;
+                max-height: 92vh;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                background: linear-gradient(180deg, #071636 0%, #050d20 100%);
+                border: 1.5px solid rgba(255, 234, 0, 0.6);
+                border-radius: 22px;
+                padding: 12px 12px 14px;
+                box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(255, 234, 0, 0.18);
+                box-sizing: border-box;
+            ">
+                <button type="button"
+                        onclick="window.closeOpenTournamentFlyerModal()"
+                        aria-label="Cerrar cartel"
+                        style="
+                            position: absolute;
+                            top: -12px;
+                            right: -12px;
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 50%;
+                            background: #05112b;
+                            color: #FFEA00;
+                            border: 2px solid #FFEA00;
+                            font-size: 1.05rem;
+                            font-weight: 900;
+                            cursor: pointer;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+                            z-index: 20;
+                        ">
+                    ✕
+                </button>
+
+                <div style="width: 100%; overflow-y: auto; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); background: #000;">
+                    <img src="${flyerImg}"
+                         alt="Flyer 5º Open Somos Pádel BCN"
+                         style="width: 100%; height: auto; max-height: 70vh; object-fit: contain; display: block;" />
+                </div>
+
+                <div style="display: flex; gap: 8px; width: 100%; margin-top: 12px;">
+                    <button type="button"
+                            onclick="window.closeOpenTournamentFlyerModal()"
+                            style="
+                                padding: 11px 14px;
+                                background: rgba(255,255,255,0.1);
+                                color: #fff;
+                                border: 1px solid rgba(255,255,255,0.2);
+                                border-radius: 12px;
+                                font-weight: 800;
+                                font-size: 0.82rem;
+                                cursor: pointer;
+                            ">
+                        Cerrar
+                    </button>
+                    <a href="${formUrl}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       onclick="window.PlayerView?.haptic?.(25); window.HomeAnalytics?.track('open_5_signup_click', { source: 'home_flyer_modal' });"
+                       style="
+                            flex: 1;
+                            padding: 11px 14px;
+                            background: linear-gradient(135deg, #FFEA00 0%, #CCFF00 100%);
+                            color: #05112b;
+                            border: none;
+                            border-radius: 12px;
+                            font-weight: 950;
+                            font-size: 0.86rem;
+                            text-decoration: none;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 7px;
+                            box-shadow: 0 4px 14px rgba(255, 234, 0, 0.3);
+                       ">
+                        <i class="fas fa-pen-to-square"></i> Apúntate aquí
+                    </a>
+                </div>
+            </div>
+        `;
+
+        overlay.style.display = 'flex';
+        requestAnimationFrame(() => {
+            overlay.style.opacity = '1';
+        });
+    };
+
+    window.closeOpenTournamentFlyerModal = function() {
+        const overlay = document.getElementById('sp-5open-flyer-modal');
+        if (overlay) {
+            overlay.style.opacity = '0';
+            setTimeout(() => { overlay.style.display = 'none'; }, 220);
+        }
+    };
 
     // 🎴 HELPER GLOBAL: Abrir carta FUT interactiva desde cualquier elemento del ranking
     window.openFutCardFromPlayer = function(playerData) {
