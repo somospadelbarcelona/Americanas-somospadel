@@ -445,6 +445,51 @@ console.log("✅ [v40] DashboardView Loaded Correctly");
                         </div>
                     </div>
 
+                    <!-- ════════ BLOQUE 3.5: PROMO CENTRO SOMOSPADEL + ASISTENTE IA ════════ -->
+                    <div id="sp-ai-promo-card" class="sp-ai-promo-card" style="margin-bottom: 24px; animation: floatUp 0.48s ease-out forwards;">
+                        <div class="sp-ai-promo-glow" aria-hidden="true"></div>
+                        <div class="sp-ai-promo-top">
+                            <div class="sp-ai-promo-avatar" onclick="window.padelBot && window.padelBot.openInTab('chat')">
+                                <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+                                    <circle cx="32" cy="32" r="29" fill="#dff91d" stroke="#84cc16" stroke-width="2.2"/>
+                                    <path d="M14 4 C20 18, 20 46, 14 60" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                                    <path d="M50 4 C44 18, 44 46, 50 60" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                                    <ellipse cx="23.5" cy="29" rx="3.4" ry="4.2" fill="#0f172a"/>
+                                    <circle cx="24.8" cy="27.2" r="1.35" fill="#ffffff"/>
+                                    <ellipse cx="40.5" cy="29" rx="3.4" ry="4.2" fill="#0f172a"/>
+                                    <circle cx="41.8" cy="27.2" r="1.35" fill="#ffffff"/>
+                                    <path d="M25.5 38.5 Q32 45 38.5 38.5" fill="none" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+                                </svg>
+                                <span class="sp-ai-promo-live-dot"></span>
+                            </div>
+                            <div class="sp-ai-promo-copy">
+                                <div class="sp-ai-promo-badges">
+                                    <span class="sp-ai-promo-badge-new">🤖 ASISTENTE IA · EN VIVO</span>
+                                    <span class="sp-ai-promo-badge-sub">1 CLIC</span>
+                                </div>
+                                <h3 class="sp-ai-promo-title">Tu Pelotita SomosPadel BCN</h3>
+                                <p class="sp-ai-promo-desc">Últimas plazas, partidos para tu nivel, tiempo en pistas, quién busca pareja y tips tácticos al instante.</p>
+                            </div>
+                        </div>
+
+                        <div class="sp-ai-promo-chips" role="group" aria-label="Consultas rápidas a la Pelotita IA">
+                            <button type="button" class="sp-ai-promo-chip" onclick="window.padelBot && window.padelBot.openInTab('chat', '🔥 Últimas plazas')">🔥 Últimas plazas</button>
+                            <button type="button" class="sp-ai-promo-chip" onclick="window.padelBot && window.padelBot.openInTab('chat', '🎯 Para mi nivel')">🎯 Para mi nivel</button>
+                            <button type="button" class="sp-ai-promo-chip" onclick="window.padelBot && window.padelBot.openInTab('chat', '🌤️ Tiempo en pistas')">🌤️ Tiempo</button>
+                            <button type="button" class="sp-ai-promo-chip" onclick="window.padelBot && window.padelBot.openInTab('chat', '🤝 Buscan pareja')">🤝 Parejas</button>
+                        </div>
+
+                        <div class="sp-ai-promo-actions">
+                            <button type="button" class="sp-ai-promo-btn-primary" onclick="window.padelBot && window.padelBot.openInTab('chat')">
+                                <span>🤖 Preguntar a la IA</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                            <button type="button" class="sp-ai-promo-btn-secondary" onclick="window.padelBot && window.padelBot.openInTab('hub')">
+                                <span>⚡ Mi Centro</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- ════════ BLOQUE 4: SECCIÓN AMERICANAS + CARRUSEL HORIZONTAL ════════ -->
                     <div class="sp-home-section" style="margin-bottom: 28px;">
                         <div class="sp-section-header" style="

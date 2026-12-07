@@ -58,7 +58,10 @@
                 { tag: '🧠 MENTE', text: 'El 80% del pádel es cabeza… ¡y el 20% clicarme!', cta: 'Abrir →' },
                 { tag: '🕺 RITMO', text: 'Split-step, sonrisa y un toque aquí arriba ✨', cta: '¡Vamos! →' },
                 { tag: '🎯 DIANA', text: 'Mejor puntería que un globo a la línea de fondo', cta: 'Ver →' },
-                { tag: '🕶️ COOL', text: 'Los pros siempre pasan por la pelotita antes de jugar', cta: 'Entrar →' }
+                { tag: '🕶️ COOL', text: 'Los pros siempre pasan por la pelotita antes de jugar', cta: 'Entrar →' },
+                { tag: '🤖 IA PRO', text: '¡Pregúntame el tiempo en pista, plazas o un tip!', cta: 'Preguntar →' },
+                { tag: '🌤️ METEO', text: '¿Llueve o se juega hoy? Te lo digo en 1 segundo', cta: 'Mirar →' },
+                { tag: '🎯 MATCH', text: 'Te busco el partido perfecto para tu nivel ELO', cta: 'Buscar →' }
             ];
 
             this.padelTips = [
@@ -76,13 +79,25 @@
 
             this.suggestions = [
                 '🔥 Últimas plazas',
+                '📆 Hoy y finde',
+                '🎯 Para mi nivel',
+                '🌤️ Tiempo en pistas',
                 '📅 ¿Cuándo juego?',
                 '🤝 Buscan pareja',
                 '🏋️ Entrenos abiertos',
                 '🎾 Americanas',
+                '⚡ Partidos abiertos',
                 '🏆 Mi nivel y racha',
-                '📍 Delfos / Prat',
-                '💡 Tip pádel'
+                '📍 Sedes (Prat/Delfos/Hosp)',
+                '👥 Liga y Equipos',
+                '🛍️ Tienda club',
+                '💶 Precios y pagos',
+                '🔄 Bajas y suplentes',
+                '⚖️ Reglas y ELO',
+                '🔥 Calentamiento 5m',
+                '💡 Tip pádel',
+                '📞 Contacto club',
+                '📲 Invitar amigo'
             ];
 
             this.init();
@@ -94,8 +109,108 @@
             this.addEventListeners();
             this.welcomeMessage();
             this.initInteractiveBubble();
+            this.initDiscoveryPromoModal();
             this.updateBallBadge();
             this.badgeTimer = setInterval(() => this.updateBallBadge(), 18000);
+        }
+
+        initDiscoveryPromoModal() {
+            const storageKey = 'sp_ai_promo_modal_seen_v1';
+            try {
+                const lastSeen = parseInt(localStorage.getItem(storageKey) || '0', 10);
+                // No repetir durante 14 días si ya se mostró
+                if (lastSeen && (Date.now() - lastSeen) < 14 * 86400000) return;
+            } catch (_) {}
+
+            let attempts = 0;
+            const tryShow = () => {
+                attempts += 1;
+                if (this.isOpen) return;
+                const user = this.getCurrentUser();
+                const loginVisible = document.getElementById('login-screen') && getComputedStyle(document.getElementById('login-screen')).display !== 'none';
+                if (!user || loginVisible) {
+                    if (attempts < 8) setTimeout(tryShow, 3000);
+                    return;
+                }
+                this.showDiscoveryPromo(false);
+            };
+            setTimeout(tryShow, 4200);
+        }
+
+        showDiscoveryPromo(force = false) {
+            const storageKey = 'sp_ai_promo_modal_seen_v1';
+            if (!force) {
+                try {
+                    const lastSeen = parseInt(localStorage.getItem(storageKey) || '0', 10);
+                    if (lastSeen && (Date.now() - lastSeen) < 14 * 86400000) return;
+                } catch (_) {}
+            }
+            if (document.getElementById('sp-ai-discovery-modal')) return;
+
+            const user = this.getCurrentUser();
+            const firstName = user?.name ? String(user.name).trim().split(/\s+/)[0] : '';
+            const greeting = firstName ? `¡${this.escape(firstName)}, descubre tu nueva Pelotita IA!` : '¡Descubre tu nueva Pelotita IA!';
+
+            const modalHtml = `
+                <div id="sp-ai-discovery-backdrop" class="sp-ai-discovery-backdrop" role="presentation"></div>
+                <div id="sp-ai-discovery-modal" class="sp-ai-discovery-modal" role="dialog" aria-modal="true" aria-label="Novedad Centro SomosPadel BCN">
+                    <button type="button" class="sp-ai-disc-close" id="sp-ai-disc-close" aria-label="Cerrar">
+                        <i class="fas fa-times"></i>
+                    </button>
+                    <div class="sp-ai-disc-hero">
+                        <div class="sp-ai-disc-ball" aria-hidden="true">
+                            <svg viewBox="0 0 64 64" width="54" height="54">
+                                <circle cx="32" cy="32" r="29" fill="#dff91d" stroke="#84cc16" stroke-width="2.2"/>
+                                <path d="M14 4 C20 18, 20 46, 14 60" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                                <path d="M50 4 C44 18, 44 46, 50 60" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+                                <ellipse cx="23.5" cy="29" rx="3.4" ry="4.2" fill="#0f172a"/>
+                                <circle cx="24.8" cy="27.2" r="1.35" fill="#ffffff"/>
+                                <ellipse cx="40.5" cy="29" rx="3.4" ry="4.2" fill="#0f172a"/>
+                                <circle cx="41.8" cy="27.2" r="1.35" fill="#ffffff"/>
+                                <path d="M25.5 38.5 Q32 45 38.5 38.5" fill="none" stroke="#0f172a" stroke-width="2.8" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <span class="sp-ai-disc-pill">✨ NOVEDAD SOMOSPADEL BCN</span>
+                        <h3 class="sp-ai-disc-title">${greeting}</h3>
+                        <p class="sp-ai-disc-sub">Tu Centro de Mando y Asistente IA ya está activo arriba a la derecha.</p>
+                    </div>
+                    <ul class="sp-ai-disc-list">
+                        <li><span>🔥</span><div><strong>Radar en vivo 1-Clic:</strong> últimas plazas, sedes y quién busca pareja al instante.</div></li>
+                        <li><span>🤖</span><div><strong>Asistente IA completo:</strong> partidos para tu nivel, tiempo en pistas, precios y reglas ELO.</div></li>
+                        <li><span>💡</span><div><strong>Modo Pro en pista:</strong> calentamiento de 5 min, tips tácticos y contacto directo del club.</div></li>
+                    </ul>
+                    <div class="sp-ai-disc-actions">
+                        <button type="button" class="sp-ai-disc-btn-primary" id="sp-ai-disc-try-ai">
+                            <span>🤖 Probar Asistente IA</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                        <button type="button" class="sp-ai-disc-btn-secondary" id="sp-ai-disc-open-hub">
+                            <span>⚡ Abrir Mi Centro</span>
+                        </button>
+                        <button type="button" class="sp-ai-disc-skip" id="sp-ai-disc-skip">Ahora no, lo veré luego</button>
+                    </div>
+                </div>
+            `;
+
+            document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+            const markSeenAndClose = () => {
+                try { localStorage.setItem(storageKey, String(Date.now())); } catch (_) {}
+                document.getElementById('sp-ai-discovery-modal')?.remove();
+                document.getElementById('sp-ai-discovery-backdrop')?.remove();
+            };
+
+            document.getElementById('sp-ai-disc-close')?.addEventListener('click', markSeenAndClose);
+            document.getElementById('sp-ai-disc-skip')?.addEventListener('click', markSeenAndClose);
+            document.getElementById('sp-ai-discovery-backdrop')?.addEventListener('click', markSeenAndClose);
+            document.getElementById('sp-ai-disc-try-ai')?.addEventListener('click', () => {
+                markSeenAndClose();
+                this.openInTab('chat');
+            });
+            document.getElementById('sp-ai-disc-open-hub')?.addEventListener('click', () => {
+                markSeenAndClose();
+                this.openInTab('hub');
+            });
         }
 
         formatEventName(rawName, evt = null) {
@@ -634,9 +749,14 @@
                             <h3>Centro SomosPadel BCN</h3>
                             <span id="bot-header-subtitle"><div class="online-dot"></div> Tu motor de juego en vivo</span>
                         </div>
-                        <button type="button" id="bot-close-btn" class="bot-close-btn" aria-label="Cerrar centro">
-                            <i class="fas fa-times"></i>
-                        </button>
+                        <div class="bot-header-actions">
+                            <button type="button" id="bot-share-btn" class="bot-header-icon-btn" title="Compartir SomosPadel por WhatsApp" aria-label="Compartir por WhatsApp">
+                                <i class="fab fa-whatsapp"></i>
+                            </button>
+                            <button type="button" id="bot-close-btn" class="bot-close-btn" aria-label="Cerrar centro">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
                     </div>
 
                     <div class="hub-tabs" role="tablist">
@@ -645,6 +765,7 @@
                         </button>
                         <button type="button" class="hub-tab-btn" id="hub-tab-chat" data-hub-tab="chat" role="tab" aria-selected="false">
                             <span>🤖</span> Asistente IA
+                            <span class="hub-tab-new-pill">PRO</span>
                         </button>
                     </div>
 
@@ -653,10 +774,16 @@
 
                     <!-- VISTA 2: ASISTENTE INTELIGENTE -->
                     <div id="padel-chat-panel" class="bot-chat-panel is-hidden">
+                        <div class="bot-chat-toolbar">
+                            <span class="bot-chat-toolbar-label"><i class="fas fa-sparkles"></i> Respuestas en vivo · Pulsa cualquier tema</span>
+                            <button type="button" id="bot-clear-chat-btn" class="bot-clear-btn" title="Reiniciar conversación">
+                                <i class="fas fa-rotate-right"></i> Limpiar
+                            </button>
+                        </div>
                         <div id="bot-messages" class="bot-messages"></div>
-                        <div class="bot-suggestions" id="bot-suggestions"></div>
+                        <div class="bot-suggestions" id="bot-suggestions" aria-label="Consultas rápidas del asistente"></div>
                         <div class="bot-input-area">
-                            <input type="text" id="bot-input" placeholder="Pregunta por plazas, entrenos, sede, nivel...">
+                            <input type="text" id="bot-input" placeholder="Plazas, tiempo, mi nivel, reglas, sedes...">
                             <button type="button" id="bot-send" class="bot-send-btn" aria-label="Enviar">
                                 <i class="fas fa-paper-plane"></i>
                             </button>
@@ -1025,8 +1152,12 @@
 
         addEventListeners() {
             const closeBtn = document.getElementById('bot-close-btn');
+            const shareBtn = document.getElementById('bot-share-btn');
+            const clearBtn = document.getElementById('bot-clear-chat-btn');
             const backdrop = document.getElementById('padel-bot-backdrop');
             if (closeBtn) closeBtn.addEventListener('click', () => this.closeWindow());
+            if (shareBtn) shareBtn.addEventListener('click', () => this.shareCentroWhatsApp());
+            if (clearBtn) clearBtn.addEventListener('click', () => this.clearChat());
             if (backdrop) backdrop.addEventListener('click', () => this.closeWindow());
 
             document.querySelectorAll('[data-hub-tab]').forEach(btn => {
@@ -1047,10 +1178,46 @@
             }
             if (sugg) {
                 sugg.addEventListener('click', (e) => {
-                    if (e.target.classList.contains('suggestion-tag')) {
-                        this.handleUserInput(e.target.innerText);
+                    const tag = e.target.closest('.suggestion-tag');
+                    if (tag) {
+                        this.handleUserInput(tag.innerText);
                     }
                 });
+            }
+        }
+
+        clearChat() {
+            const container = document.getElementById('bot-messages');
+            if (container) container.innerHTML = '';
+            this.welcomeMessage(true);
+        }
+
+        shareCentroWhatsApp() {
+            const url = window.location.origin + window.location.pathname;
+            const text = `🎾 ¡Ey! Prueba el Centro SomosPadel BCN y su Pelotita Asistente IA 🤖\nPuedes ver últimas plazas en vivo, el tiempo en pistas, buscar pareja y apuntarte en 1 clic:\n👉 ${url}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        }
+
+        openInTab(tab = 'hub', initialQuery = null) {
+            const bubble = document.getElementById('padel-ball-bubble');
+            if (bubble) bubble.classList.remove('show');
+            window.PlayerView?.haptic?.(16);
+
+            if (!this.isOpen) {
+                this.isOpen = true;
+                this.renderPlayerHub();
+                this.updateBallBadge();
+                document.getElementById('padel-bot-window')?.classList.add('open');
+                document.getElementById('padel-bot-backdrop')?.classList.add('open');
+                document.getElementById('header-padel-hub-btn')?.classList.add('active');
+            }
+
+            this.switchTab(tab === 'chat' ? 'chat' : 'hub');
+
+            if (initialQuery && typeof initialQuery === 'string') {
+                setTimeout(() => {
+                    this.handleUserInput(initialQuery);
+                }, 180);
             }
         }
 
@@ -1072,16 +1239,18 @@
             document.getElementById('header-padel-hub-btn')?.classList.toggle('active', this.isOpen);
         }
 
-        welcomeMessage() {
-            setTimeout(() => {
+        welcomeMessage(immediate = false) {
+            const show = () => {
                 const user = this.getCurrentUser();
                 const name = user?.name ? user.name.split(' ')[0] : '';
                 const hi = name ? `¡Hola **${name}**! 👋` : '¡Hola! 👋';
                 this.addMessage(
                     'bot',
-                    `${hi} Soy tu **Pelotita SomosPadel**.\n\nPregúntame por últimas plazas, quién busca pareja, eventos por sede (Delfos, Prat, Hospitalet), tus inscripciones o pídeme un tip táctico. ¡Cada respuesta trae botones directos!`
+                    `${hi} Soy tu **Pelotita SomosPadel**.\n\nPregúntame por **últimas plazas**, **planes de hoy y finde**, **eventos para tu nivel**, **tiempo en pistas**, **quién busca pareja**, **reglas/ELO**, **calentamiento** o **tips tácticos**. ¡Cada respuesta trae botones directos!`
                 );
-            }, 600);
+            };
+            if (immediate) show();
+            else setTimeout(show, 600);
         }
 
         addMessage(sender, text, isRawHtml = false) {
@@ -1114,17 +1283,25 @@
             const cards = events.slice(0, 5).map(ev => {
                 const { playersCount, maxP, spotsLeft } = this.getEventStats(ev);
                 const isEnt = ev._kind === 'entreno';
+                const isJoined = this.isUserInEvent(ev);
                 const title = this.escape(this.formatEventName(ev.name || 'Evento', ev));
                 const sede = this.escape(ev.sede || ev.location || 'SomosPadel');
                 const estado = spotsLeft > 0 ? `🟢 ${spotsLeft} libres` : '🔴 Completo';
                 const safeId = this.escape(ev.id || '');
+                const evType = isEnt ? 'entreno' : 'americana';
+                const actionBtn = (!isJoined && spotsLeft > 0)
+                    ? `<div style="display:flex; gap:5px; flex-shrink:0;">
+                           <button type="button" class="bot-inline-btn bot-inline-btn-express" onclick="window.padelBot.quickJoinEvent('${safeId}', '${evType}')">⚡ 1-Clic</button>
+                           <button type="button" class="bot-inline-btn" onclick="window.padelBot.openEvent('${safeId}', '${evType}')">Ver</button>
+                       </div>`
+                    : `<button type="button" class="bot-inline-btn" onclick="window.padelBot.openEvent('${safeId}', '${evType}')">${isJoined ? '✓ Ver' : 'Abrir →'}</button>`;
                 return `
                     <div class="bot-inline-card">
                         <div style="min-width:0;">
                             <div style="font-weight:900; font-size:0.78rem; color:#0f172a;">${title}</div>
                             <div style="font-size:0.68rem; color:#475569;">📅 ${this.escape(this.getShortDate(ev))} ${this.escape(ev.time || '')} · ${sede} · ${playersCount}/${maxP} (${estado})</div>
                         </div>
-                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">Abrir →</button>
+                        ${actionBtn}
                     </div>
                 `;
             }).join('');
@@ -1162,7 +1339,220 @@
             const all = [...ents, ...ams];
 
             if (q === 'hola' || q === 'buenos dias' || q === 'buenas tardes' || q === 'bon dia') {
-                return '¡Hola crack! 👋 Pregúntame por **últimas plazas**, **tus inscripciones**, **quién busca pareja**, **entrenos**, **sedes** o pídeme un **tip de pádel**.';
+                return '¡Hola crack! 👋 Pregúntame por **últimas plazas**, **hoy y finde**, **para mi nivel**, **tiempo en pistas**, **tus inscripciones**, **quién busca pareja**, **reglas/ELO**, **calentamiento** o un **tip de pádel**.';
+            }
+
+            if (q.includes('invitar') || q.includes('compartir') || q.includes('whatsapp') || q.includes('amigo')) {
+                return {
+                    text: `<div><strong>📲 ¡Trae a tu compi a SomosPadel BCN!</strong><br>Comparte la app y el Asistente IA por WhatsApp en un toque para que vea plazas libres y se apunte contigo.</div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Enviar invitación por WhatsApp</span>
+                        <button type="button" class="bot-inline-btn bot-inline-btn-wa" onclick="window.padelBot.shareCentroWhatsApp()"><i class="fab fa-whatsapp"></i> Compartir →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('tiempo') || q.includes('clima') || q.includes('lluvia') || q.includes('viento') || q.includes('meteo') || q.includes('llueve')) {
+                try {
+                    if (window.WeatherService && typeof window.WeatherService.getDashboardWeather === 'function') {
+                        const list = await window.WeatherService.getDashboardWeather();
+                        if (Array.isArray(list) && list.length > 0) {
+                            const cards = list.map(w => {
+                                const estado = w.isPropitious ? '🟢 Ideal para jugar' : '⚠️ Ojo al clima';
+                                const wind = w.wind !== undefined ? `${w.wind} km/h` : '--';
+                                const rain = w.rainProb !== undefined ? `${w.rainProb}% lluvia` : '--';
+                                return `
+                                    <div class="bot-inline-card">
+                                        <div style="min-width:0;">
+                                            <div style="font-weight:900; font-size:0.78rem; color:#0f172a;">${this.escape(w.icon || '🌤️')} ${this.escape(w.name || 'Sede')} · ${this.escape(String(w.temp ?? '--'))}°C</div>
+                                            <div style="font-size:0.68rem; color:#475569;">💨 ${this.escape(wind)} · 🌧️ ${this.escape(rain)} · ${estado}</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('');
+                            return {
+                                text: `<div><strong>🌤️ Estado actual en nuestras pistas:</strong></div>${cards}<div style="font-size:0.72rem; color:#475569; margin-top:6px;">💡 <em>Consejo:</em> Con viento lateral, reduce los globos altos y prioriza golpes tensos al centro.</div>`,
+                                html: true
+                            };
+                        }
+                    }
+                } catch (err) {
+                    console.warn('[PadelMascotBot] Weather error:', err);
+                }
+                return '🌤️ Ahora mismo no pude conectar con el radar meteorológico. Entra en cualquier evento para ver la previsión hora a hora de esa pista.';
+            }
+
+            if (q.includes('hoy') || q.includes('manana') || q.includes('finde') || q.includes('fin de semana') || q.includes('sabado') || q.includes('domingo')) {
+                const now = new Date();
+                const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+                const endWindow = new Date(startToday.getTime() + 4 * 86400000);
+                const upcoming = all
+                    .filter(ev => {
+                        const d = this.getEventDateObj(ev);
+                        if (!d) return false;
+                        const dow = d.getDay(); // 0 Dom, 6 Sab
+                        const isWeekend = dow === 0 || dow === 6;
+                        return (d >= startToday && d <= endWindow) || (isWeekend && d >= startToday && (d.getTime() - startToday.getTime()) <= 7 * 86400000);
+                    })
+                    .sort((a, b) => (this.getEventDateObj(a)?.getTime() || 9e15) - (this.getEventDateObj(b)?.getTime() || 9e15));
+
+                if (!upcoming.length) {
+                    return '📆 No veo eventos programados para hoy o este fin de semana ahora mismo. Pulsa **🔥 Últimas plazas** para ver toda la cartelera próxima.';
+                }
+                const header = `<div><strong>📆 Planes para hoy y este finde (${upcoming.length}):</strong></div>`;
+                const cards = this.renderInlineEventCards(upcoming, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('para mi nivel') || q.includes('recomend') || q.includes('mi categoria')) {
+                const rawLvl = user?.level ? parseFloat(user.level) : null;
+                const openEvs = all.filter(ev => this.getEventStats(ev).spotsLeft > 0);
+                if (!openEvs.length) {
+                    return '🎯 Ahora mismo no hay eventos con plazas libres para recomendarte. Revisa la cartelera en unos minutos.';
+                }
+                if (!Number.isFinite(rawLvl)) {
+                    const header = `<div><strong>🎯 Eventos recomendados con plazas abiertas:</strong><br><span style="font-size:0.72rem; color:#475569;">Inicia sesión con tu perfil para afinar por tu nivel ELO exacto.</span></div>`;
+                    const cards = this.renderInlineEventCards(openEvs, '');
+                    return { text: header + cards.text, html: true };
+                }
+                const scored = openEvs.map(ev => {
+                    const minL = parseFloat(ev.min_level ?? ev.level_min ?? ev.minLevel ?? 0);
+                    const maxL = parseFloat(ev.max_level ?? ev.level_max ?? ev.maxLevel ?? 7);
+                    const inRange = (!Number.isNaN(minL) && !Number.isNaN(maxL)) ? (rawLvl >= minL - 0.35 && rawLvl <= maxL + 0.35) : true;
+                    const mid = (!Number.isNaN(minL) && !Number.isNaN(maxL) && maxL < 7) ? (minL + maxL) / 2 : rawLvl;
+                    const dist = Math.abs(rawLvl - mid);
+                    return { ev, inRange, dist };
+                }).sort((a, b) => {
+                    if (a.inRange !== b.inRange) return a.inRange ? -1 : 1;
+                    return a.dist - b.dist;
+                }).map(x => x.ev);
+
+                const header = `<div><strong>🎯 Recomendados para tu nivel ELO ${rawLvl.toFixed(2)}:</strong></div>`;
+                const cards = this.renderInlineEventCards(scored, '');
+                return { text: header + cards.text, html: true };
+            }
+
+            if (q.includes('partido abierto') || q.includes('partidos abiertos') || q.includes('open match') || q.includes('pachanga')) {
+                return {
+                    text: `<div><strong>⚡ Partidos Abiertos SomosPadel</strong><br>Únete a partidos de 4 jugadores de tu nivel o crea el tuyo propio en tu sede favorita.</div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Explorar o crear partido abierto</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.navigateTo('open_matches')">Ir a Partidos →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('equipo') || q.includes('liga') || q.includes('summa') || q.includes('temporada') || q.includes('capitan')) {
+                return {
+                    text: `<div><strong>👥 Equipos Oficiales · Liga SummaPadel 2027</strong><br>Consulta tu equipo, convocatorias o pre-inscríbete para defender los colores de SomosPadel BCN.</div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Mi Equipo y Convocatorias</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.navigateTo('equipos')">Mi Equipo →</button>
+                    </div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Pre-inscripción Liga 2027</span>
+                        <button type="button" class="bot-inline-btn bot-inline-btn-express" onclick="window.padelBot.closeWindow(); window.SeasonCampaignView && window.SeasonCampaignView.openModal('equipos')">Apuntarme →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('tienda') || q.includes('pala') || q.includes('ropa') || q.includes('camiseta') || q.includes('comprar') || q.includes('grip')) {
+                return {
+                    text: `<div><strong>🛍️ Tienda Oficial SomosPadel</strong><br>Equipaciones oficiales, palas, overgrips, bolas y material seleccionado para nuestros jugadores.</div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Ver catálogo del club</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.navigateTo('tienda')">Abrir Tienda →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('regla') || q.includes('puntuacion') || q.includes('punto de oro') || q.includes('twister') || q.includes('pozo') || q.includes('como funciona')) {
+                return `⚖️ **Guía rápida SomosPadel:**\n\n• **Punto de Oro:** Con 40-40, la pareja al resto elige lado (drive o revés) y quien gana ese punto gana el juego.\n• **Americana / Twister:** Rotas de pista y rivales cada ronda; suma juegos a favor para subir de pista (formato Pozo/Rey de Pista).\n• **Nivel ELO:** Sube cuando ganas a parejas de igual o mayor nivel y se ajusta automáticamente al cerrar cada evento.`;
+            }
+
+            if (q.includes('precio') || q.includes('cuanto cuesta') || q.includes('pagar') || q.includes('pago') || q.includes('bizum') || q.includes('tarifa') || q.includes('euros')) {
+                const priced = all.filter(ev => ev.price_members || ev.price_external || ev.price).slice(0, 4);
+                let priceCards = '';
+                if (priced.length > 0) {
+                    priceCards = priced.map(ev => {
+                        const isEnt = ev._kind === 'entreno';
+                        const title = this.escape(this.formatEventName(ev.name || 'Evento', ev));
+                        const pMem = ev.price_members ?? ev.price ?? null;
+                        const pExt = ev.price_external ?? null;
+                        const priceTxt = (pMem && pExt && String(pMem) !== String(pExt))
+                            ? `Socios ${pMem}€ · Externos ${pExt}€`
+                            : `${pMem || pExt}€`;
+                        const safeId = this.escape(ev.id || '');
+                        return `
+                            <div class="bot-inline-card">
+                                <div style="min-width:0;">
+                                    <div style="font-weight:900; font-size:0.77rem; color:#0f172a;">${title}</div>
+                                    <div style="font-size:0.68rem; color:#475569;">💶 ${this.escape(priceTxt)} · 📅 ${this.escape(this.getShortDate(ev))}</div>
+                                </div>
+                                <button type="button" class="bot-inline-btn" onclick="window.padelBot.openEvent('${safeId}', '${isEnt ? 'entreno' : 'americana'}')">Ver →</button>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                return {
+                    text: `<div><strong>💶 Precios y pagos en SomosPadel BCN:</strong><br>• Cada americana o entreno indica su tarifa exacta (con descuento para socios/habituales) dentro de su ficha.<br>• El pago se realiza según las indicaciones de la convocatoria (club / Bizum / organización).</div>${priceCards}
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Ver cartelera completa de eventos</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.navigateTo('americanas')">Cartelera →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('cancelar') || q.includes('baja') || q.includes('anular') || q.includes('no puedo ir') || q.includes('devolucion') || q.includes('suplente')) {
+                const waUrl = 'https://wa.me/34649219350?text=' + encodeURIComponent('Hola SomosPadel BCN! Necesito gestionar una baja o suplente en un evento.');
+                return {
+                    text: `<div><strong>🔄 Bajas, cancelaciones y SOS Suplentes:</strong><br>• Si no puedes asistir, avisa con la <strong>máxima antelación posible</strong> para poder cubrir tu plaza sin afectar a las pistas.<br>• Desde la ficha de tu evento puedes revisar tu inscripción o avisar directamente a la organización para activar un suplente.</div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Revisar mis inscripciones</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.handleUserInput('¿Cuándo juego?')">Mis eventos →</button>
+                    </div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Avisar a Organización por WhatsApp</span>
+                        <button type="button" class="bot-inline-btn bot-inline-btn-wa" onclick="window.open('${waUrl}', '_blank', 'noopener')"><i class="fab fa-whatsapp"></i> Avisar →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('contacto') || q.includes('telefono') || q.includes('organizacion') || q.includes('soporte') || q.includes('ayuda') || q.includes('duda') || q.includes('instagram')) {
+                const waUrl = 'https://wa.me/34649219350?text=' + encodeURIComponent('Hola SomosPadel BCN! Tengo una consulta desde el Asistente IA de la app.');
+                const igUrl = 'https://www.instagram.com/somospadelbarcelona_/?hl=es';
+                return {
+                    text: `<div><strong>📞 Contacto Oficial SomosPadel BCN:</strong><br>Estamos aquí para ayudarte con inscripciones, nivel, equipos o cualquier duda.</div>
+                    <div class="bot-inline-card">
+                        <div style="min-width:0;">
+                            <div style="font-weight:900; font-size:0.77rem; color:#0f172a;">WhatsApp Organización</div>
+                            <div style="font-size:0.68rem; color:#475569;">+34 649 21 93 50 · Respuesta rápida</div>
+                        </div>
+                        <button type="button" class="bot-inline-btn bot-inline-btn-wa" onclick="window.open('${waUrl}', '_blank', 'noopener')"><i class="fab fa-whatsapp"></i> Escribir →</button>
+                    </div>
+                    <div class="bot-inline-card">
+                        <div style="min-width:0;">
+                            <div style="font-weight:900; font-size:0.77rem; color:#0f172a;">Instagram SomosPadel BCN</div>
+                            <div style="font-size:0.68rem; color:#475569;">@somospadelbarcelona_ · Fotos y novedades</div>
+                        </div>
+                        <button type="button" class="bot-inline-btn" onclick="window.open('${igUrl}', '_blank', 'noopener')">Abrir →</button>
+                    </div>
+                    <div class="bot-inline-card">
+                        <span style="font-size:0.75rem; font-weight:800;">Chat interno de la app</span>
+                        <button type="button" class="bot-inline-btn" onclick="window.padelBot.navigateTo('chat')">Mensajes →</button>
+                    </div>`,
+                    html: true
+                };
+            }
+
+            if (q.includes('calentamiento') || q.includes('calentar') || q.includes('estirar') || q.includes('lesion') || q.includes('rutina')) {
+                return `🔥 **Calentamiento exprés (5 min antes de pista):**\n\n1️⃣ **1 min:** Rotaciones de tobillos, rodillas y cadera.\n2️⃣ **1 min:** Círculos de hombros + movilidad de muñecas con la pala.\n3️⃣ **1 min:** Desplazamientos laterales cortos + *split-step* en el sitio.\n4️⃣ **2 min en pista:** Peloteo cruzado suave de fondo → 10 voleas controladas → 4 bandejas al 60%.\n\n💪 ¡Listo para salir enchufado desde el primer juego!`;
             }
 
             if (q.includes('tip') || q.includes('consejo') || q.includes('truco') || q.includes('tactica')) {
@@ -1230,17 +1620,34 @@
 
             if (q.includes('delfos') || q.includes('cornella') || q.includes('prat') || q.includes('hospitalet') || q.includes('sede')) {
                 let filtered = all;
-                if (q.includes('delfos') || q.includes('cornella')) {
-                    filtered = all.filter(e => this.normalize(e.sede || e.location || '').match(/delfos|cornella/));
-                } else if (q.includes('prat')) {
-                    filtered = all.filter(e => this.normalize(e.sede || e.location || '').includes('prat'));
-                } else if (q.includes('hospitalet')) {
-                    filtered = all.filter(e => this.normalize(e.sede || e.location || '').includes('hospitalet'));
+                let sedeLabel = 'todas las sedes';
+                if (q.includes('delfos') && !q.includes('prat') && !q.includes('hosp')) {
+                    filtered = all.filter(e => this.normalize(`${e.sede || ''} ${e.location || ''} ${e.name || ''}`).match(/delfos|cornella/));
+                    sedeLabel = 'Delfos / Cornellà';
+                } else if (q.includes('cornella') && !q.includes('prat') && !q.includes('hosp')) {
+                    filtered = all.filter(e => this.normalize(`${e.sede || ''} ${e.location || ''} ${e.name || ''}`).match(/delfos|cornella/));
+                    sedeLabel = 'Delfos / Cornellà';
+                } else if (q.includes('prat') && !q.includes('delfos') && !q.includes('hosp')) {
+                    filtered = all.filter(e => this.normalize(`${e.sede || ''} ${e.location || ''} ${e.name || ''}`).includes('prat'));
+                    sedeLabel = 'El Prat';
+                } else if (q.includes('hospitalet') && !q.includes('prat') && !q.includes('delfos')) {
+                    filtered = all.filter(e => this.normalize(`${e.sede || ''} ${e.location || ''} ${e.name || ''}`).match(/hospitalet|play padel pro/));
+                    sedeLabel = 'Hospitalet';
                 }
+                const sedeQuickBtns = `
+                    <div class="bot-sede-pills">
+                        <button type="button" class="bot-sede-pill" onclick="window.padelBot.handleUserInput('Eventos en El Prat')">📍 El Prat</button>
+                        <button type="button" class="bot-sede-pill" onclick="window.padelBot.handleUserInput('Eventos en Delfos')">📍 Delfos</button>
+                        <button type="button" class="bot-sede-pill" onclick="window.padelBot.handleUserInput('Eventos en Hospitalet')">📍 Hospitalet</button>
+                    </div>
+                `;
                 if (!filtered.length) {
-                    return '📍 No he encontrado convocatorias activas en esa sede ahora mismo.';
+                    return {
+                        text: `<div>📍 No he encontrado convocatorias activas en <strong>${this.escape(sedeLabel)}</strong> ahora mismo. Prueba otra sede:</div>${sedeQuickBtns}`,
+                        html: true
+                    };
                 }
-                const header = `<div><strong>📍 Eventos encontrados (${filtered.length}):</strong></div>`;
+                const header = `<div><strong>📍 Eventos en ${this.escape(sedeLabel)} (${filtered.length}):</strong></div>${sedeQuickBtns}`;
                 const cards = this.renderInlineEventCards(filtered, '');
                 return { text: header + cards.text, html: true };
             }
@@ -1263,7 +1670,7 @@
                 return { text: header + cards.text, html: true };
             }
 
-            return '🎾 Puedo ayudarte al instante con:\n• **Últimas plazas libres**\n• **¿Cuándo juego?** (tus inscripciones)\n• **Quién busca pareja**\n• **Entrenos y Americanas** (por sede: *Delfos*, *Prat*, *Hospitalet*)\n• **Mi nivel y racha**\n• **Tip táctico de pádel**\n\n¡También tienes tu radar en vivo en la pestaña **⚡ Mi Centro**!';
+            return '🎾 Puedo ayudarte al instante con:\n• **Últimas plazas libres** y **Hoy / Finde**\n• **Recomendados para mi nivel**\n• **Tiempo en pistas** (meteo en vivo)\n• **¿Cuándo juego?** y **Quién busca pareja**\n• **Entrenos, Americanas, Partidos abiertos y Sedes**\n• **Equipos / Liga Summa 2027** y **Tienda**\n• **Reglas / ELO**, **Calentamiento 5m** y **Tip táctico**\n\n¡También tienes tu radar en vivo en la pestaña **⚡ Mi Centro**!';
         }
     }
 

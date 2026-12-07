@@ -1790,9 +1790,508 @@
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
+    max-height: 112px;
+    overflow-y: auto;
     flex-shrink: 0;
     background: #ffffff;
     border-top: 1px solid #e2e8f0;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+
+.bot-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.bot-header-icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid rgba(34, 197, 94, 0.45);
+    background: rgba(34, 197, 94, 0.16);
+    color: #4ade80;
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.16s ease, background 0.16s ease;
+}
+
+.bot-header-icon-btn:hover {
+    background: #22c55e;
+    color: #ffffff;
+    transform: scale(1.06);
+}
+
+.hub-tab-new-pill {
+    font-size: 0.56rem;
+    font-weight: 950;
+    letter-spacing: 0.05em;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: #ccff00;
+    color: #0f172a;
+    margin-left: 4px;
+    line-height: 1;
+}
+
+.bot-chat-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    background: #f1f5f9;
+    border-bottom: 1px solid #e2e8f0;
+    flex-shrink: 0;
+}
+
+.bot-chat-toolbar-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.bot-clear-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.66rem;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.16s ease;
+}
+
+.bot-clear-btn:hover {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ccff00;
+}
+
+.bot-inline-btn-express {
+    background: linear-gradient(135deg, #ccff00 0%, #a3e635 100%) !important;
+    color: #0f172a !important;
+    box-shadow: 0 2px 6px rgba(132, 204, 22, 0.35);
+}
+
+.bot-inline-btn-wa {
+    background: #16a34a !important;
+    color: #ffffff !important;
+}
+
+.bot-sede-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 7px 0 4px;
+}
+
+.bot-sede-pill {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.bot-sede-pill:hover {
+    background: #ccff00;
+    border-color: #84cc16;
+}
+
+/* ==========================================================================
+   TARJETA PROMOCIONAL EN PORTADA (Centro SomosPadel + Asistente IA)
+   ========================================================================== */
+.sp-ai-promo-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 22px;
+    padding: 16px;
+    background: linear-gradient(135deg, #0b132b 0%, #111c3a 55%, #0f172a 100%);
+    border: 1.5px solid rgba(204, 255, 0, 0.38);
+    box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+    color: #ffffff;
+}
+
+.sp-ai-promo-glow {
+    position: absolute;
+    top: -45px;
+    right: -35px;
+    width: 170px;
+    height: 170px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(204, 255, 0, 0.28) 0%, rgba(16, 185, 129, 0.08) 55%, transparent 72%);
+    pointer-events: none;
+}
+
+.sp-ai-promo-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.sp-ai-promo-avatar {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: rgba(204, 255, 0, 0.12);
+    border: 2px solid rgba(204, 255, 0, 0.65);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(204, 255, 0, 0.35);
+    animation: padelAliveFloat 3s ease-in-out infinite;
+}
+
+.sp-ai-promo-live-dot {
+    position: absolute;
+    bottom: 1px;
+    right: 1px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #22c55e;
+    border: 2px solid #0b132b;
+    box-shadow: 0 0 8px #22c55e;
+}
+
+.sp-ai-promo-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sp-ai-promo-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.sp-ai-promo-badge-new {
+    background: #ccff00;
+    color: #0f172a;
+    font-size: 0.6rem;
+    font-weight: 950;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+
+.sp-ai-promo-badge-sub {
+    background: rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    font-size: 0.58rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.sp-ai-promo-title {
+    margin: 0 0 3px;
+    font-size: 1.05rem;
+    font-weight: 950;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.sp-ai-promo-desc {
+    margin: 0;
+    font-size: 0.76rem;
+    color: rgba(226, 232, 240, 0.88);
+    line-height: 1.38;
+    font-weight: 500;
+}
+
+.sp-ai-promo-chips {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.sp-ai-promo-chip {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 0.71rem;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+
+.sp-ai-promo-chip:hover {
+    background: #ccff00;
+    border-color: #ccff00;
+    color: #0f172a;
+    transform: translateY(-1px);
+}
+
+.sp-ai-promo-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.sp-ai-promo-btn-primary {
+    flex: 1 1 auto;
+    border: none;
+    background: linear-gradient(135deg, #ccff00 0%, #a3e635 100%);
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 950;
+    padding: 10px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 6px 16px -4px rgba(163, 230, 53, 0.5);
+    transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.sp-ai-promo-btn-primary:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+}
+
+.sp-ai-promo-btn-secondary {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 850;
+    padding: 10px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.sp-ai-promo-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(204, 255, 0, 0.6);
+}
+
+/* ==========================================================================
+   POP-UP PROMOCIONAL INTELIGENTE DE DESCUBRIMIENTO (1ª VISITA)
+   ========================================================================== */
+.sp-ai-discovery-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(6px);
+    z-index: 1000010;
+    animation: spBotFadeIn 0.22s ease;
+}
+
+.sp-ai-discovery-modal {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(390px, calc(100vw - 28px));
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    border-radius: 24px;
+    background: #ffffff;
+    border: 2px solid rgba(204, 255, 0, 0.85);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.45), 0 0 0 4px rgba(204, 255, 0, 0.22);
+    z-index: 1000011;
+    animation: spDiscPopIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes spDiscPopIn {
+    from { opacity: 0; transform: translate(-50%, -46%) scale(0.92); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.sp-ai-disc-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(15, 23, 42, 0.45);
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+}
+
+.sp-ai-disc-hero {
+    background: linear-gradient(135deg, #0b132b 0%, #111c3a 60%, #0f172a 100%);
+    color: #ffffff;
+    padding: 22px 20px 18px;
+    text-align: center;
+    position: relative;
+}
+
+.sp-ai-disc-ball {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 10px;
+    border-radius: 50%;
+    background: rgba(204, 255, 0, 0.14);
+    border: 2px solid rgba(204, 255, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 24px rgba(204, 255, 0, 0.4);
+    animation: padelAliveFloat 2.8s ease-in-out infinite;
+}
+
+.sp-ai-disc-pill {
+    display: inline-block;
+    background: #ccff00;
+    color: #0f172a;
+    font-size: 0.62rem;
+    font-weight: 950;
+    letter-spacing: 0.05em;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+}
+
+.sp-ai-disc-title {
+    margin: 0 0 6px;
+    font-size: 1.15rem;
+    font-weight: 950;
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+}
+
+.sp-ai-disc-sub {
+    margin: 0;
+    font-size: 0.78rem;
+    color: rgba(226, 232, 240, 0.9);
+    line-height: 1.38;
+}
+
+.sp-ai-disc-list {
+    list-style: none;
+    margin: 0;
+    padding: 16px 18px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sp-ai-disc-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 0.8rem;
+    line-height: 1.36;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+    padding: 9px 11px;
+}
+
+.sp-ai-disc-list li > span {
+    font-size: 1.05rem;
+    line-height: 1;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.sp-ai-disc-list li strong {
+    color: #0f172a;
+}
+
+.sp-ai-disc-actions {
+    padding: 8px 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sp-ai-disc-btn-primary {
+    border: none;
+    background: linear-gradient(135deg, #ccff00 0%, #a3e635 100%);
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 950;
+    padding: 12px 16px;
+    border-radius: 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 8px 18px -6px rgba(132, 204, 22, 0.65);
+}
+
+.sp-ai-disc-btn-secondary {
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 850;
+    padding: 10px 14px;
+    border-radius: 13px;
+    cursor: pointer;
+}
+
+.sp-ai-disc-skip {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px;
+    cursor: pointer;
+}
+
+.sp-ai-disc-skip:hover {
+    color: #0f172a;
+    text-decoration: underline;
 }
 
 .suggestion-tag {
