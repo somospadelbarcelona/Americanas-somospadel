@@ -624,8 +624,13 @@
                         <i class="fas fa-bell"></i> ${it.status === 'published' ? 'Re-enviar Campana' : 'Campana App'}
                     </button>
                     <button type="button" class="c20-btn-mini" style="border-color:#c4b5fd; background:#f5f3ff; color:#6d28d9 !important;" onclick="window.Community20UI.publishBlog('${it.id}')" title="Publicar como noticia destacada en la portada de la App (index.html)">
-                        <i class="fas fa-newspaper"></i> ${it.status === 'published' ? 'Subir a Portada' : 'Portada / Blog App'}
+                        <i class="fas fa-newspaper"></i> ${it.publishedBlogId ? 'Actualizar en Portada' : 'Portada / Blog App'}
                     </button>
+                    ${it.publishedBlogId ? `
+                        <a href="index.html?article=${encodeURIComponent(it.publishedBlogId)}" target="_blank" class="c20-btn-mini" style="text-decoration:none; background:#10b981; border-color:#10b981; color:#ffffff !important;">
+                            <i class="fas fa-eye" style="color:#ffffff !important;"></i> Ver en la App ↗
+                        </a>
+                    ` : ''}
                     ${it.status === 'approved' ? `
                         <button type="button" class="c20-btn-mini" style="border-color:#0f172a; background:#0f172a; color:#ccff00 !important;" onclick="window.Community20UI.markPublished('${it.id}')" title="Marcar como ya subido/publicado">
                             <i class="fas fa-check-double" style="color:#ccff00 !important;"></i> Ya publicado
@@ -1009,8 +1014,11 @@
         },
         async publishBlog(id) {
             try {
-                await window.CommunitySomos20.publishAsBlogPost(id);
-                showToast('¡Publicado en Portada de la App! Abre index.html para verlo destacado 📰.');
+                const post = await window.CommunitySomos20.publishAsBlogPost(id);
+                showToast('¡Publicado! Pulsa el botón verde "Ver en la App ↗" para abrirlo al instante.');
+                if (post && post.id) {
+                    renderView();
+                }
             } catch (e) {
                 showToast('Error al publicar en Portada/Blog: ' + e.message, 'error');
             }
@@ -1044,14 +1052,31 @@
             return;
         }
 
+        if (!window.CommunitySomos20) {
+            const content = document.getElementById('content-area');
+            if (content) content.innerHTML = '<div class="error-box">Error: CommunitySomos20Engine no cargado. Pulsa Ctrl+F5.</div>';
+            return;
+        }
+
         if (uiState.unsubscribe) uiState.unsubscribe();
         uiState.unsubscribe = window.CommunitySomos20.subscribe(() => {
             if (window._currentAdminView === 'community_somos_20') renderView();
         });
 
-        uiState.geminiKeyMasked = await window.CommunitySomos20.getGeminiApiKey();
+        // 1) Pintar de inmediato (0ms) sin esperar a Firestore
+        uiState.geminiKeyMasked = (localStorage.getItem('somospadel_gemini_api_key') || '').trim();
         renderView();
-        await window.CommunitySomos20.syncFromFirestore();
-        await window.CommunitySomos20.fetchLiveAppPulse();
+
+        // 2) Sincronizar con Firestore en segundo plano sin bloquear la pantalla
+        Promise.allSettled([
+            window.CommunitySomos20.getGeminiApiKey().then(k => {
+                if (k && k !== uiState.geminiKeyMasked) {
+                    uiState.geminiKeyMasked = k;
+                    if (window._currentAdminView === 'community_somos_20') renderView();
+                }
+            }),
+            window.CommunitySomos20.syncFromFirestore(),
+            window.CommunitySomos20.fetchLiveAppPulse()
+        ]).catch(() => {});
     };
 })();

@@ -766,7 +766,18 @@ Responde en español, directo, accionable, listo para copiar y publicar hoy mism
                 console.warn('⚠️ [Community 2.0] Aviso en fan-out de notificaciones:', fanErr.message);
             }
 
-            await this.updateContentStatus(itemId, 'published');
+            const idx = this.contentItems.findIndex(i => i.id === itemId);
+            if (idx !== -1) {
+                this.contentItems[idx].publishedBroadcastId = broadcastId;
+                this.contentItems[idx].status = 'published';
+                this._saveLocal(STORAGE_CONTENT_KEY, this.contentItems);
+            }
+            if (window.db) {
+                try {
+                    await window.db.collection('community_20_content').doc(itemId).set({ status: 'published', publishedBroadcastId: broadcastId }, { merge: true });
+                } catch (e) {}
+            }
+            this._notify();
             this.addLog('app_pulse', `Comunicado enviado a la campana 🔔 de la App (${notifiedCount} jugadores): "${item.title}".`, 'success');
             return { broadcastId, notifiedCount };
         }
@@ -797,7 +808,8 @@ Responde en español, directo, accionable, listo para copiar y publicar hoy mism
                     : (isIg ? 'linear-gradient(135deg, #e1306c 0%, #f97316 100%)' : 'linear-gradient(135deg, #CCFF00 0%, #84cc16 100%)'),
                 readTime: '2 min',
                 author: this.brandDNA.founderName || 'SomosPadel Barcelona',
-                image: 'img/logo_somospadel.png',
+                image: 'img/blog_court_night.png',
+                imageUrl: 'img/blog_court_night.png',
                 date: 'Hoy',
                 timestamp: Date.now(),
                 source: 'community_somos_20',
@@ -805,8 +817,19 @@ Responde en español, directo, accionable, listo para copiar y publicar hoy mism
             };
 
             await window.db.collection('blog_posts').doc(postId).set(postData, { merge: true });
-            await this.updateContentStatus(itemId, 'published');
-            this.addLog('app_chrono', `Noticia destacada publicada en la portada/Blog de la App: "${item.title}".`, 'success');
+            const idx = this.contentItems.findIndex(i => i.id === itemId);
+            if (idx !== -1) {
+                this.contentItems[idx].publishedBlogId = postId;
+                this.contentItems[idx].status = 'published';
+                this._saveLocal(STORAGE_CONTENT_KEY, this.contentItems);
+            }
+            if (window.db) {
+                try {
+                    await window.db.collection('community_20_content').doc(itemId).set({ status: 'published', publishedBlogId: postId }, { merge: true });
+                } catch (e) {}
+            }
+            this._notify();
+            this.addLog('app_chrono', `Noticia destacada publicada en la portada/Blog de la App: "${item.title}" (ID: ${postId}).`, 'success');
             return postData;
         }
     }
