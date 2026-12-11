@@ -26,8 +26,8 @@ service cloud.firestore {
 
     // Administradores y organizadores oficiales con plenos privilegios de gestión
     function isStaff() {
-      return hasClaimRole(['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn']) ||
-             hasDocRole(['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn']);
+      return hasClaimRole(['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'marketing_tienda', 'staff_arbitro']) ||
+             hasDocRole(['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'marketing_tienda', 'staff_arbitro']);
     }
 
     // Compatibilidad retroactiva: isAdmin ahora delega a isStaff
@@ -56,7 +56,7 @@ service cloud.firestore {
       allow create: if isStaff() || (
         isOwner(playerId) && (
           (request.resource.data.keys().hasAny(['isSessionAdmin']) && request.resource.data.isSessionAdmin == true &&
-           request.resource.data.role in ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'captain']) ||
+           request.resource.data.role in ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'captain', 'marketing_tienda', 'staff_arbitro']) ||
           ((!request.resource.data.keys().hasAny(['role']) || request.resource.data.role in ['player', 'player_americanas', 'player_somospadel']) &&
            (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'pending']) &&
            (!request.resource.data.keys().hasAny(['isSessionAdmin']) || request.resource.data.isSessionAdmin == false))
@@ -67,8 +67,8 @@ service cloud.firestore {
       allow update: if isStaff() || 
                     (isOwner(playerId) && (
                       (request.resource.data.keys().hasAny(['isSessionAdmin']) && request.resource.data.isSessionAdmin == true &&
-                       request.resource.data.role in ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'captain']) ||
-                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'level', 'self_rate_level', 'isSessionAdmin'])
+                       request.resource.data.role in ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'captain', 'marketing_tienda', 'staff_arbitro']) ||
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'level', 'self_rate_level', 'isSessionAdmin', 'admin_permissions'])
                     ));
       
       allow delete: if isStaff();
@@ -247,6 +247,15 @@ service cloud.firestore {
       allow read: if true;
       // Solo el staff/administración puede emitir comunicados oficiales del club
       allow create, update, delete: if isStaff();
+    }
+
+    match /blog_posts/{postId} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    match /community_20_content/{docId} {
+      allow read, write: if isStaff();
     }
 
     // ==========================================

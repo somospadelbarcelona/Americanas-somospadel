@@ -1687,10 +1687,21 @@
                 </div>
 
                 <!-- ========================================== -->
+                <!-- 🚀 COMMUNITY SOMOS 2.0 (EMPRESA IA · SOLO SUPERADMIN) -->
+                <!-- ========================================== -->
+                <div class="sidebar-section" style="margin-bottom: 8px;">
+                    <button class="nav-item-pro btn-community-somos20" data-view="community_somos_20" onclick="loadAdminView('community_somos_20')" style="display: none; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important; border: 1.5px solid #ccff00 !important; text-align: left; width: 100%; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(15,23,42,0.18);">
+                        <span class="icon-box" style="color: #ccff00 !important; font-size: 1rem;"><i class="fas fa-robot" style="color: #ccff00 !important;"></i></span>
+                        <span class="nav-text" style="font-weight: 900; color: #ffffff !important; font-size: 0.82rem;">COMMUNITY SOMOS 2.0</span>
+                        <span class="nav-badge" style="background: #ccff00; color: #0f172a !important; font-weight: 900; font-size: 0.6rem; padding: 2px 6px; margin-left: auto; flex-shrink: 0;">IA 2.0</span>
+                    </button>
+                </div>
+
+                <!-- ========================================== -->
                 <!-- 🏢 CONTROL EMPRESARIAL & EVENTOS (ERP)     -->
                 <!-- ========================================== -->
                 <div class="sidebar-section" style="margin-bottom: 8px;">
-                    <a href="organizacion.html" class="nav-item-pro" style="background: linear-gradient(135deg, rgba(204,255,0,0.12) 0%, rgba(56,189,248,0.08) 100%); border: 1.5px solid rgba(204,255,0,0.35); text-decoration: none; display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 14px;">
+                    <a href="organizacion.html" class="nav-item-pro" data-perm="organizacion_erp" style="background: linear-gradient(135deg, rgba(204,255,0,0.12) 0%, rgba(56,189,248,0.08) 100%); border: 1.5px solid rgba(204,255,0,0.35); text-decoration: none; display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 14px;">
                         <span class="icon-box" style="color: #ccff00; font-size: 1rem;"><i class="fas fa-chart-line"></i></span>
                         <span class="nav-text" style="font-weight: 800; color: #fff; font-size: 0.82rem;">ORGANIZACIÓN SOMOSPADEL</span>
                         <span class="nav-badge" style="background: #ccff00; color: #000; font-weight: 900; margin-left: auto;">ERP</span>
@@ -1852,7 +1863,7 @@
                     </button>
 
                     <!-- Marketing & Copiloto Alex -->
-                    <a href="promo-studio.html?mode=copilot" target="_blank" class="nav-item-pro btn-marketing-copilot" style="text-decoration: none;">
+                    <a href="promo-studio.html?mode=copilot" target="_blank" class="nav-item-pro btn-marketing-copilot" data-perm="promo_copilot" style="text-decoration: none;">
                         <span class="icon-box"><i class="fas fa-wand-magic-sparkles"></i></span>
                         <span class="nav-text">Marketing & Copiloto Alex</span>
                         <span class="nav-badge badge-copilot">COPILOTO</span>
@@ -1880,6 +1891,13 @@
                         <span>SISTEMA & MANTENIMIENTO</span>
                     </div>
 
+                    <!-- Roles & Permisos (RBAC - EXCLUSIVO SUPERADMIN, oculto por defecto) -->
+                    <button class="nav-item-pro btn-roles-rbac" data-view="roles_permissions" onclick="loadAdminView('roles_permissions')" style="display: none; background: linear-gradient(135deg, rgba(204, 255, 0, 0.14) 0%, rgba(15, 23, 42, 0.06) 100%); border: 1px solid rgba(101, 163, 13, 0.35);">
+                        <span class="icon-box" style="color: #65a30d;"><i class="fas fa-user-shield"></i></span>
+                        <span class="nav-text" style="font-weight: 900;">Roles & Permisos</span>
+                        <span class="nav-badge" style="background: #0f172a; color: #ccff00 !important; font-weight: 900; font-size: 0.6rem; padding: 2px 6px; flex-shrink: 0;">PRO</span>
+                    </button>
+
                     <!-- Auditoría de Lógica (Lab) -->
                     <button class="nav-item-pro btn-logic-lab" data-view="logic_lab" onclick="loadAdminView('logic_lab')">
                         <span class="icon-box"><i class="fas fa-shield-halved" style="color: #38BDF8;"></i></span>
@@ -1888,7 +1906,7 @@
                     </button>
 
                     <!-- Decorado Estacional (Navidad / Verano / Auto) -->
-                    <button type="button" class="nav-item-pro btn-seasonal-theme" onclick="window.SeasonalEngine && window.SeasonalEngine.openAdminModal()">
+                    <button type="button" class="nav-item-pro btn-seasonal-theme" data-perm="seasonal_theme" onclick="window.SeasonalEngine && window.SeasonalEngine.openAdminModal()">
                         <span class="icon-box" style="color: #fde047;"><i class="fas fa-snowflake"></i></span>
                         <span class="nav-text">Decorado Estacional</span>
                         <span class="nav-badge" id="sp-admin-season-badge" style="background: rgba(204, 255, 0, 0.16); color: #ccff00; border: 1px solid rgba(204, 255, 0, 0.4); font-weight: 900;">🎄 AUTO</span>
@@ -1905,13 +1923,13 @@
                         </button>
                         <div class="submenu-content">
                             <!-- Recálculo Maestro de Niveles ELO -->
-                            <button class="submenu-item btn-sync-sub" onclick="window.runUnifiedRecalculation && window.runUnifiedRecalculation(this)"
+                            <button class="submenu-item btn-sync-sub" data-perm="elo_recalc" onclick="window.runUnifiedRecalculation && window.runUnifiedRecalculation(this)"
                                 title="Recálculo cronológico completo de niveles ELO Pro con el motor canónico.">
                                 <span class="nav-text">⚡ Recálculo Niveles ELO</span>
                             </button>
                             
                             <!-- Robot Summapadel -->
-                            <button class="submenu-item btn-sync-sub" onclick="syncSummapadelData(this)" style="position: relative; overflow: hidden;">
+                            <button class="submenu-item btn-sync-sub" data-perm="summapadel_bot" onclick="syncSummapadelData(this)" style="position: relative; overflow: hidden;">
                                 <span class="nav-text">Summapadel 🕷️</span>
                             </button>
 
@@ -2221,7 +2239,10 @@
                     <select name="role" class="pro-input">
                         <option value="player" selected>JUGADOR SOMOSPADEL (Americanas / Raso) 👤</option>
                         <option value="player_somospadel">JUGADOR EQUIPO SOMOSPADEL 🎾</option>
+                        <option value="staff_arbitro">STAFF / ÁRBITRO 🎾</option>
                         <option value="captain">CAPITÁN (Equipos) 🧢</option>
+                        <option value="marketing_tienda">MARKETING & TIENDA 🛍️</option>
+                        <option value="organizer">ORGANIZADOR CLUB 🏛️</option>
                         <option value="admin">ADMINISTRADOR 🛡️</option>
                         <option value="super_admin">SUPER ADMIN 👑</option>
                     </select>
@@ -3192,8 +3213,12 @@
 
             <!-- SERVICES & AUTH (Session Management) -->
             <script src="js/core/AuthService.js?v=1101"></script>
+            <script src="js/core/AdminPermissionsService.js?v=20261211_C20_V1"></script>
+            <script src="js/modules/admin-roles-permissions.js?v=20261211_RBAC_V4"></script>
+            <script src="js/core/CommunitySomos20Engine.js?v=20261211_C20_V4"></script>
+            <script src="js/modules/admin-community-somos20.js?v=20261211_C20_V4"></script>
             <script src="js/modules/admin-dashboard.js?v=20260927_V1"></script>
-            <script src="js/admin.js?v=20261127_SEASONS_V1"></script>
+            <script src="js/admin.js?v=20261211_C20_V1"></script>
 
             <!-- Module Logic -->
             <script src="js/modules/ui/PlayerAutocomplete.js"></script>
@@ -4474,6 +4499,8 @@
             { href: 'promo-studio.html?mode=copilot', label: 'Copiloto Alex', icon: 'fa-wand-magic-sparkles', target: '_blank' },
 
             // 6. 🛠️ SISTEMA & MANTENIMIENTO
+            { view: 'community_somos_20', label: 'Community 2.0 IA', icon: 'fa-robot', isPrimary: true },
+            { view: 'roles_permissions', label: 'Roles & Permisos', icon: 'fa-user-shield', isPrimary: true },
             { view: 'logic_lab', label: 'Logic Lab', icon: 'fa-flask-vial', isPrimary: true },
             { view: 'database_health', label: 'Diagnóstico BD', icon: 'fa-stethoscope' },
             { view: 'system_telemetry', label: 'Telemetría', icon: 'fa-chart-pie' },
@@ -4490,6 +4517,7 @@
             if (!container) return;
             const view = activeView || sessionStorage.getItem('admin_last_view') || 'entrenos_mgmt';
             
+            const permSvc = window.AdminPermissions;
             const role = (window.AdminAuth?.user?.role || '').toString().toLowerCase().trim();
             const isOrganizer = ['organizer', 'organizador', 'organizadores', 'organizers'].includes(role);
 
@@ -4501,7 +4529,13 @@
                 </button>`;
 
             window.ADMIN_ALL_MOBILE_SUBNAV.forEach(item => {
-                if (isOrganizer && item.view && !item.view.startsWith('americanas') && !item.view.startsWith('entrenos') && item.view !== 'dashboard_home') {
+                // Filtrado dinámico PRO por permisos RBAC
+                if (permSvc) {
+                    const permKey = item.perm || item.view || (item.action === 'playtomic_sync' ? 'playtomic' : (item.href && item.href.includes('promo-studio') ? 'promo_copilot' : null));
+                    if (permKey && !permSvc.canAccessView(permKey)) {
+                        return;
+                    }
+                } else if (isOrganizer && item.view && !item.view.startsWith('americanas') && !item.view.startsWith('entrenos') && item.view !== 'dashboard_home') {
                     return;
                 }
                 const isCurrent = item.view === view || (item.view === 'dashboard_home' && view === 'home');

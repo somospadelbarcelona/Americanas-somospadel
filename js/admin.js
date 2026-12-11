@@ -39,75 +39,26 @@ window.AdminAuth = {
         } catch (e) { return null; }
     })(),
 
-    hasAdminRole(role) {
-        if (!role) return false;
-        const r = role.toString().toLowerCase().trim();
-        return ['super_admin', 'superadmin', 'admin', 'admin_player', 'captain', 'capitan', 'capitanes', 'organizador', 'organizadores', 'organizer', 'organizers'].includes(r);
+    hasAdminRole(roleOrUser) {
+        if (!roleOrUser) return false;
+        if (window.AdminPermissions) {
+            if (typeof roleOrUser === 'object') {
+                return window.AdminPermissions.canAccessAdmin(roleOrUser);
+            }
+            return window.AdminPermissions.canAccessAdmin({ role: roleOrUser });
+        }
+        const r = (typeof roleOrUser === 'object' ? roleOrUser.role : roleOrUser || '').toString().toLowerCase().trim();
+        return ['super_admin', 'superadmin', 'admin', 'admin_player', 'captain', 'capitan', 'capitanes', 'organizador', 'organizadores', 'organizer', 'organizers', 'marketing_tienda', 'staff_arbitro'].includes(r);
     },
 
     applyRoleRestrictions() {
         if (!this.user) return;
-        const role = (this.user.role || '').toString().toLowerCase().trim();
-        const isOrganizer = ['organizer', 'organizador', 'organizadores', 'organizers'].includes(role);
-
-        if (isOrganizer) {
-            console.log("🏛️ [AdminAuth] Modo Organizador Club activo. Ocultando pestañas no autorizadas...");
-            
-            const sidebar = document.getElementById('admin-sidebar');
-            if (sidebar) {
-                // Ocultar bloques completos de sección no autorizados
-                sidebar.querySelectorAll('.sidebar-section').forEach(sec => {
-                    if (sec.classList.contains('section-motor') ||
-                        sec.classList.contains('section-players') ||
-                        sec.classList.contains('section-marketing') ||
-                        sec.classList.contains('section-system')) {
-                        sec.style.setProperty('display', 'none', 'important');
-                    } else {
-                        sec.style.removeProperty('display');
-                    }
-                });
-
-                // Ocultar todos los submenús excepto el de Americanas
-                const wrappers = sidebar.querySelectorAll('.submenu-wrapper');
-                wrappers.forEach(w => {
-                    const hasAmericana = w.querySelector('.nav-group-americana') || w.querySelector('[data-view^="americanas"]');
-                    if (!hasAmericana) {
-                        w.style.setProperty('display', 'none', 'important');
-                    } else {
-                        w.style.setProperty('display', 'flex', 'important');
-                        w.classList.add('expanded');
-                        const content = w.querySelector('.submenu-content');
-                        if (content) {
-                            content.style.setProperty('display', 'flex', 'important');
-                            content.style.maxHeight = '600px';
-                            content.style.opacity = '1';
-                            content.style.pointerEvents = 'auto';
-                        }
-                    }
-                });
-
-                // Ocultar botones individuales de navegación que no sean Americanas ni opciones de salida
-                const allNavButtons = sidebar.querySelectorAll('.nav-item-pro');
-                allNavButtons.forEach(btn => {
-                    const view = btn.getAttribute('data-view') || '';
-                    const isLogout = btn.classList.contains('nav-item-logout') || btn.classList.contains('nav-item-back');
-                    const isAmericana = view.includes('americana') || view.includes('matches') || btn.classList.contains('nav-group-americana');
-                    if (!isAmericana && !isLogout) {
-                        btn.style.setProperty('display', 'none', 'important');
-                    }
-                });
-            }
-
-            // Adaptar la insignia de rol en el perfil
-            const roleEl = document.querySelector('.admin-profile-pro .role');
-            if (roleEl) {
-                roleEl.innerHTML = 'ORGANIZADOR / CLUB 🏛️';
-                roleEl.style.color = '#0ea5e9';
-                roleEl.style.fontWeight = '900';
-            }
+        if (window.AdminPermissions && typeof window.AdminPermissions.applyDOMRestrictions === 'function') {
+            window.AdminPermissions.applyDOMRestrictions();
+            return;
         }
-
-        // 🛡️ Ocultar consola de emergencia excepto para Superadmin
+        // Fallback mínimo si AdminPermissionsService no cargó
+        const role = (this.user.role || '').toString().toLowerCase().trim();
         const isSuperAdmin = ['super_admin', 'superadmin'].includes(role);
         const emergencyBtn = document.getElementById('emergency-console-trigger-btn');
         if (emergencyBtn) {
@@ -169,7 +120,13 @@ window.AdminAuth = {
     async init() {
         console.log("🛠️ AdminAuth Init");
         const modal = document.getElementById('admin-auth-modal');
-        const isAdmin = this.user && this.hasAdminRole(this.user.role);
+
+        // Cargar matriz de roles desde Firestore antes de evaluar permisos
+        if (window.AdminPermissions) {
+            await window.AdminPermissions.loadRoleMatrixFromDB();
+        }
+
+        const isAdmin = this.user && this.hasAdminRole(this.user);
 
         if (isAdmin) {
             console.log("💎 Active Session:", this.user.name);
@@ -177,22 +134,34 @@ window.AdminAuth = {
                 modal.style.display = 'none';
                 modal.classList.add('hidden');
             }
-            this.updateProfileUI();
-            this.applyRoleRestrictions();
 
             // 🔐 FIX: Siempre asegurar sesión Firebase Auth y elevación en Firestore
             await this.ensureFirebaseAdminSession();
 
-            // Cargar la vista inicial: respetar hash de URL, última vista guardada o 'dashboard_home' por defecto
-            const role = (this.user.role || '').toString().toLowerCase().trim();
-            const isOrganizer = ['organizer', 'organizador', 'organizadores', 'organizers'].includes(role);
+            // 🔄 Sincronizar permisos individuales frescos del usuario desde Firestore
+            if (window.AdminPermissions) {
+                await window.AdminPermissions.refreshCurrentUserFromDB();
+            }
+
+            this.updateProfileUI();
+            this.applyRoleRestrictions();
+
+            // Cargar la vista inicial permitida por RBAC
             const hashView = window.location.hash ? window.location.hash.replace('#', '').split('?')[0].trim() : null;
             const savedView = sessionStorage.getItem('admin_last_view');
-            const targetInitialView = hashView || savedView || (isOrganizer ? 'americanas_mgmt' : 'dashboard_home');
+            const fallbackView = window.AdminPermissions ? window.AdminPermissions.getFirstAllowedView() : 'dashboard_home';
+            let targetInitialView = hashView || savedView || fallbackView || 'dashboard_home';
+            if (window.AdminPermissions && !window.AdminPermissions.canAccessView(targetInitialView)) {
+                targetInitialView = fallbackView;
+            }
 
             // Cargar la vista inicial de inmediato sin retrasos innecesarios
             if (!window._currentAdminView && window.loadAdminView) {
-                window.loadAdminView(targetInitialView);
+                if (targetInitialView) {
+                    window.loadAdminView(targetInitialView);
+                } else if (window.AdminPermissions) {
+                    window.AdminPermissions.renderNoAccessState();
+                }
             }
 
             // Escalonar agentes de fondo para no saturar CPU ni red durante el renderizado inicial
@@ -268,10 +237,17 @@ window.AdminAuth = {
             window.location.href = 'organizacion.html';
             return;
         }
-        const isOrganizer = ['organizer', 'organizador', 'organizadores', 'organizers'].includes(role);
         const hashView = window.location.hash ? window.location.hash.replace('#', '').split('?')[0].trim() : null;
-        const targetView = hashView || sessionStorage.getItem('admin_last_view') || (isOrganizer ? 'americanas_mgmt' : 'dashboard_home');
-        window.loadAdminView(targetView);
+        const fallbackView = window.AdminPermissions ? window.AdminPermissions.getFirstAllowedView(user) : 'dashboard_home';
+        let targetView = hashView || sessionStorage.getItem('admin_last_view') || fallbackView || 'dashboard_home';
+        if (window.AdminPermissions && !window.AdminPermissions.canAccessView(targetView)) {
+            targetView = fallbackView;
+        }
+        if (targetView) {
+            window.loadAdminView(targetView);
+        } else if (window.AdminPermissions) {
+            window.AdminPermissions.renderNoAccessState();
+        }
     },
 
     logout() {
@@ -315,20 +291,23 @@ window._currentAdminNavId = 0;
 window._currentAdminView = null;
 
 window.loadAdminView = async function (rawViewName) {
-    const role = (window.AdminAuth?.user?.role || '').toString().toLowerCase().trim();
-    const isOrganizer = ['organizer', 'organizador', 'organizadores', 'organizers'].includes(role);
+    const permSvc = window.AdminPermissions;
+    const defaultView = permSvc ? (permSvc.getFirstAllowedView() || 'dashboard_home') : 'dashboard_home';
 
-    let viewName = String(rawViewName || (isOrganizer ? 'americanas_mgmt' : 'dashboard_home')).split('?')[0].trim();
+    let viewName = String(rawViewName || defaultView).split('?')[0].trim();
     if (viewName === 'home') viewName = 'dashboard_home';
 
-    // 🔒 RESTRICCIÓN ESTRICTA DE ACCESO PARA ORGANIZADORES:
-    // Solo pueden ver y gestionar Americanas y Resultados de americanas
-    if (isOrganizer) {
-        const allowedViews = ['americanas_mgmt', 'americanas_create', 'matches', 'simulator_empty', 'events', 'playtomic'];
-        if (!allowedViews.includes(viewName)) {
-            console.warn(`🔒 [Seguridad Organizador] Acceso restringido a "${viewName}". Redirigiendo a americanas_mgmt.`);
-            viewName = 'americanas_mgmt';
+    // 🔒 GUARDIA RBAC CENTRALIZADA (Roles + Excepciones por Persona + Modo Simulación)
+    if (permSvc && window.AdminAuth?.user && !permSvc.canAccessView(viewName)) {
+        console.warn(`🔒 [RBAC] Acceso restringido a "${viewName}". Buscando vista permitida...`);
+        const firstAllowed = permSvc.getFirstAllowedView();
+        if (!firstAllowed) {
+            window._currentAdminView = null;
+            permSvc.applyDOMRestrictions();
+            permSvc.renderNoAccessState(viewName);
+            return;
         }
+        viewName = firstAllowed;
     }
 
     window._currentAdminView = viewName;
@@ -489,6 +468,20 @@ window.loadAdminView = async function (rawViewName) {
         else if (viewName === 'tournaments_mgmt') {
             if (window.AdminTournaments) window.AdminTournaments.init();
             else throw new Error("Tournaments Module not loaded");
+        }
+        else if (viewName === 'community_somos_20') {
+            if (window.AdminViews && window.AdminViews.community_somos_20) {
+                await window.AdminViews.community_somos_20();
+            } else {
+                throw new Error("Community Somos 2.0 Module not loaded");
+            }
+        }
+        else if (viewName === 'roles_permissions') {
+            if (window.AdminViews && window.AdminViews.roles_permissions) {
+                await window.AdminViews.roles_permissions();
+            } else {
+                throw new Error("Roles & Permissions Module not loaded");
+            }
         }
         else if (viewName === 'notifications_manager') {
             if (window.AdminViews && window.AdminViews.notifications_manager) {

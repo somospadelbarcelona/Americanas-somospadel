@@ -234,15 +234,29 @@
         const errorMsg = document.getElementById('errorMsg');
         const successMsg = document.getElementById('successMsg');
 
-        // Función para validar roles admin
-        function hasAdminRole(role) {
-            if (!role) return false;
-            const r = role.toString().toLowerCase().trim();
+        // Función para validar roles admin o usuarios con módulos autorizados por Super Admin
+        function hasAdminAccess(userOrRole) {
+            if (!userOrRole) return false;
+            if (typeof userOrRole === 'object') {
+                const r = (userOrRole.role || '').toString().toLowerCase().trim();
+                if (r === 'super_admin' || r === 'superadmin') return true;
+
+                const ap = userOrRole.admin_permissions;
+                if (ap && ap.mode === 'custom') {
+                    return Array.isArray(ap.allowed) && ap.allowed.length > 0;
+                }
+                const grant = ap && Array.isArray(ap.grant) ? ap.grant : [];
+                if (grant.length > 0) return true;
+                return hasAdminAccess(userOrRole.role);
+            }
+            const r = userOrRole.toString().toLowerCase().trim();
             return [
                 'super_admin', 'superadmin',
                 'admin', 'admin_player',
                 'captain', 'capitan', 'capitanes',
-                'organizador_bcn', 'organizer_bcn', 'organizer', 'organizador'
+                'organizador_bcn', 'organizer_bcn', 'organizer', 'organizador', 'organizadores', 'organizers',
+                'marketing_tienda', 'marketing', 'tienda',
+                'staff_arbitro', 'staff', 'arbitro'
             ].includes(r);
         }
 
@@ -305,8 +319,8 @@
                     });
                 }
 
-                if (!hasAdminRole(user.role)) {
-                    throw new Error('🚫 Este usuario no tiene permisos de administrador.');
+                if (!hasAdminAccess(user)) {
+                    throw new Error('🚫 Este usuario no tiene rol de staff ni permisos delegados en el panel admin.');
                 }
 
                 if (user.status !== 'active') {
@@ -363,7 +377,7 @@
             if (savedUser) {
                 try {
                     const user = JSON.parse(savedUser);
-                    if (hasAdminRole(user.role)) {
+                    if (hasAdminAccess(user)) {
                         console.log('✅ Sesión activa detectada, redirigiendo...');
                         successMsg.textContent = '✅ Sesión activa. Redirigiendo...';
                         successMsg.style.display = 'block';
