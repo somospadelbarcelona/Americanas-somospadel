@@ -178,6 +178,7 @@
             this.tickerElement = null;
             this.updateInterval = null;
             this.messages = [];
+            this.recommendedEvent = (typeof window !== 'undefined' && window._spLastRecommendedEvent) || null;
             this.isInitialized = false;
         }
 
@@ -295,8 +296,22 @@
                 }, 1200);
             }, { passive: true });
 
-            // Delegación de clics en el track para abrir el modal
+            // Delegación de clics en el track para abrir el modal o CTA directo WOW
             this.tickerElement.addEventListener('click', (e) => {
+                const directCta = e.target.closest('.ticker-wow-cta');
+                if (directCta) {
+                    e.stopPropagation();
+                    const itemEl = directCta.closest('.ticker-item');
+                    const idx = itemEl && itemEl.dataset.tickerIndex !== undefined ? parseInt(itemEl.dataset.tickerIndex, 10) : -1;
+                    const msg = idx >= 0 ? this.messages[idx] : null;
+                    if (msg && msg.evId && window.handleEventCardClick) {
+                        window.HomeAnalytics?.track('ticker_wow_cta_click', { evId: msg.evId });
+                        window.handleEventCardClick(msg.evId, msg.evType || 'americana', msg.playtomicUrl || '');
+                    } else if (window.Router) {
+                        window.Router.navigate('americanas');
+                    }
+                    return;
+                }
                 const itemEl = e.target.closest('.ticker-item');
                 if (itemEl && itemEl.dataset.tickerIndex !== undefined) {
                     const idx = parseInt(itemEl.dataset.tickerIndex, 10);
@@ -345,8 +360,180 @@
                     background: linear-gradient(135deg, #0f172a, #334155) !important;
                     color: #ccff00 !important;
                 }
+
+                @keyframes spWowTickerGlow {
+                    0%, 100% {
+                        box-shadow: 0 0 10px rgba(56, 189, 248, 0.35), 0 0 0 1px rgba(204, 255, 0, 0.45) inset;
+                    }
+                    50% {
+                        box-shadow: 0 0 18px rgba(204, 255, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.7) inset;
+                    }
+                }
+
+                .ticker-item-wow {
+                    background: linear-gradient(90deg, rgba(2, 132, 199, 0.92) 0%, rgba(15, 23, 42, 0.95) 60%, rgba(6, 182, 212, 0.88) 100%) !important;
+                    border: 1.5px solid rgba(204, 255, 0, 0.88) !important;
+                    border-radius: 999px !important;
+                    padding: 3px 6px 3px 4px !important;
+                    gap: 8px !important;
+                    animation: spWowTickerGlow 2.4s ease-in-out infinite;
+                }
+
+                .ticker-label-tag.tag-wow-recommend,
+                .sp-ticker-modal-badge.tag-wow-recommend {
+                    background: linear-gradient(135deg, #CCFF00 0%, #38bdf8 100%) !important;
+                    color: #05112b !important;
+                    font-weight: 950 !important;
+                    box-shadow: 0 2px 8px rgba(204, 255, 0, 0.35);
+                }
+
+                .ticker-item-wow .ticker-lead {
+                    color: #CCFF00 !important;
+                    font-weight: 950 !important;
+                }
+
+                .ticker-item-wow .ticker-slash {
+                    color: #38bdf8 !important;
+                }
+
+                .ticker-item-wow .ticker-body {
+                    color: #ffffff !important;
+                    font-weight: 800 !important;
+                }
+
+                .ticker-wow-cta {
+                    background: #CCFF00;
+                    color: #05112b;
+                    border: none;
+                    border-radius: 999px;
+                    padding: 3px 9px;
+                    font-size: 0.62rem;
+                    font-weight: 950;
+                    letter-spacing: 0.4px;
+                    text-transform: uppercase;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 4px;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    box-shadow: 0 2px 8px rgba(204, 255, 0, 0.45);
+                }
             `;
             document.head.appendChild(style);
+        }
+
+        setRecommendedEvent(rec) {
+            this.recommendedEvent = rec || null;
+            if (!this.tickerElement) return;
+            if (!Array.isArray(this.messages) || this.messages.length === 0) {
+                this.update();
+                return;
+            }
+            const filtered = this.messages.filter(m => m && m.id !== 'wow-recommended-event');
+            if (this.recommendedEvent) {
+                filtered.unshift(this._buildWowEventInsight(this.recommendedEvent));
+            }
+            this.messages = filtered;
+            this.render();
+        }
+
+        _buildWowEventInsight(rec) {
+            const title = rec.title || 'Americana SomosPadel';
+            const subtitle = rec.subtitle || 'Plazas abiertas';
+            const eyebrow = rec.eyebrow || 'RECOMENDADO';
+            const ctaLabel = rec.ctaLabel || 'APUNTARME';
+            return {
+                id: 'wow-recommended-event',
+                isWow: true,
+                category: 'recommend',
+                label: eyebrow,
+                icon: 'fa-bolt',
+                class: 'tag-wow-recommend',
+                title,
+                text: `${title}: ${subtitle}`,
+                ctaLabel,
+                evId: rec.evId || '',
+                evType: rec.evType || 'americana',
+                playtomicUrl: rec.playtomicUrl || '',
+                detail: `${title} · ${subtitle}. Seleccionado automáticamente para tu nivel (${(rec.userLevel || 3.5).toFixed(2)}) en SomosPadel Barcelona.`,
+                tacticalTip: [
+                    'Evento adaptado automáticamente a tu nivel ELO actual.',
+                    'Reserva tu plaza en 1 clic antes de que se complete el cuadro.'
+                ],
+                action: {
+                    label: ctaLabel,
+                    icon: 'fa-bolt',
+                    handler: () => {
+                        if (rec.evId && window.handleEventCardClick) {
+                            window.handleEventCardClick(rec.evId, rec.evType || 'americana', rec.playtomicUrl || '');
+                        } else if (window.Router) {
+                            window.Router.navigate(rec.evType === 'entreno' ? 'entrenos' : 'americanas');
+                        }
+                    }
+                }
+            };
+        }
+
+        _resolveFallbackRecommendedEvent(activeEvents = []) {
+            try {
+                let pool = Array.isArray(activeEvents) && activeEvents.length > 0 ? activeEvents : [];
+                if (pool.length === 0 && typeof localStorage !== 'undefined') {
+                    const cachedRaw = localStorage.getItem('sp_cached_active_events_v2');
+                    if (cachedRaw) {
+                        const parsed = JSON.parse(cachedRaw);
+                        if (Array.isArray(parsed)) pool = parsed;
+                    }
+                }
+                if (pool.length === 0) return null;
+
+                const user = window.Store ? window.Store.getState('currentUser') : null;
+                const userLevel = user && Number.isFinite(parseFloat(user.level)) ? parseFloat(user.level) : 3.5;
+
+                const openPool = pool.filter(e => {
+                    const st = String(e?.status || '').toLowerCase();
+                    if (['finished', 'finalizado', 'cancelled', 'suspendido', 'anulado'].includes(st)) return false;
+                    const maxP = parseInt(e.max_players || e.maxPlayers || (parseInt(e.courts || e.max_courts || 4, 10) * 4), 10) || 16;
+                    const reg = Array.isArray(e.players) ? e.players.length : (Array.isArray(e.registeredPlayers) ? e.registeredPlayers.length : 0);
+                    return reg < maxP;
+                });
+                if (openPool.length === 0) return null;
+
+                const scored = openPool.map(ev => {
+                    const maxP = parseInt(ev.max_players || ev.maxPlayers || (parseInt(ev.courts || ev.max_courts || 4, 10) * 4), 10) || 16;
+                    const reg = Array.isArray(ev.players) ? ev.players.length : (Array.isArray(ev.registeredPlayers) ? ev.registeredPlayers.length : 0);
+                    const spotsLeft = Math.max(0, maxP - reg);
+                    let isMatch = true;
+                    if (window.DashboardView && typeof window.DashboardView.evaluateEventLevelMatch === 'function') {
+                        isMatch = window.DashboardView.evaluateEventLevelMatch(ev, userLevel);
+                    }
+                    const score = (isMatch ? 30 : 0) + (spotsLeft <= 3 ? 15 : 5);
+                    return { ev, spotsLeft, isMatch, score };
+                }).sort((a, b) => b.score - a.score);
+
+                const top = scored[0];
+                if (!top) return null;
+                const ev = top.ev;
+                const evType = ((ev.type || '').toLowerCase() === 'entreno' || (ev.name || '').toLowerCase().includes('entreno')) ? 'entreno' : 'americana';
+                const dStr = (window.DashboardView && typeof window.DashboardView.formatDateShort === 'function')
+                    ? window.DashboardView.formatDateShort(ev.date)
+                    : (ev.date || 'Próximamente');
+                const tStr = ev.time || ev.hora || '';
+
+                return {
+                    mode: 'recommend',
+                    eyebrow: top.isMatch ? `RECOMENDADO NIVEL ${userLevel.toFixed(2)}` : 'PLAZA DISPONIBLE HOY',
+                    title: ev.name || ev.title || 'Americana SomosPadel',
+                    subtitle: `${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · ${top.spotsLeft === 1 ? '¡Última plaza!' : `Quedan ${top.spotsLeft} plazas`}`,
+                    ctaLabel: 'APUNTARME',
+                    evId: ev.id || ev.doc_id || '',
+                    evType,
+                    playtomicUrl: (ev.playtomicUrl || ev.playtomic_url || '').trim(),
+                    spotsLeft: top.spotsLeft,
+                    userLevel
+                };
+            } catch (_) {
+                return null;
+            }
         }
 
         async update() {
@@ -356,12 +543,16 @@
 
         async generateMassiveContent() {
             const insights = [];
+            let activeEventsCache = [];
 
             // 1. PULSOS DE LA COMUNIDAD & TORNEOS EN DIRECTO (DYNAMIC)
             try {
                 if (window.AmericanaService) {
-                    const activeEvents = await window.AmericanaService.getActiveAmericanas();
-                    const liveEvents = activeEvents.filter(a => a.status === 'live');
+                    const activeEvents = typeof window.AmericanaService.getAllActiveEvents === 'function'
+                        ? await window.AmericanaService.getAllActiveEvents()
+                        : await window.AmericanaService.getActiveAmericanas();
+                    activeEventsCache = Array.isArray(activeEvents) ? activeEvents : [];
+                    const liveEvents = activeEventsCache.filter(a => a.status === 'live');
 
                     if (liveEvents.length > 0) {
                         liveEvents.forEach(a => {
@@ -770,6 +961,12 @@
                 }
             });
 
+            // 0. EVENTO RECOMENDADO EN MODO WOW (ARRIBA DEL TODO EN LA TICKETERA)
+            const wowRec = this.recommendedEvent || this._resolveFallbackRecommendedEvent(activeEventsCache);
+            if (wowRec) {
+                insights.unshift(this._buildWowEventInsight(wowRec));
+            }
+
             return insights;
         }
 
@@ -801,7 +998,7 @@
                 }
 
                 return `
-                    <div class="ticker-item" role="button" tabindex="0" data-ticker-index="${originalIndex}">
+                    <div class="ticker-item ${msg.isWow ? 'ticker-item-wow' : ''}" role="button" tabindex="0" data-ticker-index="${originalIndex}">
                         <span class="ticker-label-tag ${tagClass}">
                             <span class="ticker-tag-icon"><i class="fas ${icon}"></i></span>
                             <span class="ticker-tag-label">${msg.label}</span>
@@ -809,9 +1006,16 @@
                         <span class="ticker-text">
                             ${contentHtml}
                         </span>
-                        <span class="ticker-item-hint" title="Ver clave táctica">
-                            <i class="fas fa-arrow-up-right-from-square"></i>
-                        </span>
+                        ${msg.isWow ? `
+                            <button type="button" class="ticker-wow-cta" data-wow-direct="1">
+                                <span>${msg.ctaLabel || 'APUNTARME'}</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        ` : `
+                            <span class="ticker-item-hint" title="Ver clave táctica">
+                                <i class="fas fa-arrow-up-right-from-square"></i>
+                            </span>
+                        `}
                     </div>
                 `;
             }).join('');

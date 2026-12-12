@@ -49,6 +49,13 @@
         init() {
             console.log("🔒 AuthController Global Binding Forms...");
 
+            // Capturar parámetro ?ref=UID de invitación si existe
+            try {
+                if (window.ReferralService && typeof window.ReferralService.captureFromUrl === 'function') {
+                    window.ReferralService.captureFromUrl();
+                }
+            } catch (_) {}
+
             // Bind Login Form
             const loginForm = document.getElementById('login-form');
             if (loginForm) {
@@ -216,24 +223,40 @@
                     if (btn) btn.textContent = "Creando cuenta...";
 
                     try {
-                        const result = await window.AuthService.register(email, password, {
+                        const referredBy = (window.ReferralService && typeof window.ReferralService.getPendingReferral === 'function')
+                            ? window.ReferralService.getPendingReferral()
+                            : null;
+                        const registerPayload = {
                             name,
                             phone: finalPhone,
                             gender,
                             play_preference,
                             level,
                             role: 'player'
-                        });
+                        };
+                        if (referredBy) {
+                            registerPayload.referredBy = referredBy;
+                            registerPayload.referredAt = new Date().toISOString();
+                            registerPayload.referralRewardGranted = false;
+                        }
+
+                        const result = await window.AuthService.register(email, password, registerPayload);
 
                         if (!result.success) {
                             alert("❌ Error de registro: " + result.error);
                             if (btn) btn.textContent = originalText;
                         } else if (result.pendingValidation) {
+                            if (window.ReferralService && typeof window.ReferralService.clearPendingReferral === 'function') {
+                                window.ReferralService.clearPendingReferral();
+                            }
                             alert("✅ SOLICITUD ENVIADA.\n\nTu cuenta ha sido creada y está pendiente de validación por un administrador (Alejandro).\n\nTe avisaremos cuando esté activa.");
                             newRegisterForm.reset();
                             if (window.toggleAuthMode) window.toggleAuthMode('login');
                             if (btn) btn.textContent = originalText;
                         } else {
+                            if (window.ReferralService && typeof window.ReferralService.clearPendingReferral === 'function') {
+                                window.ReferralService.clearPendingReferral();
+                            }
                             alert("✅ ¡Cuenta Creada! Iniciando sesión...");
                             setTimeout(() => window.location.reload(), 1000);
                         }
@@ -243,6 +266,24 @@
                     }
                 });
             }
+
+            // Si el usuario llegó mediante enlace ?ref=UID y no está autenticado, mostrar banner y abrir registro
+            try {
+                const pendingRef = (window.ReferralService && typeof window.ReferralService.getPendingReferral === 'function')
+                    ? window.ReferralService.getPendingReferral()
+                    : null;
+                if (pendingRef) {
+                    const refBanner = document.getElementById('referral-welcome-banner');
+                    if (refBanner) refBanner.classList.remove('hidden');
+                    const currentUser = window.Store && typeof window.Store.getState === 'function'
+                        ? window.Store.getState('currentUser')
+                        : null;
+                    const hasSessionClass = typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('has-session');
+                    if (!currentUser && !hasSessionClass && typeof window.toggleAuthMode === 'function') {
+                        window.toggleAuthMode('register');
+                    }
+                }
+            } catch (_) {}
         }
 
         async handleLogout() {

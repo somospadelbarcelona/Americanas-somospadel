@@ -2412,6 +2412,13 @@
                     this.currentAmericanaDoc.status = 'finished';
                 }
 
+                // 3B. Publicar Crónica Oficial automática con podio real en Portada App (blog_posts)
+                if (window.TournamentChronicleService && typeof window.TournamentChronicleService.publishChronicleToBlog === 'function') {
+                    window.TournamentChronicleService
+                        .publishChronicleToBlog(this.currentAmericanaDoc || { id: eventId, isEntreno }, this.allMatches || [])
+                        .catch(err => console.warn('[ControlTowerView] Auto-chronicle skipped:', err?.message || err));
+                }
+
                 // 4. Efecto de celebración con confeti
                 if (window.confetti) {
                     try {

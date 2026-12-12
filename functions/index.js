@@ -1935,21 +1935,151 @@ exports.recomputeLeaderboard = functions.https.onCall(async (data, context) => {
     return { success: true, count: topPlayers.length };
 });
 
+function extractMatchPlayerIds(matchData) {
+    if (!matchData || typeof matchData !== 'object') return [];
+    const raw = [];
+    if (Array.isArray(matchData.team_a_ids)) raw.push(...matchData.team_a_ids);
+    if (Array.isArray(matchData.team_b_ids)) raw.push(...matchData.team_b_ids);
+    if (Array.isArray(matchData.players)) raw.push(...matchData.players);
+    ['player1', 'player2', 'player3', 'player4'].forEach(k => {
+        if (matchData[k]) raw.push(matchData[k].id || matchData[k].uid || matchData[k]);
+    });
+    const cleaned = raw
+        .map(x => (typeof x === 'object' && x ? (x.id || x.uid || '') : String(x || '')).trim())
+        .filter(id => id && id !== 'vacante_id' && !id.toLowerCase().includes('guest'));
+    return Array.from(new Set(cleaned));
+}
+
+async function processFirstMatchReferralRewardsServer(matchData, matchId, sourceCollection) {
+    if (!matchData || matchData.status !== 'finished') return [];
+    const playerIds = extractMatchPlayerIds(matchData);
+    if (playerIds.length === 0) return [];
+
+    const REWARD_POINTS = 25;
+    const granted = [];
+
+    for (const pid of playerIds) {
+        try {
+            const playerRef = db.collection('players').doc(pid);
+            const playerSnap = await playerRef.get();
+            if (!playerSnap.exists) continue;
+
+            const pData = playerSnap.data() || {};
+            const rawRef = pData.referredBy ? String(pData.referredBy).trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) : '';
+            if (!rawRef) continue;
+            if (pData.referralRewardGranted === true) continue;
+            if (rawRef === pid || (pData.uid && rawRef === String(pData.uid))) continue;
+
+            let referrerRef = db.collection('players').doc(rawRef);
+            let referrerSnap = await referrerRef.get();
+            if (!referrerSnap.exists) {
+                const qSnap = await db.collection('players').where('uid', '==', rawRef).limit(1).get();
+                if (!qSnap.empty) {
+                    referrerRef = qSnap.docs[0].ref;
+                    referrerSnap = qSnap.docs[0];
+                } else {
+                    continue;
+                }
+            }
+
+            const isoNow = new Date().toISOString();
+            const friendName = pData.name || pData.displayName || 'Tu amigo';
+            const serverTs = admin.firestore.FieldValue.serverTimestamp();
+
+            const txResult = await db.runTransaction(async (tx) => {
+                const freshPlayer = await tx.get(playerRef);
+                if (!freshPlayer.exists) return null;
+                const fp = freshPlayer.data() || {};
+                if (fp.referralRewardGranted === true || !fp.referredBy) return null;
+
+                const freshReferrer = await tx.get(referrerRef);
+                if (!freshReferrer.exists) return null;
+
+                tx.update(playerRef, {
+                    referralRewardGranted: true,
+                    referralRewardMatchId: matchId || null,
+                    referralRewardSource: sourceCollection,
+                    referralRewardGrantedAt: serverTs
+                });
+
+                const rewardEntry = {
+                    friendId: pid,
+                    friendName,
+                    matchId: matchId || null,
+                    source: sourceCollection,
+                    points: REWARD_POINTS,
+                    grantedAt: isoNow
+                };
+
+                tx.update(referrerRef, {
+                    referral_bonus_points: admin.firestore.FieldValue.increment(REWARD_POINTS),
+                    ranking_points: admin.firestore.FieldValue.increment(REWARD_POINTS),
+                    referrals_rewarded_count: admin.firestore.FieldValue.increment(1),
+                    referral_rewards: admin.firestore.FieldValue.arrayUnion(rewardEntry)
+                });
+
+                return { referrerId: referrerRef.id, friendName };
+            });
+
+            if (txResult) {
+                granted.push(txResult);
+                try {
+                    await db.collection('players').doc(txResult.referrerId).collection('notifications').add({
+                        title: '🎁 ¡Tu amigo completó su 1er partido!',
+                        body: `${txResult.friendName} ha jugado su primer partido. Has ganado +${REWARD_POINTS} pts en el Ranking oficial.`,
+                        type: 'referral_reward',
+                        points: REWARD_POINTS,
+                        read: false,
+                        created_at: serverTs
+                    });
+                } catch (_) {}
+                console.log(`🎁 [ReferralReward] Padrino ${txResult.referrerId} premiado (+${REWARD_POINTS} pts) por ${pid}`);
+            }
+        } catch (err) {
+            console.warn(`⚠️ [ReferralReward] Error procesando jugador ${pid} en ${sourceCollection}/${matchId}:`, err?.message || err);
+        }
+    }
+
+    return granted;
+}
+
 /**
  * Trigger: onMatchFinishedUpdateStats
- * Cuando un partido se marca como 'finished', actualiza estadísticas agregadas
+ * Cuando un partido se marca como 'finished', actualiza estadísticas y procesa recompensas de referidos
  */
 exports.onMatchFinishedUpdateStats = functions.firestore
     .document('matches/{matchId}')
-    .onUpdate(async (change, context) => {
-        const before = change.before.data();
-        const after = change.after.data();
+    .onWrite(async (change, context) => {
+        const before = change.before.exists ? change.before.data() : null;
+        const after = change.after.exists ? change.after.data() : null;
+        if (!after) return null;
 
-        if (before.status !== 'finished' && after.status === 'finished') {
+        const becameFinished = (!before || before.status !== 'finished') && after.status === 'finished';
+        if (becameFinished) {
             const eventId = after.americana_id;
             if (eventId) {
                 console.log(`🎾 [onMatchFinishedUpdateStats] Partido ${context.params.matchId} finalizado en americana ${eventId}.`);
             }
+            await processFirstMatchReferralRewardsServer(after, context.params.matchId, 'matches');
+        }
+        return null;
+    });
+
+/**
+ * Trigger: onEntrenoMatchFinishedUpdateStats
+ * Cuando un partido de entreno se marca como 'finished', procesa recompensas de referidos
+ */
+exports.onEntrenoMatchFinishedUpdateStats = functions.firestore
+    .document('entrenos_matches/{matchId}')
+    .onWrite(async (change, context) => {
+        const before = change.before.exists ? change.before.data() : null;
+        const after = change.after.exists ? change.after.data() : null;
+        if (!after) return null;
+
+        const becameFinished = (!before || before.status !== 'finished') && after.status === 'finished';
+        if (becameFinished) {
+            console.log(`🎾 [onEntrenoMatchFinishedUpdateStats] Partido ${context.params.matchId} finalizado.`);
+            await processFirstMatchReferralRewardsServer(after, context.params.matchId, 'entrenos_matches');
         }
         return null;
     });

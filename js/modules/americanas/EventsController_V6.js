@@ -1860,6 +1860,10 @@
 
             container.innerHTML = `<div class="fade-in">${contentHtml}</div>`;
 
+            if (window.ReferralService && typeof window.ReferralService.hydrateSectionBanner === 'function' && this.state.activeTab === 'events') {
+                window.ReferralService.hydrateSectionBanner('section-referral-banner-root', 'americanas', this.state.currentUser);
+            }
+
             if (wasSearchFocused) {
                 const newSearchInput = document.getElementById('events-live-search-input');
                 if (newSearchInput) {
@@ -3626,6 +3630,9 @@
             });
             const filterBarHtml = !onlyMine ? this.renderFilterBar(activeTypeEvents) : '';
             const sectionHeaderHtml = !onlyMine ? this.renderSectionContextHeader(onlyEntrenos, activeTypeEvents) : '';
+            const referralBannerHtml = (!onlyMine && !onlyEntrenos && window.ReferralService && typeof window.ReferralService.renderSectionBanner === 'function')
+                ? `<div id="section-referral-banner-root" style="padding: 0 10px; margin: 10px 0 4px;">${window.ReferralService.renderSectionBanner('americanas', this.state.currentUser, null)}</div>`
+                : '';
             const isEntView = this.state.activeTab === 'entrenos';
 
             return `
@@ -3741,6 +3748,9 @@
 
                     <!-- BARRA DE BÚSQUEDA Y FILTROS (ENCIMA DE LOS EVENTOS ACTIVOS) -->
                     ${filterBarHtml}
+
+                    <!-- BANNER "TRAE A UN AMIGO" (AMERICANAS / ENTRENOS) -->
+                    ${referralBannerHtml}
 
                     <!-- LISTADO DE EVENTOS (ENTRENOS Y AMERICANAS ACTIVOS) -->
                     <div style="padding-left:10px; padding-right:10px; margin-top: 10px;">

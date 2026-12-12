@@ -921,7 +921,12 @@
         },
 
         async _generateWithGemini(key, realData, usedCategories = []) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`;
+            const defaultModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+            let preferredModel = 'auto';
+            try { preferredModel = (localStorage.getItem('somospadel_gemini_model') || 'auto').trim(); } catch (_) {}
+            const modelCascade = (preferredModel && preferredModel !== 'auto')
+                ? [preferredModel, ...defaultModels.filter(m => m !== preferredModel)]
+                : defaultModels;
             
             const articleTypes = ['cronica', 'masterclass', 'radar'];
             const chosenType = articleTypes[Math.floor(Math.random() * articleTypes.length)];
@@ -1048,22 +1053,42 @@
             }
             `;
 
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                    generationConfig: { responseMimeType: "application/json", temperature: 0.7 }
-                })
-            });
+            let parsed = null;
+            let lastErr = null;
+            for (const model of modelCascade) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: { responseMimeType: "application/json", temperature: 0.7 }
+                        })
+                    });
 
-            if (!response.ok) {
-                throw new Error(`Gemini HTTP Error ${response.status}`);
+                    if (!response.ok) {
+                        lastErr = new Error(`Gemini HTTP Error ${response.status} (${model})`);
+                        if (response.status === 400 || response.status === 403) break;
+                        continue;
+                    }
+
+                    const data = await response.json();
+                    const jsonText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!jsonText) {
+                        lastErr = new Error(`Respuesta vacía de Gemini (${model})`);
+                        continue;
+                    }
+                    parsed = JSON.parse(jsonText);
+                    break;
+                } catch (e) {
+                    lastErr = e;
+                }
             }
 
-            const data = await response.json();
-            const jsonText = data.candidates[0].content.parts[0].text;
-            const parsed = JSON.parse(jsonText);
+            if (!parsed) {
+                throw lastErr || new Error('No se pudo generar el artículo con Gemini.');
+            }
 
             return {
                 title: parsed.title,

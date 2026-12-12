@@ -399,6 +399,13 @@
 
         async register(email, password, additionalData) {
             const phone = email.split('@')[0];
+            const cleanData = { ...(additionalData || {}) };
+            const rawRef = cleanData.referredBy ? String(cleanData.referredBy).trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) : '';
+            const rawRefAt = cleanData.referredAt || new Date().toISOString();
+            delete cleanData.referredBy;
+            delete cleanData.referredAt;
+            delete cleanData.referralRewardGranted;
+
             try {
                 // 1. Mandatory check for existing user in Firestore
                 const snapshot = await db.collection('players').where('phone', '==', phone).get();
@@ -414,13 +421,22 @@
                 const userCredential = await auth.createUserWithEmailAndPassword(email, password);
                 const user = userCredential.user;
 
-                if (additionalData && additionalData.name) {
-                    await user.updateProfile({ displayName: additionalData.name });
+                if (cleanData && cleanData.name) {
+                    await user.updateProfile({ displayName: cleanData.name });
                 }
 
-                // 3. Create in Firestore
+                const validRef = (rawRef && rawRef !== user.uid && rawRef !== phone) ? rawRef : null;
+                const referralFields = validRef ? {
+                    referredBy: validRef,
+                    referredAt: rawRefAt,
+                    referralRewardGranted: false
+                } : {};
+
+                // 3. Create in Firestore (players/{uid})
                 await window.FirebaseDB.players.create({
-                    ...additionalData,
+                    ...cleanData,
+                    ...referralFields,
+                    id: user.uid,
                     phone: phone,
                     uid: user.uid,
                     password: hashedPassword, // Store hashed
@@ -446,9 +462,16 @@
                     try {
                         const localUid = 'local_' + phone + '_' + Date.now();
                         const hashedPassword = await this.hashPassword(password);
+                        const validFallbackRef = (rawRef && rawRef !== localUid && rawRef !== phone) ? rawRef : null;
+                        const fallbackReferralFields = validFallbackRef ? {
+                            referredBy: validFallbackRef,
+                            referredAt: rawRefAt,
+                            referralRewardGranted: false
+                        } : {};
 
                         const userData = {
-                            ...additionalData,
+                            ...cleanData,
+                            ...fallbackReferralFields,
                             phone: phone,
                             uid: localUid,
                             id: localUid,

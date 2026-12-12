@@ -523,9 +523,17 @@
                                 <button onclick="window.PlayerView.haptic(50); window.PlayerView.shareProfileCard()" class="haptic-feedback" style="background: rgba(204,255,0,0.05); border: 1px solid #CCFF00; color: #72a800; padding: 11px 18px; border-radius: 16px; font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                                     <i class="fas fa-share-alt"></i> COMPARTIR
                                 </button>
+                                <button onclick="window.PlayerView.haptic(40); const el = document.getElementById('player-referral-card-root'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); else if (window.ReferralService) window.ReferralService.shareViaWhatsApp();" class="haptic-feedback" style="background: #25D366; border: none; color: #052e16; padding: 11px 16px; border-radius: 16px; font-weight: 950; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; display: flex; align-items: center; gap: 7px; box-shadow: 0 4px 12px rgba(37,211,102,0.28);">
+                                    <i class="fab fa-whatsapp"></i> INVITAR
+                                </button>
                                 <button onclick="window.PlayerView.haptic(30); window.PlayerView.showUpdatePasswordPrompt()" class="haptic-feedback" style="background: #ffffff; border: 1px solid #e2e8f0; color: #0a192f; padding: 11px 16px; border-radius: 16px; font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; cursor: pointer;" title="Cambiar contraseña">
                                     <i class="fas fa-cog"></i>
                                 </button>
+                            </div>
+
+                            <!-- 🎁 SISTEMA "TRAE A UN AMIGO" (WHATSAPP REFERRAL CARD) -->
+                            <div id="player-referral-card-root" style="margin-top: 18px; width: 100%; max-width: 480px;">
+                                ${window.ReferralService ? window.ReferralService.renderProfileCard(user, null) : ''}
                             </div>
                         </div>
                     </div>
@@ -561,6 +569,10 @@
 
             if (window.SubnavManager && window.Router?.currentRoute === 'profile') {
                 window.SubnavManager.renderProfile(this.activeSubnavTab || 'mi_posicion');
+            }
+
+            if (window.ReferralService && typeof window.ReferralService.hydrateProfileCard === 'function') {
+                window.ReferralService.hydrateProfileCard(user);
             }
 
             setTimeout(() => {

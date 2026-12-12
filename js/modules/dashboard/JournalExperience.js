@@ -604,35 +604,31 @@
             const firstCat = (first.category || 'JOURNAL').replace(/^[^\p{L}\p{N}]+/u, '').trim();
 
             root.innerHTML = `
-                <div class="sp-j2-top-ticker" role="region" aria-label="Última hora SomosPádel Journal">
-                    <div class="sp-j2-ticker-toprow">
-                        <span class="sp-j2-ticker-badge">
-                            <span class="sp-j2-live-dot"></span>
-                            JOURNAL LIVE
-                        </span>
-                        <span id="sp-j2-ticker-cat" class="sp-j2-ticker-cat">${firstCat}</span>
-                        <button type="button"
-                                id="sp-j2-ticker-streak"
-                                onclick="window.JournalExperience.scrollToJournal('quiz')"
-                                class="sp-j2-ticker-xp-pill">
-                            ${pendingQuiz ? '<i class="fas fa-bullseye"></i> Reto +25 XP' : `🔥 ${profile.streak || 1}d · ${profile.xp} XP`}
-                        </button>
-                    </div>
-                    <div class="sp-j2-ticker-main">
-                        <div class="sp-j2-ticker-copy"
-                             onclick="const id = document.getElementById('sp-j2-ticker-headline')?.dataset?.postId; window.HomeAnalytics?.track('journal_ticker_open', { id }); if (id && window.DashboardView) window.DashboardView.openBlogPost(id); else window.JournalExperience.scrollToJournal();">
-                            <div id="sp-j2-ticker-headline" data-post-id="${first.id}" class="sp-j2-ticker-headline">
-                                ${first.title}
-                            </div>
+                <div class="sp-j2-top-ticker sp-j2-ticker-oneline" role="region" aria-label="Última hora SomosPádel Journal">
+                    <span class="sp-j2-ticker-badge">
+                        <span class="sp-j2-live-dot"></span>
+                        LIVE
+                    </span>
+                    <span id="sp-j2-ticker-cat" class="sp-j2-ticker-cat">${firstCat}</span>
+                    <div class="sp-j2-ticker-copy"
+                         onclick="const id = document.getElementById('sp-j2-ticker-headline')?.dataset?.postId; window.HomeAnalytics?.track('journal_ticker_open', { id }); if (id && window.DashboardView) window.DashboardView.openBlogPost(id); else window.JournalExperience.scrollToJournal();">
+                        <div id="sp-j2-ticker-headline" data-post-id="${first.id}" class="sp-j2-ticker-headline">
+                            ${first.title}
                         </div>
-                        <button type="button"
-                                onclick="window.HomeAnalytics?.track('journal_ticker_cta'); window.JournalExperience.scrollToJournal()"
-                                class="sp-j2-ticker-go-btn"
-                                title="Ir al SomosPádel Journal">
-                            <span>Ver</span>
-                            <i class="fas fa-arrow-right"></i>
-                        </button>
                     </div>
+                    <button type="button"
+                            id="sp-j2-ticker-streak"
+                            onclick="window.JournalExperience.scrollToJournal('quiz')"
+                            class="sp-j2-ticker-xp-pill">
+                        ${pendingQuiz ? '<i class="fas fa-bullseye"></i> +25 XP' : `🔥 ${profile.streak || 1}d`}
+                    </button>
+                    <button type="button"
+                            onclick="window.HomeAnalytics?.track('journal_ticker_cta'); window.JournalExperience.scrollToJournal()"
+                            class="sp-j2-ticker-go-btn"
+                            title="Ir al SomosPádel Journal">
+                        <span>Ver</span>
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             `;
 

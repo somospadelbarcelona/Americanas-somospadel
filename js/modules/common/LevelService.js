@@ -159,6 +159,13 @@
                 return;
             }
 
+            // 🎁 SISTEMA "TRAE A UN AMIGO": Recompensa al padrino al completarse el 1er partido (incluso en empate)
+            if (window.ReferralService && typeof window.ReferralService.processFirstMatchReferralRewards === 'function') {
+                window.ReferralService.processFirstMatchReferralRewards(match, collectionName).catch(e => {
+                    console.warn('ℹ️ [CanonicalLevelService] Referral reward check:', e?.message);
+                });
+            }
+
             if (scoreA === scoreB) {
                 console.log(`ℹ️ [CanonicalLevelService] Empate ${scoreA}-${scoreB} en partido ${match.id}, sin ajuste de nivel.`);
                 return;

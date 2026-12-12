@@ -1073,6 +1073,88 @@
                 }
             };
         }
+
+        /**
+         * Genera y publica automáticamente la Crónica Oficial de una Americana o Entreno
+         * en la colección `blog_posts` de Firestore para mostrarla en la portada de la App.
+         */
+        async publishChronicleToBlog(eventDoc = {}, matches = [], options = {}) {
+            try {
+                const db = (typeof window !== 'undefined' && window.db)
+                    ? window.db
+                    : (typeof firebase !== 'undefined' && firebase.firestore ? firebase.firestore() : null);
+                if (!db) return null;
+
+                const chronicle = this.generateEpicChronicle(eventDoc, matches, {
+                    tone: options.tone || 'epic',
+                    ...options
+                });
+
+                const isEntreno = Boolean(
+                    eventDoc?.isEntreno ||
+                    String(eventDoc?.type || chronicle?.meta?.type || '').toLowerCase().includes('entreno')
+                );
+                const eventId = eventDoc?.id || chronicle?.meta?.eventId || ('ev_' + Date.now());
+                const eventName = eventDoc?.name || eventDoc?.title || chronicle?.meta?.title || (isEntreno ? 'Entreno SomosPadel BCN' : 'Americana SomosPadel BCN');
+                const club = eventDoc?.location || eventDoc?.club || eventDoc?.sede || 'Barcelona';
+                const dateStr = eventDoc?.date || chronicle?.meta?.date || 'Hoy';
+
+                const podiumList = Array.isArray(chronicle?.podium) ? chronicle.podium : [];
+                const validPodium = podiumList.filter(p => p && p.name && !/^Aspirante \d+$/i.test(p.name));
+                const podiumSummary = validPodium.length > 0
+                    ? validPodium.map(p => `${p.badge || '🏅'} ${p.place}º ${p.name} (${p.points || 0} pts · ${p.won || 0}V)`).join('\n')
+                    : '';
+                const mvpLine = chronicle?.mvp?.name
+                    ? `\n⭐ MVP de la Jornada: ${chronicle.mvp.name} (${chronicle.mvp.won || 0}V · ${chronicle.mvp.points || 0} pts)`
+                    : '';
+
+                const shortWinners = validPodium.length > 0
+                    ? validPodium.slice(0, 3).map(p => `${p.badge || '🏅'} ${p.name}`).join(' · ')
+                    : `${club} (${dateStr})`;
+
+                const snippet = validPodium.length > 0
+                    ? `Podio oficial en ${club}: ${shortWinners}.${chronicle?.mvp?.name ? ` MVP: ${chronicle.mvp.name}.` : ''}`
+                    : `Crónica oficial de la jornada disputada en ${club} (${dateStr}).`;
+
+                const fullBody = [
+                    podiumSummary ? `🏆 PODIO OFICIAL (${eventName}):\n${podiumSummary}${mvpLine}` : '',
+                    chronicle?.fullChronicle || `${eventName} completada en ${club}. ¡Gran jornada de pádel con la comunidad SomosPadel Barcelona!`
+                ].filter(Boolean).join('\n\n');
+
+                const safeId = String(eventId).replace(/[^a-zA-Z0-9_-]/g, '_');
+                const postId = `chronicle_${safeId}`;
+
+                const postData = {
+                    id: postId,
+                    title: isEntreno
+                        ? `🎾 Crónica Oficial del Entreno: ${eventName}`
+                        : `🏆 Crónica Oficial de la Americana: ${eventName}`,
+                    snippet: snippet.length > 155 ? snippet.slice(0, 152) + '...' : snippet,
+                    summary: snippet,
+                    content: fullBody,
+                    category: isEntreno ? '🎾 CRÓNICA ENTRENO' : '🏆 CRÓNICA AMERICANA',
+                    catColor: '#CCFF00',
+                    emoji: isEntreno ? '🎾' : '🏆',
+                    imgGrad: 'linear-gradient(135deg, #CCFF00 0%, #84cc16 100%)',
+                    readTime: '2 min',
+                    author: 'CHRONO · Redacción SomosPadel BCN',
+                    image: 'img/blog_court_night.png',
+                    imageUrl: 'img/blog_court_night.png',
+                    date: String(dateStr),
+                    timestamp: Date.now(),
+                    source: 'auto_americana_chronicle',
+                    eventId: String(eventId),
+                    published: true
+                };
+
+                await db.collection('blog_posts').doc(postId).set(postData, { merge: true });
+                console.log(`${LOG_PREFIX} Crónica publicada en Portada App (blog_posts/${postId})`);
+                return postData;
+            } catch (err) {
+                console.warn(`${LOG_PREFIX} No se pudo publicar crónica automática en blog_posts:`, err?.message || err);
+                return null;
+            }
+        }
     }
 
     return new TournamentChronicleService();

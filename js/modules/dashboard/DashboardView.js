@@ -328,6 +328,8 @@ console.log("✅ [v40] DashboardView Loaded Correctly");
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
 
+
+
                     <!-- ════════ BLOQUE 3: HERO BANNER VISUAL (FOTOS REALES CLUB) ════════ -->
                     <div id="season-campaign-banner-root" style="margin-bottom: 26px; animation: floatUp 0.4s ease-out forwards;">
                         <div style="
@@ -766,6 +768,8 @@ console.log("✅ [v40] DashboardView Loaded Correctly");
             try {
                 // INSTANT PAINT (0ms): Hidratar tracks con datos reales de Firestore
                 this.hydrateRealEventsTracks();
+
+
 
                 // Build context (Might take time)
                 const context = await this.buildContext(user);
@@ -2334,6 +2338,8 @@ console.log("✅ [v40] DashboardView Loaded Correctly");
 
                 // 5. Dynamic Track Hydration (Americanas & Entrenos con datos 100% reales de Firestore)
                 this.hydrateRealEventsTracks();
+
+
             } catch (e) {
                 console.error('❌ [DashboardView] Error in core widget loading:', e);
             }

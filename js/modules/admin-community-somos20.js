@@ -1,6 +1,7 @@
 /**
  * admin-community-somos20.js
- * Interfaz PRO (PC + Móvil) de "Community Somos 2.0" — Empresa Autónoma IA del Grupo SomosPadel Barcelona.
+ * Interfaz PRO (PC + Móvil) de "Community Somos 2.0" (v3.0 — Comité de Dirección & Destinos Claros).
+ * Empresa Autónoma Multi-Agente IA del Grupo SomosPadel Barcelona.
  * Exclusivo para Super Admin.
  */
 (function () {
@@ -10,12 +11,42 @@
 
     const uiState = {
         activeTab: 'command', // 'command' | 'org' | 'content' | 'approved' | 'brand'
-        contentFilter: 'all', // 'all' | 'instagram' | 'marca_personal' | 'app_push' | 'ventas'
-        statusFilter: 'all', // 'all' | 'draft' | 'approved' | 'published'
+        contentFilter: 'all', // 'all' | 'app_player' | 'social' | 'internal'
+        statusFilter: 'all',  // 'all' | 'draft' | 'approved' | 'published'
         missionInput: '',
         geminiKeyMasked: '',
+        geminiModel: 'auto',
+        geminiKeyVisible: false,
+        geminiTesting: false,
+        geminiTestResult: null,
         unsubscribe: null
     };
+
+    function renderGeminiTestResultHtml() {
+        if (uiState.geminiTesting) {
+            return `
+                <div style="margin-top:8px; padding:9px 11px; border-radius:10px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8 !important; font-size:0.74rem; font-weight:800; display:flex; align-items:center; gap:8px;">
+                    <i class="fas fa-spinner fa-spin"></i> Probando conexión en vivo con Google Gemini...
+                </div>
+            `;
+        }
+        const r = uiState.geminiTestResult;
+        if (!r) return '';
+        if (r.ok) {
+            return `
+                <div style="margin-top:8px; padding:9px 11px; border-radius:10px; background:#ecfdf5; border:1px solid #86efac; color:#166534 !important; font-size:0.74rem; line-height:1.4;">
+                    <strong>✅ Conexión verificada en vivo</strong> · Modelo <code>${esc(r.model || 'gemini-2.5-flash')}</code> (${r.latencyMs || 0} ms)
+                    <div style="font-size:0.7rem; color:#15803d !important; margin-top:2px;">Respuesta: "${esc(r.reply || 'OK SOMOSPADEL')}" — Pulsa <strong>GUARDAR ADN & CONFIGURACIÓN</strong> para dejarla guardada.</div>
+                </div>
+            `;
+        }
+        return `
+            <div style="margin-top:8px; padding:9px 11px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c !important; font-size:0.74rem; line-height:1.4;">
+                <strong>❌ No se pudo conectar</strong>${r.model ? ` (${esc(r.model)})` : ''}: ${esc(r.error || 'Error desconocido')}
+                ${r.hint ? `<div style="font-size:0.7rem; color:#7f1d1d !important; margin-top:3px;">💡 ${esc(r.hint)}</div>` : ''}
+            </div>
+        `;
+    }
 
     function esc(str) {
         return String(str || '')
@@ -40,7 +71,84 @@
         `;
         t.innerHTML = `<i class="fas ${type === 'error' ? 'fa-circle-exclamation' : 'fa-bolt'}" style="color:#ccff00 !important;"></i><span>${esc(msg)}</span>`;
         document.body.appendChild(t);
-        setTimeout(() => t.remove(), 3200);
+        setTimeout(() => t.remove(), 3400);
+    }
+
+    function resolveAudience(it) {
+        if (!it) return 'internal';
+        if (it.audience) return it.audience;
+        // Compatibilidad con piezas antiguas guardadas en Firestore/localStorage
+        if (it.channel === 'estrategia' || it.agentId === 'gr_atlas' || it.agentId === 'gr_vortex' || it.format === 'Estrategia IA') {
+            return 'internal';
+        }
+        if (it.channel === 'app_push' || it.agentId === 'app_pulse') return 'app_push';
+        if (it.channel === 'app_blog' || it.channel === 'blog' || it.agentId === 'app_chrono' || it.agentId === 'app_vera') return 'app_blog';
+        return 'social';
+    }
+
+    function audienceMeta(aud) {
+        if (aud === 'flyer') {
+            return { label: '🖼️ FLYER HD DESCARGABLE', bg: '#fef3c7', fg: '#b45309', border: '#fcd34d', hint: 'Imagen PNG 1080x1350 lista para WhatsApp y Stories' };
+        }
+        if (aud === 'app_blog') {
+            return { label: '🗞️ PORTADA / BLOG APP', bg: '#dcfce7', fg: '#15803d', border: '#86efac', hint: 'Publicable en la App para jugadores' };
+        }
+        if (aud === 'app_push') {
+            return { label: '🔔 CAMPANA APP (PUSH)', bg: '#dbeafe', fg: '#1d4ed8', border: '#93c5fd', hint: 'Aviso directo a la campana de jugadores' };
+        }
+        if (aud === 'social') {
+            return { label: '📱 WHATSAPP / REDES (1 CLIC)', bg: '#fce7f3', fg: '#be185d', border: '#fbcfe8', hint: 'Listo para enviar por WhatsApp o publicar en Instagram' };
+        }
+        return { label: '🔒 DIRECCIÓN INTERNA', bg: '#f1f5f9', fg: '#475569', border: '#cbd5e1', hint: 'Solo uso interno, nunca visible a jugadores' };
+    }
+
+    // ========================================================
+    // PERFILES VISUALES 3D EN MOVIMIENTO PARA LOS 20 AGENTES IA
+    // ========================================================
+    const AGENT_3D_PROFILES = {
+        ceo_nexus:   { photo: 'ceo_nexus.png',   flip: false, glow: '#f59e0b', delay: '0.0s' },
+        coord_orion: { photo: 'coord_orion.png', flip: false, glow: '#38bdf8', delay: '0.4s' },
+        app_chrono:  { photo: 'app_chrono.png',  flip: false, glow: '#10b981', delay: '0.8s' },
+        app_vera:    { photo: 'app_vera.png',    flip: false, glow: '#ccff00', delay: '1.1s' },
+        app_kira:    { photo: 'app_kira.png',    flip: false, glow: '#14b8a6', delay: '1.5s' },
+        app_pulse:   { photo: 'app_chrono.png',  flip: true,  glow: '#60a5fa', delay: '0.3s' },
+        app_trophy:  { photo: 'ceo_nexus.png',   flip: true,  glow: '#facc15', delay: '0.9s' },
+        app_vibe:    { photo: 'app_kira.png',    flip: true,  glow: '#22d3ee', delay: '1.7s' },
+        ig_luna:     { photo: 'app_vera.png',    flip: true,  glow: '#f43f5e', delay: '0.2s' },
+        ig_kai:      { photo: 'app_chrono.png',  flip: false, glow: '#e879f9', delay: '1.3s' },
+        ig_prism:    { photo: 'coord_orion.png', flip: true,  glow: '#fb7185', delay: '0.6s' },
+        pb_aura:     { photo: 'app_kira.png',    flip: false, glow: '#a855f7', delay: '0.5s' },
+        pb_echo:     { photo: 'coord_orion.png', flip: false, glow: '#8b5cf6', delay: '1.4s' },
+        pb_mentor:   { photo: 'ceo_nexus.png',   flip: false, glow: '#818cf8', delay: '1.8s' },
+        gr_vortex:   { photo: 'ceo_nexus.png',   flip: true,  glow: '#f97316', delay: '0.7s' },
+        ig_spark:    { photo: 'app_chrono.png',  flip: true,  glow: '#22c55e', delay: '1.2s' },
+        gr_closer:   { photo: 'app_vera.png',    flip: false, glow: '#ef4444', delay: '1.6s' },
+        gr_solar:    { photo: 'coord_orion.png', flip: true,  glow: '#f59e0b', delay: '0.1s' },
+        gr_titan:    { photo: 'ceo_nexus.png',   flip: false, glow: '#94a3b8', delay: '1.0s' },
+        gr_atlas:    { photo: 'app_kira.png',    flip: true,  glow: '#38bdf8', delay: '1.9s' }
+    };
+
+    function render3DAgentFace(agentId, isWorking = false, size = 54) {
+        const p = AGENT_3D_PROFILES[agentId] || { photo: 'ceo_nexus.png', flip: false, glow: '#ccff00', delay: '0s' };
+        const src = `img/agents_3d/${p.photo}?v=1`;
+        const flipStyle = p.flip ? 'transform: scaleX(-1);' : '';
+        return `
+            <div class="c20-3d-stage ${isWorking ? 'is-working' : ''}" style="width:${size}px; height:${size}px; --c20-glow:${p.glow}; --c20-delay:${p.delay};">
+                ${isWorking ? '<div class="c20-3d-orbit"></div>' : ''}
+                <div class="c20-3d-head">
+                    <img src="${src}" alt="${esc(agentId || 'Agente IA')}" class="c20-3d-photo" style="${flipStyle}" loading="eager" onerror="this.style.opacity='0'">
+                    <div class="c20-3d-rim"></div>
+                    <div class="c20-3d-sheen"></div>
+                </div>
+                ${isWorking ? `
+                    <div class="c20-3d-voice-pill" title="Hablando / Procesando en vivo">
+                        <span class="c20-vbar c20-vb1"></span>
+                        <span class="c20-vbar c20-vb2"></span>
+                        <span class="c20-vbar c20-vb3"></span>
+                    </div>
+                ` : ''}
+            </div>
+        `;
     }
 
     function injectStyles() {
@@ -60,7 +168,7 @@
                             linear-gradient(135deg, #090d16 0%, #111827 55%, #1e293b 100%) !important;
                 border: 1.5px solid rgba(204, 255, 0, 0.35);
                 border-radius: 22px;
-                padding: 1.5rem 1.75rem;
+                padding: 1.4rem 1.7rem;
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
@@ -89,9 +197,9 @@
                 color: #0f172a !important;
                 border: none;
                 border-radius: 13px;
-                padding: 12px 20px;
+                padding: 11px 19px;
                 font-weight: 900;
-                font-size: 0.85rem;
+                font-size: 0.84rem;
                 cursor: pointer;
                 display: inline-flex;
                 align-items: center;
@@ -140,7 +248,7 @@
                 background: #ffffff;
                 border: 1.5px solid #e2e8f0;
                 border-radius: 18px;
-                padding: 1.25rem;
+                padding: 1.2rem;
                 box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
             }
             .c20-kpi-row {
@@ -168,6 +276,40 @@
                 flex-shrink: 0;
             }
 
+            /* Sala de Juntas */
+            .c20-boardroom {
+                background: #0b1120 !important;
+                border: 1.5px solid #1e293b;
+                border-radius: 18px;
+                padding: 1.1rem;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .c20-boardroom, .c20-boardroom * { color: #e2e8f0 !important; }
+            .c20-campaign-banner {
+                background: linear-gradient(135deg, rgba(204,255,0,0.16), rgba(14,165,233,0.14));
+                border: 1.5px solid rgba(204,255,0,0.45);
+                border-radius: 13px;
+                padding: 10px 13px;
+            }
+            .c20-meeting-feed {
+                max-height: 360px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                padding-right: 4px;
+            }
+            .c20-meeting-msg {
+                background: rgba(255,255,255,0.045);
+                border-left: 3px solid #ccff00;
+                border-radius: 10px;
+                padding: 9px 12px;
+                font-size: 0.78rem;
+                line-height: 1.48;
+            }
+
             /* Organigrama Jerárquico */
             .c20-org-tier {
                 display: flex;
@@ -177,13 +319,13 @@
             }
             .c20-org-connector {
                 width: 3px;
-                height: 24px;
+                height: 22px;
                 background: linear-gradient(180deg, #0f172a, #94a3b8);
                 border-radius: 99px;
             }
             .c20-exec-card {
                 width: 100%;
-                max-width: 680px;
+                max-width: 720px;
                 background: #ffffff;
                 border-radius: 18px;
                 padding: 1.1rem 1.35rem;
@@ -233,43 +375,18 @@
             /* Centro de mando */
             .c20-command-grid {
                 display: grid;
-                grid-template-columns: 1.25fr 1fr;
+                grid-template-columns: 1.12fr 1fr;
                 gap: 1.15rem;
                 align-items: start;
             }
-            @media (max-width: 1024px) {
+            @media (max-width: 1040px) {
                 .c20-command-grid { grid-template-columns: 1fr; }
             }
-            .c20-console {
-                background: #0b1120 !important;
-                border-radius: 16px;
-                padding: 1rem;
-                border: 1px solid #1e293b;
-                max-height: 410px;
-                overflow-y: auto;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            }
-            .c20-console, .c20-console * { color: #e2e8f0 !important; }
-            .c20-log-item {
-                background: rgba(255, 255, 255, 0.04);
-                border-left: 3px solid #38bdf8;
-                border-radius: 8px;
-                padding: 8px 10px;
-                font-size: 0.76rem;
-                line-height: 1.4;
-            }
-            .c20-log-item.ceo { border-left-color: #f59e0b; }
-            .c20-log-item.coord { border-left-color: #38bdf8; }
-            .c20-log-item.success { border-left-color: #22c55e; }
-            .c20-log-item.work { border-left-color: #a855f7; }
 
             /* Fábrica de contenido */
             .c20-content-grid {
                 display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+                grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
                 gap: 1rem;
             }
             .c20-content-card {
@@ -288,10 +405,10 @@
                 border-radius: 12px;
                 padding: 11px 13px;
                 font-size: 0.8rem;
-                line-height: 1.52;
+                line-height: 1.55;
                 white-space: pre-wrap;
                 color: #1e293b !important;
-                max-height: 260px;
+                max-height: 265px;
                 overflow-y: auto;
             }
             .c20-chip {
@@ -311,11 +428,12 @@
                 color: #ccff00 !important;
             }
             .c20-status-badge {
-                font-size: 0.65rem;
+                font-size: 0.64rem;
                 font-weight: 900;
                 padding: 3px 8px;
                 border-radius: 999px;
                 text-transform: uppercase;
+                white-space: nowrap;
             }
             .c20-btn-mini {
                 border: 1.5px solid #cbd5e1;
@@ -338,6 +456,174 @@
                 .c20-btn-neon { width: 100%; justify-content: center; }
                 .c20-content-grid { grid-template-columns: 1fr; }
             }
+
+            /* === AVATARES 3D EN MOVIMIENTO + MONITOR EN VIVO === */
+            .c20-3d-stage {
+                position: relative;
+                perspective: 320px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+            .c20-3d-head {
+                width: 100%;
+                height: 100%;
+                border-radius: 50%;
+                overflow: hidden;
+                position: relative;
+                background: #0b1120;
+                border: 2.5px solid var(--c20-glow, #ccff00);
+                transform-style: preserve-3d;
+                animation: c20Float3d 4.4s ease-in-out infinite;
+                animation-delay: var(--c20-delay, 0s);
+                box-shadow: 0 8px 18px rgba(2, 6, 23, 0.45), inset 0 0 12px rgba(255, 255, 255, 0.2);
+            }
+            .c20-3d-stage.is-working .c20-3d-head {
+                animation: c20Float3dActive 1.5s ease-in-out infinite;
+                box-shadow: 0 0 20px var(--c20-glow, #ccff00), inset 0 0 14px rgba(255, 255, 255, 0.35);
+            }
+            .c20-3d-photo {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                object-position: center 18%;
+                display: block;
+                animation: c20BreathZoom 6s ease-in-out infinite alternate;
+                animation-delay: var(--c20-delay, 0s);
+            }
+            .c20-3d-rim {
+                position: absolute;
+                inset: 0;
+                border-radius: 50%;
+                pointer-events: none;
+                box-shadow: inset 0 0 14px var(--c20-glow, #ccff00);
+                opacity: 0.55;
+                mix-blend-mode: screen;
+            }
+            .c20-3d-sheen {
+                position: absolute;
+                inset: -30%;
+                background: linear-gradient(120deg, transparent 36%, rgba(255,255,255,0.28) 50%, transparent 64%);
+                pointer-events: none;
+                animation: c20SheenSweep 5.5s ease-in-out infinite;
+                animation-delay: var(--c20-delay, 0s);
+            }
+            .c20-3d-orbit {
+                position: absolute;
+                inset: -5px;
+                border-radius: 50%;
+                border: 2.5px dashed var(--c20-glow, #ccff00);
+                animation: c20OrbitSpin 3s linear infinite;
+                pointer-events: none;
+            }
+            .c20-3d-voice-pill {
+                position: absolute;
+                bottom: -5px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #090d16;
+                border: 1.5px solid var(--c20-glow, #ccff00);
+                border-radius: 999px;
+                padding: 2px 6px;
+                display: inline-flex;
+                align-items: flex-end;
+                gap: 2px;
+                height: 14px;
+                box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+                z-index: 3;
+            }
+            .c20-vbar {
+                width: 2.5px;
+                height: 8px;
+                border-radius: 2px;
+                background: var(--c20-glow, #ccff00);
+                transform-origin: bottom center;
+            }
+            .c20-vb1 { animation: c20TalkBar 0.42s ease-in-out infinite alternate; }
+            .c20-vb2 { animation: c20TalkBar 0.32s ease-in-out infinite alternate 0.12s; background: #ffffff; }
+            .c20-vb3 { animation: c20TalkBar 0.48s ease-in-out infinite alternate 0.24s; }
+
+            @keyframes c20Float3d {
+                0%, 100% { transform: translateY(0px) rotateY(-11deg) rotateX(6deg) scale(1.01); }
+                50%      { transform: translateY(-4px) rotateY(11deg) rotateX(-5deg) scale(1.04); }
+            }
+            @keyframes c20Float3dActive {
+                0%, 100% { transform: translateY(-2px) scale(1.04) rotateY(-13deg) rotateX(6deg); }
+                50%      { transform: translateY(-5px) scale(1.08) rotateY(13deg) rotateX(-6deg); }
+            }
+            @keyframes c20BreathZoom {
+                0%   { filter: contrast(1.02) saturate(1.04); }
+                100% { filter: contrast(1.07) saturate(1.1); }
+            }
+            @keyframes c20SheenSweep {
+                0%, 60% { transform: translateX(-85%) rotate(15deg); opacity: 0; }
+                75%     { opacity: 0.7; }
+                100%    { transform: translateX(85%) rotate(15deg); opacity: 0; }
+            }
+            @keyframes c20TalkBar {
+                0%   { transform: scaleY(0.35); }
+                100% { transform: scaleY(1.1); }
+            }
+            @keyframes c20OrbitSpin {
+                0%   { transform: rotate(0deg) scale(1); opacity: 0.92; }
+                50%  { transform: rotate(180deg) scale(1.05); opacity: 0.45; }
+                100% { transform: rotate(360deg) scale(1); opacity: 0.92; }
+            }
+
+            /* Monitor Visual de Oficina 3D en Vivo */
+            .c20-live-monitor {
+                background: radial-gradient(circle at 12% 20%, rgba(204,255,0,0.14), transparent 40%),
+                            radial-gradient(circle at 88% 80%, rgba(56,189,248,0.14), transparent 42%),
+                            linear-gradient(135deg, #070b14 0%, #0f172a 100%) !important;
+                border: 1.5px solid rgba(204,255,0,0.35);
+                border-radius: 20px;
+                padding: 1.15rem 1.35rem;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                box-shadow: 0 16px 36px rgba(2,6,23,0.22);
+            }
+            .c20-live-monitor, .c20-live-monitor * { color: #f8fafc !important; }
+            .c20-progress-track {
+                width: 100%;
+                height: 10px;
+                background: rgba(255,255,255,0.1);
+                border-radius: 999px;
+                overflow: hidden;
+                border: 1px solid rgba(255,255,255,0.12);
+            }
+            .c20-progress-fill {
+                height: 100%;
+                background: linear-gradient(90deg, #ccff00 0%, #38bdf8 55%, #a855f7 100%);
+                border-radius: 999px;
+                transition: width 0.28s ease;
+            }
+            .c20-roster-strip {
+                display: flex;
+                gap: 8px;
+                overflow-x: auto;
+                padding: 4px 2px 2px;
+                scrollbar-width: none;
+            }
+            .c20-roster-strip::-webkit-scrollbar { display: none; }
+            .c20-roster-pill {
+                background: rgba(255,255,255,0.05);
+                border: 1px solid rgba(255,255,255,0.12);
+                border-radius: 14px;
+                padding: 7px 10px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                flex-shrink: 0;
+                min-width: 132px;
+                transition: all 0.2s ease;
+            }
+            .c20-roster-pill.active-now {
+                background: rgba(204,255,0,0.14);
+                border-color: #ccff00;
+                box-shadow: 0 0 18px rgba(204,255,0,0.25);
+            }
         `;
         document.head.appendChild(style);
     }
@@ -352,33 +638,117 @@
         return '<span class="c20-status-badge" style="background:#f1f5f9; color:#64748b !important; border:1px solid #e2e8f0;">EN ESPERA</span>';
     }
 
+    // ========================================================
+    // MONITOR VISUAL 3D EN VIVO ("SABER QUÉ HACEN EN CADA MOMENTO")
+    // ========================================================
+    function renderLiveOfficeStage(engine) {
+        const activeId = engine.activeAgentId || 'ceo_nexus';
+        const activeAgent = engine.getAgentById(activeId) || window.COMMUNITY_20_ORG.ceo;
+        const pct = engine.isRunning ? Math.max(8, engine.progressPct || 15) : (engine.contentItems.length > 0 ? 100 : 0);
+        const phaseLabel = engine.isRunning
+            ? (engine.activePhase || 'EN OPERACIÓN EN VIVO')
+            : (engine.contentItems.length > 0 ? '✅ CAMPAÑA LISTA Y AUDITADA' : '🟢 EQUIPO 3D EN LÍNEA · ESPERANDO ORDEN');
+        const stepMsg = engine.isRunning
+            ? (engine.activeStepLabel || `${activeAgent.name} procesando misión...`)
+            : (engine.boardroom?.campaign
+                ? `Campaña activa: ${engine.boardroom.campaign.codename} (${engine.contentItems.length} entregables listos)`
+                : 'Los 6 Jefes de Departamento y sus equipos están listos para recibir tu objetivo.');
+
+        const keyRosterIds = ['ceo_nexus', 'coord_orion', 'app_chrono', 'app_pulse', 'ig_luna', 'ig_prism', 'pb_aura', 'gr_vortex', 'gr_solar'];
+        const keyRoster = keyRosterIds.map(id => engine.getAgentById(id)).filter(Boolean);
+        const dec = engine.lastAutonomousDecision;
+
+        return `
+            <div class="c20-live-monitor">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:16px;">
+                    ${render3DAgentFace(activeAgent.id, engine.isRunning, 84)}
+                    <div style="flex:1; min-width:220px;">
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <span style="font-size:0.66rem; font-weight:900; padding:3px 9px; border-radius:999px; background:${engine.isRunning ? '#ccff00' : 'rgba(204,255,0,0.18)'}; color:${engine.isRunning ? '#0f172a' : '#ccff00'} !important; letter-spacing:0.7px;">
+                                    ${engine.isRunning ? '🔴 EN VIVO' : '🏢 OFICINA 3D'} · ${esc(phaseLabel)}
+                                </span>
+                                <strong style="font-size:0.92rem; color:#ffffff !important;">${esc(activeAgent.name)}</strong>
+                                <span style="font-size:0.74rem; opacity:0.75;">· ${esc(activeAgent.role)}</span>
+                            </div>
+                            <span style="font-size:0.84rem; font-weight:900; color:#ccff00 !important;">${pct}%</span>
+                        </div>
+                        <div style="font-size:0.83rem; font-weight:700; color:#e2e8f0 !important; margin-bottom:8px;">
+                            ${esc(stepMsg)}
+                        </div>
+                        <div class="c20-progress-track">
+                            <div class="c20-progress-fill" style="width:${pct}%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                ${dec ? `
+                    <div style="background:rgba(16,185,129,0.14); border:1px solid rgba(52,211,153,0.45); border-radius:12px; padding:9px 12px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                        <div style="font-size:0.76rem; line-height:1.4; flex:1; min-width:220px;">
+                            <strong style="color:#ccff00 !important;">🧠 DECISIÓN AUTÓNOMA DE NEXUS:</strong>
+                            <strong style="color:#ffffff !important;"> ${esc(dec.title)}</strong>
+                            <span style="opacity:0.86;"> — ${esc(dec.reason)}</span>
+                        </div>
+                        <button type="button" class="c20-btn-mini" style="background:#0f172a; border-color:#34d399; color:#ccff00 !important; flex-shrink:0;" onclick="window.Community20UI.setTab('diagnosis')">
+                            🛠️ Ver Diagnóstico Completo →
+                        </button>
+                    </div>
+                ` : ''}
+
+                <!-- Tira en vivo de los Jefes 3D -->
+                <div class="c20-roster-strip">
+                    ${keyRoster.map(ag => {
+                        const st = engine.agentStates[ag.id]?.status || 'idle';
+                        const isNow = engine.isRunning && (engine.activeAgentId === ag.id || st === 'working');
+                        const stateTxt = isNow ? '⚡ ACTIVO' : (st === 'done' ? '✓ LISTO' : '● EN LÍNEA');
+                        const stateCol = isNow ? '#ccff00' : (st === 'done' ? '#4ade80' : '#94a3b8');
+                        return `
+                            <div class="c20-roster-pill ${isNow ? 'active-now' : ''}">
+                                ${render3DAgentFace(ag.id, isNow, 44)}
+                                <div style="min-width:0;">
+                                    <div style="font-size:0.74rem; font-weight:900; line-height:1.1; white-space:nowrap;">${esc(ag.name)}</div>
+                                    <div style="font-size:0.62rem; font-weight:800; color:${stateCol} !important; margin-top:2px;">${stateTxt}</div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    // ========================================================
+    // TAB 1: CENTRO DE MANDO + SALA DE JUNTAS EN VIVO
+    // ========================================================
     function renderCommandTab(engine) {
         const pulse = engine.livePulse;
+        const br = engine.boardroom || { campaign: null, messages: [] };
+
         const quickMissions = [
-            { label: '🏆 Llenar próximas americanas', prompt: 'Detectar nuestras próximas americanas con plazas libres en Barcelona y crear campaña completa (Reel + Story + WhatsApp + Push App) para llenarlas al 100%.' },
-            { label: '🌟 Marca Personal Fundador', prompt: 'Reforzar mi marca personal como fundador de SomosPadel Barcelona: guion de autoridad a cámara, post cercano y narrativa de comunidad VIP.' },
-            { label: '📱 Pack Instagram @somospadelbarcelona', prompt: 'Crear pack viral semanal para @somospadelbarcelona: Reel con gancho potente, secuencia de 4 Stories interactivas y copy de conversión hacia la App.' },
-            { label: '🛍️ Tienda & Patrocinadores BCN', prompt: 'Impulsar ventas de la Tienda SomosPadel y preparar propuesta atractiva para nuevos patrocinadores y clubs en Barcelona.' }
+            { label: '📲 Captar jugadores desde grupos WhatsApp', prompt: 'Dar a conocer la app a todos los jugadores que tengo en grupos de WhatsApp, necesito subir el número de jugadores registrados en la app.' },
+            { label: '⚡ Llenar próxima Americana / Entreno', prompt: 'Llenar las plazas de nuestra próxima americana en Barcelona usando Campana App, WhatsApp y Reels.' },
+            { label: '💼 Captar Clubes & Patrocinadores B2B', prompt: 'Preparar campaña comercial B2B para enviar el dossier a nuevos clubes y patrocinadores en Barcelona.' },
+            { label: '🎾 Retener jugadores dentro de la App', prompt: 'Crear contenido de alto valor dentro de la App: táctica pro, salud física, destacado de ranking ELO y Tienda.' }
         ];
 
         return `
-            <div class="c20-command-grid">
-                <!-- Izquierda: Consola de Directrices al Jefazo -->
+            <div style="display:flex; flex-direction:column; gap:1.1rem;">
+                ${renderLiveOfficeStage(engine)}
+                <div class="c20-command-grid">
+                <!-- Izquierda: Directriz al Comité + Pulso Real Firestore -->
                 <div style="display:flex; flex-direction:column; gap:1rem;">
                     <div class="c20-card">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-                            <div>
-                                <h3 style="margin:0; font-size:1rem; font-weight:900; color:#0f172a !important;">👑 Dar Orden al Jefazo (NEXUS)</h3>
-                                <div style="font-size:0.78rem; color:#64748b !important; margin-top:2px;">
-                                    NEXUS marca la estrategia, ORION la reparte y los departamentos producen los entregables automáticamente.
-                                </div>
+                        <div style="margin-bottom:10px;">
+                            <h3 style="margin:0; font-size:1rem; font-weight:900; color:#0f172a !important;">👑 Convocar Comité de Dirección (NEXUS CEO)</h3>
+                            <div style="font-size:0.78rem; color:#64748b !important; margin-top:2px;">
+                                Los 6 Jefes de Departamento analizan los datos reales, debaten en la Sala de Juntas, deciden <strong>UNA campaña común</strong> y cada equipo produce su pieza filtrada por destino.
                             </div>
                         </div>
 
                         <textarea id="c20-mission-input" rows="3"
                             oninput="window.Community20UI.setMissionInput(this.value)"
-                            placeholder="Ej: Quiero lanzar un Reel potente para @somospadelbarcelona, reforzar mi marca personal y llenar la americana del sábado..."
-                            style="width:100%; padding:11px 13px; border:1.5px solid #cbd5e1; border-radius:12px; font-size:0.85rem; font-weight:600; font-family:Inter, sans-serif; resize:vertical;">${esc(uiState.missionInput)}</textarea>
+                            placeholder="Opcional: dale una directriz específica al CEO (o déjalo vacío para que el Comité decida automáticamente según los datos reales de la App)..."
+                            style="width:100%; padding:11px 13px; border:1.5px solid #cbd5e1; border-radius:12px; font-size:0.84rem; font-weight:600; font-family:Inter, sans-serif; resize:vertical;">${esc(uiState.missionInput)}</textarea>
 
                         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
                             ${quickMissions.map((m, idx) => `
@@ -392,90 +762,122 @@
                             <div style="font-size:0.75rem; font-weight:700; color:#475569 !important;">
                                 ${engine.isRunning
                                     ? `<span style="color:#0284c7 !important; font-weight:900;">⚡ ${esc(engine.activeStepLabel)}</span>`
-                                    : `Modo piloto automático: <strong>${esc((engine.brandDNA.autopilotMode || 'daily').toUpperCase())}</strong>`}
+                                    : `Listo para convocar a los 6 departamentos`}
                             </div>
                             <button type="button" class="c20-btn-neon" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.launchMission()">
-                                <i class="fas ${engine.isRunning ? 'fa-spinner fa-spin' : 'fa-rocket'}"></i>
-                                ${engine.isRunning ? 'AGENTES TRABAJANDO...' : 'LANZAR MISIÓN EN CASCADA'}
+                                <i class="fas ${engine.isRunning ? 'fa-spinner fa-spin' : 'fa-users-gear'}"></i>
+                                ${engine.isRunning ? 'COMITÉ TRABAJANDO...' : 'REUNIR COMITÉ Y GENERAR CAMPAÑA'}
                             </button>
                         </div>
                     </div>
 
-                    <!-- Pulso Real de Firestore detectado por el Coordinador -->
+                    <!-- Pulso Real de Firestore -->
                     <div class="c20-card">
                         <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-                            <h3 style="margin:0; font-size:0.95rem; font-weight:900; color:#0f172a !important;">📡 Pulso Real de la App (Detectado por ORION)</h3>
+                            <h3 style="margin:0; font-size:0.95rem; font-weight:900; color:#0f172a !important;">📡 Datos Reales de la App (Entrada para ATLAS & VORTEX)</h3>
                             <button type="button" class="c20-btn-mini" onclick="window.Community20UI.refreshPulse()">
                                 <i class="fas fa-sync-alt"></i> Actualizar
                             </button>
                         </div>
                         ${!pulse ? `
-                            <div style="font-size:0.8rem; color:#64748b !important;">Leyendo estado de la App...</div>
+                            <div style="font-size:0.8rem; color:#64748b !important;">Leyendo estado real de Firestore...</div>
                         ` : `
-                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:10px;">
+                            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(125px, 1fr)); gap:8px; margin-bottom:10px;">
                                 <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:11px; padding:10px;">
-                                    <div style="font-size:0.68rem; font-weight:800; color:#64748b !important;">JUGADORES APP</div>
+                                    <div style="font-size:0.66rem; font-weight:800; color:#64748b !important;">JUGADORES</div>
                                     <div style="font-size:1.2rem; font-weight:900; color:#0f172a !important;">${pulse.totalPlayers}</div>
                                 </div>
                                 <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:11px; padding:10px;">
-                                    <div style="font-size:0.68rem; font-weight:800; color:#0369a1 !important;">AMERICANAS ABIERTAS</div>
+                                    <div style="font-size:0.66rem; font-weight:800; color:#0369a1 !important;">AMERICANAS</div>
                                     <div style="font-size:1.2rem; font-weight:900; color:#0284c7 !important;">${pulse.openAmericanas.length}</div>
                                 </div>
-                                <div style="background:#fef3c7; border:1px solid #fde68a; border-radius:11px; padding:10px;">
-                                    <div style="font-size:0.68rem; font-weight:800; color:#b45309 !important;">CON PLAZAS LIBRES</div>
-                                    <div style="font-size:1.2rem; font-weight:900; color:#b45309 !important;">${pulse.lowFillEvents.length}</div>
+                                <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:11px; padding:10px;">
+                                    <div style="font-size:0.66rem; font-weight:800; color:#15803d !important;">ENTRENOS</div>
+                                    <div style="font-size:1.2rem; font-weight:900; color:#15803d !important;">${pulse.openEntrenos.length}</div>
                                 </div>
                             </div>
+                            ${pulse.topPlayers && pulse.topPlayers.length > 0 ? `
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; margin-bottom:8px; font-size:0.76rem;">
+                                    <strong style="color:#0f172a !important;">🏆 Top Ranking actual (usado por CHRONO):</strong>
+                                    <span style="color:#475569 !important; margin-left:4px;">
+                                        ${pulse.topPlayers.map((p, i) => `${i + 1}º ${esc(p.name)}`).join(' · ')}
+                                    </span>
+                                </div>
+                            ` : ''}
                             ${pulse.lowFillEvents.length > 0 ? `
                                 <div style="display:flex; flex-direction:column; gap:6px;">
-                                    ${pulse.lowFillEvents.slice(0, 4).map(ev => `
+                                    ${pulse.lowFillEvents.slice(0, 3).map(ev => `
                                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; font-size:0.78rem;">
                                             <div style="min-width:0;">
                                                 <strong style="color:#0f172a !important;">${esc(ev.kind)}: ${esc(ev.name)}</strong>
                                                 <div style="font-size:0.7rem; color:#64748b !important;">${esc(ev.club)} · ${esc(ev.date)} ${esc(ev.time)}</div>
                                             </div>
                                             <span style="background:#f59e0b; color:#0f172a !important; font-weight:900; font-size:0.7rem; padding:3px 8px; border-radius:999px; white-space:nowrap;">
-                                                ${ev.free} libres
+                                                ${ev.fillPct}% lleno
                                             </span>
                                         </div>
                                     `).join('')}
                                 </div>
                             ` : `
-                                <div style="font-size:0.78rem; color:#15803d !important; font-weight:700;">✅ Sin alertas de plazas vacías ahora mismo.</div>
+                                <div style="font-size:0.78rem; color:#15803d !important; font-weight:700;">✅ Todos los eventos activos al día.</div>
                             `}
                         `}
                     </div>
                 </div>
 
-                <!-- Derecha: Consola en vivo de la Jerarquía IA -->
-                <div class="c20-card" style="padding:1rem;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-                        <h3 style="margin:0; font-size:0.95rem; font-weight:900; color:#0f172a !important;">🖥️ Actividad en Vivo de la Empresa</h3>
-                        <span style="font-size:0.7rem; font-weight:800; color:#64748b !important;">${engine.logs.length} eventos</span>
+                <!-- Derecha: SALA DE JUNTAS EN VIVO (Debate real de los Jefes) -->
+                <div class="c20-boardroom">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div>
+                            <div style="font-size:0.95rem; font-weight:900; color:#ccff00 !important;">🏢 Sala de Juntas · Comité de Dirección</div>
+                            <div style="font-size:0.72rem; opacity:0.75;">Los jefes deciden juntos para que todos los departamentos vayan a una</div>
+                        </div>
+                        <span style="font-size:0.68rem; font-weight:900; background:rgba(204,255,0,0.16); color:#ccff00 !important; padding:3px 9px; border-radius:999px; border:1px solid rgba(204,255,0,0.4);">
+                            ${br.messages.length > 0 ? 'ACTA ACTIVA' : 'EN ESPERA'}
+                        </span>
                     </div>
-                    <div class="c20-console">
-                        ${engine.logs.length === 0 ? `
-                            <div style="opacity:0.7; font-size:0.78rem; padding:1rem; text-align:center;">
-                                Pulsa <strong>LANZAR MISIÓN EN CASCADA</strong> para ver a NEXUS (CEO), ORION (Coordinador) y los departamentos trabajar en tiempo real.
-                            </div>
-                        ` : engine.logs.slice(0, 25).map(log => {
-                            const time = new Date(log.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                            return `
-                                <div class="c20-log-item ${esc(log.level)}">
-                                    <div style="display:flex; justify-content:space-between; gap:8px; margin-bottom:2px;">
-                                        <strong style="color:#ccff00 !important;">${esc(log.agentName)}</strong>
-                                        <span style="opacity:0.6; font-size:0.68rem;">${time}</span>
-                                    </div>
-                                    <div>${esc(log.message)}</div>
+
+                    ${br.campaign ? `
+                        <div class="c20-campaign-banner">
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                                <div>
+                                    <div style="font-size:0.66rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.8px;">🎯 ${esc(br.campaign.intentLabel || 'CAMPAÑA ÚNICA APROBADA POR NEXUS')}</div>
+                                    <div style="font-size:0.92rem; font-weight:900; margin-top:2px;">${esc(br.campaign.codename)}</div>
                                 </div>
-                            `;
-                        }).join('')}
+                                <button type="button" class="c20-btn-neon" style="padding:8px 13px; font-size:0.74rem;" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.executeAutonomousPlan()" title="Los agentes ejecutan automáticamente las acciones internas de esta campaña">
+                                    <i class="fas fa-robot"></i> EJECUTAR PLAN AUTÓNOMO
+                                </button>
+                            </div>
+                            <div style="font-size:0.75rem; opacity:0.9; margin-top:5px;">${esc(br.campaign.directive)}</div>
+                        </div>
+                    ` : ''}
+
+                    <div class="c20-meeting-feed">
+                        ${br.messages.length === 0 ? `
+                            <div style="text-align:center; padding:2.2rem 1rem; opacity:0.75; font-size:0.8rem;">
+                                Pulsa <strong>REUNIR COMITÉ Y GENERAR CAMPAÑA</strong> para ver a ATLAS, VORTEX, CHRONO, LUNA, AURA y NEXUS debatir con datos reales y pactar la campaña de la semana.
+                            </div>
+                        ` : br.messages.map(m => `
+                            <div class="c20-meeting-msg" style="border-left-color:${esc(m.deptColor || '#ccff00')}; display:flex; align-items:flex-start; gap:10px;">
+                                ${render3DAgentFace(m.agentId, engine.isRunning && engine.activeAgentId === m.agentId, 46)}
+                                <div style="flex:1; min-width:0;">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:3px;">
+                                        <strong style="color:#ccff00 !important;">${esc(m.speaker)} <span style="opacity:0.75; font-weight:600; color:#cbd5e1 !important;">· ${esc(m.role)}</span></strong>
+                                    </div>
+                                    <div>${esc(m.text)}</div>
+                                </div>
+                            </div>
+                        `).join('')}
                     </div>
                 </div>
+            </div>
             </div>
         `;
     }
 
+    // ========================================================
+    // TAB 2: ORGANIGRAMA CORPORATIVO (13 AGENTES · 4 DPTOS)
+    // ========================================================
     function renderOrgTab(engine) {
         const org = window.COMMUNITY_20_ORG;
         const ceoState = engine.agentStates[org.ceo.id] || { enabled: true, status: 'idle', tasksDone: 0 };
@@ -483,38 +885,34 @@
 
         return `
             <div class="c20-org-tier">
-                <!-- NIVEL 1: EL JEFAZO (CEO) -->
+                <!-- NIVEL 1: CEO -->
                 <div class="c20-exec-card" style="border-color:#f59e0b; background:linear-gradient(135deg, #fffbeb 0%, #ffffff 70%);">
                     <div style="display:flex; align-items:center; gap:13px; flex:1; min-width:220px;">
-                        <div style="width:54px; height:54px; border-radius:16px; background:#0f172a; display:flex; align-items:center; justify-content:center; font-size:1.7rem; flex-shrink:0; border:2px solid #f59e0b;">
-                            ${org.ceo.avatar}
-                        </div>
+                        ${render3DAgentFace(org.ceo.id, ceoState.status === 'working', 70)}
                         <div>
                             <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                                <span style="font-size:0.65rem; font-weight:900; padding:2px 8px; border-radius:999px; background:#f59e0b; color:#0f172a !important;">NIVEL 1 · EL JEFAZO</span>
+                                <span style="font-size:0.65rem; font-weight:900; padding:2px 8px; border-radius:999px; background:#f59e0b; color:#0f172a !important;">NIVEL 1 · CEO</span>
                                 ${statusBadgeHtml(ceoState.status)}
                             </div>
-                            <div style="font-weight:900; font-size:1.08rem; color:#0f172a !important; margin-top:3px;">${org.ceo.name} · ${org.ceo.role}</div>
+                            <div style="font-weight:900; font-size:1.06rem; color:#0f172a !important; margin-top:3px;">${org.ceo.name} · ${org.ceo.role}</div>
                             <div style="font-size:0.76rem; color:#475569 !important; margin-top:2px;">${esc(org.ceo.mission)}</div>
                         </div>
                     </div>
                     <div style="text-align:right;">
-                        <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">DIRECTRICES</div>
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b !important;">DECISIONES</div>
                         <div style="font-size:1.2rem; font-weight:900; color:#0f172a !important;">${ceoState.tasksDone || 0}</div>
                     </div>
                 </div>
 
                 <div class="c20-org-connector"></div>
 
-                <!-- NIVEL 2: EL COORDINADOR -->
+                <!-- NIVEL 2: COO / CONTROL CALIDAD -->
                 <div class="c20-exec-card" style="border-color:#0284c7; background:linear-gradient(135deg, #f0f9ff 0%, #ffffff 70%);">
                     <div style="display:flex; align-items:center; gap:13px; flex:1; min-width:220px;">
-                        <div style="width:50px; height:50px; border-radius:15px; background:#0284c7; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0;">
-                            ${org.coordinator.avatar}
-                        </div>
+                        ${render3DAgentFace(org.coordinator.id, coordState.status === 'working', 64)}
                         <div>
                             <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
-                                <span style="font-size:0.65rem; font-weight:900; padding:2px 8px; border-radius:999px; background:#0284c7; color:#ffffff !important;">NIVEL 2 · COORDINADOR</span>
+                                <span style="font-size:0.65rem; font-weight:900; padding:2px 8px; border-radius:999px; background:#0284c7; color:#ffffff !important;">NIVEL 2 · COO & QA</span>
                                 ${statusBadgeHtml(coordState.status)}
                             </div>
                             <div style="font-weight:900; font-size:1.02rem; color:#0f172a !important; margin-top:3px;">${org.coordinator.name} · ${org.coordinator.role}</div>
@@ -522,14 +920,14 @@
                         </div>
                     </div>
                     <div style="text-align:right;">
-                        <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">ORQUESTACIONES</div>
+                        <div style="font-size:0.68rem; font-weight:800; color:#64748b !important;">AUDITORÍAS</div>
                         <div style="font-size:1.2rem; font-weight:900; color:#0284c7 !important;">${coordState.tasksDone || 0}</div>
                     </div>
                 </div>
 
                 <div class="c20-org-connector"></div>
 
-                <!-- NIVEL 3: 4 DEPARTAMENTOS Y 10 AGENTES TRABAJADORES -->
+                <!-- NIVEL 3: 4 DEPARTAMENTOS (JEFE + ESPECIALISTAS) -->
                 <div class="c20-depts-grid">
                     ${org.departments.map(dept => `
                         <div class="c20-dept-card" style="border-top:4px solid ${dept.color};">
@@ -547,17 +945,22 @@
                             <div>
                                 ${dept.agents.map(ag => {
                                     const st = engine.agentStates[ag.id] || { enabled: true, status: 'idle', tasksDone: 0 };
+                                    const am = audienceMeta(ag.audience);
                                     return `
                                         <div class="c20-agent-row" style="${st.enabled ? '' : 'opacity:0.55;'}">
-                                            <div style="display:flex; align-items:flex-start; gap:10px; min-width:0;">
-                                                <span style="font-size:1.35rem; line-height:1;">${ag.avatar}</span>
+                                            <div style="display:flex; align-items:center; gap:11px; min-width:0;">
+                                                ${render3DAgentFace(ag.id, st.status === 'working', 56)}
                                                 <div style="min-width:0;">
-                                                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                                    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
                                                         <strong style="font-size:0.84rem; color:#0f172a !important;">${esc(ag.name)}</strong>
-                                                        <span style="font-size:0.72rem; color:#475569 !important; font-weight:700;">· ${esc(ag.role)}</span>
+                                                        ${ag.isLead ? `<span style="font-size:0.6rem; font-weight:900; background:#0f172a; color:#ccff00 !important; padding:2px 6px; border-radius:6px;">JEFE DPTO</span>` : ''}
+                                                        <span style="font-size:0.7rem; color:#475569 !important; font-weight:700;">· ${esc(ag.role)}</span>
+                                                    </div>
+                                                    <div style="font-size:0.71rem; color:#64748b !important; margin-top:2px;">${esc(ag.specialty)}</div>
+                                                    <div style="margin-top:4px; display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+                                                        <span class="c20-status-badge" style="background:${am.bg}; color:${am.fg} !important; border:1px solid ${am.border};">${am.label}</span>
                                                         ${statusBadgeHtml(st.status)}
                                                     </div>
-                                                    <div style="font-size:0.72rem; color:#64748b !important; margin-top:2px;">${esc(ag.specialty)}</div>
                                                 </div>
                                             </div>
                                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -580,68 +983,123 @@
         `;
     }
 
+    // ========================================================
+    // TAB 3: FÁBRICA DE CONTENIDO (SEPARACIÓN ESTRICTA POR DESTINO)
+    // ========================================================
     function renderContentCard(it, isApprovedView = false) {
+        const aud = resolveAudience(it);
+        const am = audienceMeta(aud);
+        const isInternal = aud === 'internal';
+        const isAppBlog = aud === 'app_blog';
+        const isAppPush = aud === 'app_push';
+        const isSocial = aud === 'social';
+        const isFlyer = aud === 'flyer' || Boolean(it.flyerConfig);
+        const flyerPreview = isFlyer && it.flyerConfig ? window.CommunitySomos20.generateFlyerDataUrl(it.flyerConfig) : null;
+
         const statusColors = {
             draft: { bg: '#fef3c7', fg: '#b45309', label: 'BORRADOR' },
-            approved: { bg: '#dcfce7', fg: '#15803d', label: 'APROBADO' },
-            published: { bg: '#dbeafe', fg: '#1d4ed8', label: 'PUBLICADO' }
+            approved: { bg: '#dcfce7', fg: '#15803d', label: isInternal ? 'REVISADO' : 'LISTO' },
+            published: { bg: '#dbeafe', fg: '#1d4ed8', label: it.executedByAI ? 'EJECUTADO IA' : (isInternal ? 'APLICADO' : 'PUBLICADO') }
         };
         const st = statusColors[it.status] || statusColors.draft;
         const borderStyle = it.status === 'approved'
             ? 'border-color:#86efac; box-shadow:0 6px 20px rgba(22,163,74,0.08);'
-            : (it.status === 'published' ? 'border-color:#93c5fd;' : '');
+            : (it.status === 'published' ? 'border-color:#93c5fd;' : `border-top:4px solid ${am.fg};`);
 
         return `
             <div class="c20-content-card" style="${borderStyle}">
-                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
-                    <div>
-                        <div style="font-weight:900; font-size:0.92rem; color:#0f172a !important;">${esc(it.title)}</div>
-                        <div style="font-size:0.72rem; color:#64748b !important; margin-top:2px;">
-                            ${esc(it.agentName)} · ${esc(it.format || 'Contenido')} · ${esc(it.engineUsed || 'Somos 2.0')}
-                        </div>
-                    </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                    <span class="c20-status-badge" style="background:${am.bg}; color:${am.fg} !important; border:1px solid ${am.border};" title="${esc(am.hint)}">${am.label}</span>
                     <span class="c20-status-badge" style="background:${st.bg}; color:${st.fg} !important;">${st.label}</span>
                 </div>
-                <div class="c20-content-body">${esc(it.body)}</div>
+
+                <div style="display:flex; align-items:center; gap:10px;">
+                    ${render3DAgentFace(it.agentId, false, 48)}
+                    <div style="min-width:0;">
+                        <div style="font-weight:900; font-size:0.93rem; color:#0f172a !important; line-height:1.3;">${esc(it.title)}</div>
+                        <div style="font-size:0.71rem; color:#64748b !important; margin-top:3px;">
+                            ${esc(it.agentName)} · ${esc(it.format || 'Contenido')}${it.campaignName ? ` · <strong style="color:#0f172a !important;">${esc(it.campaignName)}</strong>` : ''}
+                        </div>
+                    </div>
+                </div>
+
+                ${flyerPreview ? `
+                    <div style="background:#0f172a; border-radius:12px; padding:8px; text-align:center;">
+                        <img src="${flyerPreview}" alt="Flyer HD SomosPadel" style="max-height:240px; width:auto; border-radius:8px; display:inline-block; box-shadow:0 8px 20px rgba(0,0,0,0.4);">
+                    </div>
+                ` : `
+                    <div class="c20-content-body">${esc(it.body)}</div>
+                `}
+
+                ${it.qaNote ? `
+                    <div style="font-size:0.69rem; font-weight:700; color:#475569 !important; background:#f8fafc; padding:5px 9px; border-radius:8px; border:1px solid #e2e8f0;">
+                        ${esc(it.qaNote)}
+                    </div>
+                ` : ''}
+
                 <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:auto;">
-                    <button type="button" class="c20-btn-mini" onclick="window.Community20UI.copyContent('${it.id}')">
-                        <i class="fas fa-copy"></i> Copiar
-                    </button>
-                    ${it.status === 'draft' ? `
+                    ${isFlyer ? `
+                        <button type="button" class="c20-btn-mini" style="background:#0f172a; color:#ccff00 !important; border-color:#0f172a;" onclick="window.Community20UI.downloadFlyer('${it.id}')">
+                            <i class="fas fa-download" style="color:#ccff00 !important;"></i> Descargar Flyer HD (PNG)
+                        </button>
+                    ` : `
+                        <button type="button" class="c20-btn-mini" onclick="window.Community20UI.copyContent('${it.id}')">
+                            <i class="fas fa-copy"></i> Copiar
+                        </button>
+                    `}
+
+                    ${it.status === 'draft' && !isFlyer ? `
                         <button type="button" class="c20-btn-mini" style="border-color:#86efac; background:#f0fdf4; color:#15803d !important;" onclick="window.Community20UI.approveContent('${it.id}')">
-                            <i class="fas fa-check"></i> Aprobar
+                            <i class="fas fa-check"></i> ${isInternal ? 'Marcar revisado' : 'Aprobar'}
                         </button>
                     ` : ''}
-                    ${(isApprovedView || it.status === 'approved') ? `
+
+                    ${isSocial ? `
+                        <button type="button" class="c20-btn-mini" style="border-color:#86efac; background:#ecfdf5; color:#047857 !important;" onclick="window.Community20UI.shareWhatsApp('${it.id}')" title="Abrir WhatsApp con el mensaje ya escrito">
+                            <i class="fab fa-whatsapp"></i> Enviar WhatsApp
+                        </button>
                         <button type="button" class="c20-btn-mini" style="border-color:#fbcfe8; background:#fdf2f8; color:#be185d !important;" onclick="window.Community20UI.shareInstagram('${it.id}')" title="Copia el texto y abre Instagram">
                             <i class="fab fa-instagram"></i> Instagram
                         </button>
-                        <button type="button" class="c20-btn-mini" style="border-color:#86efac; background:#ecfdf5; color:#047857 !important;" onclick="window.Community20UI.shareWhatsApp('${it.id}')" title="Enviar por WhatsApp">
-                            <i class="fab fa-whatsapp"></i> WhatsApp
-                        </button>
                     ` : ''}
-                    <button type="button" class="c20-btn-mini" style="border-color:#93c5fd; background:#eff6ff; color:#1d4ed8 !important;" onclick="window.Community20UI.publishBroadcast('${it.id}')" title="Enviar a la campana de notificaciones 🔔 de todos los jugadores en la App">
-                        <i class="fas fa-bell"></i> ${it.status === 'published' ? 'Re-enviar Campana' : 'Campana App'}
-                    </button>
-                    <button type="button" class="c20-btn-mini" style="border-color:#c4b5fd; background:#f5f3ff; color:#6d28d9 !important;" onclick="window.Community20UI.publishBlog('${it.id}')" title="Publicar como noticia destacada en la portada de la App (index.html)">
-                        <i class="fas fa-newspaper"></i> ${it.publishedBlogId ? 'Actualizar en Portada' : 'Portada / Blog App'}
-                    </button>
-                    ${it.publishedBlogId ? `
-                        <a href="index.html?article=${encodeURIComponent(it.publishedBlogId)}" target="_blank" class="c20-btn-mini" style="text-decoration:none; background:#10b981; border-color:#10b981; color:#ffffff !important;">
-                            <i class="fas fa-eye" style="color:#ffffff !important;"></i> Ver en la App ↗
+
+                    ${it.agentId === 'gr_titan' ? `
+                        <a href="dossier_clubes.html" target="_blank" class="c20-btn-mini" style="text-decoration:none; border-color:#fcd34d; background:#fffbeb; color:#b45309 !important;">
+                            <i class="fas fa-file-pdf"></i> Abrir Dossier Clubes
                         </a>
                     ` : ''}
-                    ${it.status === 'approved' ? `
-                        <button type="button" class="c20-btn-mini" style="border-color:#0f172a; background:#0f172a; color:#ccff00 !important;" onclick="window.Community20UI.markPublished('${it.id}')" title="Marcar como ya subido/publicado">
-                            <i class="fas fa-check-double" style="color:#ccff00 !important;"></i> Ya publicado
+
+                    ${(isAppPush || isAppBlog) ? `
+                        <button type="button" class="c20-btn-mini" style="border-color:#93c5fd; background:#eff6ff; color:#1d4ed8 !important;" onclick="window.Community20UI.publishBroadcast('${it.id}')" title="Enviar a la campana 🔔 de todos los jugadores en la App">
+                            <i class="fas fa-bell"></i> ${it.publishedBroadcastId ? 'Re-enviar Campana' : 'Campana App'}
                         </button>
                     ` : ''}
+
+                    ${isAppBlog ? `
+                        <button type="button" class="c20-btn-mini" style="border-color:#c4b5fd; background:#f5f3ff; color:#6d28d9 !important;" onclick="window.Community20UI.publishBlog('${it.id}')" title="Publicar en la portada / Blog de la App">
+                            <i class="fas fa-newspaper"></i> ${it.publishedBlogId ? 'Actualizar Portada' : 'Portada / Blog App'}
+                        </button>
+                    ` : ''}
+
+                    ${(isAppBlog && it.publishedBlogId) ? `
+                        <a href="index.html?article=${encodeURIComponent(it.publishedBlogId)}" target="_blank" class="c20-btn-mini" style="text-decoration:none; background:#10b981; border-color:#10b981; color:#ffffff !important;">
+                            <i class="fas fa-eye" style="color:#ffffff !important;"></i> Ver en App ↗
+                        </a>
+                    ` : ''}
+
+                    ${it.status === 'approved' ? `
+                        <button type="button" class="c20-btn-mini" style="border-color:#0f172a; background:#0f172a; color:#ccff00 !important;" onclick="window.Community20UI.markPublished('${it.id}')">
+                            <i class="fas fa-check-double" style="color:#ccff00 !important;"></i> ${isInternal ? 'Ya aplicado' : 'Hecho'}
+                        </button>
+                    ` : ''}
+
                     ${it.status !== 'draft' ? `
                         <button type="button" class="c20-btn-mini" onclick="window.Community20UI.backToDraft('${it.id}')" title="Devolver a borrador">
                             <i class="fas fa-rotate-left"></i>
                         </button>
                     ` : ''}
-                    <button type="button" class="c20-btn-mini" style="margin-left:auto; color:#dc2626 !important; border-color:#fecaca;" onclick="window.Community20UI.deleteContent('${it.id}')">
+
+                    <button type="button" class="c20-btn-mini" style="margin-left:auto; color:#dc2626 !important; border-color:#fecaca;" onclick="window.Community20UI.deleteContent('${it.id}')" title="Eliminar">
                         <i class="fas fa-trash"></i>
                     </button>
                 </div>
@@ -650,17 +1108,28 @@
     }
 
     function renderContentTab(engine) {
+        const counts = {
+            all: engine.contentItems.length,
+            app_player: engine.contentItems.filter(it => { const a = resolveAudience(it); return a === 'app_blog' || a === 'app_push'; }).length,
+            social: engine.contentItems.filter(it => { const a = resolveAudience(it); return a === 'social' || a === 'flyer'; }).length,
+            internal: engine.contentItems.filter(it => resolveAudience(it) === 'internal').length,
+            drafts: engine.contentItems.filter(it => !it.status || it.status === 'draft').length
+        };
+
         const items = engine.contentItems.filter(it => {
-            if (uiState.contentFilter !== 'all' && it.channel !== uiState.contentFilter) return false;
+            const aud = resolveAudience(it);
+            if (uiState.contentFilter === 'app_player' && aud !== 'app_blog' && aud !== 'app_push') return false;
+            if (uiState.contentFilter === 'social' && aud !== 'social' && aud !== 'flyer') return false;
+            if (uiState.contentFilter === 'internal' && aud !== 'internal') return false;
             if (uiState.statusFilter !== 'all' && it.status !== uiState.statusFilter) return false;
             return true;
         });
+
         const filters = [
-            { id: 'all', label: `Todos (${engine.contentItems.length})` },
-            { id: 'instagram', label: '📱 Instagram' },
-            { id: 'marca_personal', label: '✨ Marca Personal' },
-            { id: 'app_push', label: '📣 App / Push' },
-            { id: 'ventas', label: '⚡ Ventas & Pistas' }
+            { id: 'all', label: `Todos (${counts.all})` },
+            { id: 'app_player', label: `🗞️ Acciones en App (${counts.app_player})` },
+            { id: 'social', label: `📲 WhatsApp, Flyers & Redes (${counts.social})` },
+            { id: 'internal', label: `🔒 Dirección Interna (${counts.internal})` }
         ];
         const statusFilters = [
             { id: 'all', label: 'Todos los estados' },
@@ -679,9 +1148,16 @@
                             </button>
                         `).join('')}
                     </div>
-                    <button type="button" class="c20-btn-neon" style="padding:8px 14px; font-size:0.78rem;" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.launchMission()">
-                        <i class="fas fa-wand-magic-sparkles"></i> Generar nuevo pack
-                    </button>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        ${counts.drafts > 0 ? `
+                            <button type="button" class="c20-btn-mini" style="border-color:#fecaca; color:#dc2626 !important;" onclick="window.Community20UI.clearDrafts()" title="Borra todos los borradores antiguos para empezar limpio">
+                                <i class="fas fa-broom"></i> Limpiar borradores (${counts.drafts})
+                            </button>
+                        ` : ''}
+                        <button type="button" class="c20-btn-neon" style="padding:8px 14px; font-size:0.78rem;" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.launchMission()">
+                            <i class="fas fa-users-gear"></i> Nueva campaña del Comité
+                        </button>
+                    </div>
                 </div>
 
                 <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -696,10 +1172,10 @@
 
                 ${items.length === 0 ? `
                     <div class="c20-card" style="text-align:center; padding:3rem 1.5rem;">
-                        <div style="font-size:2.2rem; margin-bottom:8px;">🎬</div>
+                        <div style="font-size:2.2rem; margin-bottom:8px;">🏢</div>
                         <h3 style="margin:0 0 6px; font-weight:900; color:#0f172a !important;">Sin piezas en este filtro</h3>
                         <p style="margin:0; font-size:0.84rem; color:#64748b !important;">
-                            Cambia el filtro o pulsa <strong>Generar nuevo pack</strong> para que los agentes produzcan nuevas piezas.
+                            Pulsa <strong>Nueva campaña del Comité</strong> para que los 4 departamentos trabajen juntos y generen un pack limpio y útil.
                         </p>
                     </div>
                 ` : `
@@ -717,23 +1193,22 @@
 
         return `
             <div style="display:flex; flex-direction:column; gap:1.25rem;">
-                <!-- Bloque 1: Aprobados listos para lanzar -->
                 <div class="c20-card" style="border-top:4px solid #10b981;">
                     <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:1rem;">
                         <div>
                             <h3 style="margin:0; font-size:1.05rem; font-weight:900; color:#0f172a !important;">✅ Aprobados · Listos para Publicar (${approved.length})</h3>
                             <div style="font-size:0.78rem; color:#64748b !important; margin-top:2px;">
-                                Pulsa <strong>Portada / Blog App</strong> para que salga destacado en el inicio de la App, o <strong>Campana App</strong> para enviarlo a la 🔔 de todos los jugadores.
+                                Solo las piezas marcadas como <strong>🗞️ Portada / Blog App</strong> o <strong>🔔 Campana App</strong> se publican a los jugadores. Las de Redes son para copiar a Instagram/WhatsApp.
                             </div>
                         </div>
                         <a href="index.html" target="_blank" class="c20-btn-mini" style="text-decoration:none; background:#0f172a; color:#ccff00 !important; border-color:#0f172a;">
-                            <i class="fas fa-arrow-up-right-from-square" style="color:#ccff00 !important;"></i> Abrir App (ver resultado)
+                            <i class="fas fa-arrow-up-right-from-square" style="color:#ccff00 !important;"></i> Abrir App
                         </a>
                     </div>
 
                     ${approved.length === 0 ? `
                         <div style="text-align:center; padding:2rem 1rem; background:#f8fafc; border-radius:14px; border:1.5px dashed #cbd5e1; color:#64748b !important; font-size:0.84rem;">
-                            Aún no tienes piezas pendientes en Aprobados. Ve a <strong>Fábrica de Contenido</strong> y pulsa <strong>✓ Aprobar</strong> en las que te gusten.
+                            Aún no tienes piezas en Aprobados. Ve a <strong>Fábrica de Contenido</strong> y aprueba las que quieras lanzar.
                         </div>
                     ` : `
                         <div class="c20-content-grid">
@@ -742,12 +1217,11 @@
                     `}
                 </div>
 
-                <!-- Bloque 2: Historial de Publicados -->
                 <div class="c20-card" style="border-top:4px solid #3b82f6;">
                     <h3 style="margin:0 0 0.85rem; font-size:1rem; font-weight:900; color:#0f172a !important;">🚀 Historial de Publicados (${published.length})</h3>
                     ${published.length === 0 ? `
                         <div style="font-size:0.82rem; color:#64748b !important;">
-                            Cuando publiques una pieza en la App o la marques como <strong>Ya publicado</strong>, quedará guardada aquí como historial de tu marca.
+                            Aquí aparecerán las piezas publicadas en la App o marcadas como Ya publicadas.
                         </div>
                     ` : `
                         <div class="c20-content-grid">
@@ -766,7 +1240,7 @@
                 <div>
                     <h3 style="margin:0; font-size:1.05rem; font-weight:900; color:#0f172a !important;">🌟 ADN de Marca Personal & ${esc(dna.instagramHandle)}</h3>
                     <p style="margin:3px 0 0; font-size:0.8rem; color:#64748b !important;">
-                        Todos los agentes de Community Somos 2.0 usan esta identidad para escribir con tu voz, tus objetivos y el estilo real de SomosPadel Barcelona.
+                        Todos los departamentos usan esta identidad para mantener una sola voz en la App, Instagram y tu Marca Personal.
                     </p>
                 </div>
 
@@ -795,7 +1269,7 @@
                 </div>
 
                 <div>
-                    <label style="display:block; font-size:0.72rem; font-weight:900; color:#475569 !important; margin-bottom:4px;">CTA PRINCIPAL (LLAMADA A LA ACCIÓN)</label>
+                    <label style="display:block; font-size:0.72rem; font-weight:900; color:#475569 !important; margin-bottom:4px;">CTA PRINCIPAL</label>
                     <input type="text" name="ctaMain" value="${esc(dna.ctaMain)}" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-weight:600;">
                 </div>
 
@@ -804,13 +1278,56 @@
                     <input type="text" name="hashtags" value="${esc(dna.hashtags)}" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-weight:600;">
                 </div>
 
-                <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:14px; padding:12px 14px;">
-                    <label style="display:block; font-size:0.72rem; font-weight:900; color:#0f172a !important; margin-bottom:4px;">
-                        🤖 GEMINI API KEY (OPCIONAL · POTENCIA IA GENERATIVA EN VIVO)
-                    </label>
-                    <input type="password" name="geminiApiKey" value="${esc(uiState.geminiKeyMasked)}" placeholder="AIzaSy... (si la dejas vacía se usa el Motor Inteligente Somos 2.0)" style="width:100%; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-weight:600; background:#ffffff;">
-                    <div style="font-size:0.72rem; color:#64748b !important; margin-top:5px;">
-                        ${uiState.geminiKeyMasked ? '✅ API Key de Gemini detectada y activa para todos los agentes.' : 'ℹ️ Sin API Key externa: los agentes funcionan igualmente con el Motor Nativo Somos 2.0 + datos reales de Firestore.'}
+                <div id="c20-gemini-config-box" style="background:#f8fafc; border:1.5px solid ${uiState.geminiKeyMasked ? '#86efac' : '#cbd5e1'}; border-radius:14px; padding:14px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                        <label for="c20-gemini-key-input" style="display:block; font-size:0.74rem; font-weight:900; color:#0f172a !important; margin:0;">
+                            🤖 GEMINI API KEY (IA GENERATIVA EN VIVO)
+                        </label>
+                        <span style="font-size:0.65rem; font-weight:900; padding:3px 9px; border-radius:999px; ${uiState.geminiKeyMasked ? 'background:#dcfce7; color:#15803d !important; border:1px solid #86efac;' : 'background:#e2e8f0; color:#475569 !important; border:1px solid #cbd5e1;'}">
+                            ${uiState.geminiKeyMasked ? '✅ GEMINI LIVE ACTIVO' : '⚪ MOTOR LOCAL 4.0'}
+                        </span>
+                    </div>
+
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; font-size:0.71rem; color:#475569 !important;">
+                        <span>Conecta tu clave de Google AI Studio para redacción 100% nueva y diaria en los 20 agentes y el Auto-Blog.</span>
+                        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; gap:5px; background:#0f172a; color:#ccff00 !important; padding:5px 10px; border-radius:8px; font-weight:850; font-size:0.68rem; text-decoration:none; white-space:nowrap;">
+                            <i class="fas fa-key" style="color:#ccff00 !important;"></i> Obtener API Key en AI Studio ↗
+                        </a>
+                    </div>
+
+                    <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+                        <input id="c20-gemini-key-input" type="${uiState.geminiKeyVisible ? 'text' : 'password'}" name="geminiApiKey" value="${esc(uiState.geminiKeyMasked)}" placeholder="AIzaSy... (si la dejas vacía se usa el Motor Editorial Somos 4.0)" autocomplete="off" style="flex:1; padding:9px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-weight:600; background:#ffffff; color:#0f172a !important;">
+                        <button type="button" id="c20-gemini-eye-btn" class="c20-btn-mini" onclick="window.Community20UI.toggleGeminiKeyVisibility()" title="Mostrar / ocultar API Key" style="padding:9px 11px; white-space:nowrap;">
+                            <i class="fas ${uiState.geminiKeyVisible ? 'fa-eye-slash' : 'fa-eye'}"></i>
+                        </button>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        <div style="flex:1; min-width:210px;">
+                            <label for="c20-gemini-model-select" style="display:block; font-size:0.64rem; font-weight:850; color:#64748b !important; margin-bottom:3px;">MODELO PREFERIDO</label>
+                            <select id="c20-gemini-model-select" name="geminiModel" style="width:100%; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:10px; font-weight:700; font-size:0.76rem; background:#ffffff; color:#0f172a !important;">
+                                <option value="auto" ${uiState.geminiModel === 'auto' ? 'selected' : ''}>Automático (Gemini 2.5 Flash → 2.0 Flash)</option>
+                                <option value="gemini-2.5-flash" ${uiState.geminiModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash (Recomendado)</option>
+                                <option value="gemini-2.0-flash" ${uiState.geminiModel === 'gemini-2.0-flash' ? 'selected' : ''}>gemini-2.0-flash</option>
+                                <option value="gemini-2.5-flash-lite" ${uiState.geminiModel === 'gemini-2.5-flash-lite' ? 'selected' : ''}>gemini-2.5-flash-lite (Ultra rápido)</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; gap:6px; align-items:flex-end; padding-top:15px;">
+                            <button type="button" class="c20-btn-mini" onclick="window.Community20UI.testGeminiKey()" style="background:#0f172a; color:#ccff00 !important; border-color:#0f172a; padding:9px 13px; font-weight:900;">
+                                <i class="fas fa-bolt" style="color:#ccff00 !important;"></i> Probar Conexión
+                            </button>
+                            ${uiState.geminiKeyMasked ? `
+                                <button type="button" class="c20-btn-mini" onclick="window.Community20UI.clearGeminiKey()" style="background:#fef2f2; color:#dc2626 !important; border-color:#fecaca; padding:9px 11px; font-weight:850;" title="Eliminar API Key guardada">
+                                    <i class="fas fa-trash-can" style="color:#dc2626 !important;"></i> Desconectar
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <div id="c20-gemini-test-result">${renderGeminiTestResultHtml()}</div>
+
+                    <div style="font-size:0.72rem; color:#64748b !important; margin-top:7px;">
+                        ${uiState.geminiKeyMasked ? '✅ API Key de Gemini activa para todos los departamentos y guardada de forma segura (solo Staff).' : 'ℹ️ Funcionando con Motor Editorial Somos 4.0 + datos reales de Firestore.'}
                     </div>
                 </div>
 
@@ -823,11 +1340,176 @@
         `;
     }
 
+    // ========================================================
+    // TAB 6: DIAGNÓSTICO REAL DE LA APP & ROADMAP DE DESARROLLO
+    // ========================================================
+    function renderDiagnosisTab(engine) {
+        const diag = engine.diagnosis;
+        if (!diag) {
+            return `
+                <div class="c20-card" style="text-align:center; padding:2.5rem 1.5rem;">
+                    <div style="font-size:2rem; margin-bottom:8px;">🔎</div>
+                    <h3 style="margin:0 0 8px; font-weight:900; color:#0f172a !important;">Escaneando el estado real de tu App...</h3>
+                    <p style="margin:0 0 14px; font-size:0.84rem; color:#64748b !important;">
+                        Pulsa para que ATLAS y NEXUS auditen jugadores, niveles, eventos, portada, notificaciones y tienda en Firestore.
+                    </p>
+                    <button type="button" class="c20-btn-neon" onclick="window.Community20UI.runAppAudit()">
+                        <i class="fas fa-radar"></i> ESCANEAR APP AHORA
+                    </button>
+                </div>
+            `;
+        }
+
+        const score = diag.healthScore || 0;
+        const scoreColor = score >= 75 ? '#15803d' : (score >= 45 ? '#b45309' : '#dc2626');
+        const scoreBg = score >= 75 ? '#dcfce7' : (score >= 45 ? '#fef3c7' : '#fee2e2');
+        const snap = diag.snapshot || {};
+        const recs = diag.recommendations || [];
+
+        const sevBadge = (sev) => {
+            if (sev === 'critical') return '<span class="c20-status-badge" style="background:#fee2e2; color:#dc2626 !important; border:1px solid #fca5a5;">🔴 CRÍTICO</span>';
+            if (sev === 'opportunity') return '<span class="c20-status-badge" style="background:#fef3c7; color:#b45309 !important; border:1px solid #fcd34d;">🟠 OPORTUNIDAD</span>';
+            return '<span class="c20-status-badge" style="background:#dcfce7; color:#15803d !important; border:1px solid #86efac;">🟢 OPTIMIZACIÓN</span>';
+        };
+
+        const telemetryItems = [
+            { label: 'Jugadores', val: snap.totalPlayers ?? 0 },
+            { label: 'Sin nivel', val: snap.playersWithoutLevel ?? 0 },
+            { label: 'Americanas', val: snap.openAmericanas ?? 0 },
+            { label: 'Entrenos', val: snap.openEntrenos ?? 0 },
+            { label: 'Portada Blog', val: snap.blogPostsCount ?? 0 },
+            { label: 'Push Enviados', val: snap.broadcastsCount ?? 0 },
+            { label: 'Productos Tienda', val: snap.storeProductsCount ?? 0 },
+            { label: 'Pedidos Tienda', val: snap.storeOrdersCount ?? 0 },
+            { label: 'Partidas Abiertas', val: snap.openMatchesCount ?? 0 },
+            { label: 'Torneos', val: snap.tournamentsCount ?? 0 }
+        ];
+
+        return `
+            <div style="display:flex; flex-direction:column; gap:1.1rem;">
+                <!-- Cabecera Salud Global + 5 Pilares + Telemetría -->
+                <div class="c20-card" style="border-top:4px solid ${scoreColor};">
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px;">
+                        <div style="display:flex; align-items:center; gap:14px;">
+                            <div style="width:74px; height:74px; border-radius:18px; background:${scoreBg}; border:2px solid ${scoreColor}; display:flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0;">
+                                <div style="font-size:1.55rem; font-weight:900; line-height:1; color:${scoreColor} !important;">${score}</div>
+                                <div style="font-size:0.62rem; font-weight:900; color:${scoreColor} !important;">/ 100</div>
+                            </div>
+                            <div>
+                                <div style="font-size:0.7rem; font-weight:900; color:#64748b !important; letter-spacing:0.6px;">RADIOGRAFÍA EN VIVO DE SOMOSPADEL.EU</div>
+                                <h3 style="margin:2px 0 4px; font-size:1.12rem; font-weight:900; color:#0f172a !important;">Salud Actual de tu App & Qué Necesita Hoy</h3>
+                                <div style="font-size:0.77rem; color:#475569 !important;">
+                                    Auditado por ATLAS & NEXUS con datos reales de Firestore (${new Date(diag.generatedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}).
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                            <button type="button" class="c20-btn-mini" onclick="window.Community20UI.runAppAudit()">
+                                <i class="fas fa-sync-alt"></i> Re-escanear App ahora
+                            </button>
+                            <button type="button" class="c20-btn-neon" style="padding:9px 15px; font-size:0.78rem;" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.runFullAutopilot()">
+                                <i class="fas fa-bolt"></i> Que la IA actúe sobre la prioridad nº1
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 5 Pilares -->
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:14px;">
+                        ${(diag.pillars || []).map(pl => {
+                            const barCol = pl.score >= 75 ? '#10b981' : (pl.score >= 45 ? '#f59e0b' : '#ef4444');
+                            return `
+                                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:10px;">
+                                    <div style="display:flex; justify-content:space-between; font-size:0.73rem; font-weight:800; color:#334155 !important; margin-bottom:6px;">
+                                        <span>${esc(pl.label)}</span>
+                                        <strong style="color:${barCol} !important;">${pl.score}%</strong>
+                                    </div>
+                                    <div style="height:7px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+                                        <div style="height:100%; width:${pl.score}%; background:${barCol}; border-radius:999px;"></div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Tira de Telemetría Real -->
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(105px, 1fr)); gap:7px;">
+                        ${telemetryItems.map(t => `
+                            <div style="background:#0f172a; border-radius:10px; padding:8px 10px; text-align:center;">
+                                <div style="font-size:1.05rem; font-weight:900; color:#ccff00 !important;">${t.val}</div>
+                                <div style="font-size:0.63rem; font-weight:700; color:#cbd5e1 !important; margin-top:2px;">${esc(t.label)}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Tarjetas de Qué Necesita la App y Cómo lo Desarrollamos -->
+                <div>
+                    <h3 style="margin:0 0 10px; font-size:1rem; font-weight:900; color:#0f172a !important;">
+                        🛠️ Qué necesita tu App hoy y cómo lo podemos desarrollar (${recs.length} mejoras detectadas)
+                    </h3>
+                    <div class="c20-content-grid">
+                        ${recs.map((rec, idx) => {
+                            const owner = engine.getAgentById(rec.ownerAgentId);
+                            return `
+                                <div class="c20-content-card" style="border-top:4px solid ${rec.severity === 'critical' ? '#ef4444' : (rec.severity === 'opportunity' ? '#f59e0b' : '#10b981')};">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                                        <span style="font-size:0.68rem; font-weight:900; color:#475569 !important; background:#f1f5f9; padding:3px 9px; border-radius:999px;">${esc(rec.area)}</span>
+                                        ${sevBadge(rec.severity)}
+                                    </div>
+
+                                    <div style="display:flex; align-items:center; gap:11px;">
+                                        ${render3DAgentFace(rec.ownerAgentId, false, 48)}
+                                        <div style="min-width:0;">
+                                            <div style="font-weight:900; font-size:0.93rem; color:#0f172a !important; line-height:1.28;">${esc(rec.title)}</div>
+                                            <div style="font-size:0.7rem; color:#64748b !important; margin-top:2px;">
+                                                Propuesto por <strong>${esc(owner ? owner.name : 'NEXUS')}</strong> · ${esc(owner ? owner.role : 'Dirección')}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div style="display:flex; flex-direction:column; gap:7px; font-size:0.77rem; line-height:1.45;">
+                                        <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:8px 10px;">
+                                            <strong style="color:#9a3412 !important;">🔎 Qué ha visto la IA en tu App:</strong>
+                                            <div style="color:#334155 !important; margin-top:2px;">${esc(rec.detected)}</div>
+                                        </div>
+                                        <div style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:8px 10px;">
+                                            <strong style="color:#075985 !important;">💡 Qué necesita la App:</strong>
+                                            <div style="color:#334155 !important; margin-top:2px;">${esc(rec.whatAppNeeds)}</div>
+                                        </div>
+                                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; white-space:pre-line;">
+                                            <strong style="color:#0f172a !important;">🛠️ Cómo lo podemos desarrollar:</strong>
+                                            <div style="color:#1e293b !important; margin-top:2px;">${esc(rec.howToBuild)}</div>
+                                        </div>
+                                    </div>
+
+                                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; padding-top:4px;">
+                                        ${rec.id === 'rec_gemini_key' ? `
+                                            <button type="button" class="c20-btn-mini" style="background:#0f172a; color:#ccff00 !important; border-color:#0f172a;" onclick="window.Community20UI.openGeminiSetup()">
+                                                <i class="fas fa-key" style="color:#ccff00 !important;"></i> Conectar Gemini API Key ahora
+                                            </button>
+                                        ` : ''}
+                                        ${rec.autoMissionPrompt ? `
+                                            <button type="button" class="c20-btn-mini" style="background:#0f172a; color:#ccff00 !important; border-color:#0f172a;" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.actOnRecommendation(${idx})">
+                                                <i class="fas fa-bolt" style="color:#ccff00 !important;"></i> Activar Comité en esto
+                                            </button>
+                                        ` : ''}
+                                        <button type="button" class="c20-btn-mini" onclick="window.Community20UI.copyDevSpec(${idx})" title="Copia el prompt técnico exacto para desarrollarlo en la App">
+                                            <i class="fas fa-code"></i> Copiar Plan Técnico
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     function renderView() {
         const content = document.getElementById('content-area');
         if (!content) return;
 
-        // 🔒 BLINDAJE EXCLUSIVO SUPER ADMIN
         if (!window.AdminPermissions || !window.AdminPermissions.isRealSuperAdmin() || window.AdminPermissions.isSimulating()) {
             window.AdminPermissions && window.AdminPermissions.renderNoAccessState('community_somos_20');
             return;
@@ -836,28 +1518,39 @@
         const engine = window.CommunitySomos20;
         const allAgents = engine.getAllAgentsFlat();
         const activeAgentsCount = allAgents.filter(a => engine.agentStates[a.id]?.enabled !== false).length;
-
+        const playerReadyCount = engine.contentItems.filter(i => {
+            const a = resolveAudience(i);
+            return a === 'app_blog' || a === 'app_push';
+        }).length;
         const approvedCount = engine.contentItems.filter(i => i.status === 'approved').length;
+        const diagCount = (engine.diagnosis && Array.isArray(engine.diagnosis.recommendations)) ? engine.diagnosis.recommendations.length : 0;
+        const isAutopilotOn = engine.brandDNA.autopilotEnabled !== false;
 
         content.innerHTML = `
             <div class="c20-root">
-                <!-- HERO EMPRESA -->
+                <!-- HERO -->
                 <div class="c20-hero">
                     <div>
                         <div class="c20-pill-neon">
-                            <i class="fas fa-building"></i> EMPRESA DEL GRUPO SOMOSPADEL BARCELONA · EXCLUSIVO SUPER ADMIN
+                            <i class="fas fa-robot"></i> EMPRESA 100% AUTÓNOMA · AUTO-DIAGNÓSTICO & EJECUCIÓN 5.0
                         </div>
-                        <h2 style="margin:8px 0 4px; font-size:1.55rem; font-weight:900; letter-spacing:-0.3px;">
+                        <h2 style="margin:8px 0 4px; font-size:1.5rem; font-weight:900; letter-spacing:-0.3px;">
                             Community Somos 2.0 🚀
                         </h2>
-                        <p style="margin:0; font-size:0.85rem; opacity:0.86; max-width:640px;">
-                            Agencia autónoma multi-agente IA (Jefazo → Coordinador → 4 Departamentos) diseñada para escalar tu <strong>Marca Personal</strong>, la <strong>App</strong> y <strong>${esc(engine.brandDNA.instagramHandle)}</strong>.
+                        <p style="margin:0; font-size:0.84rem; opacity:0.86; max-width:650px;">
+                            <strong>20 Agentes 3D · 6 Departamentos</strong> que auditan tu App real en Firestore, deciden solos qué prioridad atacar primero, producen el contenido y te dicen <strong>qué desarrollar en la App</strong>.
                         </p>
                     </div>
-                    <button type="button" class="c20-btn-neon" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.launchMission()">
-                        <i class="fas ${engine.isRunning ? 'fa-spinner fa-spin' : 'fa-bolt'}"></i>
-                        ${engine.isRunning ? 'EJECUTANDO CICLO...' : 'EJECUTAR CICLO AUTÓNOMO'}
-                    </button>
+                    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:9px;">
+                        <label style="display:inline-flex; align-items:center; gap:9px; background:rgba(255,255,255,0.08); border:1px solid rgba(204,255,0,0.4); padding:6px 12px; border-radius:999px; cursor:pointer; font-size:0.74rem; font-weight:800;">
+                            <span style="color:${isAutopilotOn ? '#ccff00' : '#cbd5e1'} !important;">🤖 AUTOPILOTO 100%: ${isAutopilotOn ? 'ACTIVADO' : 'PAUSADO'}</span>
+                            <input type="checkbox" ${isAutopilotOn ? 'checked' : ''} onchange="window.Community20UI.toggleAutopilot(this.checked)" style="accent-color:#ccff00; width:16px; height:16px; cursor:pointer;">
+                        </label>
+                        <button type="button" class="c20-btn-neon" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.runFullAutopilot()">
+                            <i class="fas ${engine.isRunning ? 'fa-spinner fa-spin' : 'fa-bolt'}"></i>
+                            ${engine.isRunning ? 'AUTOPILOTO EN MARCHA...' : 'MODO AUTÓNOMO: DECIDIR Y EJECUTAR SOLO'}
+                        </button>
+                    </div>
                 </div>
 
                 <!-- KPIs -->
@@ -865,8 +1558,15 @@
                     <div class="c20-kpi">
                         <div class="c20-kpi-icon" style="background:#fef3c7; color:#b45309 !important;"><i class="fas fa-sitemap" style="color:#b45309 !important;"></i></div>
                         <div>
-                            <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">JERARQUÍA ACTIVA</div>
-                            <div style="font-size:1.15rem; font-weight:900; color:#0f172a !important;">${activeAgentsCount} / ${allAgents.length} Agentes</div>
+                            <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">EQUIPO EMPRESA</div>
+                            <div style="font-size:1.12rem; font-weight:900; color:#0f172a !important;">${activeAgentsCount} / ${allAgents.length} Agentes</div>
+                        </div>
+                    </div>
+                    <div class="c20-kpi">
+                        <div class="c20-kpi-icon" style="background:#dcfce7; color:#15803d !important;"><i class="fas fa-newspaper" style="color:#15803d !important;"></i></div>
+                        <div>
+                            <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">LISTO PARA JUGADORES</div>
+                            <div style="font-size:1.12rem; font-weight:900; color:#15803d !important;">${playerReadyCount} Piezas App</div>
                         </div>
                     </div>
                     <div class="c20-kpi">
@@ -877,17 +1577,10 @@
                         </div>
                     </div>
                     <div class="c20-kpi">
-                        <div class="c20-kpi-icon" style="background:#dcfce7; color:#15803d !important;"><i class="fas fa-film" style="color:#15803d !important;"></i></div>
-                        <div>
-                            <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">FÁBRICA DE CONTENIDO</div>
-                            <div style="font-size:1.15rem; font-weight:900; color:#0f172a !important;">${engine.contentItems.length} Piezas</div>
-                        </div>
-                    </div>
-                    <div class="c20-kpi">
                         <div class="c20-kpi-icon" style="background:#e0f2fe; color:#0284c7 !important;"><i class="fas fa-brain" style="color:#0284c7 !important;"></i></div>
                         <div>
-                            <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">MOTOR IA</div>
-                            <div style="font-size:1rem; font-weight:900; color:#0f172a !important;">${uiState.geminiKeyMasked ? 'Gemini Live ⚡' : 'Somos 2.0 Core'}</div>
+                            <div style="font-size:0.7rem; font-weight:800; color:#64748b !important;">MOTOR EDITORIAL</div>
+                            <div style="font-size:1rem; font-weight:900; color:#0f172a !important;">${uiState.geminiKeyMasked ? 'Gemini Live ⚡' : 'Somos 4.0 Pro'}</div>
                         </div>
                     </div>
                 </div>
@@ -895,24 +1588,28 @@
                 <!-- TABS -->
                 <div class="c20-tabs">
                     <button type="button" class="c20-tab ${uiState.activeTab === 'command' ? 'active' : ''}" onclick="window.Community20UI.setTab('command')">
-                        <i class="fas fa-terminal"></i> Centro de Mando Autónomo
+                        <i class="fas fa-building-user"></i> Sala de Juntas & Mando
+                    </button>
+                    <button type="button" class="c20-tab ${uiState.activeTab === 'diagnosis' ? 'active' : ''}" onclick="window.Community20UI.setTab('diagnosis')">
+                        <i class="fas fa-stethoscope"></i> Diagnóstico App & Desarrollo (${diagCount})
                     </button>
                     <button type="button" class="c20-tab ${uiState.activeTab === 'org' ? 'active' : ''}" onclick="window.Community20UI.setTab('org')">
-                        <i class="fas fa-sitemap"></i> Organigrama & 12 Agentes
+                        <i class="fas fa-sitemap"></i> Organigrama (${allAgents.length} Agentes)
                     </button>
                     <button type="button" class="c20-tab ${uiState.activeTab === 'content' ? 'active' : ''}" onclick="window.Community20UI.setTab('content')">
                         <i class="fas fa-clapperboard"></i> Fábrica de Contenido (${engine.contentItems.length})
                     </button>
                     <button type="button" class="c20-tab ${uiState.activeTab === 'approved' ? 'active' : ''}" onclick="window.Community20UI.setTab('approved')">
-                        <i class="fas fa-circle-check"></i> Aprobados & Agenda (${approvedCount})
+                        <i class="fas fa-circle-check"></i> Aprobados & Publicados (${approvedCount})
                     </button>
                     <button type="button" class="c20-tab ${uiState.activeTab === 'brand' ? 'active' : ''}" onclick="window.Community20UI.setTab('brand')">
-                        <i class="fas fa-crown"></i> ADN Marca Personal & IA
+                        <i class="fas fa-crown"></i> ADN Marca & IA
                     </button>
                 </div>
 
                 <div>
                     ${uiState.activeTab === 'command' ? renderCommandTab(engine) : ''}
+                    ${uiState.activeTab === 'diagnosis' ? renderDiagnosisTab(engine) : ''}
                     ${uiState.activeTab === 'org' ? renderOrgTab(engine) : ''}
                     ${uiState.activeTab === 'content' ? renderContentTab(engine) : ''}
                     ${uiState.activeTab === 'approved' ? renderApprovedTab(engine) : ''}
@@ -923,10 +1620,10 @@
     }
 
     const QUICK_MISSION_PROMPTS = [
-        'Detectar nuestras próximas americanas con plazas libres en Barcelona y crear campaña completa (Reel + Story + WhatsApp + Push App) para llenarlas al 100%.',
-        'Reforzar mi marca personal como fundador de SomosPadel Barcelona: guion de autoridad a cámara, post cercano y narrativa de comunidad VIP.',
-        'Crear pack viral semanal para @somospadelbarcelona: Reel con gancho potente, secuencia de 4 Stories interactivas y copy de conversión hacia la App.',
-        'Impulsar ventas de la Tienda SomosPadel y preparar propuesta atractiva para nuevos patrocinadores y clubs en Barcelona.'
+        'Dar a conocer la app a todos los jugadores que tengo en grupos de WhatsApp, necesito subir el número de jugadores registrados en la app.',
+        'Llenar las plazas de nuestra próxima americana en Barcelona usando Campana App, WhatsApp y Reels.',
+        'Preparar campaña comercial B2B para enviar el dossier a nuevos clubes y patrocinadores en Barcelona.',
+        'Crear contenido de alto valor dentro de la App: táctica pro, salud física, destacado de ranking ELO y Tienda.'
     ];
 
     window.Community20UI = {
@@ -950,23 +1647,118 @@
             renderView();
         },
         async launchMission() {
-            const prompt = uiState.missionInput || '';
-            const res = await window.CommunitySomos20.runAutonomousCycle(prompt);
-            if (res && res.length) {
-                showToast(`¡Ciclo completado! ${res.length} piezas listas en la Fábrica de Contenido.`);
+            try {
+                const prompt = uiState.missionInput || '';
+                const res = await window.CommunitySomos20.runAutonomousCycle(prompt);
+                renderView();
+                if (res && res.length) {
+                    showToast(`¡Campaña lista! ${res.length} piezas adaptadas a tu objetivo real.`);
+                }
+            } catch (e) {
+                renderView();
+                showToast('Aviso al ejecutar comité: ' + (e && e.message ? e.message : 'reintenta'), 'error');
             }
         },
+        async toggleAutopilot(enabled) {
+            await window.CommunitySomos20.toggleAutopilot(enabled);
+            renderView();
+            showToast(enabled ? '🤖 Autopiloto 100% ACTIVADO: NEXUS decidirá solo.' : 'Autopiloto pausado (modo manual).', 'info');
+        },
+        async runFullAutopilot() {
+            try {
+                const res = await window.CommunitySomos20.runFullAutopilot(true);
+                renderView();
+                if (res && res.decision) {
+                    const execCount = res.execResult ? res.execResult.executedCount : 0;
+                    showToast(`🤖 NEXUS decidió "${res.decision.title}" y ejecutó ${execCount} acciones.`);
+                }
+            } catch (e) {
+                renderView();
+                showToast('Error en modo autónomo: ' + (e && e.message ? e.message : 'reintenta'), 'error');
+            }
+        },
+        async runAppAudit() {
+            await window.CommunitySomos20.fetchLiveAppPulse();
+            renderView();
+            const score = window.CommunitySomos20.diagnosis?.healthScore ?? '--';
+            showToast(`🔎 App escaneada en vivo. Salud actual: ${score}/100.`);
+        },
+        async actOnRecommendation(idx) {
+            const rec = window.CommunitySomos20.diagnosis?.recommendations?.[idx];
+            if (!rec || !rec.autoMissionPrompt) return;
+            uiState.missionInput = rec.autoMissionPrompt;
+            const res = await window.CommunitySomos20.runAutonomousCycle(rec.autoMissionPrompt);
+            uiState.activeTab = 'content';
+            uiState.contentFilter = 'all';
+            renderView();
+            if (res && res.length) {
+                showToast(`⚡ Comité activado sobre "${rec.title}": ${res.length} piezas listas.`);
+            }
+        },
+        async copyDevSpec(idx) {
+            const rec = window.CommunitySomos20.diagnosis?.recommendations?.[idx];
+            if (!rec || !rec.devPrompt) return;
+            try {
+                await navigator.clipboard.writeText(rec.devPrompt);
+                showToast('Spec técnico copiado. Pégalo en el chat para desarrollarlo en la App.');
+            } catch (e) {
+                showToast('No se pudo copiar automáticamente.', 'error');
+            }
+        },
+        async executeAutonomousPlan() {
+            try {
+                const res = await window.CommunitySomos20.executeAutonomousPlan(uiState.missionInput || '');
+                uiState.activeTab = 'content';
+                uiState.contentFilter = 'all';
+                renderView();
+                if (res && (res.executedCount > 0 || res.totalGenerated > 0)) {
+                    showToast(`🤖 ¡Listo! ${res.executedCount} acciones ejecutadas por IA y ${res.totalGenerated} piezas listas aquí.`);
+                } else {
+                    showToast('Todas las acciones internas de esta campaña ya estaban ejecutadas.', 'info');
+                }
+            } catch (e) {
+                renderView();
+                showToast('Error en ejecución autónoma: ' + e.message, 'error');
+            }
+        },
+        downloadFlyer(id) {
+            const item = window.CommunitySomos20.contentItems.find(i => i.id === id);
+            if (!item || !item.flyerConfig) return;
+            const url = window.CommunitySomos20.generateFlyerDataUrl(item.flyerConfig);
+            if (!url) {
+                showToast('No se pudo generar el Flyer PNG.', 'error');
+                return;
+            }
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `SomosPadel_Flyer_${Date.now()}.png`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('🖼️ Flyer HD descargado. Ya puedes enviarlo a tus grupos de WhatsApp o Stories.');
+        },
         async runSingleAgent(agentId) {
-            const prompt = uiState.missionInput || '';
-            await window.CommunitySomos20.runAutonomousCycle(prompt, [agentId]);
-            showToast('Agente ejecutado. Nuevo entregable en la Fábrica de Contenido.');
+            const res = await window.CommunitySomos20.runAutonomousCycle(uiState.missionInput || '', [agentId]);
+            if (res && res.length) {
+                showToast('Agente ejecutado. Nueva pieza validada en la Fábrica de Contenido.');
+            }
         },
         toggleAgent(agentId, enabled) {
             window.CommunitySomos20.toggleAgentEnabled(agentId, enabled);
+            showToast(enabled ? 'Agente activado.' : 'Agente en pausa.', 'info');
         },
         async refreshPulse() {
             await window.CommunitySomos20.fetchLiveAppPulse();
-            showToast('Pulso de la App actualizado.', 'info');
+            showToast('Datos reales de Firestore actualizados.');
+        },
+        async clearDrafts() {
+            try {
+                const n = await window.CommunitySomos20.clearDrafts();
+                renderView();
+                showToast(`Limpieza completada: ${n} borradores eliminados.`, 'info');
+            } catch (e) {
+                showToast('Error al limpiar borradores: ' + e.message, 'error');
+            }
         },
         async copyContent(id) {
             const item = window.CommunitySomos20.contentItems.find(i => i.id === id);
@@ -980,14 +1772,17 @@
         },
         async approveContent(id) {
             await window.CommunitySomos20.updateContentStatus(id, 'approved');
-            showToast('¡Aprobado! Lo tienes en la pestaña "Aprobados & Agenda".');
+            renderView();
+            showToast('¡Aprobado! Lo tienes en "Aprobados & Publicados".');
         },
         async markPublished(id) {
             await window.CommunitySomos20.updateContentStatus(id, 'published');
-            showToast('Marcado como Publicado en tu historial.');
+            renderView();
+            showToast('Actualizado en tu historial.');
         },
         async backToDraft(id) {
             await window.CommunitySomos20.updateContentStatus(id, 'draft');
+            renderView();
             showToast('Devuelto a Borrador.', 'info');
         },
         async shareInstagram(id) {
@@ -1007,7 +1802,7 @@
         async publishBroadcast(id) {
             try {
                 const res = await window.CommunitySomos20.publishAsAppBroadcast(id);
-                showToast(`¡Enviado a ${res?.notifiedCount || 'todos los'} jugadores! Ábrelo en la App → Campana 🔔.`);
+                showToast(`¡Enviado a ${res?.notifiedCount || 'todos los'} jugadores en la Campana 🔔!`);
             } catch (e) {
                 showToast('Error al enviar a la App: ' + e.message, 'error');
             }
@@ -1015,29 +1810,102 @@
         async publishBlog(id) {
             try {
                 const post = await window.CommunitySomos20.publishAsBlogPost(id);
-                showToast('¡Publicado! Pulsa el botón verde "Ver en la App ↗" para abrirlo al instante.');
-                if (post && post.id) {
-                    renderView();
-                }
+                showToast('¡Publicado en Portada App! Pulsa "Ver en App ↗".');
+                if (post && post.id) renderView();
             } catch (e) {
                 showToast('Error al publicar en Portada/Blog: ' + e.message, 'error');
             }
         },
         async deleteContent(id) {
-            await window.CommunitySomos20.deleteContent(id);
-            showToast('Pieza eliminada.', 'info');
+            try {
+                await window.CommunitySomos20.deleteContent(id);
+                renderView();
+                showToast('Pieza eliminada correctamente.', 'info');
+            } catch (e) {
+                showToast('Error al eliminar: ' + e.message, 'error');
+            }
+        },
+        openGeminiSetup() {
+            uiState.activeTab = 'brand';
+            renderView();
+            setTimeout(() => {
+                const box = document.getElementById('c20-gemini-config-box');
+                if (box && typeof box.scrollIntoView === 'function') {
+                    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                const input = document.getElementById('c20-gemini-key-input');
+                if (input && typeof input.focus === 'function') {
+                    input.focus();
+                }
+            }, 80);
+        },
+        toggleGeminiKeyVisibility() {
+            uiState.geminiKeyVisible = !uiState.geminiKeyVisible;
+            const input = document.getElementById('c20-gemini-key-input');
+            if (input) {
+                input.type = uiState.geminiKeyVisible ? 'text' : 'password';
+            }
+            const eyeBtn = document.getElementById('c20-gemini-eye-btn');
+            if (eyeBtn) {
+                eyeBtn.innerHTML = `<i class="fas ${uiState.geminiKeyVisible ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+            }
+        },
+        async testGeminiKey() {
+            const input = document.getElementById('c20-gemini-key-input');
+            const select = document.getElementById('c20-gemini-model-select');
+            const rawKey = input ? input.value.trim() : uiState.geminiKeyMasked;
+            const model = select ? select.value : uiState.geminiModel;
+
+            uiState.geminiModel = model || 'auto';
+            uiState.geminiTesting = true;
+            uiState.geminiTestResult = null;
+            const resBox = document.getElementById('c20-gemini-test-result');
+            if (resBox) resBox.innerHTML = renderGeminiTestResultHtml();
+
+            try {
+                const result = await window.CommunitySomos20.testGeminiConnection(rawKey, model);
+                uiState.geminiTesting = false;
+                uiState.geminiTestResult = result;
+                const latestResBox = document.getElementById('c20-gemini-test-result');
+                if (latestResBox) latestResBox.innerHTML = renderGeminiTestResultHtml();
+
+                if (result.ok) {
+                    showToast(`⚡ Conexión Gemini OK (${result.model}, ${result.latencyMs}ms). Pulsa Guardar para activarla.`);
+                } else {
+                    showToast(result.error || 'No se pudo conectar con Gemini.', 'error');
+                }
+            } catch (e) {
+                uiState.geminiTesting = false;
+                uiState.geminiTestResult = { ok: false, error: e?.message || 'Error inesperado probando Gemini.' };
+                const latestResBox = document.getElementById('c20-gemini-test-result');
+                if (latestResBox) latestResBox.innerHTML = renderGeminiTestResultHtml();
+                showToast('Error probando Gemini: ' + (e?.message || 'desconocido'), 'error');
+            }
+        },
+        async clearGeminiKey() {
+            await window.CommunitySomos20.saveGeminiApiKey('', uiState.geminiModel || 'auto');
+            uiState.geminiKeyMasked = '';
+            uiState.geminiTestResult = null;
+            renderView();
+            showToast('Gemini API Key desconectada. Usando Motor Editorial Somos 4.0.', 'info');
         },
         async saveBrandForm(e) {
             e.preventDefault();
             const fd = new FormData(e.target);
             const data = Object.fromEntries(fd.entries());
-            const key = data.geminiApiKey || '';
+            const key = (data.geminiApiKey || '').trim();
+            const model = (data.geminiModel || 'auto').trim();
             delete data.geminiApiKey;
+            delete data.geminiModel;
             await window.CommunitySomos20.saveBrandDNA(data);
-            await window.CommunitySomos20.saveGeminiApiKey(key);
-            uiState.geminiKeyMasked = key.trim();
+            await window.CommunitySomos20.saveGeminiApiKey(key, model);
+            uiState.geminiKeyMasked = key;
+            uiState.geminiModel = model || 'auto';
+            uiState.geminiTestResult = null;
             renderView();
-            showToast('ADN de Marca Personal y configuración IA guardados en Firestore.');
+            showToast(key
+                ? '⚡ Gemini Live activado y guardado de forma segura junto a tu ADN de Marca.'
+                : 'ADN de Marca guardado. Operando con Motor Editorial Somos 4.0.');
         }
     };
 
@@ -1063,11 +1931,12 @@
             if (window._currentAdminView === 'community_somos_20') renderView();
         });
 
-        // 1) Pintar de inmediato (0ms) sin esperar a Firestore
         uiState.geminiKeyMasked = (localStorage.getItem('somospadel_gemini_api_key') || '').trim();
+        uiState.geminiModel = typeof window.CommunitySomos20.getGeminiModel === 'function'
+            ? window.CommunitySomos20.getGeminiModel()
+            : ((localStorage.getItem('somospadel_gemini_model') || 'auto').trim() || 'auto');
         renderView();
 
-        // 2) Sincronizar con Firestore en segundo plano sin bloquear la pantalla
         Promise.allSettled([
             window.CommunitySomos20.getGeminiApiKey().then(k => {
                 if (k && k !== uiState.geminiKeyMasked) {
@@ -1077,6 +1946,8 @@
             }),
             window.CommunitySomos20.syncFromFirestore(),
             window.CommunitySomos20.fetchLiveAppPulse()
-        ]).catch(() => {});
+        ]).then(() => {
+            window.CommunitySomos20.checkAutoPilotSchedule().catch(() => {});
+        }).catch(() => {});
     };
 })();

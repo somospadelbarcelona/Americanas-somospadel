@@ -886,7 +886,7 @@ if (typeof window !== 'undefined') {
                         </div>
 
                         <!-- BLOQUE 2: ACCESOS RÁPIDOS LIMPIOS (4 VERTICALES CLAVE SIN RUIDO) -->
-                        <div class="sp-quick-dock" role="navigation" aria-label="Accesos rápidos">
+                        <div class="sp-quick-dock" role="navigation" aria-label="Accesos rápidos" hidden aria-hidden="true" style="display: none;">
                             <div class="sp-quick-pod haptic-feedback"
                                 onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track('quick_action_click', { target: 'americanas' }); window.Router && window.Router.navigate('americanas');">
                                 <div class="sp-quick-icon-ring ring-americanas">
@@ -936,7 +936,7 @@ if (typeof window !== 'undefined') {
                     <!-- ════════ CUERPO DEL FEED (SECCIONES EN CAPAS CONTRASTADAS) ════════ -->
                     <div class="sp-home-feed-body">
 
-                    <!-- ════════ BLOQUE 2.2: FLYER DESTACADO 5º OPEN SOMOS PÁDEL BCN ════════ -->
+                    <!-- ════════ BLOQUE 2.2: FLYER DESTACADO 5º OPEN SOMOS PÁDEL BCN (1 LÍNEA) ════════ -->
                     <div id="sp-5open-flyer-card" style="
                         position: relative;
                         border-radius: 18px;
@@ -1107,12 +1107,6 @@ if (typeof window !== 'undefined') {
 
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
-
-                    <!-- ════════ BLOQUE 2.5: NEXT BEST ACTION (IA PERSONALIZADA) ════════ -->
-                    <div id="sp-nba-card-root"></div>
-
-                    <!-- ════════ BLOQUE 2.6: JOURNAL LIVE BREAKING TICKER (VISIBILIDAD INMEDIATA) ════════ -->
-                    <div id="sp-journal-top-ticker-root"></div>
 
                     <!-- ════════ BLOQUE 3: HERO BANNER DINÁMICO (ADAPTADO AL ESTADO DEL JUGADOR) ════════ -->
                     <div id="season-campaign-banner-root" style="margin-bottom: 4px; animation: floatUp 0.4s ease-out forwards;">
@@ -1351,6 +1345,9 @@ if (typeof window !== 'undefined') {
                         </div>
                     </div>
 
+                    <!-- ════════ BLOQUE 4.5: JOURNAL LIVE (1 LÍNEA ENTRE AMERICANAS Y ENTRENOS) ════════ -->
+                    <div id="sp-journal-top-ticker-root" class="sp-journal-inline-strip"></div>
+
                     <!-- ════════ BLOQUE 5: ENTRENOS ════════ -->
                     <div class="sp-home-section sp-section-card-entrenos" style="
                         background: #ffffff;
@@ -1568,7 +1565,7 @@ if (typeof window !== 'undefined') {
                     actionGridRoot.innerHTML = window.ActionGrid.render(fastContext);
                 }
 
-                // INSTANT PAINT (0ms): Next Best Action IA con eventos en caché local (antes de Firestore)
+                // INSTANT PAINT (0ms): Next Best Action IA en modo WOW hacia la ticketera superior
                 try {
                     const cachedRaw = localStorage.getItem('sp_cached_active_events_v2');
                     const cachedEvents = cachedRaw ? JSON.parse(cachedRaw) : [];
@@ -2225,18 +2222,62 @@ if (typeof window !== 'undefined') {
             `;
         }
 
+        _getWeeklyCoachVeraPill() {
+            const lessons = [
+                {
+                    id: 'coach_vera_tip_0',
+                    title: '🎾 Píldora Táctica Semanal: Cómo ganar el Punto de Oro sin regalar la red',
+                    snippet: '3 reglas de oro al saque y al resto para dominar el Punto de Oro en tus Americanas.',
+                    content: 'En nuestras Americanas un Punto de Oro cambia toda la clasificación. La mayoría de parejas lo pierde por precipitarse, no por falta de nivel.\n\n🔑 3 reglas de Coach Vera para dominarlo esta semana:\n1. Al resto, prioriza el globo profundo al revés rival o bola baja al centro: nunca regales una volea cómoda.\n2. Si sacas, sube con el primer golpe controlado al medio para cerrar ángulos.\n3. Habla con tu pareja ANTES del punto: decidid quién cubre el medio y quién cruza.\n\n💡 Pruébalo en pista en tu próxima Americana SomosPadel. ¡Nos vemos en el 20x10!'
+                },
+                {
+                    id: 'coach_vera_tip_1',
+                    title: '🎾 Píldora Táctica Semanal: Bandeja vs Víbora — Cuándo usar cada golpe',
+                    snippet: 'Aprende a elegir entre control y ataque para no perder la red y sumar más puntos ELO.',
+                    content: 'Subir a la red es solo la mitad del trabajo; mantenerla es lo que te hace subir en el Ranking ELO.\n\n⚡ Cuándo elegir cada una:\n• Bandeja (control): úsala cuando te tiren un globo profundo y estés algo forzado. Busca profundidad y poco rebote para no perder la red.\n• Víbora (ataque): resérvala para globos cortos donde llegas perfilado y cómodo. Busca la reja o el cristal lateral con efecto.\n\n🎯 Regla de oro en SomosPadel: si dudas, bandeja segura y a seguir mandando en la red.'
+                },
+                {
+                    id: 'coach_vera_tip_2',
+                    title: '🎾 Píldora Táctica Semanal: Los 3 errores que te cuestan puntos en el cristal',
+                    snippet: 'Corrige tu giro de hombros y el tiempo de impacto en defensa para darle la vuelta al partido.',
+                    content: 'Defender bien el cristal es la diferencia entre sufrir un partido y darle la vuelta en 5 minutos.\n\n🛡️ Corrige esto en tu próxima partida:\n1. No pegues de frente a la bola: gira hombros en cuanto veas que viene profunda.\n2. Deja que la bola baje y salga del cristal antes de impactar (no te precipites).\n3. Cuando estés ahogado, tira un globo alto al centro: te da 3 segundos para recolocarte.\n\n🔥 Ponlo en práctica esta semana en las pistas de Barcelona con la comunidad SomosPadel.'
+                }
+            ];
+            const weekNum = Math.floor(Date.now() / (1000 * 60 * 60 * 24 * 7));
+            const chosen = lessons[weekNum % lessons.length];
+            return {
+                ...chosen,
+                category: '🎾 TÁCTICA PRO',
+                catColor: '#00E5FF',
+                emoji: '🎾',
+                imgGrad: 'linear-gradient(135deg, #0284c7 0%, #06b6d4 100%)',
+                image: 'img/blog_action_smash.png',
+                imageUrl: 'img/blog_action_smash.png',
+                author: 'Coach Vera · SomosPadel BCN',
+                date: 'Esta semana',
+                readTime: '2 min'
+            };
+        }
+
         renderBlogWidget() {
             // Fetch async, inject into shell
             setTimeout(async () => {
                 const container = document.getElementById('dynamic-blog-posts-container');
                 if (!container) return;
                 try {
+                    const coachPill = this._getWeeklyCoachVeraPill();
+
                     // 1. Obtener Edición Diaria fresca (6 noticias nuevas hoy + catálogo rotado) de inmediato (0ms)
                     let posts = [];
                     if (window.NewsCatalog && typeof window.NewsCatalog.getFullCatalog === 'function') {
                         posts = [...window.NewsCatalog.getFullCatalog()];
                     } else if (window.SomosPadelNewsEngine) {
                         posts = [...window.SomosPadelNewsEngine.getDeterministicFallbackPosts()];
+                    }
+
+                    // Destacar la Píldora Táctica Semanal de Coach Vera en posición visible
+                    if (!posts.some(p => p.id === coachPill.id)) {
+                        posts.unshift(coachPill);
                     }
 
                     // Pintar inmediatamente (0ms) para que el usuario vea noticias frescas del día desde el primer instante
@@ -2252,7 +2293,9 @@ if (typeof window !== 'undefined') {
                             const snapshot = await db.collection('blog_posts').orderBy('timestamp', 'desc').limit(20).get();
                             if (!snapshot.empty) {
                                 const remotePosts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                                const existingTitles = new Set(posts.map(p => (p.title || '').trim().toLowerCase()));
+                                const hasRemoteTactics = remotePosts.some(rp => String(rp.category || '').toUpperCase().includes('TÁCTICA PRO'));
+                                const basePosts = hasRemoteTactics ? posts.filter(p => p.id !== coachPill.id) : posts;
+                                const existingTitles = new Set(basePosts.map(p => (p.title || '').trim().toLowerCase()));
                                 const toAdd = [];
                                 remotePosts.forEach(rp => {
                                     const t = (rp.title || '').trim().toLowerCase();
@@ -2262,7 +2305,11 @@ if (typeof window !== 'undefined') {
                                     }
                                 });
                                 if (toAdd.length > 0) {
-                                    posts = [...toAdd, ...posts];
+                                    // Si hay crónica de Americana en Firestore, va 1ª en Portada y Coach Vera justo 2ª
+                                    const withoutCoach = basePosts.filter(p => p.id !== coachPill.id);
+                                    posts = hasRemoteTactics
+                                        ? [...toAdd, ...withoutCoach]
+                                        : [toAdd[0], coachPill, ...toAdd.slice(1), ...withoutCoach];
                                     this.cachedBlogPosts = posts;
                                     this.renderBlogPostsHTML(posts, 'ALL');
                                 }
@@ -3044,15 +3091,22 @@ if (typeof window !== 'undefined') {
                     console.warn("Fallo al conectar con Firestore para blog stats:", e);
                 }
 
+                // Buscar primero en la caché en vivo de la Home (incluye Píldora Semanal Coach Vera y crónicas)
+                if (!post && Array.isArray(this.cachedBlogPosts)) {
+                    post = this.cachedBlogPosts.find(p => p && p.id === postId) || null;
+                }
+
                 // Fallback local if Firestore failed or is offline or post is local
                 if (!post) {
+                    const coachPill = this._getWeeklyCoachVeraPill();
                     const fallbackPosts = {
+                        [coachPill.id]: coachPill,
                         'torneo-primavera': {
-                            category: '🏆 TORNEOS',
+                            category: '🏆 AMERICANAS',
                             catColor: '#CCFF00',
                             imageUrl: 'img/blog_padel_trophy.jpg',
-                            title: 'Gran Torneo de Primavera 2026',
-                            content: 'Llega el evento más esperado del año. El próximo 15 de Junio celebraremos el Gran Torneo de Primavera en las instalaciones de El Prat. Contaremos con categorías masculina, femenina y mixta de todos los niveles. Con tu inscripción recibirás un Welcome Pack (camiseta oficial, grip y bebida energética). Al finalizar, disfrutaremos de una barbacoa comunitaria con sorteos y música. ¡Inscripciones limitadas a 120 plazas, reserva la tuya en la sección de eventos!',
+                            title: 'Gran Americana Especial de Temporada',
+                            content: 'Llega la gran cita de SomosPadel Barcelona en las pistas de El Prat. Categorías masculina, femenina y mixta equilibradas por nivel ELO, rotaciones dinámicas y tercer tiempo en comunidad. ¡Reserva tu plaza en la sección Eventos!',
                             date: 'Hoy',
                             readTime: '2 min',
                             emoji: '🎾',
@@ -5860,12 +5914,9 @@ if (typeof window !== 'undefined') {
         }
 
         /**
-         * 🤖 Tarjeta "Next Best Action" (IA / Data-Driven) arriba del feed
+         * 🤖 Recomendación "Next Best Action" (IA / Data-Driven) enviada en modo WOW a la ticketera superior
          */
         renderNextBestAction(events = []) {
-            const root = document.getElementById('sp-nba-card-root');
-            if (!root) return;
-
             const user = window.Store ? window.Store.getState('currentUser') : null;
             const userLevel = user && Number.isFinite(parseFloat(user.level)) ? parseFloat(user.level) : 3.5;
             const active = (Array.isArray(events) ? events : []).filter(e => {
@@ -5876,50 +5927,53 @@ if (typeof window !== 'undefined') {
             const joinedEv = ranked.find(e => e._isJoined);
             const bestOpenEv = ranked.find(e => !e._isJoined && e._spotsLeft > 0 && e._isLevelMatch) || ranked.find(e => !e._isJoined && e._spotsLeft > 0);
 
-            let eyebrow = 'IA SOMOSPADEL · OBJETIVO ELO';
-            let title = `Sube hacia Nivel ${(Math.floor(userLevel) + 1).toFixed(1)}`;
-            let subtitle = 'Suma partidos oficiales esta semana para escalar en el ranking.';
-            let ctaLabel = 'Ver Torneos';
-            let onclickCode = "window.HomeAnalytics?.track('nba_cta_click', { mode: 'goal' }); window.Router && window.Router.navigate('americanas');";
-
+            let recPayload = null;
             if (joinedEv) {
-                const evId = (joinedEv.id || joinedEv.doc_id || '').replace(/'/g, "\\'");
+                const evId = joinedEv.id || joinedEv.doc_id || '';
                 const evType = ((joinedEv.type || '').toLowerCase() === 'entreno' || (joinedEv.name || '').toLowerCase().includes('entreno')) ? 'entreno' : 'americana';
-                const pLink = (joinedEv.playtomicUrl || joinedEv.playtomic_url || '').trim().replace(/'/g, "\\'");
+                const playtomicUrl = (joinedEv.playtomicUrl || joinedEv.playtomic_url || '').trim();
                 const dStr = this.formatDateShort ? this.formatDateShort(joinedEv.date) : (joinedEv.date || 'Próximamente');
                 const tStr = joinedEv.time || joinedEv.hora || '';
-                eyebrow = 'TU PRÓXIMA CITA CONFIRMADA';
-                title = joinedEv.name || joinedEv.title || 'Evento SomosPadel';
-                subtitle = `📅 ${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · Plaza reservada`;
-                ctaLabel = 'Ver plaza';
-                onclickCode = `window.HomeAnalytics?.track('nba_cta_click', { mode: 'joined', evId: '${evId}' }); window.handleEventCardClick && window.handleEventCardClick('${evId}', '${evType}', '${pLink}');`;
+                recPayload = {
+                    mode: 'joined',
+                    eyebrow: 'TU PRÓXIMA CITA',
+                    title: joinedEv.name || joinedEv.title || 'Evento SomosPadel',
+                    subtitle: `${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · Plaza reservada`,
+                    ctaLabel: 'VER PLAZA',
+                    evId,
+                    evType,
+                    playtomicUrl,
+                    spotsLeft: joinedEv._spotsLeft || 0,
+                    userLevel
+                };
             } else if (bestOpenEv) {
-                const evId = (bestOpenEv.id || bestOpenEv.doc_id || '').replace(/'/g, "\\'");
+                const evId = bestOpenEv.id || bestOpenEv.doc_id || '';
                 const evType = ((bestOpenEv.type || '').toLowerCase() === 'entreno' || (bestOpenEv.name || '').toLowerCase().includes('entreno')) ? 'entreno' : 'americana';
-                const pLink = (bestOpenEv.playtomicUrl || bestOpenEv.playtomic_url || '').trim().replace(/'/g, "\\'");
+                const playtomicUrl = (bestOpenEv.playtomicUrl || bestOpenEv.playtomic_url || '').trim();
                 const dStr = this.formatDateShort ? this.formatDateShort(bestOpenEv.date) : (bestOpenEv.date || 'Próximamente');
                 const tStr = bestOpenEv.time || bestOpenEv.hora || '';
-                eyebrow = bestOpenEv._isLevelMatch
-                    ? `✨ RECOMENDADO PARA TU NIVEL (${userLevel.toFixed(2)})`
-                    : '⚡ PLAZA DISPONIBLE HOY';
-                title = bestOpenEv.name || bestOpenEv.title || 'Americana SomosPadel';
-                subtitle = `${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · ${bestOpenEv._spotsLeft === 1 ? '¡Última plaza libre!' : `Quedan ${bestOpenEv._spotsLeft} plazas`}`;
-                ctaLabel = 'Apuntarme';
-                onclickCode = `window.HomeAnalytics?.track('nba_cta_click', { mode: 'recommend', evId: '${evId}' }); window.handleEventCardClick && window.handleEventCardClick('${evId}', '${evType}', '${pLink}');`;
+                recPayload = {
+                    mode: 'recommend',
+                    eyebrow: bestOpenEv._isLevelMatch
+                        ? `RECOMENDADO NIVEL ${userLevel.toFixed(2)}`
+                        : 'PLAZA DISPONIBLE HOY',
+                    title: bestOpenEv.name || bestOpenEv.title || 'Americana SomosPadel',
+                    subtitle: `${dStr}${tStr ? ' · ' + tStr + 'h' : ''} · ${bestOpenEv._spotsLeft === 1 ? '¡Última plaza libre!' : `Quedan ${bestOpenEv._spotsLeft} plazas`}`,
+                    ctaLabel: 'APUNTARME',
+                    evId,
+                    evType,
+                    playtomicUrl,
+                    spotsLeft: bestOpenEv._spotsLeft,
+                    userLevel
+                };
             }
 
-            root.innerHTML = `
-                <div class="sp-nba-card" onclick="${onclickCode}" role="button" tabindex="0">
-                    <div class="sp-nba-content">
-                        <div class="sp-nba-eyebrow"><i class="fas fa-bolt"></i> ${eyebrow}</div>
-                        <h3 class="sp-nba-title">${title}</h3>
-                        <p class="sp-nba-subtitle">${subtitle}</p>
-                    </div>
-                    <button type="button" class="sp-nba-cta" onclick="event.stopPropagation(); ${onclickCode}">
-                        ${ctaLabel} <i class="fas fa-arrow-right" style="font-size: 0.65rem;"></i>
-                    </button>
-                </div>
-            `;
+            if (typeof window !== 'undefined') {
+                window._spLastRecommendedEvent = recPayload;
+                if (window.SmartTicker && typeof window.SmartTicker.setRecommendedEvent === 'function') {
+                    window.SmartTicker.setRecommendedEvent(recPayload);
+                }
+            }
         }
 
         /**

@@ -259,10 +259,17 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // CONFIGURACIÓN PRIVADA E IA (SOLO STAFF)
+    // ==========================================
+    match /config/{configId} {
+      allow read, write: if isStaff();
+    }
+
+    // ==========================================
     // CONFIGURACIÓN DEL SISTEMA
     // ==========================================
     match /system_config/{configId} {
-      allow read: if true;
+      allow read: if configId != 'ai_settings' || isStaff();
       // Purgado de notificaciones permitido para usuarios autenticados; el resto de configs son exclusivas de Staff
       allow update, create: if isStaff() || (
         isAuthenticated() && configId == 'purged_notifications'

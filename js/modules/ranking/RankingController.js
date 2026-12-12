@@ -525,6 +525,15 @@
                         ? p.name.trim() 
                         : (p.displayName || p.nombre || (p.phone ? `Jugador ${p.phone.slice(-4)}` : 'Jugador SomosPadel'));
                     const safeLevel = parseFloat(p.level || p.self_rate_level || 3.5) || 3.5;
+                    const referralBonus = Math.max(0, parseInt(p.referral_bonus_points || 0, 10) || 0);
+                    const mergedStats = {
+                        ...ps.stats,
+                        americanas: {
+                            ...(ps.stats.americanas || {}),
+                            points: ((ps.stats.americanas && ps.stats.americanas.points) || 0) + referralBonus,
+                            referralBonus
+                        }
+                    };
 
                     return {
                         id: p.id || '',
@@ -532,7 +541,8 @@
                         level: safeLevel,
                         gender: p.gender || 'chico',
                         photo_url: p.photo_url || p.photoURL || null,
-                        stats: ps.stats,
+                        referral_bonus_points: referralBonus,
+                        stats: mergedStats,
                         badge: this.getLevelBadge(safeLevel)
                     };
                 })

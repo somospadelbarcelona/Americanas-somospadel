@@ -459,7 +459,14 @@
                         <span>Oficial SomosPádel</span>
                     </div>
 
-                    <div style="display: flex; gap: 5px;">
+                    <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                        <!-- Publicar en Portada App -->
+                        <button type="button" class="sp-action-btn-pro" onclick="window.TournamentChronicleModal.publishToAppBlog(this)"
+                                style="background: #0f172a; border: 1px solid #CCFF00; color: #CCFF00; padding: 7px 10px; border-radius: 9px; font-size: 0.70rem; font-weight: 900;">
+                            <i class="fas fa-newspaper"></i>
+                            <span>PORTADA APP</span>
+                        </button>
+
                         <!-- WhatsApp Directo -->
                         <button type="button" class="sp-action-btn-pro" onclick="window.TournamentChronicleModal.shareWhatsApp()"
                                 style="background: linear-gradient(135deg, #25D366 0%, #128C7E 100%); color: #ffffff; padding: 7px 11px; border-radius: 9px; font-size: 0.70rem; font-weight: 900; box-shadow: 0 3px 10px rgba(37, 211, 102, 0.25);">
@@ -1008,6 +1015,34 @@
             } catch (err) {
                 console.error(`${LOG_PREFIX} Error al copiar crónica:`, err);
                 this._showToast('❌ No se pudo copiar automáticamente');
+            }
+        }
+
+        async publishToAppBlog(btnEl) {
+            try {
+                if (!window.TournamentChronicleService || typeof window.TournamentChronicleService.publishChronicleToBlog !== 'function') {
+                    this._showToast('⚠️ Servicio de crónicas no disponible');
+                    return;
+                }
+                const post = await window.TournamentChronicleService.publishChronicleToBlog(
+                    this.currentEvent,
+                    this.currentMatches,
+                    { tone: this.activeTone }
+                );
+                if (!post) {
+                    this._showToast('❌ No se pudo publicar en Firestore');
+                    return;
+                }
+                if (btnEl) {
+                    btnEl.innerHTML = '<i class="fas fa-check" style="color:#ffffff;"></i> <span>PUBLICADA</span>';
+                    btnEl.style.background = '#10b981';
+                    btnEl.style.borderColor = '#10b981';
+                    btnEl.style.color = '#ffffff';
+                }
+                this._showToast('📰 ¡Crónica publicada en la Portada de la App!');
+            } catch (err) {
+                console.error(`${LOG_PREFIX} Error publicando crónica en blog_posts:`, err);
+                this._showToast('❌ Error al publicar en Portada App');
             }
         }
 
