@@ -1111,6 +1111,9 @@ if (typeof window !== 'undefined') {
                     <!-- ════════ BLOQUE 2.5: NEXT BEST ACTION (IA PERSONALIZADA) ════════ -->
                     <div id="sp-nba-card-root"></div>
 
+                    <!-- ════════ BLOQUE 2.6: JOURNAL LIVE BREAKING TICKER (VISIBILIDAD INMEDIATA) ════════ -->
+                    <div id="sp-journal-top-ticker-root"></div>
+
                     <!-- ════════ BLOQUE 3: HERO BANNER DINÁMICO (ADAPTADO AL ESTADO DEL JUGADOR) ════════ -->
                     <div id="season-campaign-banner-root" style="margin-bottom: 4px; animation: floatUp 0.4s ease-out forwards;">
                         <div style="
@@ -1473,6 +1476,9 @@ if (typeof window !== 'undefined') {
                         </div>
                     </div>
 
+                    <!-- 📰 SOMOSPÁDEL JOURNAL 2.0 — PADEL PULSE MAGAZINE (POSICIÓN PROTAGONISTA) -->
+                    <div id="blog-news-widget-root" style="margin-bottom: 0; animation: floatUp 0.55s ease-out forwards;"></div>
+
                     <!-- ⑤ ACTIVIDAD RECIENTE -->
                     <div id="activity-feed-root" style="
                         background: #ffffff;
@@ -1522,9 +1528,6 @@ if (typeof window !== 'undefined') {
 
                     <!-- ⑨ POWER LEVEL -->
                     <div id="power-level-root" style="margin-bottom: 0; animation: floatUp 0.7s ease-out forwards;"></div>
-
-                    <!-- 3.5 NEWS BLOG WIDGET -->
-                    <div id="blog-news-widget-root" style="margin-bottom: 0; animation: floatUp 0.8s ease-out forwards;"></div>
 
                     </div><!-- /sp-home-feed-body -->
                 </div>
@@ -1590,13 +1593,16 @@ if (typeof window !== 'undefined') {
                     }
                 };
 
+                // INSTANT PAINT (0ms): Journal Live Ticker arriba + Magazine 2.0 montado de inmediato
+                if (window.JournalExperience && typeof window.JournalExperience.mountTopTicker === 'function') {
+                    window.JournalExperience.mountTopTicker();
+                }
+
                 const blogRoot = document.getElementById('blog-news-widget-root');
-                mountBelowFold(blogRoot, () => {
-                    if (blogRoot && !blogRoot.dataset.lazyLoaded) {
-                        blogRoot.dataset.lazyLoaded = '1';
-                        blogRoot.innerHTML = this.renderBlogWidget();
-                    }
-                });
+                if (blogRoot && !blogRoot.dataset.lazyLoaded) {
+                    blogRoot.dataset.lazyLoaded = '1';
+                    blogRoot.innerHTML = this.renderBlogWidget();
+                }
 
                 const activityContainer = document.getElementById('activity-feed-content');
                 mountBelowFold(activityContainer, () => {
@@ -2286,6 +2292,11 @@ if (typeof window !== 'undefined') {
                 }
             }, 20);
 
+            // Usar SomosPádel Journal 2.0 (Padel Pulse Magazine) si está disponible
+            if (window.JournalExperience && typeof window.JournalExperience.renderMagazineShell === 'function') {
+                return window.JournalExperience.renderMagazineShell();
+            }
+
             const todayFormatted = new Intl.DateTimeFormat('es-ES', {
                 weekday: 'long',
                 day: 'numeric',
@@ -2356,6 +2367,10 @@ if (typeof window !== 'undefined') {
         }
 
         renderBlogPostsHTML(posts, categoryFilter) {
+            if (window.JournalExperience && typeof window.JournalExperience.renderMagazinePosts === 'function') {
+                window.JournalExperience.renderMagazinePosts(posts, categoryFilter, this);
+                return;
+            }
             const container = document.getElementById('dynamic-blog-posts-container');
             if (!container) return;
 
@@ -3310,7 +3325,7 @@ if (typeof window !== 'undefined') {
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 28px; width: 100%; max-width: 530px; max-height: 92vh; display: flex; flex-direction: column; box-shadow: 0 25px 70px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.8); position: relative; overflow: hidden; animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1);">
                         
                         <!-- Reading Progress Bar at the top edge -->
-                        <div id="blog-modal-progress-bar" style="position: absolute; top: 0; left: 0; width: 0%; height: 3.5px; background: #00205b; z-index: 1000; transition: width 0.08s ease-out;"></div>
+                        <div id="blog-modal-progress-bar" style="position: absolute; top: 0; left: 0; width: 0%; height: 4px; background: linear-gradient(90deg, #84cc16, #CCFF00); z-index: 1000; transition: width 0.08s ease-out;"></div>
 
                         <!-- Sticky Frosted Glass Top Navigation Bar -->
                         <div style="position: absolute; top: 14px; left: 14px; right: 14px; z-index: 999; display: flex; align-items: center; justify-content: space-between; pointer-events: none;">
@@ -3485,6 +3500,11 @@ if (typeof window !== 'undefined') {
                     </style>
                 `;
                 document.body.appendChild(modal);
+
+                // Potenciar lector con Audio-Crónica (TTS), ajuste de fuente, XP de lectura y Sigue Leyendo
+                if (window.JournalExperience && typeof window.JournalExperience.enhanceReaderModal === 'function') {
+                    window.JournalExperience.enhanceReaderModal(modal, post, formattedContent);
+                }
 
                 // Sincronizar barra de progreso de lectura superior con el scroll del usuario
                 const contentArea = modal.querySelector('#blog-post-content-area');

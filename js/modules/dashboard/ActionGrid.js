@@ -57,6 +57,24 @@
                     highlight: true
                 },
                 {
+                    id: 'journal',
+                    icon: '🎾',
+                    title: 'Journal',
+                    badge: 'HOY',
+                    badgeText: 'Reto & Debate',
+                    badgeBg: '#0b1120',
+                    badgeColor: '#CCFF00',
+                    badgeGlow: 'rgba(11, 17, 32, 0.35)',
+                    cardBorder: '1.5px solid #84cc16',
+                    cardBg: 'linear-gradient(135deg, #e2ff2e 0%, #CCFF00 58%, #b9ee00 100%)',
+                    cardGlow: '0 6px 20px rgba(132, 204, 22, 0.30)',
+                    onClick: 'window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track("action_grid_journal_click"); window.scrollToJournal ? window.scrollToJournal() : (window.Router && window.Router.navigate("journal"))',
+                    iconBg: 'rgba(255, 255, 255, 0.75)',
+                    color: '#1e293b',
+                    titleColor: '#0b1120',
+                    highlight: true
+                },
+                {
                     id: 'agenda',
                     icon: '📅',
                     title: 'Mi Agenda',
@@ -214,7 +232,7 @@
                         <div style="
                             font-size: 0.95rem;
                             font-weight: 950;
-                            color: #0a192f;
+                            color: ${action.titleColor || '#0a192f'};
                             margin-bottom: 3px;
                             line-height: 1.2;
                             letter-spacing: -0.2px;

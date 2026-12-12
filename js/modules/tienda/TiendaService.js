@@ -14,6 +14,7 @@
 
     const STORAGE_KEY_PRODS = 'somospadel_tienda_productos_v1';
     const STORAGE_KEY_PARTNERS = 'somospadel_tienda_proveedores_v1';
+    const STORAGE_KEY_CLUBS = 'somospadel_tienda_clubes_v1';
     const STORAGE_KEY_PROMOS = 'somospadel_tienda_promociones_v1';
     const STORAGE_KEY_STATS = 'somospadel_tienda_stats_v1';
     const STORAGE_KEY_ROLE = 'somospadel_tienda_current_role';
@@ -117,6 +118,34 @@
         { id: 'zapatillas', name: 'Zapatillas', icon: 'fa-shoe-prints' },
         { id: 'packs', name: 'Packs Promocionales', icon: 'fa-box-open' },
         { id: 'clubes', name: 'Material para Clubes', icon: 'fa-building' }
+    ];
+
+    // Clubes colaboradores oficiales (orden exacto de sedes SomosPadel BCN)
+    const DEFAULT_COLLABORATOR_CLUBS = [
+        {
+            id: 'club-barcelona-padel-el-prat',
+            order: 1,
+            name: 'Barcelona Pádel el Prat',
+            location: 'El Prat de Llobregat · Sede Oficial',
+            logoUrl: 'img/clubes/barcelona_padel_el_prat.png?v=2',
+            web: 'https://padelbarcelonaelprat.com'
+        },
+        {
+            id: 'club-new-play-padel-pro',
+            order: 2,
+            name: 'New Play Padel Pro',
+            location: 'Sede Oficial · Americanas & Entrenos',
+            logoUrl: 'img/clubes/new_play_padel_pro.png?v=2',
+            web: ''
+        },
+        {
+            id: 'club-up-cornella',
+            order: 3,
+            name: 'UP Cornellà',
+            location: 'Cornellà de Llobregat · Sede Oficial',
+            logoUrl: 'img/clubes/up_cornella.png?v=2',
+            web: 'https://www.uppadelclub.com/up-cornella.html'
+        }
     ];
 
     // Colaboradores y proveedores por defecto
@@ -760,6 +789,9 @@
                 if (!localStorage.getItem(STORAGE_KEY_PARTNERS)) {
                     localStorage.setItem(STORAGE_KEY_PARTNERS, JSON.stringify(DEFAULT_PARTNERS));
                 }
+                if (!localStorage.getItem(STORAGE_KEY_CLUBS)) {
+                    localStorage.setItem(STORAGE_KEY_CLUBS, JSON.stringify(DEFAULT_COLLABORATOR_CLUBS));
+                }
                 if (!localStorage.getItem(STORAGE_KEY_PROMOS)) {
                     localStorage.setItem(STORAGE_KEY_PROMOS, JSON.stringify(DEFAULT_PROMOTIONS));
                 }
@@ -850,9 +882,10 @@
             let changed = false;
             try {
                 const col = db.collection('tienda_store');
-                const [catSnap, partSnap, promoSnap, setSnap] = await Promise.all([
+                const [catSnap, partSnap, clubsSnap, promoSnap, setSnap] = await Promise.all([
                     col.doc('catalog').get().catch(() => null),
                     col.doc('partners').get().catch(() => null),
+                    col.doc('clubs').get().catch(() => null),
                     col.doc('promotions').get().catch(() => null),
                     col.doc('settings').get().catch(() => null)
                 ]);
@@ -866,6 +899,10 @@
                 }
                 if (partSnap && partSnap.exists && Array.isArray(partSnap.data()?.payload)) {
                     localStorage.setItem(STORAGE_KEY_PARTNERS, JSON.stringify(partSnap.data().payload));
+                    changed = true;
+                }
+                if (clubsSnap && clubsSnap.exists && Array.isArray(clubsSnap.data()?.payload)) {
+                    localStorage.setItem(STORAGE_KEY_CLUBS, JSON.stringify(clubsSnap.data().payload));
                     changed = true;
                 }
                 if (promoSnap && promoSnap.exists && Array.isArray(promoSnap.data()?.payload)) {
@@ -1138,6 +1175,71 @@
             try {
                 localStorage.setItem(STORAGE_KEY_PARTNERS, JSON.stringify(partners));
                 this._pushDocToCloud('partners', partners);
+            } catch (e) {}
+            return true;
+        }
+
+        // ==========================================
+        // CLUBES COLABORADORES (SEDES OFICIALES)
+        // ==========================================
+        getCollaboratorClubs() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_CLUBS);
+                const list = raw !== null ? JSON.parse(raw) : DEFAULT_COLLABORATOR_CLUBS;
+                let migrated = false;
+                const normalized = (Array.isArray(list) ? list : []).map(c => {
+                    if (c && c.logoUrl === 'img/clubes/barcelona_padel_el_prat.svg') {
+                        migrated = true;
+                        return { ...c, logoUrl: 'img/clubes/barcelona_padel_el_prat.png?v=2' };
+                    }
+                    if (c && c.logoUrl === 'img/clubes/new_play_padel_pro.png') {
+                        migrated = true;
+                        return { ...c, logoUrl: 'img/clubes/new_play_padel_pro.png?v=2' };
+                    }
+                    return c;
+                });
+                if (migrated) {
+                    localStorage.setItem(STORAGE_KEY_CLUBS, JSON.stringify(normalized));
+                }
+                return normalized.slice().sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999));
+            } catch (e) {
+                return DEFAULT_COLLABORATOR_CLUBS.slice();
+            }
+        }
+
+        getCollaboratorClubById(id) {
+            return this.getCollaboratorClubs().find(c => c.id === id) || null;
+        }
+
+        saveCollaboratorClub(clubData) {
+            const clubs = this.getCollaboratorClubs();
+            const index = clubs.findIndex(c => c.id === clubData.id);
+            const normalized = {
+                ...clubData,
+                order: Number.isFinite(Number(clubData.order)) && Number(clubData.order) > 0
+                    ? Number(clubData.order)
+                    : (index >= 0 ? (clubs[index].order || index + 1) : clubs.length + 1)
+            };
+            if (index >= 0) {
+                clubs[index] = { ...clubs[index], ...normalized };
+            } else {
+                normalized.id = normalized.id || `club-${Date.now()}`;
+                clubs.push(normalized);
+            }
+            clubs.sort((a, b) => (Number(a.order) || 999) - (Number(b.order) || 999));
+            try {
+                localStorage.setItem(STORAGE_KEY_CLUBS, JSON.stringify(clubs));
+                this._pushDocToCloud('clubs', clubs);
+            } catch (e) {}
+            return normalized;
+        }
+
+        deleteCollaboratorClub(id) {
+            let clubs = this.getCollaboratorClubs();
+            clubs = clubs.filter(c => c.id !== id);
+            try {
+                localStorage.setItem(STORAGE_KEY_CLUBS, JSON.stringify(clubs));
+                this._pushDocToCloud('clubs', clubs);
             } catch (e) {}
             return true;
         }

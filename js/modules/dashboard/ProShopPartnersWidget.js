@@ -492,34 +492,20 @@
             return available.slice(0, limit);
         }
 
+        getCollaboratorClubsList() {
+            if (window.TiendaService && typeof window.TiendaService.getCollaboratorClubs === 'function') {
+                const clubs = window.TiendaService.getCollaboratorClubs();
+                return Array.isArray(clubs) ? clubs : [];
+            }
+            return [];
+        }
+
         getPartnersList() {
             if (window.TiendaService && typeof window.TiendaService.getPartners === 'function') {
-                const partners = window.TiendaService.getPartners() || [];
-                if (partners.length > 0) return partners;
+                const partners = window.TiendaService.getPartners();
+                return Array.isArray(partners) ? partners : [];
             }
-            return [
-                {
-                    id: 'partner-bullpadel',
-                    name: 'Bullpadel España',
-                    logoText: 'BP',
-                    agreementType: 'Partner Técnico Oficial',
-                    web: 'https://www.bullpadel.com'
-                },
-                {
-                    id: 'partner-padelnuestro',
-                    name: 'Pádel Nuestro BCN',
-                    logoText: 'PN',
-                    agreementType: 'Ventajas & Equipación Club',
-                    web: 'https://www.padelnuestro.com'
-                },
-                {
-                    id: 'partner-head',
-                    name: 'HEAD Padel & Balls',
-                    logoText: 'HD',
-                    agreementType: 'Pelota Oficial Americanas',
-                    web: 'https://www.head.com'
-                }
-            ];
+            return [];
         }
 
         openStore(productId = null) {
@@ -638,6 +624,7 @@
             this.injectStyles();
 
             const products = this.getFeaturedProducts(6);
+            const clubs = this.getCollaboratorClubsList();
             const partners = this.getPartnersList();
 
             const productsSectionHtml = products.length > 0 ? `
@@ -714,30 +701,32 @@
                         </a>
                     </div>
 
-                    <div class="sp-ps-track" role="list">
-                        ${partners.map((partner, idx) => {
-                            const palette = PARTNER_PALETTES[idx % PARTNER_PALETTES.length];
-                            const avatarContent = partner.logoUrl
-                                ? `<img src="${escapeHtml(partner.logoUrl)}" alt="${escapeHtml(partner.name)}" loading="lazy">`
-                                : `<span>${escapeHtml(partner.logoText || (partner.name || 'SP').slice(0, 2).toUpperCase())}</span>`;
+                    ${partners.length > 0 ? `
+                        <div class="sp-ps-track" role="list">
+                            ${partners.map((partner, idx) => {
+                                const palette = PARTNER_PALETTES[idx % PARTNER_PALETTES.length];
+                                const avatarContent = partner.logoUrl
+                                    ? `<img src="${escapeHtml(partner.logoUrl)}" alt="${escapeHtml(partner.name)}" loading="lazy">`
+                                    : `<span>${escapeHtml(partner.logoText || (partner.name || 'SP').slice(0, 2).toUpperCase())}</span>`;
 
-                            return `
-                                <button type="button" class="sp-ps-partner-chip haptic-feedback" role="listitem"
-                                    onclick="window.ProShopPartnersWidget && window.ProShopPartnersWidget.openPartnerModal('${escapeHtml(partner.id)}')"
-                                    aria-label="Ver ventajas de ${escapeHtml(partner.name)}">
-                                    <div class="sp-ps-partner-avatar" style="background: ${palette.bg}; color: ${palette.accent};">
-                                        ${avatarContent}
-                                    </div>
-                                    <div class="sp-ps-partner-info">
-                                        <span class="sp-ps-partner-name">${escapeHtml(partner.name)}</span>
-                                        <span class="sp-ps-partner-role">${escapeHtml(partner.agreementType || 'Partner Oficial')}</span>
-                                    </div>
-                                </button>
-                            `;
-                        }).join('')}
-                    </div>
+                                return `
+                                    <button type="button" class="sp-ps-partner-chip haptic-feedback" role="listitem"
+                                        onclick="window.ProShopPartnersWidget && window.ProShopPartnersWidget.openPartnerModal('${escapeHtml(partner.id)}')"
+                                        aria-label="Ver ventajas de ${escapeHtml(partner.name)}">
+                                        <div class="sp-ps-partner-avatar" style="background: ${palette.bg}; color: ${palette.accent};">
+                                            ${avatarContent}
+                                        </div>
+                                        <div class="sp-ps-partner-info">
+                                            <span class="sp-ps-partner-name">${escapeHtml(partner.name)}</span>
+                                            <span class="sp-ps-partner-role">${escapeHtml(partner.agreementType || 'Partner Oficial')}</span>
+                                        </div>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    ` : ''}
 
-                    <div class="sp-ps-dossier-bar">
+                    <div class="sp-ps-dossier-bar" style="${partners.length === 0 ? 'margin-top: 0; padding-top: 4px; border-top: none;' : ''}">
                         <span class="sp-ps-dossier-copy">
                             ¿Quieres que tu marca aparezca ante toda la comunidad SomosPadel BCN?
                         </span>
@@ -749,9 +738,46 @@
                 </section>
             `;
 
+            const clubsSectionHtml = clubs.length > 0 ? `
+                <section class="sp-ps-card-wrap" aria-label="Clubes Colaboradores Oficiales">
+                    <div class="sp-ps-header">
+                        <div class="sp-ps-title-group">
+                            <div class="sp-ps-icon-box" style="background: rgba(2, 132, 199, 0.1); color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.2);" aria-hidden="true">
+                                <i class="fas fa-location-dot"></i>
+                            </div>
+                            <div style="min-width: 0;">
+                                <h3 class="sp-ps-title">CLUBES COLABORADORES</h3>
+                                <p class="sp-ps-subtitle">Sedes oficiales donde jugamos cada semana</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="sp-ps-track" role="list">
+                        ${clubs.map(club => {
+                            const safeWeb = (club.web && /^https?:\/\//i.test(club.web)) ? club.web : '';
+                            const innerHtml = `
+                                <div style="width: 100%; height: 54px; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 6px 10px; box-sizing: border-box; overflow: hidden;">
+                                    ${club.logoUrl
+                                        ? `<img src="${escapeHtml(club.logoUrl)}" alt="${escapeHtml(club.name)}" loading="lazy" style="max-width: 100%; max-height: 100%; object-fit: contain; display: block;">`
+                                        : `<span style="font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 0.85rem; color: #0f172a;">${escapeHtml(club.name)}</span>`}
+                                </div>
+                                <div style="text-align: center; width: 100%;">
+                                    <div style="font-size: 0.76rem; font-weight: 850; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(club.name)}</div>
+                                    <div style="font-size: 0.63rem; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(club.location || 'Sede Oficial')}</div>
+                                </div>
+                            `;
+                            return safeWeb
+                                ? `<a href="${escapeHtml(safeWeb)}" target="_blank" rel="noopener noreferrer" role="listitem" class="haptic-feedback" style="min-width: 152px; max-width: 170px; scroll-snap-align: start; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 15px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; flex-shrink: 0;">${innerHtml}</a>`
+                                : `<div role="listitem" style="min-width: 152px; max-width: 170px; scroll-snap-align: start; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 15px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; flex-shrink: 0;">${innerHtml}</div>`;
+                        }).join('')}
+                    </div>
+                </section>
+            ` : '';
+
             root.innerHTML = `
                 <div class="sp-ps-section">
                     ${productsSectionHtml}
+                    ${clubsSectionHtml}
                     ${partnersSectionHtml}
                 </div>
             `;

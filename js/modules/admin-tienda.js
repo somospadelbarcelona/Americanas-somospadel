@@ -112,6 +112,7 @@
             if (!container) return;
 
             const partners = this.service.getPartners() || [];
+            const clubs = typeof this.service.getCollaboratorClubs === 'function' ? (this.service.getCollaboratorClubs() || []) : [];
             const promos = this.service.getPromotions() || [];
 
             container.innerHTML = `
@@ -123,7 +124,7 @@
                                 <i class="fas fa-handshake"></i> GESTIÓN COMERCIAL EN TIEMPO REAL
                             </div>
                             <h2 style="margin: 0 0 4px; font-family: 'Outfit', sans-serif; font-size: 1.45rem; font-weight: 950;">
-                                Partners, Patrocinadores & Cupones
+                                Clubes Colaboradores, Partners & Cupones
                             </h2>
                             <p style="margin: 0; font-size: 0.84rem; color: #cbd5e1;">
                                 Todo lo que añadas, edites o borres aquí se sincroniza al instante con la <strong>Home</strong> y la pestaña <strong>Partners & Club</strong> de SomosPadel Store.
@@ -135,6 +136,10 @@
                                 style="background: rgba(255,255,255,0.1); color: #ffffff; border: 1px solid rgba(255,255,255,0.2); padding: 10px 14px; border-radius: 12px; font-weight: 800; font-size: 0.8rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-file-lines"></i> Dossier Patrocinio
                             </a>
+                            <button type="button" onclick="window.AdminTienda.openCreateClubModal()"
+                                style="background: #ffffff; color: #0f172a; border: none; padding: 10px 16px; border-radius: 12px; font-weight: 900; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="fas fa-building"></i> Nuevo Club
+                            </button>
                             <button type="button" onclick="window.AdminTienda.openCreatePartnerModal()"
                                 style="background: #CCFF00; color: #0f172a; border: none; padding: 10px 16px; border-radius: 12px; font-weight: 950; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-plus"></i> Nuevo Partner
@@ -147,7 +152,11 @@
                     </div>
 
                     <!-- KPIs rápidos -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 22px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 22px;">
+                        <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px 18px;">
+                            <div style="font-size: 0.72rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Clubes Colaboradores</div>
+                            <div style="font-family: 'Outfit', sans-serif; font-size: 1.6rem; font-weight: 950; color: #0284c7;">${clubs.length}</div>
+                        </div>
                         <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px 18px;">
                             <div style="font-size: 0.72rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Partners Oficiales</div>
                             <div style="font-family: 'Outfit', sans-serif; font-size: 1.6rem; font-weight: 950; color: #0f172a;">${partners.length}</div>
@@ -167,18 +176,260 @@
                         </div>
                     </div>
 
-                    <!-- BLOQUE 1: PARTNERS & PATROCINADORES -->
+                    <!-- BLOQUE 1: CLUBES COLABORADORES (SEDES OFICIALES) -->
+                    <div style="margin-bottom: 28px;">
+                        ${this.renderCollaboratorClubsSection()}
+                    </div>
+
+                    <!-- BLOQUE 2: PARTNERS & PATROCINADORES -->
                     <div style="margin-bottom: 28px;">
                         ${this.renderPartnersTab()}
                     </div>
 
-                    <!-- BLOQUE 2: CUPONES Y PROMOCIONES -->
+                    <!-- BLOQUE 3: CUPONES Y PROMOCIONES -->
                     <div>
                         ${this.renderPromosTab()}
                     </div>
                 </div>
                 <div id="sp-tienda-admin-modal-root"></div>
             `;
+        }
+
+        renderCollaboratorClubsSection() {
+            const clubs = typeof this.service.getCollaboratorClubs === 'function' ? (this.service.getCollaboratorClubs() || []) : [];
+
+            return `
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #ffffff; padding: 18px 22px; border-radius: 16px; border: 1.5px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.03);">
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 950; color: #0f172a;">Clubes Colaboradores · Sedes Oficiales</h3>
+                            <p style="margin: 4px 0 0; font-size: 0.82rem; color: #475569;">Clubes donde realizamos nuestra actividad. Se muestran en el orden configurado (1º, 2º, 3º...).</p>
+                        </div>
+                        <button onclick="window.AdminTienda.openCreateClubModal()"
+                            style="background: #0f172a; color: #CCFF00; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 950; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                            <i class="fas fa-plus"></i> NUEVO CLUB
+                        </button>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px;">
+                        ${clubs.map((c, idx) => `
+                            <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 18px; padding: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="background: #0f172a; color: #ccff00; font-weight: 950; font-size: 0.72rem; padding: 3px 10px; border-radius: 999px;">
+                                        ${c.order || idx + 1}º LUGAR
+                                    </span>
+                                    <div style="display: flex; gap: 6px;">
+                                        <button onclick="window.AdminTienda.openEditClubModal('${c.id}')" title="Editar club"
+                                            style="background: #f8fafc; color: #0f172a; border: 1.5px solid #cbd5e1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;">
+                                            <i class="fas fa-pencil"></i>
+                                        </button>
+                                        <button onclick="window.AdminTienda.deleteClub('${c.id}')" title="Eliminar club"
+                                            style="background: #fef2f2; color: #dc2626; border: 1.5px solid #fecaca; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; height: 84px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                                    ${c.logoUrl
+                                        ? `<img src="${c.logoUrl}" alt="${c.name}" style="max-width: 100%; max-height: 100%; object-fit: contain;">`
+                                        : `<span style="font-family: 'Outfit', sans-serif; font-weight: 900; color: #0f172a;">${c.name}</span>`}
+                                </div>
+
+                                <div>
+                                    <div style="font-family: 'Outfit', sans-serif; font-weight: 950; font-size: 1.05rem; color: #0f172a;">${c.name}</div>
+                                    <div style="font-size: 0.76rem; color: #64748b; font-weight: 600; margin-top: 2px;">${c.location || 'Sede Oficial SomosPadel BCN'}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        openCreateClubModal() {
+            this.renderClubModal(null);
+        }
+
+        openEditClubModal(clubId) {
+            const club = typeof this.service.getCollaboratorClubById === 'function'
+                ? this.service.getCollaboratorClubById(clubId)
+                : null;
+            if (!club) return;
+            this.renderClubModal(club);
+        }
+
+        renderClubModal(club = null) {
+            const root = document.getElementById('sp-tienda-admin-modal-root');
+            if (!root) return;
+            const isEdit = !!club;
+            const nextOrder = (typeof this.service.getCollaboratorClubs === 'function' ? this.service.getCollaboratorClubs().length : 0) + 1;
+
+            root.innerHTML = `
+                <div style="position: fixed; inset: 0; background: rgba(15,23,42,0.65); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 100000; padding: 20px;">
+                    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 22px; max-width: 520px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 26px 30px; box-shadow: 0 25px 60px rgba(0,0,0,0.2); color: #0f172a;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 12px;">
+                            <h3 style="margin: 0; font-family: 'Outfit', sans-serif; font-size: 1.3rem; font-weight: 950; color: #0f172a;">
+                                ${isEdit ? 'Editar Club Colaborador' : 'Nuevo Club Colaborador'}
+                            </h3>
+                            <button onclick="window.AdminTienda.closeModal()" style="background: none; border: none; color: #64748b; font-size: 1.3rem; cursor: pointer;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+
+                        <form onsubmit="window.AdminTienda.saveClubForm(event, '${isEdit ? club.id : ''}')" style="display: flex; flex-direction: column; gap: 14px;">
+                            <div style="display: grid; grid-template-columns: 3fr 1fr; gap: 12px;">
+                                <div>
+                                    <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">Nombre del Club *</label>
+                                    <input type="text" name="name" required value="${isEdit ? (club.name || '').replace(/"/g, '&quot;') : ''}" placeholder="Ej: Barcelona Pádel el Prat"
+                                        style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 700;">
+                                </div>
+                                <div>
+                                    <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">Orden *</label>
+                                    <input type="number" name="order" min="1" required value="${isEdit ? (club.order || 1) : nextOrder}"
+                                        style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; color: #0f172a; font-size: 0.88rem; font-weight: 900; text-align: center;">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">Ubicación / Etiqueta</label>
+                                <input type="text" name="location" value="${isEdit ? (club.location || '').replace(/"/g, '&quot;') : ''}" placeholder="Ej: El Prat de Llobregat · Sede Oficial"
+                                    style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.86rem; font-weight: 600;">
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 6px; text-transform: uppercase;">Logo del Club (Subir foto o imagen) *</label>
+                                <input type="hidden" name="logoUrl" id="sp-club-logo-value" value="${isEdit ? (club.logoUrl || '').replace(/"/g, '&quot;') : ''}">
+                                <div style="display: flex; align-items: center; gap: 12px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 10px 12px;">
+                                    <div id="sp-club-logo-preview" style="width: 64px; height: 52px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
+                                        ${isEdit && club.logoUrl
+                                            ? `<img src="${club.logoUrl}" alt="Logo" style="max-width: 100%; max-height: 100%; object-fit: contain; padding: 3px;">`
+                                            : `<i class="fas fa-image" style="color: #94a3b8; font-size: 1.2rem;"></i>`}
+                                    </div>
+                                    <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+                                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                            <label style="display: inline-flex; align-items: center; gap: 6px; background: #0f172a; color: #ccff00; padding: 7px 12px; border-radius: 9px; font-size: 0.76rem; font-weight: 850; cursor: pointer;">
+                                                <i class="fas fa-upload"></i> Subir foto / logo
+                                                <input type="file" accept="image/*" style="display: none;" onchange="window.AdminTienda.handleLogoFileUpload(event, 'sp-club-logo-value', 'sp-club-logo-preview')">
+                                            </label>
+                                            <button type="button" onclick="window.AdminTienda.clearUploadedLogo('sp-club-logo-value', 'sp-club-logo-preview')"
+                                                style="background: #ffffff; color: #dc2626; border: 1px solid #fecaca; padding: 7px 10px; border-radius: 9px; font-size: 0.74rem; font-weight: 800; cursor: pointer;">
+                                                Quitar
+                                            </button>
+                                        </div>
+                                        <span style="font-size: 0.68rem; color: #64748b;">PNG, JPG, WebP o SVG · Se optimiza automáticamente.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">Web Oficial (Opcional)</label>
+                                <input type="url" name="web" value="${isEdit ? (club.web || '') : ''}" placeholder="https://..."
+                                    style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.84rem; font-weight: 600;">
+                            </div>
+
+                            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
+                                <button type="button" onclick="window.AdminTienda.closeModal()"
+                                    style="background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; padding: 10px 18px; border-radius: 10px; font-weight: 850; font-size: 0.82rem; cursor: pointer;">
+                                    Cancelar
+                                </button>
+                                <button type="submit"
+                                    style="background: #CCFF00; color: #000; border: 1.5px solid #000; padding: 10px 22px; border-radius: 10px; font-weight: 950; font-size: 0.86rem; cursor: pointer;">
+                                    ${isEdit ? 'Actualizar Club' : 'Guardar Club'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        handleLogoFileUpload(event, hiddenInputId, previewBoxId) {
+            const file = event && event.target && event.target.files ? event.target.files[0] : null;
+            if (!file) return;
+
+            const hiddenInput = document.getElementById(hiddenInputId);
+            const previewBox = document.getElementById(previewBoxId);
+            if (!hiddenInput || !previewBox) return;
+
+            const applyResult = (dataUrl) => {
+                hiddenInput.value = dataUrl;
+                previewBox.innerHTML = `<img src="${dataUrl}" alt="Vista previa logo" style="max-width: 100%; max-height: 100%; object-fit: contain; padding: 3px;">`;
+                this.showToast('Logo cargado y optimizado');
+            };
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const rawUrl = ev.target.result;
+                // Si es SVG ligero, conservar tal cual
+                if (file.type === 'image/svg+xml' && rawUrl.length < 120000) {
+                    applyResult(rawUrl);
+                    return;
+                }
+                // Redimensionar y optimizar en canvas (máx 320px) para Firestore/localStorage
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const maxSide = 320;
+                        let w = img.width || maxSide;
+                        let h = img.height || maxSide;
+                        if (w > maxSide || h > maxSide) {
+                            const ratio = Math.min(maxSide / w, maxSide / h);
+                            w = Math.max(1, Math.round(w * ratio));
+                            h = Math.max(1, Math.round(h * ratio));
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.clearRect(0, 0, w, h);
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const optimized = canvas.toDataURL('image/webp', 0.88);
+                        applyResult(optimized.startsWith('data:image/webp') ? optimized : canvas.toDataURL('image/png'));
+                    } catch (_) {
+                        applyResult(rawUrl);
+                    }
+                };
+                img.onerror = () => applyResult(rawUrl);
+                img.src = rawUrl;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        clearUploadedLogo(hiddenInputId, previewBoxId) {
+            const hiddenInput = document.getElementById(hiddenInputId);
+            const previewBox = document.getElementById(previewBoxId);
+            if (hiddenInput) hiddenInput.value = '';
+            if (previewBox) {
+                previewBox.innerHTML = `<i class="fas fa-image" style="color: #94a3b8; font-size: 1.2rem;"></i>`;
+            }
+        }
+
+        saveClubForm(e, clubId = '') {
+            e.preventDefault();
+            const form = e.target;
+            const clubData = {
+                id: clubId || null,
+                name: form.name.value.trim(),
+                order: parseInt(form.order.value, 10) || 1,
+                location: form.location.value.trim(),
+                logoUrl: form.logoUrl.value.trim(),
+                web: form.web.value.trim()
+            };
+            this.service.saveCollaboratorClub(clubData);
+            this.closeModal();
+            this.showToast(`Club "${clubData.name}" ${clubId ? 'actualizado' : 'añadido'} correctamente`);
+            this.refreshActiveAdminView();
+        }
+
+        deleteClub(clubId) {
+            const club = typeof this.service.getCollaboratorClubById === 'function' ? this.service.getCollaboratorClubById(clubId) : null;
+            if (!club) return;
+            if (confirm(`¿Eliminar el club colaborador "${club.name}"?`)) {
+                this.service.deleteCollaboratorClub(clubId);
+                this.showToast(`Club "${club.name}" eliminado`);
+                this.refreshActiveAdminView();
+            }
         }
 
         // =========================================================================
@@ -2234,11 +2485,30 @@
                             </div>
 
                             <div>
-                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
-                                    URL del Logo (Opcional — si se deja vacío usa las siglas)
+                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 6px; text-transform: uppercase;">
+                                    Logo del Partner (Subir foto — opcional, si se deja vacío usa las siglas)
                                 </label>
-                                <input type="url" name="logoUrl" value="${isEdit ? (partner.logoUrl || '') : ''}" placeholder="https://.../logo-marca.png" 
-                                    style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.85rem; font-weight: 600;">
+                                <input type="hidden" name="logoUrl" id="sp-partner-logo-value" value="${isEdit ? (partner.logoUrl || '').replace(/"/g, '&quot;') : ''}">
+                                <div style="display: flex; align-items: center; gap: 12px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 10px 12px;">
+                                    <div id="sp-partner-logo-preview" style="width: 60px; height: 52px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;">
+                                        ${isEdit && partner.logoUrl
+                                            ? `<img src="${partner.logoUrl}" alt="Logo" style="max-width: 100%; max-height: 100%; object-fit: contain; padding: 3px;">`
+                                            : `<i class="fas fa-image" style="color: #94a3b8; font-size: 1.2rem;"></i>`}
+                                    </div>
+                                    <div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">
+                                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                            <label style="display: inline-flex; align-items: center; gap: 6px; background: #0f172a; color: #ccff00; padding: 7px 12px; border-radius: 9px; font-size: 0.76rem; font-weight: 850; cursor: pointer;">
+                                                <i class="fas fa-upload"></i> Subir foto / logo
+                                                <input type="file" accept="image/*" style="display: none;" onchange="window.AdminTienda.handleLogoFileUpload(event, 'sp-partner-logo-value', 'sp-partner-logo-preview')">
+                                            </label>
+                                            <button type="button" onclick="window.AdminTienda.clearUploadedLogo('sp-partner-logo-value', 'sp-partner-logo-preview')"
+                                                style="background: #ffffff; color: #dc2626; border: 1px solid #fecaca; padding: 7px 10px; border-radius: 9px; font-size: 0.74rem; font-weight: 800; cursor: pointer;">
+                                                Quitar
+                                            </button>
+                                        </div>
+                                        <span style="font-size: 0.68rem; color: #64748b;">Sube una imagen PNG, JPG, WebP o SVG desde tu dispositivo.</span>
+                                    </div>
+                                </div>
                             </div>
 
                             <div>

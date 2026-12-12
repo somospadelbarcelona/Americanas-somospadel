@@ -2129,15 +2129,16 @@
         // ==========================================
         renderPartnersTab() {
             const partners = TiendaService.getPartners() || [];
+            const clubs = typeof TiendaService.getCollaboratorClubs === 'function' ? (TiendaService.getCollaboratorClubs() || []) : [];
             const promos = TiendaService.getPromotions ? (TiendaService.getPromotions() || []) : [];
 
             return `
-                <section class="sp-v2-partners-view" aria-label="Partners oficiales y ventajas del club">
+                <section class="sp-v2-partners-view" aria-label="Clubes colaboradores, partners oficiales y ventajas del club">
                     <div class="sp-v2-partners-hero">
                         <div>
                             <span class="sp-v2-advisor-tag"><i class="fas fa-handshake"></i> ALIANZAS OFICIALES 2026/2027</span>
-                            <h2>Partners & Ventajas del Club</h2>
-                            <p>Marcas colaboradoras que impulsan nuestras Americanas, entrenamientos y ofrecen condiciones exclusivas a jugadores de SomosPadel BCN.</p>
+                            <h2>Clubes, Partners & Ventajas del Club</h2>
+                            <p>Sedes oficiales donde disputamos nuestras Americanas y entrenamientos, junto a marcas colaboradoras con condiciones exclusivas para jugadores de SomosPadel BCN.</p>
                         </div>
                         <a href="dossier_patrocinadores.html" target="_blank" rel="noopener noreferrer" class="sp-v2-dossier-btn">
                             <i class="fas fa-star"></i>
@@ -2146,34 +2147,71 @@
                         </a>
                     </div>
 
-                    <div class="sp-v2-partners-grid">
-                        ${partners.map(p => {
-                            const safeWeb = (p.web && /^https?:\/\//i.test(p.web)) ? p.web : '';
-                            const benefit = p.publicBenefit || `Colaborador oficial en ${p.agreementType || 'material y eventos SomosPadel BCN'}. Accede a su selección oficial en el catálogo del club.`;
-                            return `
-                                <article class="sp-v2-partner-card">
-                                    <div class="sp-v2-partner-top">
-                                        <div class="sp-v2-partner-badge" style="overflow:hidden;">${p.logoUrl ? `<img src="${this.escapeHtml(p.logoUrl)}" alt="${this.escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;background:#fff;padding:4px;">` : this.escapeHtml(p.logoText || (p.name || 'SP').slice(0, 2).toUpperCase())}</div>
-                                        <div class="sp-v2-partner-meta">
-                                            <h3>${this.escapeHtml(p.name)}</h3>
-                                            <span>${this.escapeHtml(p.agreementType || 'Partner Oficial')}</span>
+                    ${clubs.length > 0 ? `
+                        <div class="sp-v2-clubs-block">
+                            <h3 class="sp-v2-section-heading"><i class="fas fa-location-dot" style="color: #0284c7;"></i> Clubes Colaboradores · Sedes Oficiales</h3>
+                            <div class="sp-v2-clubs-grid">
+                                ${clubs.map(c => {
+                                    const safeWeb = (c.web && /^https?:\/\//i.test(c.web)) ? c.web : '';
+                                    return `
+                                        <article class="sp-v2-club-card">
+                                            <div class="sp-v2-club-logo-box">
+                                                ${c.logoUrl
+                                                    ? `<img src="${this.escapeHtml(c.logoUrl)}" alt="${this.escapeHtml(c.name)}" loading="lazy">`
+                                                    : `<span>${this.escapeHtml(c.name)}</span>`}
+                                            </div>
+                                            <div class="sp-v2-club-meta">
+                                                <h4>${this.escapeHtml(c.name)}</h4>
+                                                <p>${this.escapeHtml(c.location || 'Sede Oficial SomosPadel BCN')}</p>
+                                            </div>
+                                            ${safeWeb ? `
+                                                <a href="${this.escapeHtml(safeWeb)}" target="_blank" rel="noopener noreferrer" class="sp-v2-btn-ghost" style="width: 100%; justify-content: center; box-sizing: border-box;">
+                                                    Visitar club <i class="fas fa-arrow-up-right-from-square"></i>
+                                                </a>
+                                            ` : ''}
+                                        </article>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    ${partners.length > 0 ? `
+                        <div class="sp-v2-partners-grid">
+                            ${partners.map(p => {
+                                const safeWeb = (p.web && /^https?:\/\//i.test(p.web)) ? p.web : '';
+                                const benefit = p.publicBenefit || `Colaborador oficial en ${p.agreementType || 'material y eventos SomosPadel BCN'}. Accede a su selección oficial en el catálogo del club.`;
+                                return `
+                                    <article class="sp-v2-partner-card">
+                                        <div class="sp-v2-partner-top">
+                                            <div class="sp-v2-partner-badge" style="overflow:hidden;">${p.logoUrl ? `<img src="${this.escapeHtml(p.logoUrl)}" alt="${this.escapeHtml(p.name)}" style="width:100%;height:100%;object-fit:contain;background:#fff;padding:4px;">` : this.escapeHtml(p.logoText || (p.name || 'SP').slice(0, 2).toUpperCase())}</div>
+                                            <div class="sp-v2-partner-meta">
+                                                <h3>${this.escapeHtml(p.name)}</h3>
+                                                <span>${this.escapeHtml(p.agreementType || 'Partner Oficial')}</span>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <p class="sp-v2-partner-desc">${this.escapeHtml(benefit)}</p>
-                                    <div class="sp-v2-partner-actions">
-                                        <button type="button" class="sp-v2-btn-primary" onclick="window.TiendaController && window.TiendaController.filterByPartner('${p.id}')">
-                                            Ver productos
-                                        </button>
-                                        ${safeWeb ? `
-                                            <a href="${this.escapeHtml(safeWeb)}" target="_blank" rel="noopener noreferrer" class="sp-v2-btn-ghost">
-                                                Web <i class="fas fa-arrow-up-right-from-square"></i>
-                                            </a>
-                                        ` : ''}
-                                    </div>
-                                </article>
-                            `;
-                        }).join('')}
-                    </div>
+                                        <p class="sp-v2-partner-desc">${this.escapeHtml(benefit)}</p>
+                                        <div class="sp-v2-partner-actions">
+                                            <button type="button" class="sp-v2-btn-primary" onclick="window.TiendaController && window.TiendaController.filterByPartner('${p.id}')">
+                                                Ver productos
+                                            </button>
+                                            ${safeWeb ? `
+                                                <a href="${this.escapeHtml(safeWeb)}" target="_blank" rel="noopener noreferrer" class="sp-v2-btn-ghost">
+                                                    Web <i class="fas fa-arrow-up-right-from-square"></i>
+                                                </a>
+                                            ` : ''}
+                                        </div>
+                                    </article>
+                                `;
+                            }).join('')}
+                        </div>
+                    ` : `
+                        <div style="background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 18px; padding: 28px 20px; text-align: center; color: #475569;">
+                            <i class="fas fa-handshake" style="font-size: 2rem; color: #94a3b8; margin-bottom: 10px;"></i>
+                            <h3 style="margin: 0 0 6px; font-family: 'Outfit', sans-serif; color: #0f172a; font-size: 1.05rem;">Espacio abierto para nuevos Partners Oficiales</h3>
+                            <p style="margin: 0; font-size: 0.84rem;">Próximamente anunciaremos las marcas colaboradoras de la temporada 2026/2027.</p>
+                        </div>
+                    `}
 
                     ${promos.length > 0 ? `
                         <div class="sp-v2-promos-block">
