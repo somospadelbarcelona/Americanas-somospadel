@@ -327,55 +327,54 @@
             style.id = 'sp-contextual-dock-styles';
             style.textContent = `
                 nav.bottom-nav-bar.sp-dock-pro {
-                    background: var(--dock-bg, linear-gradient(180deg, rgba(26, 30, 38, 0.96) 0%, rgba(18, 21, 28, 0.98) 100%)) !important;
-                    backdrop-filter: blur(22px) saturate(150%) !important;
-                    -webkit-backdrop-filter: blur(22px) saturate(150%) !important;
+                    background: var(--dock-bg, linear-gradient(180deg, rgba(18, 23, 34, 0.97) 0%, rgba(11, 15, 25, 0.99) 100%)) !important;
+                    backdrop-filter: blur(24px) saturate(165%) !important;
+                    -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
                     border-top: 2px solid var(--dock-accent, #A3C928) !important;
-                    box-shadow: 0 -10px 30px rgba(2, 6, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
-                    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+                    box-shadow: 0 -10px 32px rgba(2, 6, 23, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+                    padding: 5px 4px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+                    min-height: 62px !important;
+                    height: auto !important;
                     display: flex !important;
                     align-items: center !important;
-                    justify-content: space-between !important;
-                    gap: 4px !important;
+                    justify-content: center !important;
+                    gap: 0 !important;
                     overflow: hidden !important;
+                    box-sizing: border-box !important;
                     transition: background 0.35s ease, border-top-color 0.35s ease !important;
                 }
 
-                /* Modo Base (7 iconos principales con scroll suave en móviles muy estrechos) */
+                /* Modo Base: LOS 7 ICONOS PRINCIPALES SIEMPRE 100% VISIBLES EN MÓVIL SIN CORTES NI SCROLL */
                 .sp-dock-root-row {
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    width: 100%;
-                    gap: 3px;
-                    overflow-x: auto;
-                    scrollbar-width: none;
-                    -webkit-overflow-scrolling: touch;
+                    display: grid !important;
+                    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+                    align-items: stretch !important;
+                    width: 100% !important;
+                    max-width: 960px !important;
+                    margin: 0 auto !important;
+                    gap: 2px !important;
+                    overflow: visible !important;
+                    box-sizing: border-box !important;
                     animation: spDockMorphIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
                 }
-                .sp-dock-root-row::-webkit-scrollbar { display: none; }
                 .sp-dock-root-row .sp-dock-btn {
-                    flex: 1 0 auto;
-                    min-width: 54px;
-                }
-                @media (min-width: 520px) {
-                    .sp-dock-root-row {
-                        display: grid;
-                        grid-template-columns: repeat(7, minmax(0, 1fr));
-                        overflow-x: visible;
-                    }
-                    .sp-dock-root-row .sp-dock-btn {
-                        min-width: 0;
-                    }
+                    min-width: 0 !important;
+                    width: 100% !important;
+                    padding: 5px 1px 6px !important;
+                    gap: 3px !important;
+                    border-radius: 12px !important;
                 }
 
                 /* Modo Contextual (Fijos a la izquierda + Subsecciones a la derecha) */
                 .sp-dock-context-row {
-                    display: flex;
-                    align-items: center;
-                    width: 100%;
-                    gap: 6px;
-                    min-width: 0;
+                    display: flex !important;
+                    align-items: center !important;
+                    width: 100% !important;
+                    max-width: 960px !important;
+                    margin: 0 auto !important;
+                    gap: 4px !important;
+                    min-width: 0 !important;
+                    box-sizing: border-box !important;
                     animation: spDockMorphIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
                 }
 
@@ -387,7 +386,7 @@
                 .sp-dock-pinned {
                     display: flex;
                     align-items: center;
-                    gap: 5px;
+                    gap: 4px;
                     flex-shrink: 0;
                 }
 
@@ -396,7 +395,7 @@
                     height: 30px;
                     background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0) 100%);
                     flex-shrink: 0;
-                    margin: 0 2px;
+                    margin: 0 1px;
                 }
 
                 .sp-dock-sub-scroll {
@@ -408,10 +407,11 @@
                     overflow-x: auto;
                     overflow-y: hidden;
                     scrollbar-width: none;
+                    scroll-snap-type: x proximity;
                     -webkit-overflow-scrolling: touch;
-                    padding: 2px 4px 2px 2px;
-                    mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
-                    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+                    padding: 2px 10px 2px 2px;
+                    mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%);
+                    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%);
                 }
                 .sp-dock-sub-scroll::-webkit-scrollbar { display: none; }
 
@@ -425,11 +425,12 @@
                     gap: 3px;
                     background: transparent;
                     border: 1px solid transparent;
-                    border-radius: 14px;
-                    padding: 6px 3px;
+                    border-radius: 12px;
+                    padding: 5px 2px;
                     min-height: 48px;
-                    color: #475569;
+                    color: #94a3b8;
                     cursor: pointer;
+                    box-sizing: border-box;
                     transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
                     font-family: 'Outfit', 'Inter', sans-serif;
                     -webkit-tap-highlight-color: transparent;
@@ -442,25 +443,36 @@
                     display: inline-flex;
                     align-items: center;
                     justify-content: center;
-                    background: var(--item-soft, #f1f5f9);
-                    color: var(--item-color, #475569);
+                    flex-shrink: 0;
+                    background: var(--item-soft, rgba(255,255,255,0.08));
+                    color: var(--item-color, #94a3b8);
                     transition: all 0.18s ease;
                 }
 
                 .sp-dock-btn i,
                 .sp-dock-btn svg {
-                    font-size: 0.96rem;
+                    font-size: 0.94rem;
+                    width: 17px;
+                    height: 17px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
                     line-height: 1;
                     transition: transform 0.18s ease;
                 }
 
-                .sp-dock-btn span {
-                    font-size: 0.56rem;
+                .sp-dock-btn > span:not(.sp-dock-icon-wrap):not(.sp-dock-cart-badge) {
+                    font-size: clamp(0.47rem, 1.9vw, 0.58rem);
                     font-weight: 850;
-                    letter-spacing: 0.2px;
+                    letter-spacing: -0.15px;
                     text-transform: uppercase;
                     white-space: nowrap;
-                    line-height: 1;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    max-width: 100%;
+                    display: block;
+                    text-align: center;
+                    line-height: 1.08;
                     color: #cbd5e1;
                 }
 
@@ -470,7 +482,20 @@
 
                 .sp-dock-btn.is-active {
                     background: var(--item-soft, rgba(180, 220, 54, 0.16));
-                    border-color: rgba(255, 255, 255, 0.12);
+                    border-color: rgba(255, 255, 255, 0.14);
+                }
+
+                .sp-dock-btn.is-active::after {
+                    content: '';
+                    position: absolute;
+                    bottom: 2px;
+                    left: 50%;
+                    transform: translateX(-50%);
+                    width: 14px;
+                    height: 2.5px;
+                    border-radius: 999px;
+                    background: var(--item-color, #B4DC36);
+                    box-shadow: 0 0 8px var(--item-color, #B4DC36);
                 }
 
                 .sp-dock-btn.is-active .sp-dock-icon-wrap {
@@ -480,15 +505,15 @@
                     transform: translateY(-1px);
                 }
 
-                .sp-dock-btn.is-active span {
+                .sp-dock-btn.is-active > span:not(.sp-dock-icon-wrap):not(.sp-dock-cart-badge) {
                     color: var(--item-color, #ffffff);
                     font-weight: 950;
                 }
 
                 /* Botón Inicio anclado */
                 .sp-dock-home-btn {
-                    min-width: 48px;
-                    padding: 6px 7px;
+                    min-width: 44px;
+                    padding: 5px 5px;
                     background: rgba(255, 255, 255, 0.07);
                     border-color: rgba(255, 255, 255, 0.12);
                 }
@@ -502,8 +527,8 @@
 
                 /* Cápsula de Sección Activa anclada (en su color vibrante) */
                 .sp-dock-section-pill {
-                    min-width: 68px;
-                    padding: 6px 10px;
+                    min-width: 58px;
+                    padding: 5px 8px;
                     background: var(--sec-grad, linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%));
                     border-color: transparent;
                     box-shadow: 0 5px 14px -3px var(--sec-soft, rgba(15, 23, 42, 0.25));
@@ -520,16 +545,17 @@
                 .sp-dock-section-pill .sp-dock-switch-hint {
                     position: absolute;
                     top: 3px;
-                    right: 5px;
-                    font-size: 0.48rem;
+                    right: 4px;
+                    font-size: 0.46rem;
                     opacity: 0.85;
                 }
 
                 /* Subsecciones a la derecha */
                 .sp-dock-sub-btn {
-                    min-width: 64px;
-                    padding: 6px 8px;
+                    min-width: 56px;
+                    padding: 5px 7px;
                     flex-shrink: 0;
+                    scroll-snap-align: center;
                     animation: spDockSubPop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
                 }
                 .sp-dock-sub-btn:hover {
@@ -538,15 +564,6 @@
                 .sp-dock-sub-btn.is-active {
                     background: var(--item-soft, rgba(255, 255, 255, 0.12));
                     border-color: rgba(255, 255, 255, 0.14);
-                }
-                .sp-dock-sub-btn.is-active::after {
-                    content: '';
-                    position: absolute;
-                    bottom: 2px;
-                    width: 16px;
-                    height: 2.5px;
-                    border-radius: 999px;
-                    background: var(--item-color, #B4DC36);
                 }
 
                 @keyframes spDockSubPop {
@@ -557,7 +574,7 @@
                 .sp-dock-cart-badge {
                     position: absolute;
                     top: 3px;
-                    right: 8px;
+                    right: 6px;
                     min-width: 16px;
                     height: 16px;
                     padding: 0 4px;
@@ -573,9 +590,53 @@
                     z-index: 3;
                 }
 
+                /* Ajuste ultra-preciso para móviles muy estrechos (< 380px: iPhone SE, Galaxy Mini) */
+                @media (max-width: 379px) {
+                    nav.bottom-nav-bar.sp-dock-pro {
+                        padding: 4px 2px calc(5px + env(safe-area-inset-bottom, 0px)) !important;
+                    }
+                    .sp-dock-root-row {
+                        gap: 1px !important;
+                    }
+                    .sp-dock-btn .sp-dock-icon-wrap {
+                        width: 24px;
+                        height: 22px;
+                        border-radius: 7px;
+                    }
+                    .sp-dock-btn i,
+                    .sp-dock-btn svg {
+                        font-size: 0.84rem;
+                        width: 15px;
+                        height: 15px;
+                    }
+                    .sp-dock-btn > span:not(.sp-dock-icon-wrap):not(.sp-dock-cart-badge) {
+                        font-size: 0.44rem;
+                        letter-spacing: -0.3px;
+                    }
+                    .sp-dock-home-btn {
+                        min-width: 40px;
+                        padding: 5px 3px;
+                    }
+                    .sp-dock-section-pill {
+                        min-width: 52px;
+                        padding: 5px 5px;
+                    }
+                }
+
                 @media (min-width: 640px) {
-                    .sp-dock-btn span {
+                    nav.bottom-nav-bar.sp-dock-pro {
+                        padding: 6px 14px calc(7px + env(safe-area-inset-bottom, 0px)) !important;
+                    }
+                    .sp-dock-root-row {
+                        gap: 6px !important;
+                    }
+                    .sp-dock-btn .sp-dock-icon-wrap {
+                        width: 32px;
+                        height: 26px;
+                    }
+                    .sp-dock-btn > span:not(.sp-dock-icon-wrap):not(.sp-dock-cart-badge) {
                         font-size: 0.62rem;
+                        letter-spacing: 0.2px;
                     }
                     .sp-dock-sub-scroll {
                         justify-content: flex-start;

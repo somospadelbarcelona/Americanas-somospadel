@@ -425,7 +425,7 @@
                             </div>
 
                             <!-- 📊 RESUMEN DE PARTIDOS Y EFECTIVIDAD (KPIS CLAVE) -->
-                            <div style="margin-top: 20px; width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+                            <div class="sp-player-kpis-grid" style="margin-top: 20px; width: 100%; max-width: 480px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;">
                                 <!-- Partidos Totales -->
                                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 18px; padding: 12px 6px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.02);">
                                     <div style="font-size: 0.55rem; font-weight: 950; color: #64748B; text-transform: uppercase; letter-spacing: 0.8px;">PARTIDOS</div>

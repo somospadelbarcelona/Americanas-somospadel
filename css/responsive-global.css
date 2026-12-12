@@ -180,7 +180,7 @@ main#content-area {
 
     main#content-area {
         padding-top: var(--header-actual-height, 88px) !important;
-        padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-bottom: calc(88px + env(safe-area-inset-bottom, 12px)) !important;
     }
 
     .bottom-nav-bar {
@@ -347,20 +347,36 @@ main#content-area {
 }
 
 /* ────────────────────────────────────────────────────────────
-   8. PREVENIR CONTENIDO CORTADO EN CARDS Y SECCIONES
+   8. PREVENIR CONTENIDO CORTADO EN CARDS, SUBSECCIONES Y MODALES (AAA)
    ──────────────────────────────────────────────────────────── */
 
-/* Asegurar que ninguna sección desborde horizontalmente */
+/* Asegurar que ninguna sección o subsección desborde horizontalmente */
+main#content-area > *,
 .dashboard-v2-container,
 .ranking-global-wrapper,
 .broadcast-container,
 .events-list-container,
 .profile-container,
-.americanas-container {
+.americanas-container,
+.entrenos-container,
+.teams-pro-container,
+.tienda-container,
+.records-container,
+.agenda-container,
+.open-matches-container,
+.stats-container,
+.community-container {
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
+}
+
+/* Calidad tipográfica y suavizado AAA en toda la app */
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 /* Cards que puedan tener contenido wide */
@@ -371,10 +387,56 @@ main#content-area {
     box-sizing: border-box !important;
 }
 
-/* Imágenes responsivas */
-img {
-    max-width: 100% !important;
-    height: auto !important;
+/* Tablas siempre adaptables en móvil sin romper el ancho */
+main#content-area table {
+    max-width: 100%;
+    border-collapse: collapse;
+}
+main#content-area .table-responsive,
+main#content-area .ranking-table-wrap,
+main#content-area .standings-wrap {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Modales siempre dentro de pantalla en móvil */
+.modal-overlay,
+[id$="-modal"] {
+    box-sizing: border-box;
+}
+.modal-overlay > div,
+.modal-content {
+    max-width: min(100%, calc(100vw - 20px));
+    box-sizing: border-box;
+}
+
+/* Grids de 4 columnas protegidos en pantallas estrechas (< 400px) */
+@media (max-width: 399px) {
+    .sp-player-kpis-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+    .drawer-actions-panel {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        padding: 12px !important;
+    }
+    .pt-slots-grid {
+        gap: 8px !important;
+    }
+}
+
+/* Imágenes responsivas (respetando object-fit: cover en cards, portadas y avatares) */
+img:not(.sp-j2-hero-img):not(.sp-j2-next-card img):not(.sp-avatar):not(.sp-greeting-avatar img) {
+    max-width: 100%;
+}
+.sp-j2-card-media img,
+.sp-j2-hero-img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
 }
 
 /* Excepción específica para el logo compacto interactivo de login */

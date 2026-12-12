@@ -1306,6 +1306,94 @@ exports.scheduledDailyNewsPush = functions.pubsub
     });
 
 /**
+ * Cron Diario Multi-Noticia (08:00 y 16:00 Europe/Madrid):
+ * Publica automáticamente 2 noticias nuevas por ciclo (4 noticias nuevas cada día)
+ * en Firestore (`blog_posts`) con imágenes siempre nuevas y únicas por día/artículo.
+ */
+exports.scheduledDailyJournalPublisher = functions.pubsub
+    .schedule('0 8,16 * * *')
+    .timeZone('Europe/Madrid')
+    .onRun(async () => {
+        const now = new Date();
+        const todayStr = now.toISOString().slice(0, 10);
+        const slotBatch = now.getUTCHours() < 12 ? 0 : 1; // 0 = edición mañana, 1 = edición tarde
+        const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / (1000 * 60 * 60 * 24));
+        const localFallbacks = [
+            'img/blog/padel_volley_net.jpg',
+            'img/blog/padel_sunset_smash.jpg',
+            'img/blog/padel_carbon_macro.jpg',
+            'img/blog/padel_doubles_team.jpg',
+            'img/blog/padel_training_clinic.jpg',
+            'img/blog/padel_warmup_health.jpg',
+            'img/blog/padel_hydration_bench.jpg',
+            'img/blog/padel_night_tournament.jpg'
+        ];
+
+        const promptByCategory = (cat = '') => {
+            const c = cat.toLowerCase();
+            if (c.includes('material')) return 'macro studio sports photo of carbon fiber padel racket and yellow balls on blue padel turf, crisp lighting, no text';
+            if (c.includes('salud')) return 'athletic padel player warming up with resistance band beside blue glass padel court, morning sunlight, no text';
+            if (c.includes('nutrici')) return 'sports isotonic hydration bottle and fresh fruit on padel court bench with blue glass court behind, no text';
+            if (c.includes('mental') || c.includes('comunidad')) return 'two padel doubles teammates celebrating and fist bumping on modern indoor blue padel court, no text';
+            if (c.includes('torneo') || c.includes('ranking')) return 'illuminated outdoor blue glass padel courts at night tournament with players rallying under LED floodlights, no text';
+            return 'dynamic sports photography of padel player hitting sharp volley at the net in blue glass court Barcelona, dramatic lighting, no text';
+        };
+
+        try {
+            const publishedIds = [];
+            for (let i = 0; i < 2; i++) {
+                const idx = (dayOfYear * 4 + slotBatch * 2 + i) % JOURNAL_DAILY_ARTICLES.length;
+                const base = JOURNAL_DAILY_ARTICLES[idx];
+                if (!base) continue;
+
+                const docId = `daily_${todayStr}_b${slotBatch}_${i}_${base.id}`;
+                const seed = (now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate()) * 97 + slotBatch * 31 + i * 17;
+                const freshImageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptByCategory(base.category))}?width=960&height=540&nologo=true&seed=${seed}`;
+                const fallbackImageUrl = localFallbacks[(dayOfYear + slotBatch * 2 + i) % localFallbacks.length];
+
+                await db.collection('blog_posts').doc(docId).set({
+                    id: docId,
+                    title: base.title,
+                    category: base.category || '💡 CONSEJOS',
+                    snippet: base.summary,
+                    content: base.body,
+                    imageUrl: freshImageUrl,
+                    freshImageUrl,
+                    fallbackImageUrl,
+                    date: 'Hoy',
+                    readTime: '3 min',
+                    isFreshDaily: true,
+                    timestamp: Date.now() - i * 1000,
+                    publishedDate: todayStr,
+                    source: 'scheduledDailyJournalPublisher'
+                }, { merge: true });
+
+                publishedIds.push(docId);
+            }
+
+            // Limpiar publicaciones automáticas antiguas (>10 días) para mantener la colección ligera
+            const tenDaysAgo = Date.now() - (10 * 24 * 60 * 60 * 1000);
+            const oldSnap = await db.collection('blog_posts')
+                .where('source', '==', 'scheduledDailyJournalPublisher')
+                .where('timestamp', '<', tenDaysAgo)
+                .limit(20)
+                .get();
+
+            if (!oldSnap.empty) {
+                const batch = db.batch();
+                oldSnap.docs.forEach(d => batch.delete(d.ref));
+                await batch.commit();
+            }
+
+            console.log(`✅ [scheduledDailyJournalPublisher] Publicadas ${publishedIds.length} noticias frescas hoy (${todayStr}):`, publishedIds);
+            return { success: true, published: publishedIds.length, publishedIds };
+        } catch (err) {
+            console.error('❌ [scheduledDailyJournalPublisher] Error publicando noticias diarias:', err);
+            return { success: false, error: err.message };
+        }
+    });
+
+/**
  * Callable Function para SuperAdmin / Pruebas Técnicas:
  * Permite emitir inmediatamente la Noticia del Día bajo demanda con permisos de administrador.
  */

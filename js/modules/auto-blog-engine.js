@@ -921,7 +921,7 @@
         },
 
         async _generateWithGemini(key, realData, usedCategories = []) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`;
             
             const articleTypes = ['cronica', 'masterclass', 'radar'];
             const chosenType = articleTypes[Math.floor(Math.random() * articleTypes.length)];
@@ -1253,11 +1253,11 @@
                     lastGen = statsDoc.data().last_generation_timestamp || 0;
                 }
                 
-                // Intervalo de generación automática: 12 horas (12 * 3600 * 1000 milisegundos)
-                const AUTO_INTERVAL = 12 * 3600 * 1000;
+                // Intervalo de generación automática: 6 horas (4 ciclos/día para noticias siempre frescas)
+                const AUTO_INTERVAL = 6 * 3600 * 1000;
                 
                 if (now - lastGen >= AUTO_INTERVAL) {
-                    console.log('🤖 [AutoBlog] Detectada necesidad de generación automática (más de 12 horas). Ejecutando...');
+                    console.log('🤖 [AutoBlog] Detectada necesidad de generación automática (más de 6 horas). Ejecutando...');
                     this._log = [];
                     this._addLog('🤖 Iniciando generación automática pasiva...', 'info');
                     
@@ -1439,15 +1439,11 @@
                 this._addLog(`⚠️ Error en estadísticas: ${e.message}`, 'error');
             }
 
-            // ── GENERACIÓN DINÁMICA DE NOTICIAS DE PÁDEL / CONSEJOS (Gemini o Plantillas Deduplicadas) ──
+            // ── GENERACIÓN DINÁMICA MÚLTIPLE DE NOTICIAS DE PÁDEL (3 noticias nuevas por ciclo + imágenes siempre nuevas) ──
             try {
-                this._addLog('🧠 Iniciando generación de artículo educativo/consejos...', 'info');
+                const DAILY_BATCH_COUNT = 3;
+                this._addLog(`🧠 Iniciando generación de ${DAILY_BATCH_COUNT} artículos nuevos con imágenes únicas...`, 'info');
                 const players = await this._getRealPlayers(db);
-                const p1Idx = Math.floor(Math.random() * players.length);
-                let p2Idx = Math.floor(Math.random() * players.length);
-                if (p2Idx === p1Idx) p2Idx = (p1Idx + 1) % players.length;
-                const player1 = players[p1Idx];
-                const player2 = players[p2Idx];
 
                 // Sincronizar API Key desde Firestore si no está en localStorage
                 let savedKey = localStorage.getItem('somospadel_gemini_api_key') || this.geminiApiKey || '';
@@ -1466,81 +1462,109 @@
                     }
                 }
 
-                let newPost = null;
-                let genTitle = '';
-
                 // Obtener categorías de posts recientes
-                const recentCategories = await this._getRecentCategories(db, 6);
+                const recentCategories = await this._getRecentCategories(db, 8);
                 this._addLog(`📊 Categorías recientes en Firestore: ${recentCategories.join(', ') || 'ninguna'}`, 'info');
 
-                // 1. Intentar con Gemini
-                if (savedKey) {
-                    try {
-                        this._addLog('🧠 Extrayendo datos reales de Firestore para Gemini...', 'info');
-                        const [recentEvents, recentMatches, topPlayers, futureEvents] = await Promise.all([
-                            this._getRecentFinishedEvents(db, 2),
-                            this._getRecentMatches(db, 6),
-                            this._getTopPlayers(db, 5),
-                            this._getFutureEvents(db, 3)
-                        ]);
+                const freshLocalPool = [
+                    'img/blog/padel_volley_net.jpg',
+                    'img/blog/padel_sunset_smash.jpg',
+                    'img/blog/padel_carbon_macro.jpg',
+                    'img/blog/padel_doubles_team.jpg',
+                    'img/blog/padel_training_clinic.jpg',
+                    'img/blog/padel_warmup_health.jpg',
+                    'img/blog/padel_hydration_bench.jpg',
+                    'img/blog/padel_night_tournament.jpg'
+                ];
 
-                        const realData = {
-                            recentEvents,
-                            recentMatches,
-                            topPlayers,
-                            futureEvents,
-                            player1,
-                            player2
-                        };
+                const buildFreshDailyImage = (title, category, idx) => {
+                    const cat = (category || '').toLowerCase();
+                    let prompt = 'photorealistic sports photography of padel tennis match on blue glass court in Barcelona, cinematic stadium lighting, ultra sharp, no text';
+                    if (cat.includes('material')) prompt = 'macro studio photography of carbon fiber padel racket and yellow padel balls on blue turf, dramatic lighting, no text';
+                    else if (cat.includes('salud')) prompt = 'athletic padel player doing dynamic warm up stretch beside outdoor blue glass padel court, morning sunlight, no text';
+                    else if (cat.includes('nutrici')) prompt = 'sports hydration isotonic bottle, banana and towel on padel court bench with blurred blue court behind, crisp light, no text';
+                    else if (cat.includes('mental') || cat.includes('comunidad')) prompt = 'two padel doubles partners fist bumping and smiling on modern indoor blue glass court, authentic athletic energy, no text';
+                    else if (cat.includes('torneo') || cat.includes('ranking')) prompt = 'aerial illuminated blue glass padel courts at night tournament with players rallying under LED spotlights, no text';
+                    else if (cat.includes('clinic')) prompt = 'dynamic action photo of padel player hitting overhead smash on blue glass court at sunset, motion blur on yellow ball, no text';
+                    const uniqueSeed = Math.floor(Date.now() / 1000) + idx * 7919;
+                    return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=960&height=540&nologo=true&seed=${uniqueSeed}`;
+                };
 
-                        this._addLog('🧠 Llamando a la API de Gemini para redactar artículo original con datos reales...', 'info');
-                        newPost = await this._generateWithGemini(savedKey, realData, recentCategories);
-                        genTitle = newPost.title;
-                    } catch (geminiErr) {
-                        this._addLog(`⚠️ Gemini falló: ${geminiErr.message}. Usando fallbacks...`, 'error');
+                const usedTitlesInBatch = new Set();
+
+                for (let batchIdx = 0; batchIdx < DAILY_BATCH_COUNT; batchIdx++) {
+                    const p1Idx = Math.floor(Math.random() * players.length);
+                    let p2Idx = Math.floor(Math.random() * players.length);
+                    if (p2Idx === p1Idx) p2Idx = (p1Idx + 1) % players.length;
+                    const player1 = players[p1Idx];
+                    const player2 = players[p2Idx];
+
+                    let newPost = null;
+                    let genTitle = '';
+
+                    // 1. Intentar con Gemini para los dos primeros artículos del lote si hay API key
+                    if (savedKey && batchIdx < 2) {
+                        try {
+                            const [recentEvents, recentMatches, topPlayers, futureEvents] = await Promise.all([
+                                this._getRecentFinishedEvents(db, 2),
+                                this._getRecentMatches(db, 6),
+                                this._getTopPlayers(db, 5),
+                                this._getFutureEvents(db, 3)
+                            ]);
+                            const realData = { recentEvents, recentMatches, topPlayers, futureEvents, player1, player2 };
+                            newPost = await this._generateWithGemini(savedKey, realData, recentCategories);
+                            genTitle = newPost.title;
+                        } catch (geminiErr) {
+                            this._addLog(`⚠️ Gemini falló en artículo #${batchIdx + 1}: ${geminiErr.message}. Usando generador modular...`, 'error');
+                        }
                     }
-                }
 
-                // 2. Fallback con Generador Dinámico Modular Offline
-                if (!newPost) {
-                    try {
-                        newPost = await this._generateDynamicFallback(db, player1, player2);
-                        genTitle = newPost.title;
-                    } catch (fallbackErr) {
-                        this._addLog(`⚠️ Fallback dinámico falló: ${fallbackErr.message}. Usando plantilla estática básica...`, 'error');
-                        
-                        // Fallback de tercer nivel: Plantilla estática simple
-                        const selectedTemplate = TEMPLATES[Math.floor(Math.random() * TEMPLATES.length)];
-                        const content = selectedTemplate.contentTemplate
-                            .replace(/{PLAYER1}/g, player1)
-                            .replace(/{PLAYER2}/g, player2);
+                    // 2. Fallback con Generador Dinámico Modular Offline
+                    if (!newPost) {
+                        try {
+                            newPost = await this._generateDynamicFallback(db, player1, player2);
+                            genTitle = newPost.title;
+                        } catch (fallbackErr) {
+                            const selectedTemplate = TEMPLATES[(Math.floor(Math.random() * TEMPLATES.length) + batchIdx) % TEMPLATES.length];
+                            const content = selectedTemplate.contentTemplate
+                                .replace(/{PLAYER1}/g, player1)
+                                .replace(/{PLAYER2}/g, player2);
 
-                        newPost = {
-                            title: selectedTemplate.title,
-                            category: selectedTemplate.category,
-                            catColor: selectedTemplate.catColor,
-                            imageUrl: selectedTemplate.imageUrl,
-                            snippet: selectedTemplate.snippet,
-                            content: content,
-                            date: 'Hoy',
-                            readTime: selectedTemplate.readTime,
-                            emoji: selectedTemplate.emoji || '📰',
-                            imgGrad: selectedTemplate.imgGrad || 'linear-gradient(135deg, #1e293b, #0f172a)',
-                            timestamp: Date.now(),
-                            viewsCount: 0,
-                            lastReaderName: 'Ninguno'
-                        };
-                        genTitle = selectedTemplate.title;
+                            newPost = {
+                                title: selectedTemplate.title,
+                                category: selectedTemplate.category,
+                                catColor: selectedTemplate.catColor,
+                                imageUrl: selectedTemplate.imageUrl,
+                                snippet: selectedTemplate.snippet,
+                                content: content,
+                                date: 'Hoy',
+                                readTime: selectedTemplate.readTime,
+                                emoji: selectedTemplate.emoji || '📰',
+                                imgGrad: selectedTemplate.imgGrad || 'linear-gradient(135deg, #1e293b, #0f172a)',
+                                timestamp: Date.now() - batchIdx * 1000,
+                                viewsCount: 0,
+                                lastReaderName: 'Ninguno'
+                            };
+                            genTitle = selectedTemplate.title;
+                        }
                     }
-                }
 
-                if (newPost) {
-                    const safeTitle = genTitle.toLowerCase()
-                        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-                        .replace(/[^a-z0-9]+/g, '-').slice(0, 35);
-                    newPost.id = `auto-post-admin-${safeTitle}-${Date.now().toString().slice(-4)}`;
-                    articles.push(newPost);
-                    this._addLog(`💡 Noticia de aprendizaje añadida para publicar: "${genTitle}"`, 'info');
+                    if (newPost && genTitle && !usedTitlesInBatch.has(genTitle.toLowerCase())) {
+                        usedTitlesInBatch.add(genTitle.toLowerCase());
+                        const fallbackLocal = freshLocalPool[(Math.floor(Date.now() / 86400000) + batchIdx) % freshLocalPool.length];
+                        newPost.fallbackImageUrl = fallbackLocal;
+                        newPost.freshImageUrl = buildFreshDailyImage(genTitle, newPost.category, batchIdx);
+                        newPost.imageUrl = newPost.freshImageUrl;
+                        newPost.isFreshDaily = true;
+                        newPost.timestamp = Date.now() - batchIdx * 1000;
+
+                        const safeTitle = genTitle.toLowerCase()
+                            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                            .replace(/[^a-z0-9]+/g, '-').slice(0, 35);
+                        newPost.id = `auto-post-daily-${new Date().toISOString().slice(0, 10)}-${batchIdx}-${safeTitle}-${Date.now().toString().slice(-4)}`;
+                        articles.push(newPost);
+                        this._addLog(`💡 Noticia #${batchIdx + 1} añadida con imagen nueva: "${genTitle}"`, 'info');
+                    }
                 }
 
             } catch (e) {
