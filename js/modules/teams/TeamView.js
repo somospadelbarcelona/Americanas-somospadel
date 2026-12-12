@@ -13,6 +13,9 @@
             this.lastTeams = [];
             this.chartsData = {};
             this.activeMyTeamIndex = 0;
+            this.myTeamSubTab = 'hoy'; // 'hoy' | 'clasif' | 'plantilla' | 'calendario' | 'datos'
+            this.myTeamCalFilter = 'all'; // 'all' | 'pending' | 'completed'
+            this.myTeamRosterQuery = '';
 
             // Estado de la Ficha Full-Screen
             this.activeSheetTeamId = null;
@@ -1052,6 +1055,9 @@
                         </div>
 
                         <div style="display:flex;gap:6px;">
+                            <button type="button" class="tp-icon-btn" onclick="window.TeamView.openShareCardModal('team', '${team.id}')" aria-label="Compartir Story HD" title="Compartir Story HD">
+                                <i class="fas fa-share-alt"></i>
+                            </button>
                             <button type="button" class="tp-icon-btn ${isFav ? 'fav-on' : ''}" onclick="window.TeamView.toggleFavorite('${team.id}')" aria-label="Favorito">
                                 <i class="fas fa-star"></i>
                             </button>
@@ -3039,9 +3045,10 @@
                 }
 
                 if (cleanName) {
-                    const cap = (team.captain || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-                    const sub = (team.subcaptain || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-                    if (cap.includes(cleanName) || cleanName.includes(cap) || sub.includes(cleanName) || cleanName.includes(sub)) {
+                    const cap = (team.captain || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                    const sub = (team.subcaptain || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                    if ((cap && (cap.includes(cleanName) || cleanName.includes(cap))) ||
+                        (sub && (sub.includes(cleanName) || cleanName.includes(sub)))) {
                         isMember = true;
                     }
                 }
@@ -3076,68 +3083,64 @@
 
         renderMyTeamOnboarding(allTeams, rawName) {
             this.container.innerHTML = `
-                <div class="my-team-container animate-fade-in" style="padding: 24px 16px 120px; max-width: 800px; margin: 0 auto; font-family: 'Outfit', sans-serif;">
-                    
-                    <div style="background: linear-gradient(145deg, #0b1329 0%, #0f172a 100%); border-radius: 28px; border: 1.5px solid rgba(255, 94, 0, 0.35); padding: 32px 22px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5); position: relative; overflow: hidden;">
-                        
-                        <div style="width: 80px; height: 80px; margin: 0 auto 16px; background: rgba(255, 94, 0, 0.15); border: 2px solid #ff5e00; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 25px rgba(255, 94, 0, 0.3);">
-                            <i class="fas fa-users-cog" style="font-size: 2.2rem; color: #ff5e00;"></i>
+                <div class="mt-hub animate-fade-in">
+                    <div class="mt-onboard-card">
+                        <div style="width:72px;height:72px;margin:0 auto 14px;background:linear-gradient(135deg,#f7fee7,#ecfccb);border:2.5px solid #84cc16;border-radius:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(132,204,22,0.18);">
+                            <i class="fas fa-shield-alt" style="font-size:1.9rem;color:#4d7c0f;"></i>
                         </div>
-
-                        <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 94, 0, 0.12); border: 1px solid rgba(255, 94, 0, 0.3); padding: 4px 12px; border-radius: 20px; margin-bottom: 12px;">
-                            <span style="width: 6px; height: 6px; border-radius: 50%; background: #ff5e00;"></span>
-                            <span style="font-size: 0.65rem; color: #ff8c42; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;">SECCIÓN 3. MI EQUIPO</span>
+                        <div class="mt-badge-soft lime" style="display:inline-flex;align-items:center;gap:5px;margin-bottom:10px;">
+                            <i class="fas fa-star"></i> MI EQUIPO OFICIAL
                         </div>
-
-                        <h2 style="color: #ffffff; font-weight: 950; font-size: 1.8rem; margin: 0 0 10px; letter-spacing: -0.5px;">
+                        <h2 style="color:#0f172a;font-weight:950;font-size:1.6rem;margin:0 0 8px;letter-spacing:-0.4px;">
                             ¡Hola, ${rawName || 'Jugador/a'}! 👋
                         </h2>
-                        
-                        <p style="color: #94a3b8; font-size: 0.88rem; line-height: 1.6; max-width: 540px; margin: 0 auto 24px;">
-                            En esta pestaña verás <strong>únicamente tu equipo</strong> (o los 2 equipos si juegas en varias categorías). Elige a continuación tu equipo oficial para vincularlo a tu perfil y profundizar en tus estadísticas, convocatorias y clasificación.
+                        <p style="color:#475569;font-size:0.86rem;line-height:1.55;max-width:480px;margin:0 auto 20px;font-weight:600;">
+                            Vincula tu equipo de liga para acceder en 1 toque a tus <strong>puntos SummaPadel</strong>, tu <strong>convocatoria</strong>, la <strong>clasificación</strong> y tus <strong>tarjetas HD</strong> para compartir.
                         </p>
 
-                        <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 20px; padding: 20px; text-align: left; margin-bottom: 24px;">
-                            
-                            <!-- Selector 1: Equipo Principal -->
-                            <label style="display: block; font-size: 0.75rem; font-weight: 900; color: #ff8c42; text-transform: uppercase; margin-bottom: 8px;">
+                        <div style="background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:18px;padding:16px;text-align:left;margin-bottom:18px;">
+                            <label style="display:block;font-size:0.7rem;font-weight:900;color:#0f172a;text-transform:uppercase;margin-bottom:6px;letter-spacing:0.4px;">
                                 1. Tu Equipo Principal *
                             </label>
-                            <select id="select-my-team-1" style="width: 100%; background: #1e293b; color: #ffffff; border: 1.5px solid rgba(255,255,255,0.15); padding: 13px 14px; border-radius: 14px; font-weight: 800; font-size: 0.85rem; outline: none; margin-bottom: 16px;">
-                                ${allTeams.map(t => `<option value="${t.id}">${t.name} (${t.category} • ${t.division || ''})</option>`).join('')}
+                            <select id="select-my-team-1" class="mt-onboard-select" style="margin-bottom:14px;">
+                                ${allTeams.map(t => `<option value="${t.id}">${t.name} (${t.category}${t.division ? ' • ' + t.division : ''})</option>`).join('')}
                             </select>
 
-                            <!-- Selector 2: Segundo Equipo Opcional -->
-                            <label style="display: block; font-size: 0.75rem; font-weight: 900; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px;">
-                                2. Segundo Equipo (Opcional, si juegas en 2 categorías ej. Mixto)
+                            <label style="display:block;font-size:0.7rem;font-weight:900;color:#475569;text-transform:uppercase;margin-bottom:6px;letter-spacing:0.4px;">
+                                2. Segundo Equipo (Opcional — ej. Mixta)
                             </label>
-                            <select id="select-my-team-2" style="width: 100%; background: #1e293b; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); padding: 13px 14px; border-radius: 14px; font-weight: 700; font-size: 0.85rem; outline: none;">
+                            <select id="select-my-team-2" class="mt-onboard-select">
                                 <option value="none">-- Solo juego en 1 equipo --</option>
-                                ${allTeams.map(t => `<option value="${t.id}">${t.name} (${t.category} • ${t.division || ''})</option>`).join('')}
+                                ${allTeams.map(t => `<option value="${t.id}">${t.name} (${t.category}${t.division ? ' • ' + t.division : ''})</option>`).join('')}
                             </select>
-
                         </div>
 
-                        <button onclick="window.TeamView.saveAndSetMyTeams(document.getElementById('select-my-team-1').value, document.getElementById('select-my-team-2').value)"
-                                style="width: 100%; max-width: 400px; background: linear-gradient(135deg, #ff5e00 0%, #ff8c42 100%); color: #ffffff; border: none; padding: 15px 24px; border-radius: 16px; font-weight: 950; font-size: 0.95rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 8px 25px rgba(255, 94, 0, 0.45); transition: all 0.2s;"
-                                onmouseover="this.style.transform='translateY(-2px)'"
-                                onmouseout="this.style.transform='translateY(0)'">
-                            <i class="fas fa-check-circle"></i> VINCULAR Y ACCEDER A MI EQUIPO
+                        <button type="button"
+                                onclick="window.TeamView.saveAndSetMyTeams(document.getElementById('select-my-team-1').value, document.getElementById('select-my-team-2').value)"
+                                style="width:100%;max-width:380px;background:#ccff00;color:#0f172a;border:1.5px solid #84cc16;padding:15px 22px;border-radius:15px;font-family:inherit;font-weight:950;font-size:0.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:9px;box-shadow:0 8px 20px rgba(132,204,22,0.28);">
+                            <i class="fas fa-check-circle"></i> VINCULAR Y ENTRAR A MI EQUIPO
                         </button>
-
                     </div>
-
                 </div>
             `;
         }
 
         renderMyTeamDetail(userTeams, activeTeam, rawName) {
             const cleanUserName = (rawName || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            const currentUser = window.Store?.getState('currentUser') || (() => {
+                try { return JSON.parse(localStorage.getItem('currentUser') || '{}'); } catch(e) { return {}; }
+            })();
+            const userPhoto = currentUser.photoURL || currentUser.photo || currentUser.avatar || '';
 
-            // Buscar ficha del jugador en el roster del equipo activo
-            const roster = activeTeam.roster || [];
-            const sortedRoster = [...roster].sort((a, b) => (b.pts || 0) - (a.pts || 0));
-            
+            const m = this.computeTeamMetrics(activeTeam);
+            const seasonYear = window.TeamSeasonService ? window.TeamSeasonService.getSelectedSeasonId() : '2026';
+
+            // Roster ordenado por puntos
+            const roster = Array.isArray(activeTeam.roster) ? activeTeam.roster : [];
+            const sortedRoster = [...roster].sort((a, b) => (Number(b.pts || 0)) - (Number(a.pts || 0)));
+            const totalRosterPts = sortedRoster.reduce((acc, p) => acc + (typeof p === 'string' ? 0 : Number(p.pts || 0)), 0);
+            const leaderRosterPts = sortedRoster.length > 0 ? (typeof sortedRoster[0] === 'string' ? 0 : Number(sortedRoster[0].pts || 0)) : 0;
+
             let userRosterIndex = -1;
             let userRosterData = null;
             if (cleanUserName) {
@@ -3150,261 +3153,228 @@
                 }
             }
 
-            const userPts = userRosterData ? (userRosterData.pts || 0) : '--';
-            const userRankText = userRosterIndex !== -1 ? `#${userRosterIndex + 1} del equipo` : 'Titular oficial';
+            const userPts = userRosterData ? Number(userRosterData.pts || 0) : 0;
+            const hasUserPts = userRosterData !== null;
+            const userRankNum = userRosterIndex !== -1 ? (userRosterIndex + 1) : null;
+            const userRankText = userRankNum ? `#${userRankNum} del equipo` : 'Plantilla Oficial';
+            const userSharePct = (hasUserPts && totalRosterPts > 0) ? Math.round((userPts / totalRosterPts) * 100) : 0;
+            const ptsToMvp = hasUserPts ? Math.max(0, leaderRosterPts - userPts) : 0;
+            const isMvp = userRankNum === 1 && userPts > 0;
+
+            const capClean = (activeTeam.captain || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            const subClean = (activeTeam.subcaptain || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            const isUserCap = Boolean(cleanUserName && capClean && (capClean.includes(cleanUserName) || cleanUserName.includes(capClean)));
+            const isUserSub = Boolean(cleanUserName && subClean && (subClean.includes(cleanUserName) || cleanUserName.includes(subClean)));
 
             // Próximo partido
-            const nextMatch = (activeTeam.schedule || []).find(m => m.status !== 'completed' && m.opponent !== 'BYE' && !m.opponent.includes('BYE')) || activeTeam.nextMatch || {};
-            const isHome = nextMatch.isHome;
-            const address = nextMatch.venue ? (window.TeamConvocatoriaService?.getClubAddress(nextMatch.venue) || nextMatch.venue) : 'Sede por confirmar';
+            const nextMatch = m.pendingMatch || (activeTeam.schedule || []).find(mt => mt.status !== 'completed' && mt.opponent && !String(mt.opponent).toUpperCase().includes('BYE')) || activeTeam.nextMatch || null;
+            const isHome = nextMatch ? (nextMatch.isHome !== false) : true;
+            const nextVenue = nextMatch ? this.getMatchVenue(nextMatch) : 'Sede por confirmar';
+            const address = nextMatch && (nextMatch.venue || nextMatch.location)
+                ? (window.TeamConvocatoriaService?.getClubAddress(nextVenue) || nextVenue)
+                : nextVenue;
 
-            // Estado de disponibilidad del jugador para este partido
-            const jNum = nextMatch.j || 1;
+            // Estado RSVP
+            const jNum = nextMatch ? (nextMatch.j || 1) : 1;
             const convoKey = `somospadel_convo_${activeTeam.id}_j${jNum}`;
-            let convoData = null;
-            try {
-                convoData = JSON.parse(localStorage.getItem(convoKey) || '{}');
-            } catch(e) {}
-            
-            const playerResponse = convoData?.responses?.[rawName] || null;
-            const userStatus = playerResponse?.status || null; // 'available', 'unavailable'
-
-            // Conteo de confirmados
+            let convoData = {};
+            try { convoData = JSON.parse(localStorage.getItem(convoKey) || '{}'); } catch(e) {}
             const responsesMap = convoData?.responses || {};
+            const playerResponse = responsesMap[rawName] || null;
+            const userStatus = playerResponse?.status || null;
             const confirmedNames = Object.keys(responsesMap).filter(k => responsesMap[k]?.status === 'available');
             const confirmedCount = confirmedNames.length;
-            const targetCount = 6; // 3 parejas requeridas
+            const targetCount = 6;
 
             // Color temático de categoría
             const catLower = (activeTeam.category || '').toLowerCase();
-            const catTheme = catLower.includes('fem') ? '#ec4899' : (catLower.includes('mix') ? '#10b981' : '#38bdf8');
+            const catTheme = catLower.includes('fem') ? '#ec4899' : (catLower.includes('mix') ? '#10b981' : '#0284c7');
+            const zoneLabel = m.zone === 'top' ? '🏆 Zona Ascenso' : (m.zone === 'low' ? '🔥 Zona Lucha' : '⚡ Zona Media');
 
-            this.container.innerHTML = `
-                <div class="my-team-container animate-fade-in" style="padding: 20px 16px 120px; max-width: 1000px; margin: 0 auto; font-family: 'Outfit', sans-serif;">
-                    
-                    <!-- 🛡️ BARRA SUPERIOR: SELECTOR SI JUEGA EN 2 EQUIPOS + BOTÓN CAMBIAR -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap;">
-                        
-                        <!-- Si tiene 2 equipos: selector en pestañas exclusivas -->
-                        ${userTeams.length > 1 ? `
-                            <div style="display: flex; gap: 8px; background: rgba(15, 23, 42, 0.9); padding: 4px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.08); flex-grow: 1; max-width: 600px;">
-                                ${userTeams.map((t, idx) => {
-                                    const isActive = idx === this.activeMyTeamIndex;
-                                    const bg = isActive ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)' : 'transparent';
-                                    const col = isActive ? '#ffffff' : '#94a3b8';
-                                    const shadow = isActive ? 'box-shadow: 0 4px 14px rgba(14,165,233,0.4);' : '';
-                                    return `
-                                        <button onclick="window.TeamView.switchMyTeamActive(${idx})" 
-                                                style="flex: 1; padding: 10px 12px; border: none; border-radius: 12px; font-weight: 900; font-size: 0.76rem; cursor: pointer; transition: all 0.2s; background: ${bg}; color: ${col}; ${shadow} text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                            🎾 ${t.name} (${t.category})
-                                        </button>
-                                    `;
-                                }).join('')}
-                            </div>
-                        ` : `
-                            <div style="display: inline-flex; align-items: center; gap: 7px; background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35); padding: 6px 14px; border-radius: 20px;">
-                                <span style="width: 7px; height: 7px; border-radius: 50%; background: #0ea5e9; box-shadow: 0 0 10px #0ea5e9;"></span>
-                                <span style="font-size: 0.68rem; color: #38bdf8; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;">TU EQUIPO OFICIAL DE LIGA</span>
-                            </div>
-                        `}
+            const standings = (Array.isArray(activeTeam.groupStandings) && activeTeam.groupStandings.length > 0)
+                ? activeTeam.groupStandings
+                : [{ pos: activeTeam.ranking || 1, team: activeTeam.name, pj: m.totalPlayed, pg: m.totalWins, pp: m.totalLosses, pts: activeTeam.points || 0, isCurrent: true }];
 
-                        <!-- Botón para reelegir o gestionar equipo -->
-                        <button onclick="window.TeamView.openChangeMyTeamsModal()" 
-                                style="background: rgba(255,255,255,0.06); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.12); padding: 7px 12px; border-radius: 12px; font-size: 0.72rem; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;"
-                                onmouseover="this.style.background='rgba(255,255,255,0.12)'"
-                                onmouseout="this.style.background='rgba(255,255,255,0.06)'">
-                            <i class="fas fa-sliders-h" style="color: #38bdf8;"></i> Cambiar / Añadir Equipo
-                        </button>
-                    </div>
+            const schedule = Array.isArray(activeTeam.schedule) ? [...activeTeam.schedule].sort((a, b) => (parseInt(a.j, 10) || 0) - (parseInt(b.j, 10) || 0)) : [];
+            const filteredSchedule = schedule.filter(item => {
+                if (this.myTeamCalFilter === 'completed') return item.status === 'completed';
+                if (this.myTeamCalFilter === 'pending') return item.status !== 'completed';
+                return true;
+            });
 
-                    <!-- 🏆 HERO CARD PRO EXCLUSIVO DEL EQUIPO -->
-                    <div style="margin-bottom: 22px; background: linear-gradient(140deg, #0b1329 0%, #0f172a 65%, #1e1b4b 100%); border-radius: 26px; border: 1.5px solid rgba(255, 255, 255, 0.08); padding: 24px 20px; position: relative; overflow: hidden; box-shadow: 0 16px 40px rgba(0,0,0,0.5);">
-                        <!-- Accent Bar -->
-                        <div style="position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: linear-gradient(90deg, ${catTheme}, #ccff00, #38bdf8);"></div>
-                        
-                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; position: relative; z-index: 2;">
+            const rosterQ = (this.myTeamRosterQuery || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            const filteredRoster = sortedRoster.filter(p => {
+                if (!rosterQ) return true;
+                const pName = (typeof p === 'string' ? p : (p.name || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                return pName.includes(rosterQ);
+            });
+
+            // Contenido de la sub-pestaña activa
+            let tabBodyHtml = '';
+            if (this.myTeamSubTab === 'hoy') {
+                tabBodyHtml = `
+                    <!-- 📅 PRÓXIMA JORNADA + RSVP -->
+                    <div class="mt-card">
+                        <div class="mt-card-head">
                             <div>
-                                <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(204, 255, 0, 0.12); border: 1px solid rgba(204, 255, 0, 0.3); padding: 3px 10px; border-radius: 16px; margin-bottom: 8px;">
-                                    <span style="font-size: 0.64rem; color: #ccff00; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase;">
-                                        ${activeTeam.category} • ${activeTeam.division || '3ª División'}
-                                    </span>
+                                <h3 class="mt-card-title"><i class="fas fa-bolt" style="color:#f97316;"></i> Próxima Jornada</h3>
+                                <div class="mt-card-sub">Confirma tu asistencia y organiza al equipo</div>
+                            </div>
+                            ${nextMatch ? `<span class="mt-badge-soft ${isHome ? 'emerald' : 'sky'}">${isHome ? '🏠 En Casa' : '✈️ Fuera'}</span>` : '<span class="mt-badge-soft amber">Temporada completa</span>'}
+                        </div>
+
+                        ${nextMatch ? `
+                            <div class="mt-match-banner">
+                                <div class="mt-match-top">
+                                    <span class="mt-match-j-pill">JORNADA ${jNum}</span>
+                                    <a href="https://maps.google.com/?q=${encodeURIComponent(address)}" target="_blank" rel="noopener" class="mt-maps-link">
+                                        <i class="fas fa-map-marker-alt"></i> Cómo llegar
+                                    </a>
                                 </div>
-                                <h1 style="color: #ffffff; font-weight: 950; font-size: 2rem; margin: 0 0 6px; letter-spacing: -0.5px; line-height: 1.1;">
-                                    ${activeTeam.name}
-                                </h1>
-                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; color: #94a3b8;">
-                                    <span><i class="fas fa-layer-group" style="color: #38bdf8;"></i> Grupo: <strong style="color: #f1f5f9;">${activeTeam.group || 'Oficial SummaPadel'}</strong></span>
-                                    <span>•</span>
-                                    <span><i class="fas fa-crown" style="color: #f59e0b;"></i> Cap: <strong style="color: #f1f5f9;">${activeTeam.captain || 'Por definir'}</strong></span>
+                                <div style="font-size:0.62rem;font-weight:850;color:rgba(255,255,255,0.82);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px;">Rival Oficial</div>
+                                <div class="mt-match-opp">vs ${nextMatch.opponent || 'Por definir'}</div>
+                                <div class="mt-match-chips">
+                                    <span class="mt-match-chip"><i class="far fa-calendar-alt" style="color:#ccff00;"></i> ${nextMatch.date || 'Fecha pendiente'}</span>
+                                    <span class="mt-match-chip"><i class="far fa-clock" style="color:#bae6fd;"></i> ${nextMatch.time || 'Hora pendiente'}</span>
+                                    <span class="mt-match-chip"><i class="fas fa-building" style="color:#fde68a;"></i> ${nextVenue}</span>
                                 </div>
                             </div>
-                            <img src="${activeTeam.logo || 'img/logo_somospadel.png'}" 
-                                 style="width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 6px 16px rgba(0,0,0,0.6)); flex-shrink: 0;">
-                        </div>
 
-                        <!-- 4 MARCADORES PRO DEL EQUIPO -->
-                        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 20px;">
-                            <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 10px 4px; text-align: center;">
-                                <div style="font-size: 0.55rem; color: #94a3b8; font-weight: 800; text-transform: uppercase;">Posición</div>
-                                <div style="font-size: 1.3rem; font-weight: 950; color: #ccff00;">${activeTeam.ranking ? `${activeTeam.ranking}º` : '1º'}</div>
-                            </div>
-                            <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 10px 4px; text-align: center;">
-                                <div style="font-size: 0.55rem; color: #94a3b8; font-weight: 800; text-transform: uppercase;">Puntos Liga</div>
-                                <div style="font-size: 1.3rem; font-weight: 950; color: #ffffff;">${activeTeam.points || 0}</div>
-                            </div>
-                            <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 10px 4px; text-align: center;">
-                                <div style="font-size: 0.55rem; color: #94a3b8; font-weight: 800; text-transform: uppercase;">Victorias</div>
-                                <div style="font-size: 1.3rem; font-weight: 950; color: #38bdf8;">${activeTeam.stats?.pg || 0}<span style="font-size: 0.75rem; color: #64748b;">/${activeTeam.stats?.pj || 0}</span></div>
-                            </div>
-                            <div style="background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 10px 4px; text-align: center;">
-                                <div style="font-size: 0.55rem; color: #94a3b8; font-weight: 800; text-transform: uppercase;">Dif. Sets</div>
-                                <div style="font-size: 1.3rem; font-weight: 950; color: #a78bfa;">${(activeTeam.stats?.df >= 0 ? '+' : '') + (activeTeam.stats?.df || 0)}</div>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <!-- 🌟 TARJETA 1: TU FICHA PERSONAL DENTRO DEL EQUIPO -->
-                    <div style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(2, 132, 199, 0.04) 100%); border: 1.5px solid rgba(14, 165, 233, 0.35); border-radius: 22px; padding: 18px 20px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 14px;">
-                            <div style="width: 52px; height: 52px; border-radius: 50%; background: #0ea5e9; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 950; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.4);">
-                                ${(rawName || 'J').charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                                <div style="font-size: 0.65rem; color: #38bdf8; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px;">TU PERFIL EN EL EQUIPO</div>
-                                <div style="font-size: 1.15rem; font-weight: 950; color: #ffffff;">${rawName || 'Jugador SomosPadel'}</div>
-                                <div style="font-size: 0.75rem; color: #94a3b8;">${userRankText} • Plantilla Oficial ${window.TeamSeasonService ? window.TeamSeasonService.getSelectedSeasonId() : '2026'}</div>
-                            </div>
-                        </div>
-                        <div style="text-align: right; background: rgba(0,0,0,0.25); padding: 8px 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.08);">
-                            <div style="font-size: 0.6rem; color: #94a3b8; font-weight: 800; text-transform: uppercase;">Puntos SummaPadel</div>
-                            <div style="font-size: 1.35rem; font-weight: 950; color: #ccff00;">${userPts} <span style="font-size: 0.7rem; color: #94a3b8;">PTS</span></div>
-                        </div>
-                    </div>
-
-                    <!-- 📅 TARJETA 2: PRÓXIMA JORNADA & CONVOCATORIA INTERACTIVA (RSVP) -->
-                    <div style="background: #0f172a; border: 1.5px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 22px; margin-bottom: 22px; box-shadow: 0 10px 30px rgba(0,0,0,0.35);">
-                        
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <span style="background: rgba(204, 255, 0, 0.16); color: #ccff00; border: 1px solid rgba(204, 255, 0, 0.4); font-size: 0.65rem; font-weight: 900; padding: 3px 9px; border-radius: 12px; text-transform: uppercase;">
-                                    JORNADA ${jNum}
-                                </span>
-                                <span style="font-size: 0.72rem; color: ${isHome ? '#34d399' : '#38bdf8'}; font-weight: 800;">
-                                    ${isHome ? '🏠 JUGAMOS EN CASA' : '🚗 JUGAMOS FUERA'}
-                                </span>
-                            </div>
-                            ${nextMatch.venue ? `
-                                <a href="https://maps.google.com/?q=${encodeURIComponent(address)}" target="_blank" 
-                                   style="font-size: 0.7rem; color: #38bdf8; text-decoration: none; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;">
-                                    <i class="fas fa-map-marker-alt"></i> Cómo llegar
-                                </a>
-                            ` : ''}
-                        </div>
-
-                        <!-- Detalle del partido -->
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 18px; padding: 16px; margin-bottom: 18px;">
-                            <div style="font-size: 0.65rem; color: #94a3b8; font-weight: 800; text-transform: uppercase; margin-bottom: 4px;">Rival oficial</div>
-                            <div style="font-size: 1.3rem; font-weight: 950; color: #ffffff; margin-bottom: 10px;">
-                                🆚 ${nextMatch.opponent || 'Por definir'}
-                            </div>
-                            <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.8rem; color: #cbd5e1;">
-                                <div><i class="far fa-calendar-alt" style="color: #ccff00;"></i> <strong>${nextMatch.date || 'Fecha pendiente'}</strong></div>
-                                <div><i class="far fa-clock" style="color: #38bdf8;"></i> <strong>${nextMatch.time || 'Hora pendiente'}</strong></div>
-                                <div><i class="fas fa-building" style="color: #a78bfa;"></i> <strong>${nextMatch.venue || 'Sede oficial'}</strong></div>
-                            </div>
-                        </div>
-
-                        <!-- MÓDULO INTERACTIVO RSVP DEL JUGADOR -->
-                        <div style="background: linear-gradient(135deg, rgba(255, 94, 0, 0.1) 0%, rgba(255, 94, 0, 0.02) 100%); border: 1.5px solid rgba(255, 94, 0, 0.3); border-radius: 18px; padding: 18px; margin-bottom: 16px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
-                                <div>
-                                    <div style="font-size: 0.82rem; font-weight: 900; color: #ffffff;">¿Juegas esta jornada con tu equipo?</div>
-                                    <div style="font-size: 0.72rem; color: #94a3b8;">Confirma tu disponibilidad para que el capitán cierre la alineación</div>
+                            <!-- RSVP 1-TOQUE -->
+                            <div class="mt-rsvp-box">
+                                <div class="mt-rsvp-head">
+                                    <div>
+                                        <div class="mt-rsvp-title">¿Juegas esta jornada?</div>
+                                        <div class="mt-rsvp-sub">Tu capitán ve tu estado al instante</div>
+                                    </div>
+                                    ${userStatus ? `
+                                        <span class="mt-badge-soft ${userStatus === 'available' ? 'emerald' : 'amber'}" style="${userStatus === 'unavailable' ? 'background:#fee2e2;color:#b91c1c;border-color:#fca5a5;' : ''}">
+                                            <i class="fas ${userStatus === 'available' ? 'fa-check-circle' : 'fa-times-circle'}"></i>
+                                            ${userStatus === 'available' ? 'Confirmado' : 'No disponible'}
+                                        </span>
+                                    ` : ''}
                                 </div>
-                                ${userStatus ? `
-                                    <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; font-size: 0.72rem; font-weight: 900; background: ${userStatus === 'available' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}; color: ${userStatus === 'available' ? '#34d399' : '#f87171'}; border: 1px solid ${userStatus === 'available' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'};">
-                                        <i class="fas ${userStatus === 'available' ? 'fa-check-circle' : 'fa-times-circle'}"></i>
-                                        ${userStatus === 'available' ? '¡VOY A JUGAR!' : 'NO PUEDO'}
+                                <div class="mt-rsvp-btns">
+                                    <button type="button" onclick="window.TeamView.quickRsvpMyTeam('${activeTeam.id}', '${jNum}', 'available')"
+                                            class="mt-rsvp-btn yes ${userStatus === 'available' ? 'selected' : ''}">
+                                        <i class="fas fa-check"></i> VOY A JUGAR
+                                    </button>
+                                    <button type="button" onclick="window.TeamView.quickRsvpMyTeam('${activeTeam.id}', '${jNum}', 'unavailable')"
+                                            class="mt-rsvp-btn no ${userStatus === 'unavailable' ? 'selected' : ''}">
+                                        <i class="fas fa-times"></i> NO PUEDO
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- PROGRESO CONVOCATORIA -->
+                            <div class="mt-progress-wrap">
+                                <div class="mt-progress-top">
+                                    <span>Convocatoria del equipo</span>
+                                    <span style="color:${confirmedCount >= targetCount ? '#059669' : '#0284c7'};">${confirmedCount} / ${targetCount} confirmados</span>
+                                </div>
+                                <div class="mt-progress-track">
+                                    <div class="mt-progress-fill" style="width:${Math.min(100, Math.round((confirmedCount / targetCount) * 100))}%;"></div>
+                                </div>
+                                ${confirmedNames.length > 0 ? `
+                                    <div class="mt-confirmed-chips">
+                                        ${confirmedNames.map(n => `<span class="mt-confirmed-chip"><i class="fas fa-check"></i> ${n.split(' ')[0]}</span>`).join('')}
                                     </div>
                                 ` : ''}
                             </div>
 
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                <button onclick="window.TeamView.quickRsvpMyTeam('${activeTeam.id}', '${jNum}', 'available')"
-                                        style="background: ${userStatus === 'available' ? '#10b981' : 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.35) 100%)'}; 
-                                               color: #ffffff; border: 1.5px solid #10b981; padding: 12px 14px; border-radius: 14px; font-weight: 900; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.25); transition: all 0.2s;">
-                                    <i class="fas fa-check"></i> VOY A JUGAR
+                            <div class="mt-action-grid">
+                                <button type="button" onclick="window.TeamView.shareMyTeamConvocatoria('${activeTeam.id}', '${jNum}')" class="mt-btn-wa">
+                                    <i class="fab fa-whatsapp" style="font-size:1rem;"></i> WhatsApp Equipo
                                 </button>
-                                <button onclick="window.TeamView.quickRsvpMyTeam('${activeTeam.id}', '${jNum}', 'unavailable')"
-                                        style="background: ${userStatus === 'unavailable' ? '#ef4444' : 'rgba(239, 68, 68, 0.15)'}; 
-                                               color: ${userStatus === 'unavailable' ? '#ffffff' : '#fca5a5'}; border: 1.5px solid rgba(239, 68, 68, 0.4); padding: 12px 14px; border-radius: 14px; font-weight: 900; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s;">
-                                    <i class="fas fa-times"></i> NO PUEDO IR
+                                <button type="button" onclick="window.TeamView.openShareCardModal('match', '${activeTeam.id}')" class="mt-btn-poster">
+                                    <i class="fas fa-image"></i> Cartel HD Partido
                                 </button>
                             </div>
-                        </div>
-
-                        <!-- ESTADO DE LA PLANTILLA: CONFIRMADOS DE LA JORNADA -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; margin-bottom: 8px;">
-                            <span style="color: #94a3b8; font-weight: 800;">Convocatoria de tu equipo:</span>
-                            <span style="color: #ccff00; font-weight: 900;">${confirmedCount} de ${targetCount} jugadores necesarios</span>
-                        </div>
-                        <div style="background: rgba(255,255,255,0.06); height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 12px;">
-                            <div style="background: linear-gradient(90deg, #10b981, #ccff00); height: 100%; width: ${Math.min(100, Math.round((confirmedCount / targetCount) * 100))}%; transition: width 0.4s ease;"></div>
-                        </div>
-
-                        <!-- Botón para compartir convocatoria por WhatsApp -->
-                        <button onclick="window.TeamView.shareMyTeamConvocatoria('${activeTeam.id}', '${jNum}')"
-                                style="width: 100%; background: #25D366; color: #ffffff; border: none; padding: 12px 16px; border-radius: 14px; font-weight: 900; font-size: 0.78rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 15px rgba(37, 211, 102, 0.3);">
-                            <i class="fab fa-whatsapp" style="font-size: 1rem;"></i> COMPARTIR CONVOCATORIA EN WHATSAPP DEL EQUIPO
-                        </button>
-
+                        ` : `
+                            <div style="text-align:center;padding:22px 12px;background:#f8fafc;border-radius:16px;border:1px dashed #cbd5e1;">
+                                <i class="fas fa-flag-checkered" style="font-size:1.8rem;color:#94a3b8;margin-bottom:8px;"></i>
+                                <div style="font-weight:900;color:#0f172a;font-size:0.9rem;">No hay jornadas pendientes</div>
+                                <div style="font-size:0.75rem;color:#64748b;margin-top:3px;">Revisa la clasificación, tu plantilla o comparte tu ficha de temporada.</div>
+                            </div>
+                        `}
                     </div>
 
-                    <!-- 📊 TARJETA 3: CLASIFICACIÓN COMPLETA DEL GRUPO (SummaPadel) -->
-                    <div style="background: #0f172a; border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 22px; margin-bottom: 22px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <!-- ⚡ PULSO DEL EQUIPO -->
+                    <div class="mt-card">
+                        <div class="mt-card-head">
                             <div>
-                                <h3 style="color: #ffffff; font-size: 1.05rem; font-weight: 950; margin: 0;">
-                                    CLASIFICACIÓN OFICIAL DEL GRUPO
-                                </h3>
-                                <div style="font-size: 0.72rem; color: #94a3b8;">${activeTeam.group || 'Liga Oficial'}</div>
+                                <h3 class="mt-card-title"><i class="fas fa-fire-alt" style="color:#ef4444;"></i> Pulso del Equipo</h3>
+                                <div class="mt-card-sub">Rendimiento real en ${m.totalPlayed} jornadas disputadas</div>
                             </div>
-                            <span style="font-size: 0.65rem; color: #38bdf8; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); padding: 3px 8px; border-radius: 10px; font-weight: 800;">
-                                SUMMAPADEL
-                            </span>
+                            <button type="button" onclick="window.TeamView.setMyTeamSubTab('datos')" style="background:none;border:none;color:#0284c7;font-family:inherit;font-size:0.74rem;font-weight:900;cursor:pointer;">
+                                Ver todo →
+                            </button>
                         </div>
 
-                        <div style="overflow-x: auto;">
-                            <table style="width: 100%; border-collapse: collapse; font-size: 0.75rem; text-align: left;">
+                        <div class="mt-pulse-grid">
+                            <div class="mt-pulse-box">
+                                <div class="mt-pulse-lbl">🏠 En Casa</div>
+                                <div class="mt-pulse-val">${m.homeWinRate}% <span style="font-size:0.7rem;color:#64748b;font-weight:800;">(${m.homeWins}/${m.homePlayed})</span></div>
+                                <div class="mt-pulse-bar"><div class="mt-pulse-fill" style="width:${m.homeWinRate}%;background:#10b981;"></div></div>
+                            </div>
+                            <div class="mt-pulse-box">
+                                <div class="mt-pulse-lbl">✈️ Fuera</div>
+                                <div class="mt-pulse-val">${m.awayWinRate}% <span style="font-size:0.7rem;color:#64748b;font-weight:800;">(${m.awayWins}/${m.awayPlayed})</span></div>
+                                <div class="mt-pulse-bar"><div class="mt-pulse-fill" style="width:${m.awayWinRate}%;background:#0284c7;"></div></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:12px;padding:11px 13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                            <div style="font-size:0.76rem;font-weight:800;color:#334155;">
+                                ${m.rank === 1
+                                    ? `👑 <strong>¡Líderes de grupo!</strong> +${Math.abs(m.diffToLeader)} pts sobre el 2º`
+                                    : `🎯 <strong>Objetivo Líder:</strong> a ${Math.abs(m.diffToLeader)} pts del 1º (${m.leaderPts} pts)`}
+                            </div>
+                            <span class="mt-badge-soft sky">${m.remainingMatches} jornadas rest.</span>
+                        </div>
+                    </div>
+                `;
+            } else if (this.myTeamSubTab === 'clasif') {
+                tabBodyHtml = `
+                    <div class="mt-card">
+                        <div class="mt-card-head">
+                            <div>
+                                <h3 class="mt-card-title"><i class="fas fa-trophy" style="color:#f59e0b;"></i> Clasificación del Grupo</h3>
+                                <div class="mt-card-sub">${activeTeam.group || 'Liga Oficial SummaPadel'}</div>
+                            </div>
+                            <button type="button" onclick="window.TeamView.shareMyTeamStandings('${activeTeam.id}')"
+                                    style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:6px 11px;border-radius:10px;font-family:inherit;font-size:0.7rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                                <i class="fab fa-whatsapp"></i> Compartir
+                            </button>
+                        </div>
+
+                        <div class="mt-table-wrap">
+                            <table class="mt-table">
                                 <thead>
-                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: #64748b;">
-                                        <th style="padding: 8px 6px;">#</th>
-                                        <th style="padding: 8px 6px;">EQUIPO</th>
-                                        <th style="padding: 8px 6px; text-align: center;">PJ</th>
-                                        <th style="padding: 8px 6px; text-align: center;">PG</th>
-                                        <th style="padding: 8px 6px; text-align: center;">PP</th>
-                                        <th style="padding: 8px 6px; text-align: right;">PTS</th>
+                                    <tr>
+                                        <th style="width:34px;">#</th>
+                                        <th>Equipo</th>
+                                        <th style="text-align:center;">PJ</th>
+                                        <th style="text-align:center;">PG</th>
+                                        <th style="text-align:center;">PP</th>
+                                        <th style="text-align:right;">PTS</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${(activeTeam.groupStandings && activeTeam.groupStandings.length > 0 ? activeTeam.groupStandings : [
-                                        { pos: 1, team: activeTeam.name, pj: activeTeam.stats?.pj || 3, pg: activeTeam.stats?.pg || 3, pp: activeTeam.stats?.pp || 0, pts: activeTeam.points || 6, isCurrent: true }
-                                    ]).map(row => {
+                                    ${standings.map((row, idx) => {
+                                        const pos = row.pos || (idx + 1);
                                         const isMyTeamRow = row.isCurrent || (row.team && (row.team.toLowerCase().includes(activeTeam.name.toLowerCase()) || activeTeam.name.toLowerCase().includes(row.team.toLowerCase())));
-                                        const bg = isMyTeamRow ? 'rgba(204, 255, 0, 0.12)' : 'transparent';
-                                        const border = isMyTeamRow ? '1px solid rgba(204, 255, 0, 0.3)' : '1px solid rgba(255,255,255,0.03)';
                                         return `
-                                            <tr style="background: ${bg}; border-bottom: ${border}; font-weight: ${isMyTeamRow ? '900' : '600'};">
-                                                <td style="padding: 10px 6px; color: ${row.pos <= 2 ? '#ccff00' : '#94a3b8'};">${row.pos || '-'}</td>
-                                                <td style="padding: 10px 6px; color: ${isMyTeamRow ? '#ccff00' : '#f1f5f9'};">
+                                            <tr class="${isMyTeamRow ? 'is-my-team' : ''}">
+                                                <td><span class="mt-pos-badge ${pos <= 2 ? 'top' : ''}">${pos}</span></td>
+                                                <td>
                                                     ${row.team}
-                                                    ${isMyTeamRow ? '<span style="background: #ccff00; color: #000; font-size: 0.55rem; padding: 2px 5px; border-radius: 6px; margin-left: 6px; font-weight: 950;">TU EQUIPO</span>' : ''}
+                                                    ${isMyTeamRow ? '<span style="background:#ccff00;color:#0f172a;font-size:0.56rem;padding:2px 6px;border-radius:6px;margin-left:5px;font-weight:950;">TÚ</span>' : ''}
                                                 </td>
-                                                <td style="padding: 10px 6px; text-align: center; color: #cbd5e1;">${row.pj !== undefined ? row.pj : '-'}</td>
-                                                <td style="padding: 10px 6px; text-align: center; color: #34d399;">${row.pg !== undefined ? row.pg : '-'}</td>
-                                                <td style="padding: 10px 6px; text-align: center; color: #f87171;">${row.pp !== undefined ? row.pp : '-'}</td>
-                                                <td style="padding: 10px 6px; text-align: right; color: ${isMyTeamRow ? '#ccff00' : '#ffffff'}; font-weight: 950; font-size: 0.85rem;">${row.pts !== undefined ? row.pts : '-'}</td>
+                                                <td style="text-align:center;">${row.pj !== undefined ? row.pj : '-'}</td>
+                                                <td style="text-align:center;color:#059669;">${row.pg !== undefined ? row.pg : '-'}</td>
+                                                <td style="text-align:center;color:#dc2626;">${row.pp !== undefined ? row.pp : '-'}</td>
+                                                <td style="font-size:0.86rem;">${row.pts !== undefined ? row.pts : '-'}</td>
                                             </tr>
                                         `;
                                     }).join('')}
@@ -3412,81 +3382,129 @@
                             </table>
                         </div>
                     </div>
+                `;
+            } else if (this.myTeamSubTab === 'plantilla') {
+                const top3 = sortedRoster.slice(0, 3);
+                const podiumOrder = top3.length >= 3 ? [
+                    { p: top3[1], rank: 2, medal: '🥈', cls: 'p2' },
+                    { p: top3[0], rank: 1, medal: '🥇', cls: 'p1' },
+                    { p: top3[2], rank: 3, medal: '🥉', cls: 'p3' }
+                ] : top3.map((p, i) => ({ p, rank: i + 1, medal: i === 0 ? '🥇' : (i === 1 ? '🥈' : '🥉'), cls: i === 0 ? 'p1' : 'p2' }));
 
-                    <!-- 👥 TARJETA 4: PLANTILLA COMPLETA DE COMPAÑEROS (ROSTER OFICIAL) -->
-                    <div style="background: #0f172a; border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 22px; margin-bottom: 22px;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                tabBodyHtml = `
+                    <div class="mt-card">
+                        <div class="mt-card-head">
                             <div>
-                                <h3 style="color: #ffffff; font-size: 1.05rem; font-weight: 950; margin: 0;">
-                                    PLANTILLA OFICIAL Y PUNTOS (${sortedRoster.length})
-                                </h3>
-                                <div style="font-size: 0.72rem; color: #94a3b8;">Ordenados por puntos oficiales SummaPadel</div>
+                                <h3 class="mt-card-title"><i class="fas fa-users" style="color:#0284c7;"></i> Plantilla Oficial (${sortedRoster.length})</h3>
+                                <div class="mt-card-sub">Ranking interno por puntos SummaPadel</div>
                             </div>
+                            <button type="button" onclick="window.TeamView.openShareCardModal('team', '${activeTeam.id}')"
+                                    style="background:#ecfccb;color:#1a2e05;border:1.5px solid #a3e635;padding:6px 11px;border-radius:10px;font-family:inherit;font-size:0.7rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+                                <i class="fas fa-share-alt"></i> Story Equipo
+                            </button>
                         </div>
 
-                        <div style="display: flex; flex-direction: column; gap: 8px;">
-                            ${sortedRoster.map((player, idx) => {
-                                const pName = typeof player === 'string' ? player : (player.name || 'Jugador');
-                                const pts = typeof player === 'string' ? 0 : (player.pts || 0);
-                                const isMe = cleanUserName && pName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(cleanUserName);
-                                const isCap = activeTeam.captain && activeTeam.captain.toLowerCase().includes(pName.toLowerCase());
-                                const isSub = activeTeam.subcaptain && activeTeam.subcaptain.toLowerCase().includes(pName.toLowerCase());
+                        ${podiumOrder.length > 0 ? `
+                            <div class="mt-podium">
+                                ${podiumOrder.map(item => {
+                                    const nm = typeof item.p === 'string' ? item.p : (item.p.name || 'Jugador');
+                                    const pts = typeof item.p === 'string' ? 0 : Number(item.p.pts || 0);
+                                    return `
+                                        <div class="mt-podium-card ${item.cls}">
+                                            <div class="mt-podium-medal">${item.medal}</div>
+                                            <div class="mt-podium-name">${nm}</div>
+                                            <div class="mt-podium-pts">${pts} <span style="font-size:0.6rem;opacity:0.75;">PTS</span></div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : ''}
 
-                                const bg = isMe ? 'linear-gradient(135deg, rgba(204, 255, 0, 0.15) 0%, rgba(14, 165, 233, 0.15) 100%)' : 'rgba(255,255,255,0.03)';
-                                const border = isMe ? '1.5px solid #ccff00' : '1px solid rgba(255,255,255,0.06)';
+                        <div style="position:relative;margin-bottom:12px;">
+                            <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:0.8rem;"></i>
+                            <input type="text" value="${this.myTeamRosterQuery || ''}"
+                                   oninput="window.TeamView.setMyTeamRosterQuery(this.value)"
+                                   placeholder="Buscar compañero..."
+                                   style="width:100%;padding:10px 12px 10px 34px;border-radius:12px;border:1.5px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-family:inherit;font-size:0.8rem;font-weight:700;outline:none;">
+                        </div>
+
+                        <div>
+                            ${filteredRoster.map(player => {
+                                const pName = typeof player === 'string' ? player : (player.name || 'Jugador');
+                                const pts = typeof player === 'string' ? 0 : Number(player.pts || 0);
+                                const realIdx = sortedRoster.indexOf(player);
+                                const pct = leaderRosterPts > 0 ? Math.max(4, Math.round((pts / leaderRosterPts) * 100)) : 0;
+                                const pClean = pName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                                const isMe = Boolean(cleanUserName && (pClean === cleanUserName || pClean.includes(cleanUserName) || cleanUserName.includes(pClean)));
+                                const isCap = Boolean(capClean && pClean && (capClean.includes(pClean) || pClean.includes(capClean)));
+                                const isSub = Boolean(subClean && pClean && (subClean.includes(pClean) || pClean.includes(subClean)));
 
                                 return `
-                                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: ${bg}; border: ${border}; border-radius: 14px;">
-                                        <div style="display: flex; align-items: center; gap: 10px;">
-                                            <span style="font-size: 0.72rem; font-weight: 900; color: ${idx < 3 ? '#ccff00' : '#64748b'}; width: 22px;">#${idx + 1}</span>
-                                            <div>
-                                                <div style="font-size: 0.82rem; font-weight: 900; color: ${isMe ? '#ccff00' : '#ffffff'};">
-                                                    ${pName} ${isMe ? '<span style="background: #ccff00; color: #000; font-size: 0.55rem; padding: 2px 6px; border-radius: 8px; margin-left: 6px; font-weight: 950;">TÚ</span>' : ''}
+                                    <div class="mt-roster-row ${isMe ? 'is-me' : ''}">
+                                        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                                            <div class="mt-roster-rank ${realIdx < 3 ? 'top' : ''}">#${realIdx + 1}</div>
+                                            <div style="min-width:0;flex:1;">
+                                                <div style="font-size:0.84rem;font-weight:900;color:#0f172a;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                                    <span>${pName}</span>
+                                                    ${isMe ? '<span style="background:#0f172a;color:#ccff00;font-size:0.56rem;padding:2px 6px;border-radius:6px;font-weight:950;">TÚ</span>' : ''}
+                                                    ${isCap ? '<span style="font-size:0.62rem;color:#d97706;font-weight:850;"><i class="fas fa-crown"></i> Cap</span>' : ''}
+                                                    ${isSub ? '<span style="font-size:0.62rem;color:#0284c7;font-weight:850;"><i class="fas fa-star"></i> Sub</span>' : ''}
                                                 </div>
-                                                ${isCap ? '<span style="font-size: 0.6rem; color: #f59e0b; font-weight: 800;"><i class="fas fa-crown"></i> Capitán</span>' : ''}
-                                                ${isSub ? '<span style="font-size: 0.6rem; color: #38bdf8; font-weight: 800;"><i class="fas fa-star"></i> Subcapitán</span>' : ''}
+                                                <div class="mt-roster-bar-track">
+                                                    <div class="mt-roster-bar-fill" style="width:${pct}%;"></div>
+                                                </div>
                                             </div>
                                         </div>
-                                        <div style="font-size: 0.9rem; font-weight: 950; color: #ffffff;">
-                                            ${pts.toFixed(1)} <span style="font-size: 0.62rem; color: #94a3b8;">PTS</span>
+                                        <div style="text-align:right;flex-shrink:0;">
+                                            <span style="font-size:0.95rem;font-weight:950;color:#0f172a;">${pts}</span>
+                                            <span style="font-size:0.62rem;font-weight:800;color:#64748b;"> PTS</span>
                                         </div>
                                     </div>
                                 `;
                             }).join('')}
                         </div>
                     </div>
+                `;
+            } else if (this.myTeamSubTab === 'calendario') {
+                tabBodyHtml = `
+                    <div class="mt-card">
+                        <div class="mt-card-head">
+                            <div>
+                                <h3 class="mt-card-title"><i class="far fa-calendar-alt" style="color:#6366f1;"></i> Calendario (${schedule.length} Jornadas)</h3>
+                                <div class="mt-card-sub">Resultados y próximos desplazamientos</div>
+                            </div>
+                        </div>
 
-                    <!-- 📅 TARJETA 5: CALENDARIO COMPLETO DE JORNADAS -->
-                    <div style="background: #0f172a; border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 22px; margin-bottom: 22px;">
-                        <h3 style="color: #ffffff; font-size: 1.05rem; font-weight: 950; margin: 0 0 14px;">
-                            CALENDARIO COMPLETO DE LA LIGA (${(activeTeam.schedule || []).length} JORNADAS)
-                        </h3>
+                        <div class="mt-cal-filters">
+                            <button type="button" class="mt-cal-pill ${this.myTeamCalFilter === 'all' ? 'active' : ''}" onclick="window.TeamView.setMyTeamCalFilter('all')">Todas (${schedule.length})</button>
+                            <button type="button" class="mt-cal-pill ${this.myTeamCalFilter === 'pending' ? 'active' : ''}" onclick="window.TeamView.setMyTeamCalFilter('pending')">Pendientes</button>
+                            <button type="button" class="mt-cal-pill ${this.myTeamCalFilter === 'completed' ? 'active' : ''}" onclick="window.TeamView.setMyTeamCalFilter('completed')">Jugadas</button>
+                        </div>
 
-                        <div style="display: flex; flex-direction: column; gap: 8px;">
-                            ${(activeTeam.schedule || []).map(m => {
-                                const isCompleted = m.status === 'completed';
-                                const hasResult = isCompleted && m.score && m.score !== 'Pendiente';
-                                const res = this.getMatchResult(m);
-                                const statusColor = res.isWin ? '#10b981' : (res.isLoss ? '#ef4444' : '#94a3b8');
-
+                        <div>
+                            ${filteredSchedule.map(mt => {
+                                const isCompleted = mt.status === 'completed';
+                                const hasResult = isCompleted && mt.score && mt.score !== 'Pendiente';
+                                const res = this.getMatchResult(mt);
+                                const venueTxt = this.getMatchVenue(mt);
                                 return `
-                                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; flex-wrap: wrap; gap: 8px;">
-                                        <div style="display: flex; align-items: center; gap: 10px;">
-                                            <span style="font-size: 0.68rem; font-weight: 900; background: rgba(255,255,255,0.08); padding: 3px 7px; border-radius: 8px; color: #cbd5e1;">J${m.j}</span>
-                                            <div>
-                                                <div style="font-size: 0.8rem; font-weight: 900; color: #ffffff;">vs ${m.opponent}</div>
-                                                <div style="font-size: 0.68rem; color: #94a3b8;">${m.date} • ${m.time} • ${m.venue}</div>
+                                    <div class="mt-cal-row">
+                                        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+                                            <div class="mt-cal-j">J${mt.j}</div>
+                                            <div style="min-width:0;">
+                                                <div style="font-size:0.82rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                                    ${mt.isHome !== false ? '🏠' : '✈️'} vs ${mt.opponent}
+                                                </div>
+                                                <div style="font-size:0.68rem;color:#64748b;font-weight:700;">
+                                                    ${mt.date || 'TBD'} • ${mt.time || ''} • ${venueTxt}
+                                                </div>
                                             </div>
                                         </div>
-                                        <div>
+                                        <div style="flex-shrink:0;">
                                             ${hasResult ? `
-                                                <span style="font-size: 0.75rem; font-weight: 900; background: ${res.isWin ? 'rgba(16,185,129,0.2)' : 'rgba(239,68,68,0.2)'}; color: ${statusColor}; border: 1px solid ${statusColor}; padding: 3px 8px; border-radius: 8px;">
-                                                    ${m.score} (${res.isWin ? 'W' : 'L'})
-                                                </span>
+                                                <span class="mt-cal-score ${res.isWin ? 'win' : 'loss'}">${mt.score} ${res.isWin ? 'V' : 'D'}</span>
                                             ` : `
-                                                <span style="font-size: 0.68rem; color: #94a3b8; background: rgba(255,255,255,0.05); padding: 3px 8px; border-radius: 8px;">
-                                                    ${m.score || 'Pendiente'}
-                                                </span>
+                                                <span class="mt-cal-score pending">${mt.score || 'Pendiente'}</span>
                                             `}
                                         </div>
                                     </div>
@@ -3494,21 +3512,273 @@
                             }).join('')}
                         </div>
                     </div>
+                `;
+            } else {
+                // Tab 'datos'
+                tabBodyHtml = `
+                    <div class="mt-card">
+                        <div class="mt-card-head">
+                            <div>
+                                <h3 class="mt-card-title"><i class="fas fa-chart-bar" style="color:#0284c7;"></i> Desglose de Resultados</h3>
+                                <div class="mt-card-sub">Contundencia de victorias y derrotas</div>
+                            </div>
+                            <span class="mt-badge-soft lime">${m.avgPts} pts/jornada</span>
+                        </div>
 
-                    <!-- 🛠️ TARJETA 6: HERRAMIENTAS Y ACCIONES DE EQUIPO -->
-                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 24px;">
-                        <button onclick="window.TeamController?.showTeamDetail('${activeTeam.id}', 'tactica')"
-                                style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.25) 100%); color: #34d399; border: 1.5px solid #10b981; padding: 14px; border-radius: 16px; font-weight: 900; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                            <i class="fas fa-clipboard-list" style="font-size: 1rem;"></i> PIZARRA TÁCTICA
-                        </button>
-                        <button onclick="window.TeamController?.showTeamDetail('${activeTeam.id}', 'liderazgo')"
-                                style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.25) 100%); color: #fbbf24; border: 1.5px solid #f59e0b; padding: 14px; border-radius: 16px; font-weight: 900; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                            <i class="fas fa-chart-line" style="font-size: 1rem;"></i> ESTADÍSTICAS PRO
+                        <div class="mt-breakdown-grid">
+                            <div class="mt-bd-box">
+                                <div class="mt-bd-val" style="color:#059669;">${m.breakdown.w30}</div>
+                                <div class="mt-bd-lbl">3-0 (Pleno)</div>
+                            </div>
+                            <div class="mt-bd-box">
+                                <div class="mt-bd-val" style="color:#10b981;">${m.breakdown.w21}</div>
+                                <div class="mt-bd-lbl">2-1 (Vic.)</div>
+                            </div>
+                            <div class="mt-bd-box">
+                                <div class="mt-bd-val" style="color:#f59e0b;">${m.breakdown.l12}</div>
+                                <div class="mt-bd-lbl">1-2 (Ajust.)</div>
+                            </div>
+                            <div class="mt-bd-box">
+                                <div class="mt-bd-val" style="color:#dc2626;">${m.breakdown.l03}</div>
+                                <div class="mt-bd-lbl">0-3 (Der.)</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-pulse-grid">
+                            <div class="mt-pulse-box">
+                                <div class="mt-pulse-lbl">🏠 Balance Casa</div>
+                                <div class="mt-pulse-val">${m.homeWinRate}%</div>
+                                <div style="font-size:0.68rem;color:#64748b;font-weight:700;">${m.homeWins} victorias de ${m.homePlayed}</div>
+                            </div>
+                            <div class="mt-pulse-box">
+                                <div class="mt-pulse-lbl">✈️ Balance Fuera</div>
+                                <div class="mt-pulse-val">${m.awayWinRate}%</div>
+                                <div style="font-size:0.68rem;color:#64748b;font-weight:700;">${m.awayWins} victorias de ${m.awayPlayed}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-card">
+                        <div class="mt-card-head">
+                            <div>
+                                <h3 class="mt-card-title"><i class="fas fa-toolbox" style="color:#f59e0b;"></i> Herramientas Pro del Equipo</h3>
+                                <div class="mt-card-sub">Accede a pizarra, estadísticas y tarjetas HD</div>
+                            </div>
+                        </div>
+                        <div class="mt-tools-grid">
+                            <button type="button" class="mt-tool-btn" onclick="window.TeamController?.showTeamDetail('${activeTeam.id}', 'tactica')">
+                                <span class="mt-tool-icon" style="background:#ecfdf5;color:#059669;"><i class="fas fa-clipboard-list"></i></span>
+                                Pizarra Táctica
+                            </button>
+                            <button type="button" class="mt-tool-btn" onclick="window.TeamController?.showTeamDetail('${activeTeam.id}', 'liderazgo')">
+                                <span class="mt-tool-icon" style="background:#fef3c7;color:#d97706;"><i class="fas fa-chart-line"></i></span>
+                                Estadísticas Pro
+                            </button>
+                            <button type="button" class="mt-tool-btn" onclick="window.TeamView.openShareCardModal('player', '${activeTeam.id}')">
+                                <span class="mt-tool-icon" style="background:#e0f2fe;color:#0284c7;"><i class="fas fa-id-card"></i></span>
+                                Mi Story HD
+                            </button>
+                            <button type="button" class="mt-tool-btn" onclick="window.TeamView.openNextMatchesSummaryModal()">
+                                <span class="mt-tool-icon" style="background:#f3e8ff;color:#7c3aed;"><i class="fas fa-photo-video"></i></span>
+                                Cartelera Club
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            this.container.innerHTML = `
+                <div class="mt-hub animate-fade-in">
+
+                    <!-- 🛡️ BARRA SUPERIOR: SELECTOR DE EQUIPOS + CONFIGURAR -->
+                    <div class="mt-topbar">
+                        ${userTeams.length > 1 ? `
+                            <div class="mt-team-switcher">
+                                ${userTeams.map((t, idx) => {
+                                    const isActive = idx === this.activeMyTeamIndex;
+                                    return `
+                                        <button type="button" onclick="window.TeamView.switchMyTeamActive(${idx})"
+                                                class="mt-team-pill ${isActive ? 'active' : ''}">
+                                            <span class="mt-pill-dot"></span>
+                                            <span style="overflow:hidden;text-overflow:ellipsis;">${this.getShortTeamName(t.name)} (${t.category})</span>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        ` : `
+                            <div class="mt-single-badge">
+                                <span style="width:7px;height:7px;border-radius:50%;background:#10b981;"></span>
+                                Tu Equipo Oficial
+                            </div>
+                        `}
+
+                        <button type="button" onclick="window.TeamView.openChangeMyTeamsModal()" class="mt-config-btn">
+                            <i class="fas fa-sliders-h"></i> Mis Equipos
                         </button>
                     </div>
 
+                    <!-- 🏆 HERO CARD BROADCAST PRO DEL EQUIPO -->
+                    <div class="mt-hero">
+                        <div class="mt-hero-accent" style="background:linear-gradient(90deg, ${catTheme}, #ccff00, #38bdf8);"></div>
+                        <div class="mt-hero-glow"></div>
+
+                        <div class="mt-hero-top">
+                            <div style="min-width:0;flex:1;">
+                                <div class="mt-hero-badges">
+                                    <span class="mt-cat-pill">${activeTeam.category} • ${activeTeam.division || 'Oficial'}</span>
+                                    <span class="mt-zone-pill ${m.zone}">${zoneLabel}</span>
+                                </div>
+                                <h1 class="mt-hero-name">${activeTeam.name}</h1>
+                                <div class="mt-hero-meta">
+                                    <span><i class="fas fa-layer-group" style="color:#ccff00;"></i> <strong>${activeTeam.group || 'SummaPadel'}</strong></span>
+                                    <span>•</span>
+                                    <span><i class="fas fa-crown" style="color:#fde047;"></i> Cap: <strong>${activeTeam.captain || 'Por definir'}</strong></span>
+                                </div>
+                            </div>
+                            <div class="mt-hero-logo-col">
+                                <img src="${activeTeam.logo || 'img/logo_somospadel.png'}"
+                                     alt="${activeTeam.name}"
+                                     class="mt-hero-logo"
+                                     onerror="this.onerror=null;this.src='img/official_ball_logo.png';">
+                                <button type="button" onclick="window.TeamView.openShareCardModal('team', '${activeTeam.id}')" class="mt-hero-share-btn">
+                                    <i class="fas fa-share-alt"></i> Story HD
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="mt-kpi-grid">
+                            <div class="mt-kpi-box">
+                                <div class="mt-kpi-lbl">Posición</div>
+                                <div class="mt-kpi-val lime">${m.rank ? `${m.rank}º` : '-'}</div>
+                                <div class="mt-kpi-sub">de ${m.totalGroupTeams}</div>
+                            </div>
+                            <div class="mt-kpi-box">
+                                <div class="mt-kpi-lbl">Puntos</div>
+                                <div class="mt-kpi-val">${activeTeam.points || 0}</div>
+                                <div class="mt-kpi-sub">${m.avgPts}/jorn.</div>
+                            </div>
+                            <div class="mt-kpi-box">
+                                <div class="mt-kpi-lbl">Victorias</div>
+                                <div class="mt-kpi-val sky">${m.totalWins}<span style="font-size:0.72rem;color:#94a3b8;">/${m.totalPlayed}</span></div>
+                                <div class="mt-kpi-sub">${m.winRate}% win</div>
+                            </div>
+                            <div class="mt-kpi-box">
+                                <div class="mt-kpi-lbl">Dif. Sets</div>
+                                <div class="mt-kpi-val violet">${(activeTeam.stats?.df >= 0 ? '+' : '') + (activeTeam.stats?.df || 0)}</div>
+                                <div class="mt-kpi-sub">balance</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-hero-streak-bar">
+                            <span>Últimos partidos</span>
+                            <div class="mt-streak-pills">
+                                ${m.streak.length > 0
+                                    ? m.streak.map(r => `<span class="mt-streak-dot ${r === 'W' ? 'w' : 'l'}">${r === 'W' ? 'V' : 'D'}</span>`).join('')
+                                    : '<span class="mt-streak-dot empty">-</span>'}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 🪪 PASAPORTE DEL JUGADOR (ALTO CONTRASTE + GANCHO COMPETITIVO) -->
+                    <div class="mt-passport">
+                        <div class="mt-passport-stripe" style="background:${catTheme};"></div>
+                        <div class="mt-passport-top">
+                            <div class="mt-passport-user">
+                                <div class="mt-avatar">
+                                    ${userPhoto
+                                        ? `<img src="${userPhoto}" alt="${rawName || 'Jugador'}" onerror="this.remove();">`
+                                        : (rawName || 'J').charAt(0).toUpperCase()}
+                                </div>
+                                <div style="min-width:0;flex:1;">
+                                    <div class="mt-passport-kicker">
+                                        <span>Tu Perfil en el Equipo</span>
+                                        ${isUserCap ? '<span style="color:#d97706;">• 👑 Capitán</span>' : (isUserSub ? '<span style="color:#0284c7;">• ⭐ Subcapitán</span>' : '')}
+                                    </div>
+                                    <div class="mt-passport-name">${rawName || 'Jugador SomosPádel'}</div>
+                                    <div class="mt-passport-sub">${userRankText} • Plantilla Oficial ${seasonYear}</div>
+                                </div>
+                            </div>
+                            <div class="mt-pts-pill">
+                                <div class="mt-pts-pill-lbl">SummaPadel</div>
+                                <div class="mt-pts-pill-val">${hasUserPts ? userPts : '--'} <span>PTS</span></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-passport-footer">
+                            ${isMvp ? `
+                                <span class="mt-challenge-chip mvp"><i class="fas fa-crown"></i> ¡Eres el #1 MVP del equipo! (${userSharePct}% pts)</span>
+                            ` : (hasUserPts ? `
+                                <span class="mt-challenge-chip"><i class="fas fa-fire"></i> A ${ptsToMvp} pts del #1 del equipo • ${userSharePct}% aporte</span>
+                            ` : `
+                                <span class="mt-challenge-chip"><i class="fas fa-shield-alt"></i> Miembro oficial del club</span>
+                            `)}
+                            <button type="button" onclick="window.TeamView.openShareCardModal('player', '${activeTeam.id}')" class="mt-passport-share-btn">
+                                <i class="fas fa-share-nodes"></i> Compartir Mi Ficha
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 🧭 SUB-PESTAÑAS RÁPIDAS STICKY -->
+                    <div class="mt-subtabs" role="tablist">
+                        <button type="button" class="mt-subtab-btn ${this.myTeamSubTab === 'hoy' ? 'active' : ''}" onclick="window.TeamView.setMyTeamSubTab('hoy')">
+                            <i class="fas fa-bolt"></i> Hoy
+                        </button>
+                        <button type="button" class="mt-subtab-btn ${this.myTeamSubTab === 'clasif' ? 'active' : ''}" onclick="window.TeamView.setMyTeamSubTab('clasif')">
+                            <i class="fas fa-trophy"></i> Clasif.
+                        </button>
+                        <button type="button" class="mt-subtab-btn ${this.myTeamSubTab === 'plantilla' ? 'active' : ''}" onclick="window.TeamView.setMyTeamSubTab('plantilla')">
+                            <i class="fas fa-users"></i> Plantilla
+                        </button>
+                        <button type="button" class="mt-subtab-btn ${this.myTeamSubTab === 'calendario' ? 'active' : ''}" onclick="window.TeamView.setMyTeamSubTab('calendario')">
+                            <i class="far fa-calendar-alt"></i> Jornadas
+                        </button>
+                        <button type="button" class="mt-subtab-btn ${this.myTeamSubTab === 'datos' ? 'active' : ''}" onclick="window.TeamView.setMyTeamSubTab('datos')">
+                            <i class="fas fa-chart-pie"></i> Datos Pro
+                        </button>
+                    </div>
+
+                    <!-- CONTENIDO DE LA SUB-PESTAÑA -->
+                    ${tabBodyHtml}
+
                 </div>
             `;
+        }
+
+        setMyTeamSubTab(tab) {
+            this.myTeamSubTab = tab;
+            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+            this.renderMyTeam(this.lastTeams);
+        }
+
+        setMyTeamCalFilter(filter) {
+            this.myTeamCalFilter = filter;
+            this.renderMyTeam(this.lastTeams);
+        }
+
+        setMyTeamRosterQuery(val) {
+            this.myTeamRosterQuery = val || '';
+            this.renderMyTeam(this.lastTeams);
+            const inp = this.container?.querySelector('.mt-card input[type="text"]');
+            if (inp) {
+                inp.focus();
+                inp.setSelectionRange(inp.value.length, inp.value.length);
+            }
+        }
+
+        shareMyTeamStandings(teamId) {
+            const team = (this.lastTeams || []).find(t => t.id === teamId);
+            if (!team) return;
+            const standings = Array.isArray(team.groupStandings) ? team.groupStandings : [];
+            const lines = standings.slice(0, 10).map((r, i) => {
+                const pos = r.pos || (i + 1);
+                const isMine = r.team && r.team.toLowerCase().includes(team.name.toLowerCase());
+                return `${pos}º ${isMine ? '🔥 *' + r.team + '*' : r.team} — *${r.pts ?? '-'} pts* (${r.pg ?? 0}V/${r.pp ?? 0}D)`;
+            }).join('\n');
+            const text = `🏆 *CLASIFICACIÓN OFICIAL • SOMOS PÁDEL BCN*\n` +
+                         `🛡️ *${team.name}* (${team.group || team.category})\n\n` +
+                         (lines || `Posición actual: ${team.ranking || '-'}º • ${team.points || 0} pts`) +
+                         `\n\n📲 Sigue toda la liga en SomosPádel App`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
         }
 
         switchMyTeamActive(index) {
@@ -3636,6 +3906,412 @@
 
             const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
             window.open(url, '_blank');
+        }
+
+        // ==================================================
+        // 🎨 MOTOR DE TARJETAS HD COMPARTIBLES (STORIES / WHATSAPP)
+        // ==================================================
+
+        openShareCardModal(mode = 'team', teamId = null) {
+            const allTeams = (this.lastTeams && this.lastTeams.length > 0) ? this.lastTeams : (window.ClubTeamsData || []);
+            const team = allTeams.find(t => t.id === teamId) || allTeams[0];
+            if (!team) return;
+
+            this._shareCardState = { mode, teamId: team.id, dataUrl: null, blob: null, filename: `SomosPadel_${mode}.png`, shareText: '' };
+
+            const existing = document.getElementById('mt-share-overlay');
+            if (existing) existing.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'mt-share-overlay';
+            overlay.className = 'mt-share-overlay';
+            overlay.onclick = (e) => { if (e.target === overlay) this.closeShareCardModal(); };
+
+            const modeTitles = {
+                player: '🪪 Mi Ficha Oficial HD',
+                team: '🛡️ Story Oficial del Equipo',
+                match: '⚡ Cartel Próximo Partido HD'
+            };
+
+            overlay.innerHTML = `
+                <div class="mt-share-modal animate-fade-in">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                        <div>
+                            <div style="font-size:0.98rem;font-weight:950;color:#0f172a;">${modeTitles[mode] || 'Compartir Tarjeta HD'}</div>
+                            <div style="font-size:0.7rem;color:#64748b;font-weight:700;">Formato 4:5 HD listo para WhatsApp e Instagram</div>
+                        </div>
+                        <button type="button" onclick="window.TeamView.closeShareCardModal()"
+                                style="width:32px;height:32px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;color:#475569;cursor:pointer;font-size:0.9rem;">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+
+                    <div style="display:flex;gap:6px;margin-bottom:12px;">
+                        <button type="button" onclick="window.TeamView.openShareCardModal('player', '${team.id}')"
+                                class="mt-cal-pill ${mode === 'player' ? 'active' : ''}" style="flex:1;">Mi Ficha</button>
+                        <button type="button" onclick="window.TeamView.openShareCardModal('team', '${team.id}')"
+                                class="mt-cal-pill ${mode === 'team' ? 'active' : ''}" style="flex:1;">Equipo</button>
+                        <button type="button" onclick="window.TeamView.openShareCardModal('match', '${team.id}')"
+                                class="mt-cal-pill ${mode === 'match' ? 'active' : ''}" style="flex:1;">Partido</button>
+                    </div>
+
+                    <img id="mt-share-preview-img" class="mt-share-preview" alt="Vista previa HD">
+
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                        <button type="button" onclick="window.TeamView.shareCurrentCardNative()" class="mt-btn-wa">
+                            <i class="fas fa-share-nodes"></i> Compartir
+                        </button>
+                        <button type="button" onclick="window.TeamView.downloadCurrentShareCard()" class="mt-btn-poster">
+                            <i class="fas fa-download"></i> Guardar HD
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+            this._buildShareCardCanvas(mode, team);
+        }
+
+        closeShareCardModal() {
+            const el = document.getElementById('mt-share-overlay');
+            if (el) el.remove();
+        }
+
+        async _buildShareCardCanvas(mode, team) {
+            const W = 1080;
+            const H = 1350;
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+
+            const m = this.computeTeamMetrics(team);
+            const currentUser = window.Store?.getState('currentUser') || (() => {
+                try { return JSON.parse(localStorage.getItem('currentUser') || '{}'); } catch(e) { return {}; }
+            })();
+            const rawName = (currentUser.name || currentUser.displayName || currentUser.fullName || 'Jugador SomosPádel').trim();
+            const cleanUserName = rawName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+            const roster = Array.isArray(team.roster) ? team.roster : [];
+            const sortedRoster = [...roster].sort((a, b) => Number(b.pts || 0) - Number(a.pts || 0));
+            const userIdx = sortedRoster.findIndex(p => {
+                const pn = (typeof p === 'string' ? p : (p.name || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+                return pn && cleanUserName && (pn === cleanUserName || pn.includes(cleanUserName) || cleanUserName.includes(pn));
+            });
+            const userPts = userIdx !== -1 ? Number(sortedRoster[userIdx].pts || 0) : 0;
+            const userRank = userIdx !== -1 ? `#${userIdx + 1}` : 'OFICIAL';
+
+            const catLower = (team.category || '').toLowerCase();
+            const accent = catLower.includes('fem') ? '#ec4899' : (catLower.includes('mix') ? '#10b981' : '#38bdf8');
+            const lime = '#ccff00';
+
+            const roundRect = (x, y, w, h, r) => {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + w, y, x + w, y + h, r);
+                ctx.arcTo(x + w, y + h, x, y + h, r);
+                ctx.arcTo(x, y + h, x, y, r);
+                ctx.arcTo(x, y, x + w, y, r);
+                ctx.closePath();
+            };
+
+            // Fondo Obsidian Broadcast Pro
+            const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+            bgGrad.addColorStop(0, '#070d1f');
+            bgGrad.addColorStop(0.55, '#0f172a');
+            bgGrad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Halos de luz sutiles
+            const glow1 = ctx.createRadialGradient(W * 0.85, H * 0.14, 10, W * 0.85, H * 0.14, 420);
+            glow1.addColorStop(0, 'rgba(204, 255, 0, 0.24)');
+            glow1.addColorStop(1, 'rgba(204, 255, 0, 0)');
+            ctx.fillStyle = glow1;
+            ctx.fillRect(0, 0, W, H);
+
+            const glow2 = ctx.createRadialGradient(W * 0.12, H * 0.85, 10, W * 0.12, H * 0.85, 420);
+            glow2.addColorStop(0, 'rgba(56, 189, 248, 0.2)');
+            glow2.addColorStop(1, 'rgba(56, 189, 248, 0)');
+            ctx.fillStyle = glow2;
+            ctx.fillRect(0, 0, W, H);
+
+            // Barra superior de acento
+            const barGrad = ctx.createLinearGradient(0, 0, W, 0);
+            barGrad.addColorStop(0, accent);
+            barGrad.addColorStop(0.5, lime);
+            barGrad.addColorStop(1, '#38bdf8');
+            ctx.fillStyle = barGrad;
+            ctx.fillRect(0, 0, W, 14);
+
+            // Cabecera de marca
+            ctx.fillStyle = lime;
+            ctx.font = '900 30px Outfit, Arial, sans-serif';
+            ctx.fillText('SOMOSPÁDEL BARCELONA', 72, 95);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '700 24px Outfit, Arial, sans-serif';
+            const seasonId = window.TeamSeasonService ? window.TeamSeasonService.getSelectedSeasonId() : '2026';
+            ctx.fillText(`LLIGA OFICIAL • TEMPORADA ${seasonId}`, 72, 134);
+
+            // Badge categoría derecha
+            roundRect(W - 340, 62, 268, 56, 28);
+            ctx.fillStyle = 'rgba(204,255,0,0.14)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(204,255,0,0.45)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = lime;
+            ctx.font = '900 22px Outfit, Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText((team.category || 'OFICIAL').toUpperCase(), W - 206, 98);
+            ctx.textAlign = 'left';
+
+            if (mode === 'player') {
+                // TARJETA PERSONAL DEL JUGADOR
+                ctx.fillStyle = accent;
+                ctx.font = '900 26px Outfit, Arial, sans-serif';
+                ctx.fillText('PASAPORTE OFICIAL DE JUGADOR', 72, 240);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 72px Outfit, Arial, sans-serif';
+                ctx.fillText(rawName.slice(0, 22), 72, 326);
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '800 34px Outfit, Arial, sans-serif';
+                ctx.fillText(`${team.name} • ${team.group || team.division || ''}`, 72, 382);
+
+                // Tarjeta grande de Puntos SummaPadel
+                roundRect(72, 440, W - 144, 290, 36);
+                ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(204,255,0,0.45)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '800 26px Outfit, Arial, sans-serif';
+                ctx.fillText('PUNTOS OFICIALES SUMMAPADEL', 120, 510);
+
+                ctx.fillStyle = lime;
+                ctx.font = '900 138px Outfit, Arial, sans-serif';
+                ctx.fillText(`${userPts}`, 120, 665);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '800 44px Outfit, Arial, sans-serif';
+                ctx.fillText('PTS', 360, 665);
+
+                // Ranking interno derecha
+                roundRect(W - 390, 500, 270, 170, 26);
+                ctx.fillStyle = '#0f172a';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+                ctx.stroke();
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '800 22px Outfit, Arial, sans-serif';
+                ctx.fillText('RANKING EQUIPO', W - 255, 555);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 72px Outfit, Arial, sans-serif';
+                ctx.fillText(userRank, W - 255, 635);
+                ctx.textAlign = 'left';
+
+                // 3 KPIs del equipo abajo
+                const stats = [
+                    { lbl: 'POSICIÓN LIGA', val: `${m.rank || '-'}º`, col: lime },
+                    { lbl: 'PUNTOS EQUIPO', val: `${team.points || 0}`, col: '#ffffff' },
+                    { lbl: '% VICTORIAS', val: `${m.winRate}%`, col: '#38bdf8' }
+                ];
+                stats.forEach((st, i) => {
+                    const bx = 72 + i * 320;
+                    roundRect(bx, 780, 296, 210, 28);
+                    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                    ctx.stroke();
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '800 22px Outfit, Arial, sans-serif';
+                    ctx.fillText(st.lbl, bx + 148, 845);
+                    ctx.fillStyle = st.col;
+                    ctx.font = '900 74px Outfit, Arial, sans-serif';
+                    ctx.fillText(st.val, bx + 148, 940);
+                });
+                ctx.textAlign = 'left';
+
+                this._shareCardState.filename = `SomosPadel_Ficha_${rawName.replace(/\s+/g, '_')}.png`;
+                this._shareCardState.shareText = `🎾 Mi ficha oficial en *${team.name}* (SomosPádel BCN): ${userPts} pts SummaPadel (${userRank} del equipo). ¡Vamos equipo! 🔥`;
+            } else if (mode === 'match') {
+                // CARTEL PRÓXIMO PARTIDO
+                const nm = m.pendingMatch || (team.schedule || [])[0] || {};
+                const venue = this.getMatchVenue(nm);
+                const homeTxt = nm.isHome !== false ? '🏠 JUGAMOS EN CASA' : '✈️ PARTIDO FUERA';
+
+                roundRect(72, 210, 320, 56, 28);
+                ctx.fillStyle = lime;
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.font = '900 26px Outfit, Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`JORNADA ${nm.j || 1}`, 232, 247);
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '900 28px Outfit, Arial, sans-serif';
+                ctx.fillText(homeTxt, 420, 248);
+
+                // VS Box
+                roundRect(72, 320, W - 144, 420, 38);
+                ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 56px Outfit, Arial, sans-serif';
+                ctx.fillText(team.name.slice(0, 26), W / 2, 435);
+
+                ctx.fillStyle = lime;
+                ctx.font = '900 48px Outfit, Arial, sans-serif';
+                ctx.fillText('VS', W / 2, 535);
+
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = '900 52px Outfit, Arial, sans-serif';
+                ctx.fillText((nm.opponent || 'RIVAL POR DEFINIR').slice(0, 26), W / 2, 645);
+
+                // Fecha / Hora / Sede
+                roundRect(72, 790, W - 144, 240, 32);
+                ctx.fillStyle = 'rgba(15,23,42,0.85)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(204,255,0,0.35)';
+                ctx.stroke();
+
+                ctx.textAlign = 'left';
+                ctx.fillStyle = lime;
+                ctx.font = '900 36px Outfit, Arial, sans-serif';
+                ctx.fillText(`📅  ${nm.date || 'Fecha pendiente'}   •   ⏰ ${nm.time || 'Hora'}`, 120, 880);
+                ctx.fillStyle = '#f1f5f9';
+                ctx.font = '800 32px Outfit, Arial, sans-serif';
+                ctx.fillText(`📍  ${venue.slice(0, 38)}`, 120, 960);
+
+                this._shareCardState.filename = `SomosPadel_J${nm.j || 1}_${this.getShortTeamName(team.name).replace(/\s+/g, '_')}.png`;
+                this._shareCardState.shareText = `⚡ *JORNADA ${nm.j || 1}*\n🎾 ${team.name} vs ${nm.opponent || 'Rival'}\n📅 ${nm.date || ''} • ${nm.time || ''}\n📍 ${venue}\n🔥 ¡A por la victoria!`;
+            } else {
+                // STORY OFICIAL DEL EQUIPO
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 66px Outfit, Arial, sans-serif';
+                ctx.fillText(team.name.slice(0, 22), 72, 260);
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '800 30px Outfit, Arial, sans-serif';
+                ctx.fillText(`${team.group || team.division || ''}  •  Cap: ${team.captain || 'Oficial'}`, 72, 315);
+
+                const kpis = [
+                    { lbl: 'POSICIÓN', val: `${m.rank || '-'}º`, col: lime },
+                    { lbl: 'PUNTOS', val: `${team.points || 0}`, col: '#ffffff' },
+                    { lbl: 'VICTORIAS', val: `${m.totalWins}/${m.totalPlayed}`, col: '#38bdf8' },
+                    { lbl: '% WIN', val: `${m.winRate}%`, col: '#34d399' }
+                ];
+                kpis.forEach((k, i) => {
+                    const bx = 72 + i * 240;
+                    roundRect(bx, 380, 220, 195, 26);
+                    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+                    ctx.stroke();
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '800 20px Outfit, Arial, sans-serif';
+                    ctx.fillText(k.lbl, bx + 110, 440);
+                    ctx.fillStyle = k.col;
+                    ctx.font = '900 58px Outfit, Arial, sans-serif';
+                    ctx.fillText(k.val, bx + 110, 525);
+                });
+                ctx.textAlign = 'left';
+
+                // Top 3 jugadores del equipo
+                roundRect(72, 625, W - 144, 410, 34);
+                ctx.fillStyle = 'rgba(255,255,255,0.05)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+                ctx.stroke();
+
+                ctx.fillStyle = lime;
+                ctx.font = '900 26px Outfit, Arial, sans-serif';
+                ctx.fillText('🏆 TOP PUNTUADORES DEL EQUIPO', 115, 690);
+
+                sortedRoster.slice(0, 3).forEach((p, idx) => {
+                    const nm = typeof p === 'string' ? p : (p.name || 'Jugador');
+                    const pts = typeof p === 'string' ? 0 : Number(p.pts || 0);
+                    const ry = 765 + idx * 88;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '900 34px Outfit, Arial, sans-serif';
+                    ctx.fillText(`${idx === 0 ? '🥇' : (idx === 1 ? '🥈' : '🥉')}  ${nm.slice(0, 24)}`, 115, ry);
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = lime;
+                    ctx.fillText(`${pts} PTS`, W - 115, ry);
+                    ctx.textAlign = 'left';
+                });
+
+                this._shareCardState.filename = `SomosPadel_${this.getShortTeamName(team.name).replace(/\s+/g, '_')}_HD.png`;
+                this._shareCardState.shareText = `🛡️ *${team.name}* — ${m.rank || '-'}º en liga con *${team.points || 0} pts* (${m.totalWins}V-${m.totalLosses}D, ${m.winRate}% victorias). ¡Vamos SomosPádel BCN! 🎾🔥`;
+            }
+
+            // Footer oficial
+            ctx.fillStyle = 'rgba(255,255,255,0.08)';
+            ctx.fillRect(72, H - 150, W - 144, 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 28px Outfit, Arial, sans-serif';
+            ctx.fillText('SOMOSPÁDEL BCN • APP OFICIAL', 72, H - 85);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = lime;
+            ctx.font = '800 26px Outfit, Arial, sans-serif';
+            ctx.fillText('#SomosPádelBCN', W - 72, H - 85);
+            ctx.textAlign = 'left';
+
+            const dataUrl = canvas.toDataURL('image/png');
+            this._shareCardState.dataUrl = dataUrl;
+            const imgEl = document.getElementById('mt-share-preview-img');
+            if (imgEl) imgEl.src = dataUrl;
+
+            canvas.toBlob((blob) => {
+                if (this._shareCardState) this._shareCardState.blob = blob;
+            }, 'image/png');
+        }
+
+        async shareCurrentCardNative() {
+            const st = this._shareCardState;
+            if (!st) return;
+            if (window.MatchdayPosterEngine && typeof window.MatchdayPosterEngine.shareImageWithWhatsApp === 'function' && st.blob) {
+                await window.MatchdayPosterEngine.shareImageWithWhatsApp(st.blob, st.dataUrl, st.filename, st.shareText);
+                return;
+            }
+            try {
+                if (st.blob && typeof File !== 'undefined' && navigator.share) {
+                    const file = new File([st.blob], st.filename, { type: 'image/png' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        await navigator.share({ files: [file], title: 'SomosPádel BCN', text: st.shareText });
+                        return;
+                    }
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+            this.downloadCurrentShareCard();
+            window.open(`https://wa.me/?text=${encodeURIComponent(st.shareText)}`, '_blank');
+        }
+
+        downloadCurrentShareCard() {
+            const st = this._shareCardState;
+            if (!st || !st.dataUrl) return;
+            const a = document.createElement('a');
+            a.href = st.dataUrl;
+            a.download = st.filename || 'SomosPadel_HD.png';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            if (window.PremiumModal && typeof window.PremiumModal.toast === 'function') {
+                window.PremiumModal.toast('✅ Imagen HD guardada en tu dispositivo', 'success');
+            }
         }
     }
 

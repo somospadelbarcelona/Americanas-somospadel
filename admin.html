@@ -1717,6 +1717,11 @@
                         <span class="nav-text" style="font-weight: 800; color: #fff; font-size: 0.82rem;">TIENDA (E-COMMERCE)</span>
                         <span class="nav-badge" style="background: #10b981; color: #000; font-weight: 900; margin-left: auto;">ADMIN</span>
                     </button>
+                    <button class="nav-item-pro btn-partners" data-view="partners_cupones" onclick="loadAdminView('partners_cupones')" style="margin-top: 6px; background: linear-gradient(135deg, rgba(204,255,0,0.14) 0%, rgba(15,23,42,0.5) 100%); border: 1.5px solid rgba(204,255,0,0.35); text-align: left; width: 100%; display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 14px; cursor: pointer;">
+                        <span class="icon-box" style="color: #ccff00; font-size: 1rem;"><i class="fas fa-handshake"></i></span>
+                        <span class="nav-text" style="font-weight: 800; color: #fff; font-size: 0.82rem;">PARTNERS & CUPONES</span>
+                        <span class="nav-badge" style="background: #ccff00; color: #000; font-weight: 900; margin-left: auto;">CLUB</span>
+                    </button>
                     <a href="tienda.html" target="_blank" style="display: flex; align-items: center; justify-content: center; gap: 6px; color: #94a3b8; font-size: 0.7rem; font-weight: 700; text-decoration: none; padding: 4px 8px; margin-top: 4px; transition: color 0.15s;" onmouseover="this.style.color='#CCFF00'" onmouseout="this.style.color='#94a3b8'">
                         <i class="fas fa-arrow-up-right-from-square" style="font-size: 0.65rem;"></i> Abrir escaparate público
                     </a>
@@ -3336,7 +3341,7 @@
 
             <!-- 🛍️ Tienda SomosPadel BCN (E-Commerce Backoffice) -->
             <script src="js/modules/tienda/TiendaService.js?v=20261126_v4"></script>
-            <script src="js/modules/admin-tienda.js?v=20261126_v4"></script>
+            <script src="js/modules/admin-tienda.js?v=20261212_PARTNERS_CRUD"></script>
 
             <!-- 📢 Marketing Hub & Coopatrocinios (Superadmin) -->
             <script src="js/modules/admin-marketing.js?v=20261011_V1"></script>
@@ -4494,6 +4499,7 @@
             // 5. 📈 MARKETING, TIENDA & BLOG
             { view: 'marketing', label: 'Marketing Hub', icon: 'fa-bullhorn', isPrimary: true },
             { view: 'tienda_admin', label: 'Tienda Admin', icon: 'fa-store', isPrimary: true },
+            { view: 'partners_cupones', label: 'Partners & Cupones', icon: 'fa-handshake', isPrimary: true },
             { view: 'analytics', label: 'Analytics', icon: 'fa-chart-line', isPrimary: true },
             { view: 'blog_posts', label: 'Blog', icon: 'fa-newspaper' },
             { href: 'promo-studio.html?mode=copilot', label: 'Copiloto Alex', icon: 'fa-wand-magic-sparkles', target: '_blank' },

@@ -333,6 +333,18 @@
                 .ticker-track:hover {
                     animation-play-state: paused !important;
                 }
+
+                .ticker-label-tag.tag-shop,
+                .sp-ticker-modal-badge.tag-shop {
+                    background: linear-gradient(135deg, #059669, #10b981) !important;
+                    color: #ffffff !important;
+                }
+
+                .ticker-label-tag.tag-partner,
+                .sp-ticker-modal-badge.tag-partner {
+                    background: linear-gradient(135deg, #0f172a, #334155) !important;
+                    color: #ccff00 !important;
+                }
             `;
             document.head.appendChild(style);
         }
@@ -508,6 +520,65 @@
                     }
                 }
             });
+
+            // 4.5 PRO SHOP & PARTNERS OFICIALES (PROMOCIÓN NATIVA SIN BOTONES EXTRA)
+            try {
+                const isStoreActive = !window.TiendaService || typeof window.TiendaService.isStoreActive !== 'function' || window.TiendaService.isStoreActive();
+                if (isStoreActive) {
+                    const featuredProd = (window.TiendaService && typeof window.TiendaService.getProducts === 'function')
+                        ? (window.TiendaService.getProducts() || []).find(p => p && p.active !== false && p.featured)
+                        : null;
+
+                    insights.push({
+                        id: 'pro-shop-destacado',
+                        category: 'shop',
+                        label: 'PRO SHOP',
+                        icon: 'fa-store',
+                        class: 'tag-shop',
+                        title: featuredProd ? `Destacado Tienda: ${featuredProd.name}` : 'Tienda Oficial SomosPadel BCN',
+                        text: featuredProd
+                            ? `${featuredProd.name} con precio club (${Number(featuredProd.promoPrice ?? featuredProd.price ?? 0).toFixed(2).replace('.', ',')} €) · Recogida gratis en pista.`
+                            : 'Palas, pelotas oficiales, overgrips y textil con ventajas de club y recogida gratis en tu americana.',
+                        detail: 'Equípate con material seleccionado por nuestros entrenadores. Disfruta de precios especiales para jugadores SomosPadel y recogida gratuita en tu club o próxima americana.',
+                        tacticalTip: [
+                            'Envío 24/48h o recogida gratuita en tu próxima Americana o Entreno.',
+                            'Packs ahorro de pelotas y overgrips para tu grupo habitual.'
+                        ],
+                        action: {
+                            label: 'IR A LA TIENDA',
+                            icon: 'fa-store',
+                            handler: () => {
+                                if (window.Router) window.Router.navigate('tienda');
+                                if (featuredProd && window.TiendaController && typeof window.TiendaController.openProductModal === 'function') {
+                                    setTimeout(() => window.TiendaController.openProductModal(featuredProd.id), 220);
+                                }
+                            }
+                        }
+                    });
+                }
+
+                insights.push({
+                    id: 'partners-oficiales-club',
+                    category: 'partner',
+                    label: 'PARTNERS',
+                    icon: 'fa-handshake',
+                    class: 'tag-partner',
+                    title: 'Partners Oficiales & Alianzas SomosPadel BCN',
+                    text: 'Ventajas exclusivas de nuestras marcas colaboradoras. ¿Quieres patrocinar el club? Consulta el dossier.',
+                    detail: 'Colaboramos con marcas líderes del pádel para ofrecer material de test, premios en Americanas y ventajas exclusivas a nuestra comunidad en Barcelona.',
+                    tacticalTip: [
+                        'Descubre todos los partners oficiales desde el escaparate de la pantalla de Inicio.',
+                        'Si representas una marca o empresa, accede al dossier oficial de patrocinio.'
+                    ],
+                    action: {
+                        label: 'VER DOSSIER PARTNERS',
+                        icon: 'fa-arrow-up-right-from-square',
+                        handler: () => {
+                            window.open('dossier_patrocinadores.html', '_blank', 'noopener,noreferrer');
+                        }
+                    }
+                });
+            } catch (e) { }
 
             // 5. BIBLIOTECA PRO: SECRETOS, TÁCTICA & EQUIPAMIENTO
             const proTipsLibrary = [

@@ -163,6 +163,7 @@
         }
 
         handleCategory(categoryId) {
+            TiendaView.activeTab = 'catalogo';
             TiendaView.selectedCategory = categoryId;
             TiendaView.render(this.containerId);
             if (typeof window !== 'undefined' && window.SubnavManager && typeof window.SubnavManager.renderTienda === 'function') {
@@ -171,16 +172,33 @@
         }
 
         handleTag(tag) {
-            TiendaView.selectedTag = tag;
+            TiendaView.activeTab = 'catalogo';
+            TiendaView.selectedTag = (TiendaView.selectedTag === tag && tag !== 'todos') ? 'todos' : tag;
             if (tag === 'todos') TiendaView.onlyFavorites = false;
             TiendaView.render(this.containerId);
             if (typeof window !== 'undefined' && window.SubnavManager && typeof window.SubnavManager.renderTienda === 'function') {
-                window.SubnavManager.renderTienda(tag === 'Oferta' ? 'ofertas' : (TiendaView.selectedCategory || 'todos'));
+                window.SubnavManager.renderTienda(TiendaView.selectedTag === 'Oferta' ? 'ofertas' : (TiendaView.selectedCategory || 'todos'));
             }
         }
 
         toggleFavoritesFilter() {
+            TiendaView.activeTab = 'catalogo';
             TiendaView.onlyFavorites = !TiendaView.onlyFavorites;
+            TiendaView.render(this.containerId);
+        }
+
+        toggleMyLevelFilter() {
+            TiendaView.activeTab = 'catalogo';
+            TiendaView.onlyMyLevel = !TiendaView.onlyMyLevel;
+            TiendaView.render(this.containerId);
+        }
+
+        setAdvisorOption(key, value) {
+            if (!TiendaView.advisorState) {
+                TiendaView.advisorState = { level: null, style: 'polivalente', budget: 'all' };
+            }
+            TiendaView.advisorState[key] = value;
+            TiendaView.activeTab = 'advisor';
             TiendaView.render(this.containerId);
         }
 
@@ -231,15 +249,18 @@
         }
 
         handleBrand(brand) {
+            TiendaView.activeTab = 'catalogo';
             TiendaView.selectedBrand = brand;
             TiendaView.render(this.containerId);
         }
 
         resetFilters() {
+            TiendaView.activeTab = 'catalogo';
             TiendaView.selectedCategory = 'todos';
             TiendaView.selectedBrand = 'Todas';
             TiendaView.selectedTag = 'todos';
             TiendaView.onlyFavorites = false;
+            TiendaView.onlyMyLevel = false;
             TiendaView.searchQuery = '';
             TiendaView.sortBy = 'popular';
             TiendaView.render(this.containerId);

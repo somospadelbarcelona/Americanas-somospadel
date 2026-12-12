@@ -5,7 +5,7 @@
 
 .tp-hub {
     padding: 12px 14px 125px;
-    background: #f8fafc;
+    background: #eef2f7;
     font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
     color: #0f172a;
     min-height: 100vh;
@@ -17,15 +17,16 @@
     box-sizing: border-box;
 }
 
-/* ── HEADER HERO DEL CLUB ── */
+/* ── HEADER HERO DEL CLUB (AZUL PISTA PÁDEL LUMINOSO + LIMA) ── */
 .tp-club-hero {
-    background: linear-gradient(145deg, #0f172a 0%, #172554 55%, #0f172a 100%);
+    background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 55%, #0ea5e9 100%);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 24px;
     padding: 16px;
     color: #ffffff;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+    box-shadow: 0 12px 30px rgba(2, 132, 199, 0.24);
     margin-bottom: 14px;
 }
 
@@ -34,9 +35,9 @@
     position: absolute;
     top: -40px;
     right: -40px;
-    width: 150px;
-    height: 150px;
-    background: radial-gradient(circle, rgba(204, 255, 0, 0.22) 0%, transparent 70%);
+    width: 170px;
+    height: 170px;
+    background: radial-gradient(circle, rgba(204, 255, 0, 0.32) 0%, transparent 70%);
     pointer-events: none;
 }
 
@@ -61,11 +62,12 @@
     width: 44px;
     height: 44px;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.96);
+    background: #ffffff;
+    border: none;
     padding: 4px;
     object-fit: contain;
     flex-shrink: 0;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
 }
 
 .tp-league-pill {
@@ -73,8 +75,8 @@
     align-items: center;
     gap: 5px;
     font-size: 0.62rem;
-    font-weight: 800;
-    letter-spacing: 0.8px;
+    font-weight: 900;
+    letter-spacing: 0.7px;
     text-transform: uppercase;
     color: #ccff00;
     margin-bottom: 2px;
@@ -114,7 +116,7 @@
     gap: 6px;
     cursor: pointer;
     flex-shrink: 0;
-    box-shadow: 0 6px 16px rgba(204, 255, 0, 0.28);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
     transition: transform 0.15s ease, filter 0.15s ease;
 }
 
@@ -132,8 +134,8 @@
 }
 
 .tp-kpi-box {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.26);
     border-radius: 14px;
     padding: 9px 6px;
     text-align: center;
@@ -148,15 +150,15 @@
 }
 
 .tp-kpi-val.accent-lime { color: #ccff00; }
-.tp-kpi-val.accent-emerald { color: #34d399; }
-.tp-kpi-val.accent-amber { color: #fbbf24; }
+.tp-kpi-val.accent-emerald { color: #a7f3d0; }
+.tp-kpi-val.accent-amber { color: #fde047; }
 
 .tp-kpi-lbl {
     font-size: 0.58rem;
-    font-weight: 800;
+    font-weight: 850;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #94a3b8;
+    color: rgba(255, 255, 255, 0.85);
     margin-top: 3px;
 }
 
@@ -796,12 +798,12 @@
 }
 
 .tp-sheet-header {
-    background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+    background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 60%, #0ea5e9 100%);
     color: #ffffff;
     padding: 12px 14px 10px;
     padding-top: max(12px, env(safe-area-inset-top));
     flex-shrink: 0;
-    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
+    box-shadow: 0 8px 24px rgba(2, 132, 199, 0.22);
 }
 
 .tp-sheet-nav {
@@ -816,8 +818,8 @@
     width: 36px;
     height: 36px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.16);
     color: #ffffff;
     display: inline-flex;
     align-items: center;
@@ -828,22 +830,22 @@
 }
 
 .tp-icon-btn.fav-on {
-    background: rgba(234, 179, 8, 0.22);
-    border-color: #eab308;
-    color: #facc15;
+    background: #fef08a;
+    border-color: #fde047;
+    color: #854d0e;
 }
 
 .tp-switcher {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.26);
     border-radius: 12px;
     padding: 4px 8px;
     font-size: 0.72rem;
     font-weight: 900;
-    color: #e2e8f0;
+    color: #ffffff;
 }
 
 .tp-switcher button {
@@ -874,18 +876,20 @@
 
 .tp-sheet-sub {
     font-size: 0.72rem;
-    color: #94a3b8;
+    color: rgba(255, 255, 255, 0.86);
     font-weight: 700;
     margin-top: 3px;
 }
 
 .tp-sheet-pos-pill {
     background: #ccff00;
+    border: none;
     color: #0f172a;
     border-radius: 14px;
     padding: 7px 12px;
     text-align: center;
     flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
 }
 
 .tp-sheet-tabs {
@@ -902,9 +906,9 @@
 
 .tp-sheet-tab {
     flex: 1 0 auto;
-    border: none;
-    background: rgba(255, 255, 255, 0.07);
-    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
     font-family: inherit;
     font-size: 0.74rem;
     font-weight: 850;
@@ -1338,21 +1342,21 @@
     gap: 7px;
     padding: 7px 12px;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.06);
-    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
     font-family: inherit;
     font-size: 0.75rem;
-    font-weight: 800;
+    font-weight: 850;
     cursor: pointer;
     white-space: nowrap;
     transition: all 0.16s ease;
 }
 .tp-season-pill.active {
-    background: rgba(204, 255, 0, 0.16);
-    border-color: #ccff00;
-    color: #ffffff;
-    box-shadow: 0 4px 12px rgba(204, 255, 0, 0.18);
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
 }
 .tp-season-dot {
     width: 7px;
@@ -1369,15 +1373,15 @@
     text-transform: uppercase;
     padding: 2px 6px;
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.1);
-    color: #e2e8f0;
+    background: rgba(15, 23, 42, 0.14);
+    color: inherit;
 }
 .tp-archived-pill {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: rgba(245, 158, 11, 0.18);
-    color: #fbbf24;
+    background: #fef3c7;
+    color: #b45309;
     border: 1px solid rgba(245, 158, 11, 0.45);
     border-radius: 12px;
     padding: 7px 11px;
@@ -2954,4 +2958,1170 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+/* ==========================================================================
+   MI EQUIPO PRO V2 — BROADCAST ATHLETIC HUB (ALTO CONTRASTE & ADICTIVO)
+   ========================================================================== */
+
+.mt-hub {
+    padding: 12px 14px 125px;
+    max-width: 960px;
+    margin: 0 auto;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #0f172a;
+    background: #eef2f7;
+    min-height: 100vh;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+.mt-hub * {
+    box-sizing: border-box;
+}
+
+/* Barra superior: selector de equipos + botón configurar */
+.mt-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.mt-team-switcher {
+    display: flex;
+    gap: 6px;
+    background: #e2e8f0;
+    padding: 4px;
+    border-radius: 15px;
+    flex: 1;
+    min-width: 220px;
+    border: 1px solid #cbd5e1;
+}
+.mt-team-pill {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 850;
+    padding: 9px 10px;
+    border-radius: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+.mt-team-pill.active {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+}
+.mt-team-pill.active .mt-pill-dot {
+    background: #ccff00;
+    box-shadow: 0 0 8px #ccff00;
+}
+.mt-pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #94a3b8;
+    flex-shrink: 0;
+}
+.mt-single-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+.mt-config-btn {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1.5px solid #cbd5e1;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 850;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.mt-config-btn:hover {
+    border-color: #0f172a;
+    background: #f1f5f9;
+}
+.mt-config-btn:active {
+    transform: scale(0.96);
+}
+.mt-config-btn i {
+    color: #0284c7;
+}
+
+/* HERO CARD PRO DEL EQUIPO (AZUL PISTA PÁDEL LUMINOSO + CONTRASTE REAL) */
+.mt-hero {
+    background: linear-gradient(135deg, #1d4ed8 0%, #0284c7 52%, #0ea5e9 100%);
+    border-radius: 24px;
+    padding: 18px 16px 16px;
+    color: #ffffff;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 14px 32px rgba(2, 132, 199, 0.28);
+    margin-bottom: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.mt-hero-accent {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+}
+.mt-hero-glow {
+    position: absolute;
+    top: -45px;
+    right: -45px;
+    width: 190px;
+    height: 190px;
+    background: radial-gradient(circle, rgba(204, 255, 0, 0.34) 0%, transparent 70%);
+    pointer-events: none;
+}
+.mt-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    position: relative;
+    z-index: 1;
+}
+.mt-hero-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+}
+.mt-cat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(204, 255, 0, 0.2);
+    border: 1px solid rgba(204, 255, 0, 0.65);
+    color: #ccff00;
+    font-size: 0.62rem;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+.mt-zone-pill {
+    font-size: 0.6rem;
+    font-weight: 900;
+    padding: 3px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.mt-zone-pill.top { background: rgba(16, 185, 129, 0.28); color: #d1fae5; border: 1px solid rgba(110, 231, 183, 0.55); }
+.mt-zone-pill.mid { background: rgba(255, 255, 255, 0.2); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.38); }
+.mt-zone-pill.low { background: rgba(254, 243, 199, 0.25); color: #fef08a; border: 1px solid rgba(253, 224, 71, 0.55); }
+
+.mt-hero-name {
+    margin: 0 0 6px;
+    font-size: 1.5rem;
+    font-weight: 950;
+    letter-spacing: -0.5px;
+    line-height: 1.08;
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(15, 23, 42, 0.16);
+}
+.mt-hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+    color: rgba(255, 255, 255, 0.85);
+    font-weight: 650;
+}
+.mt-hero-meta strong {
+    color: #ffffff;
+    font-weight: 850;
+}
+.mt-hero-logo-col {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.mt-hero-logo {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: none;
+    padding: 4px;
+    object-fit: contain;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2);
+}
+.mt-hero-share-btn {
+    background: #ccff00;
+    color: #0f172a;
+    border: none;
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 0.66rem;
+    font-weight: 950;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+    transition: transform 0.15s ease;
+    white-space: nowrap;
+}
+.mt-hero-share-btn:active {
+    transform: scale(0.94);
+}
+
+/* KPI Grid del Hero */
+.mt-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-top: 14px;
+    position: relative;
+    z-index: 1;
+}
+.mt-kpi-box {
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    border-radius: 14px;
+    padding: 9px 4px;
+    text-align: center;
+    backdrop-filter: blur(8px);
+}
+.mt-kpi-lbl {
+    font-size: 0.54rem;
+    font-weight: 850;
+    color: rgba(255, 255, 255, 0.85);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+}
+.mt-kpi-val {
+    font-size: 1.2rem;
+    font-weight: 950;
+    line-height: 1.1;
+    color: #ffffff;
+}
+.mt-kpi-val.lime { color: #ccff00; }
+.mt-kpi-val.sky { color: #e0f2fe; }
+.mt-kpi-val.violet { color: #fde68a; }
+.mt-kpi-sub {
+    font-size: 0.56rem;
+    color: rgba(255, 255, 255, 0.8);
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+/* Barra de racha en el Hero */
+.mt-hero-streak-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    font-size: 0.68rem;
+    color: rgba(255, 255, 255, 0.92);
+    font-weight: 800;
+    position: relative;
+    z-index: 1;
+    flex-wrap: wrap;
+}
+.mt-streak-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.mt-streak-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.62rem;
+    font-weight: 950;
+}
+.mt-streak-dot.w { background: #10b981; color: #ffffff; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35); }
+.mt-streak-dot.l { background: rgba(254, 226, 226, 0.92); color: #dc2626; }
+.mt-streak-dot.empty { background: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.8); }
+
+/* PASAPORTE DEL JUGADOR (ALTO CONTRASTE SOBRE BLANCO) */
+.mt-passport {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 22px;
+    padding: 15px 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    position: relative;
+    overflow: hidden;
+}
+.mt-passport-stripe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+}
+.mt-passport-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.mt-passport-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+}
+.mt-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    font-weight: 950;
+    flex-shrink: 0;
+    overflow: hidden;
+    box-shadow: 0 6px 14px rgba(2, 132, 199, 0.25);
+    border: 2px solid #bae6fd;
+}
+.mt-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.mt-passport-kicker {
+    font-size: 0.62rem;
+    font-weight: 900;
+    color: #0284c7;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.mt-passport-name {
+    font-size: 1.15rem;
+    font-weight: 950;
+    color: #0f172a;
+    line-height: 1.15;
+    margin: 2px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mt-passport-sub {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748b;
+}
+.mt-pts-pill {
+    background: #ccff00;
+    border: 1.5px solid #84cc16;
+    color: #0f172a;
+    padding: 9px 14px;
+    border-radius: 15px;
+    text-align: right;
+    flex-shrink: 0;
+    box-shadow: 0 6px 16px rgba(132, 204, 22, 0.26);
+}
+.mt-pts-pill-lbl {
+    font-size: 0.54rem;
+    font-weight: 900;
+    color: #365314;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+.mt-pts-pill-val {
+    font-size: 1.32rem;
+    font-weight: 950;
+    color: #0f172a;
+    line-height: 1.1;
+}
+.mt-pts-pill-val span {
+    font-size: 0.66rem;
+    color: #365314;
+    font-weight: 900;
+}
+
+/* Barra de reto / gamificación dentro del pasaporte */
+.mt-passport-footer {
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px dashed #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.mt-challenge-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #f0fdf4;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 850;
+}
+.mt-challenge-chip.mvp {
+    background: #fefce8;
+    color: #854d0e;
+    border-color: #fde047;
+}
+.mt-passport-share-btn {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 6px 11px;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+.mt-passport-share-btn:hover {
+    background: #0f172a;
+    color: #ccff00;
+    border-color: #0f172a;
+}
+
+/* SUB-TABS STICKY DE MI EQUIPO */
+.mt-subtabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    padding: 5px;
+    border-radius: 16px;
+    margin-bottom: 14px;
+    position: sticky;
+    top: 8px;
+    z-index: 30;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+.mt-subtabs::-webkit-scrollbar {
+    display: none;
+}
+.mt-subtab-btn {
+    flex: 1;
+    min-width: max-content;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 850;
+    padding: 9px 12px;
+    border-radius: 11px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+.mt-subtab-btn.active {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    border: none;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
+}
+
+/* TARJETAS LIMPIAS DE SECCIÓN */
+.mt-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 22px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+.mt-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+}
+.mt-card-title {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 950;
+    color: #0f172a;
+    letter-spacing: -0.2px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.mt-card-sub {
+    font-size: 0.72rem;
+    color: #64748b;
+    font-weight: 700;
+    margin-top: 2px;
+}
+.mt-badge-soft {
+    font-size: 0.64rem;
+    font-weight: 900;
+    padding: 4px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+.mt-badge-soft.sky { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.mt-badge-soft.lime { background: #ecfccb; color: #3f6212; border: 1px solid #bef264; }
+.mt-badge-soft.emerald { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+.mt-badge-soft.amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+
+/* PRÓXIMO PARTIDO + RSVP (AZUL DEPORTIVO CON CONTRASTE VIVO) */
+.mt-match-banner {
+    background: linear-gradient(135deg, #0369a1 0%, #0284c7 60%, #0ea5e9 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 18px;
+    padding: 15px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 10px 24px rgba(2, 132, 199, 0.22);
+}
+.mt-match-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.mt-match-j-pill {
+    background: #ccff00;
+    border: none;
+    color: #0f172a;
+    font-size: 0.64rem;
+    font-weight: 950;
+    padding: 4px 10px;
+    border-radius: 8px;
+    text-transform: uppercase;
+}
+.mt-maps-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    font-weight: 850;
+    color: #ffffff;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+.mt-match-opp {
+    font-size: 1.28rem;
+    font-weight: 950;
+    color: #ffffff;
+    margin-bottom: 10px;
+    line-height: 1.15;
+}
+.mt-match-chips {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.mt-match-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 0.74rem;
+    font-weight: 750;
+    color: #ffffff;
+}
+
+.mt-rsvp-box {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px;
+    margin-bottom: 14px;
+}
+.mt-rsvp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+}
+.mt-rsvp-title {
+    font-size: 0.86rem;
+    font-weight: 950;
+    color: #0f172a;
+}
+.mt-rsvp-sub {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 700;
+}
+.mt-rsvp-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.mt-rsvp-btn {
+    padding: 12px 10px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 950;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: all 0.18s ease;
+}
+.mt-rsvp-btn.yes {
+    background: #ecfdf5;
+    color: #047857;
+    border: 2px solid #10b981;
+}
+.mt-rsvp-btn.yes.selected {
+    background: #10b981;
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35);
+}
+.mt-rsvp-btn.no {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 2px solid #fca5a5;
+}
+.mt-rsvp-btn.no.selected {
+    background: #ef4444;
+    color: #ffffff;
+    border-color: #ef4444;
+    box-shadow: 0 6px 16px rgba(239, 68, 68, 0.3);
+}
+
+.mt-progress-wrap {
+    margin-bottom: 12px;
+}
+.mt-progress-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.73rem;
+    font-weight: 850;
+    color: #334155;
+    margin-bottom: 6px;
+}
+.mt-progress-track {
+    height: 9px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.mt-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #10b981, #84cc16);
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+.mt-confirmed-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.mt-confirmed-chip {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+    font-size: 0.68rem;
+    font-weight: 850;
+    padding: 4px 9px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.mt-action-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.mt-btn-wa {
+    background: #25D366;
+    color: #ffffff;
+    border: none;
+    padding: 12px 10px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 950;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 6px 16px rgba(37, 211, 102, 0.28);
+}
+.mt-btn-poster {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+    color: #ffffff;
+    border: none;
+    padding: 12px 10px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 950;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28);
+}
+.mt-btn-wa:active, .mt-btn-poster:active {
+    transform: scale(0.97);
+}
+
+/* PULSO DEL EQUIPO (CASA VS FUERA) */
+.mt-pulse-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.mt-pulse-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+    padding: 12px;
+}
+.mt-pulse-lbl {
+    font-size: 0.66rem;
+    font-weight: 850;
+    color: #64748b;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+.mt-pulse-val {
+    font-size: 1.25rem;
+    font-weight: 950;
+    color: #0f172a;
+}
+.mt-pulse-bar {
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 6px;
+}
+.mt-pulse-fill {
+    height: 100%;
+    border-radius: 999px;
+}
+
+/* TABLA DE CLASIFICACIÓN LIMPIA */
+.mt-table-wrap {
+    overflow-x: auto;
+    margin: 0 -4px;
+    padding: 0 4px;
+}
+.mt-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 5px;
+    font-size: 0.76rem;
+}
+.mt-table th {
+    color: #64748b;
+    font-size: 0.62rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 4px 6px 8px;
+    text-align: left;
+}
+.mt-table td {
+    padding: 10px 6px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-weight: 750;
+}
+.mt-table tr td:first-child {
+    border-radius: 11px 0 0 11px;
+    font-weight: 950;
+}
+.mt-table tr td:last-child {
+    border-radius: 0 11px 11px 0;
+    font-weight: 950;
+    text-align: right;
+}
+.mt-table tr.is-my-team td {
+    background: #dbeafe;
+    color: #0f172a;
+    border-top: 1.5px solid #3b82f6;
+    border-bottom: 1.5px solid #3b82f6;
+}
+.mt-table tr.is-my-team td:first-child {
+    color: #1d4ed8;
+    border-left: 1.5px solid #3b82f6;
+}
+.mt-table tr.is-my-team td:last-child {
+    color: #1d4ed8;
+    border-right: 1.5px solid #3b82f6;
+}
+.mt-pos-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    font-size: 0.72rem;
+    font-weight: 950;
+    background: #e2e8f0;
+    color: #334155;
+}
+.mt-pos-badge.top {
+    background: #dcfce7;
+    color: #15803d;
+}
+.mt-table tr.is-my-team .mt-pos-badge {
+    background: #ccff00;
+    color: #0f172a;
+}
+
+/* PODIO TOP 3 PLANTILLA */
+.mt-podium {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: end;
+}
+.mt-podium-card {
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 11px 8px;
+    text-align: center;
+    position: relative;
+}
+.mt-podium-card.p1 {
+    background: linear-gradient(180deg, #fefce8 0%, #f7fee7 100%);
+    border: 2px solid #84cc16;
+    color: #0f172a;
+    padding-top: 15px;
+    padding-bottom: 13px;
+    box-shadow: 0 8px 20px rgba(132, 204, 22, 0.18);
+}
+.mt-podium-medal {
+    font-size: 1.15rem;
+    margin-bottom: 4px;
+}
+.mt-podium-name {
+    font-size: 0.72rem;
+    font-weight: 900;
+    line-height: 1.15;
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.mt-podium-pts {
+    font-size: 0.92rem;
+    font-weight: 950;
+    color: #0284c7;
+}
+.mt-podium-card.p1 .mt-podium-pts {
+    color: #365314;
+}
+
+/* FILAS DE PLANTILLA */
+.mt-roster-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    margin-bottom: 7px;
+}
+.mt-roster-row.is-me {
+    background: #f0fdf4;
+    border: 2px solid #10b981;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.12);
+}
+.mt-roster-rank {
+    width: 26px;
+    font-size: 0.76rem;
+    font-weight: 950;
+    color: #64748b;
+    text-align: center;
+    flex-shrink: 0;
+}
+.mt-roster-rank.top {
+    color: #0f172a;
+}
+.mt-roster-bar-track {
+    height: 4px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 5px;
+    max-width: 140px;
+}
+.mt-roster-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #0284c7, #10b981);
+    border-radius: 999px;
+}
+
+/* CALENDARIO */
+.mt-cal-filters {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+.mt-cal-pill {
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 850;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+.mt-cal-pill.active {
+    background: #0284c7;
+    color: #ffffff;
+    border-color: #0284c7;
+}
+.mt-cal-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    margin-bottom: 8px;
+}
+.mt-cal-j {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #e0f2fe;
+    border: 1px solid #bae6fd;
+    color: #0369a1;
+    font-size: 0.7rem;
+    font-weight: 950;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.mt-cal-score {
+    font-size: 0.74rem;
+    font-weight: 950;
+    padding: 5px 9px;
+    border-radius: 9px;
+    white-space: nowrap;
+}
+.mt-cal-score.win { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.mt-cal-score.loss { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+.mt-cal-score.pending { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+
+/* STATS PRO & HERRAMIENTAS */
+.mt-breakdown-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.mt-bd-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+    padding: 10px 6px;
+    text-align: center;
+}
+.mt-bd-val {
+    font-size: 1.2rem;
+    font-weight: 950;
+    color: #0f172a;
+}
+.mt-bd-lbl {
+    font-size: 0.62rem;
+    font-weight: 850;
+    color: #64748b;
+    margin-top: 2px;
+}
+.mt-tools-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+.mt-tool-btn {
+    border: 1.5px solid #e2e8f0;
+    background: #ffffff;
+    color: #0f172a;
+    padding: 14px 12px;
+    border-radius: 16px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 950;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    transition: all 0.16s ease;
+}
+.mt-tool-btn:hover {
+    border-color: #0f172a;
+    transform: translateY(-2px);
+}
+.mt-tool-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+}
+
+/* ONBOARDING LIMPIO */
+.mt-onboard-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 26px;
+    padding: 28px 20px;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+}
+.mt-onboard-select {
+    width: 100%;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1.5px solid #cbd5e1;
+    padding: 13px 14px;
+    border-radius: 13px;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: 0.84rem;
+    outline: none;
+}
+.mt-onboard-select:focus {
+    border-color: #0f172a;
+    background: #ffffff;
+}
+
+/* MODAL DE TARJETA COMPARTIBLE HD */
+.mt-share-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.82);
+    backdrop-filter: blur(8px);
+    z-index: 99990;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.mt-share-modal {
+    background: #ffffff;
+    border-radius: 24px;
+    width: 100%;
+    max-width: 420px;
+    padding: 18px;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45);
+    max-height: 92vh;
+    overflow-y: auto;
+    font-family: 'Outfit', sans-serif;
+    color: #0f172a;
+}
+.mt-share-preview {
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25);
+    display: block;
+    margin-bottom: 14px;
+    background: #0f172a;
+}
+
+@media (max-width: 420px) {
+    .mt-hero-name { font-size: 1.32rem; }
+    .mt-kpi-val { font-size: 1.05rem; }
+    .mt-action-grid { grid-template-columns: 1fr; }
 }

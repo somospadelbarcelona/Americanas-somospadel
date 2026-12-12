@@ -381,6 +381,15 @@ window.loadAdminView = async function (rawViewName) {
             else if (window.AdminViews && window.AdminViews.tienda_admin) await window.AdminViews.tienda_admin();
             else throw new Error("AdminTienda Module not loaded");
         }
+        else if (viewName === 'partners_cupones') {
+            const titleEl = document.getElementById('page-title');
+            if (titleEl) titleEl.textContent = 'PARTNERS, PATROCINADORES & CUPONES';
+            if (window.AdminTienda && typeof window.AdminTienda.initPartnersCouponsView === 'function') {
+                await window.AdminTienda.initPartnersCouponsView();
+            } else {
+                throw new Error("AdminTienda Partners & Cupones Module not loaded");
+            }
+        }
         else if (viewName === 'marketing') {
             const titleEl = document.getElementById('page-title');
             if (titleEl) titleEl.textContent = 'MARKETING & COOPATROCINIOS (SUPERADMIN)';

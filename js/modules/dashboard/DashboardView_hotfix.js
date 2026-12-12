@@ -806,12 +806,15 @@ if (typeof window !== 'undefined') {
                         promoRoot.innerHTML = this.renderClubOrganizersPromo();
                     }
 
-                    // Refresh Stories & Open Matches
+                    // Refresh Stories, Open Matches & Pro Shop / Partners
                     if (window.StoryFeedWidget) {
                         window.StoryFeedWidget.render('story-feed-root');
                     }
                     if (window.OpenMatchesWidget) {
                         window.OpenMatchesWidget.render('open-matches-widget-root');
+                    }
+                    if (window.ProShopPartnersWidget) {
+                        window.ProShopPartnersWidget.render('proshop-partners-widget-root');
                     }
 
                     // Refresh Real Events Tracks (Americanas & Entrenos)
@@ -1514,6 +1517,9 @@ if (typeof window !== 'undefined') {
                     <!-- STORIES TRASLADADO AL HEADER -->
                     <div id="story-feed-root" style="display: none !important;"></div>
 
+                    <!-- 🛍️ PRO SHOP & PARTNERS OFICIALES -->
+                    <div id="proshop-partners-widget-root" style="margin-bottom: 0; animation: floatUp 0.65s ease-out forwards;"></div>
+
                     <!-- ⑨ POWER LEVEL -->
                     <div id="power-level-root" style="margin-bottom: 0; animation: floatUp 0.7s ease-out forwards;"></div>
 
@@ -1615,6 +1621,15 @@ if (typeof window !== 'undefined') {
                 const promoRoot = document.getElementById('dashboard-organizers-promo-root');
                 if (promoRoot) {
                     promoRoot.innerHTML = this.renderClubOrganizersPromo();
+                }
+
+                // INSTANT PAINT (0ms): Escaparate Pro Shop & Partners Oficiales
+                try {
+                    if (window.ProShopPartnersWidget) {
+                        window.ProShopPartnersWidget.render('proshop-partners-widget-root');
+                    }
+                } catch (e) {
+                    console.error("Error rendering ProShopPartnersWidget:", e);
                 }
 
                 // INSTANT PAINT (0ms): Sincronizar badges de notificaciones y mensajes en la fila de saludo

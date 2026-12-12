@@ -256,11 +256,11 @@
             partnerId: 'partner-bullpadel',
             featured: true,
             badges: ['Recomendado por SomosPadel', 'Oferta', 'Producto oficial'],
-            image: 'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=800&q=80',
+            image: 'img/palas/bullpadel-hack.webp',
             gallery: [
-                'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=800&q=80',
-                'https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=800&q=80',
-                'https://images.unsplash.com/photo-1587280501635-68a0e82cd5ff?auto=format&fit=crop&w=800&q=80'
+                'img/palas/bullpadel-hack.webp',
+                'img/palas/bullpadel-vertex.webp',
+                'img/palas/bullpadel-neuron.webp'
             ],
             specs: {
                 forma: 'Diamante (Potencia extrema)',
@@ -301,11 +301,11 @@
             partnerId: 'partner-nox',
             featured: true,
             badges: ['Top ventas', 'Recomendado por SomosPadel'],
-            image: 'https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=800&q=80',
+            image: 'img/palas/nox-at10.webp',
             gallery: [
-                'https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=800&q=80',
-                'https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=800&q=80',
-                'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=800&q=80'
+                'img/palas/nox-at10.webp',
+                'img/palas/nox-ml10.webp',
+                'img/palas/nox-equation.webp'
             ],
             specs: {
                 forma: 'Gota / Lágrima (Polivalente)',

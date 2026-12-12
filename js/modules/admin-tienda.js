@@ -28,6 +28,7 @@
     class AdminTiendaController {
         constructor() {
             this.currentTab = 'dashboard'; // 'dashboard' | 'catalogo' | 'pedidos' | 'promos' | 'partners' | 'ajustes'
+            this.standalonePartnersMode = false;
             this.filterCategory = 'todos';
             this.filterStatus = 'todos';
             this.filterOrderState = 'todos';
@@ -40,6 +41,7 @@
         }
 
         async init(containerId = 'content-area') {
+            this.standalonePartnersMode = false;
             this.containerId = containerId;
             const container = document.getElementById(this.containerId);
             if (!container) return;
@@ -70,6 +72,113 @@
                     }
                 }).catch(() => {});
             }
+        }
+
+        // =========================================================================
+        // 🤝 SECCIÓN DEDICADA EN ADMIN: PARTNERS, PATROCINADORES & CUPONES
+        // =========================================================================
+        async initPartnersCouponsView(containerId = 'content-area') {
+            this.containerId = containerId;
+            this.standalonePartnersMode = true;
+            const container = document.getElementById(this.containerId);
+            if (!container) return;
+
+            if (!this.service) {
+                container.innerHTML = `<div style="padding: 2rem; text-align: center; color: #dc2626; background: #fff; border-radius: 16px; border: 1px solid #fecaca;">Error: TiendaService no está cargado.</div>`;
+                return;
+            }
+
+            this.renderPartnersCouponsStandalone();
+
+            if (typeof this.service.syncFromCloud === 'function') {
+                this.service.syncFromCloud().then((changed) => {
+                    if (changed && this.standalonePartnersMode && document.getElementById(this.containerId)) {
+                        this.renderPartnersCouponsStandalone();
+                    }
+                }).catch(() => {});
+            }
+        }
+
+        refreshActiveAdminView() {
+            if (this.standalonePartnersMode) {
+                this.renderPartnersCouponsStandalone();
+            } else {
+                this.render();
+            }
+        }
+
+        renderPartnersCouponsStandalone() {
+            const container = document.getElementById(this.containerId);
+            if (!container) return;
+
+            const partners = this.service.getPartners() || [];
+            const promos = this.service.getPromotions() || [];
+
+            container.innerHTML = `
+                <div style="padding: 18px 20px 60px; max-width: 1280px; margin: 0 auto; font-family: 'Inter', 'Outfit', sans-serif; color: #0f172a;">
+                    <!-- Cabecera Principal -->
+                    <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff; border-radius: 22px; padding: 22px 24px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; box-shadow: 0 12px 28px rgba(15,23,42,0.14);">
+                        <div>
+                            <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(204,255,0,0.15); color: #ccff00; border: 1px solid rgba(204,255,0,0.3); font-size: 0.68rem; font-weight: 900; padding: 3px 10px; border-radius: 999px; letter-spacing: 0.7px; margin-bottom: 8px;">
+                                <i class="fas fa-handshake"></i> GESTIÓN COMERCIAL EN TIEMPO REAL
+                            </div>
+                            <h2 style="margin: 0 0 4px; font-family: 'Outfit', sans-serif; font-size: 1.45rem; font-weight: 950;">
+                                Partners, Patrocinadores & Cupones
+                            </h2>
+                            <p style="margin: 0; font-size: 0.84rem; color: #cbd5e1;">
+                                Todo lo que añadas, edites o borres aquí se sincroniza al instante con la <strong>Home</strong> y la pestaña <strong>Partners & Club</strong> de SomosPadel Store.
+                            </p>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                            <a href="dossier_patrocinadores.html" target="_blank" rel="noopener noreferrer"
+                                style="background: rgba(255,255,255,0.1); color: #ffffff; border: 1px solid rgba(255,255,255,0.2); padding: 10px 14px; border-radius: 12px; font-weight: 800; font-size: 0.8rem; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="fas fa-file-lines"></i> Dossier Patrocinio
+                            </a>
+                            <button type="button" onclick="window.AdminTienda.openCreatePartnerModal()"
+                                style="background: #CCFF00; color: #0f172a; border: none; padding: 10px 16px; border-radius: 12px; font-weight: 950; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="fas fa-plus"></i> Nuevo Partner
+                            </button>
+                            <button type="button" onclick="window.AdminTienda.openCreatePromoModal()"
+                                style="background: #10b981; color: #ffffff; border: none; padding: 10px 16px; border-radius: 12px; font-weight: 900; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+                                <i class="fas fa-ticket"></i> Nuevo Cupón
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPIs rápidos -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 22px;">
+                        <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px 18px;">
+                            <div style="font-size: 0.72rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Partners Oficiales</div>
+                            <div style="font-family: 'Outfit', sans-serif; font-size: 1.6rem; font-weight: 950; color: #0f172a;">${partners.length}</div>
+                        </div>
+                        <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px 18px;">
+                            <div style="font-size: 0.72rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Cupones & Ventajas</div>
+                            <div style="font-family: 'Outfit', sans-serif; font-size: 1.6rem; font-weight: 950; color: #059669;">${promos.length}</div>
+                        </div>
+                        <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between;">
+                            <div>
+                                <div style="font-size: 0.72rem; font-weight: 800; color: #64748b; text-transform: uppercase;">Sincronización Nube</div>
+                                <div style="font-size: 0.86rem; font-weight: 900; color: #16a34a;"><i class="fas fa-check-circle"></i> Firestore Activo</div>
+                            </div>
+                            <a href="tienda.html" target="_blank" style="background: #f1f5f9; color: #0f172a; padding: 7px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 850; text-decoration: none;">
+                                Ver Store ↗
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- BLOQUE 1: PARTNERS & PATROCINADORES -->
+                    <div style="margin-bottom: 28px;">
+                        ${this.renderPartnersTab()}
+                    </div>
+
+                    <!-- BLOQUE 2: CUPONES Y PROMOCIONES -->
+                    <div>
+                        ${this.renderPromosTab()}
+                    </div>
+                </div>
+                <div id="sp-tienda-admin-modal-root"></div>
+            `;
         }
 
         // =========================================================================
@@ -838,10 +947,16 @@
                                     <span style="background: #fef08a; color: #713f12; font-weight: 950; font-size: 0.72rem; padding: 3px 9px; border-radius: 6px; border: 1px solid #fde047;">
                                         ${pr.badge || 'PROMO'}
                                     </span>
-                                    <button onclick="window.AdminTienda.deletePromo('${pr.id}')" title="Eliminar cupón" 
-                                        style="background: none; border: none; color: #dc2626; cursor: pointer; font-size: 0.95rem;">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
+                                    <div style="display: flex; gap: 6px;">
+                                        <button onclick="window.AdminTienda.openEditPromoModal('${pr.id}')" title="Editar cupón"
+                                            style="background: #f8fafc; color: #0f172a; border: 1.5px solid #cbd5e1; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;">
+                                            <i class="fas fa-pencil"></i>
+                                        </button>
+                                        <button onclick="window.AdminTienda.deletePromo('${pr.id}')" title="Eliminar cupón"
+                                            style="background: #fef2f2; color: #dc2626; border: 1.5px solid #fecaca; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div style="font-weight: 950; font-size: 1.1rem; color: #0f172a; margin-bottom: 6px;">
@@ -897,12 +1012,12 @@
                             <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 18px; padding: 22px; box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                                     <div style="display: flex; align-items: center; gap: 12px;">
-                                        <div style="width: 44px; height: 44px; border-radius: 12px; background: #f8fafc; border: 2px solid #0f172a; display: flex; align-items: center; justify-content: center; font-weight: 950; font-size: 1rem; color: #0f172a;">
-                                            ${pt.logoText || 'SP'}
+                                        <div style="width: 44px; height: 44px; border-radius: 12px; background: #0f172a; border: 2px solid #0f172a; display: flex; align-items: center; justify-content: center; font-weight: 950; font-size: 1rem; color: #ccff00; overflow: hidden;">
+                                            ${pt.logoUrl ? `<img src="${pt.logoUrl}" alt="${pt.name}" style="width:100%;height:100%;object-fit:contain;background:#fff;padding:3px;">` : (pt.logoText || 'SP')}
                                         </div>
                                         <div>
                                             <div style="font-weight: 950; font-size: 1.05rem; color: #0f172a;">${pt.name}</div>
-                                            <div style="font-size: 0.72rem; color: #0284c7; font-weight: 800;">${pt.agreementType}</div>
+                                            <div style="font-size: 0.72rem; color: #059669; font-weight: 800;">${pt.agreementType}</div>
                                         </div>
                                     </div>
                                     <div style="display: flex; gap: 6px;">
@@ -1870,28 +1985,39 @@
         // 🛠️ MODALES: CUPONES & PROMOS - FONDO BLANCO & LETRA NEGRA
         // =========================================================================
         openCreatePromoModal() {
+            this.renderPromoModal(null);
+        }
+
+        openEditPromoModal(promoId) {
+            const promo = (this.service.getPromotions() || []).find(p => p.id === promoId);
+            if (!promo) return;
+            this.renderPromoModal(promo);
+        }
+
+        renderPromoModal(promo = null) {
             const root = document.getElementById('sp-tienda-admin-modal-root');
             if (!root) return;
+            const isEdit = !!promo;
 
             root.innerHTML = `
                 <div style="position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; z-index: 100000; padding: 20px;">
-                    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 22px; max-width: 520px; width: 100%; padding: 28px 32px; box-shadow: 0 25px 60px rgba(0,0,0,0.18); color: #0f172a;">
+                    <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 22px; max-width: 520px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 28px 32px; box-shadow: 0 25px 60px rgba(0,0,0,0.18); color: #0f172a;">
                         
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 14px;">
                             <h3 style="margin: 0; font-family: 'Outfit', sans-serif; font-size: 1.35rem; font-weight: 950; color: #0f172a;">
-                                Crear Cupón / Promoción
+                                ${isEdit ? 'Editar Cupón / Promoción' : 'Crear Cupón / Promoción'}
                             </h3>
                             <button onclick="window.AdminTienda.closeModal()" style="background: none; border: none; color: #64748b; font-size: 1.3rem; cursor: pointer; padding: 4px;">
                                 <i class="fas fa-times"></i>
                             </button>
                         </div>
 
-                        <form onsubmit="window.AdminTienda.savePromoForm(event)" style="display: flex; flex-direction: column; gap: 14px;">
+                        <form onsubmit="window.AdminTienda.savePromoForm(event, '${isEdit ? promo.id : ''}')" style="display: flex; flex-direction: column; gap: 14px;">
                             <div>
                                 <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
                                     Título de la Promoción *
                                 </label>
-                                <input type="text" name="title" required placeholder="Ej: Especial Torneo Fin de Semana" 
+                                <input type="text" name="title" required value="${isEdit ? (promo.title || '').replace(/"/g, '&quot;') : ''}" placeholder="Ej: Especial Torneo Fin de Semana" 
                                     style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 700;">
                             </div>
 
@@ -1900,14 +2026,14 @@
                                     <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
                                         Código Cupón *
                                     </label>
-                                    <input type="text" name="code" required placeholder="Ej: FINDE20" 
-                                        style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-weight: 950; font-family: monospace;">
+                                    <input type="text" name="code" required value="${isEdit ? (promo.code || '') : ''}" placeholder="Ej: FINDE20" 
+                                        style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-weight: 950; font-family: monospace; text-transform: uppercase;">
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
                                         Texto Descuento *
                                     </label>
-                                    <input type="text" name="discountText" required placeholder="Ej: 20% DTO" 
+                                    <input type="text" name="discountText" required value="${isEdit ? (promo.discountText || '').replace(/"/g, '&quot;') : ''}" placeholder="Ej: 15% DTO EXTRA" 
                                         style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 700;">
                                 </div>
                             </div>
@@ -1917,24 +2043,24 @@
                                     <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
                                         Etiqueta / Badge
                                     </label>
-                                    <input type="text" name="badge" placeholder="Ej: OFERTA FLASH" 
+                                    <input type="text" name="badge" value="${isEdit ? (promo.badge || '').replace(/"/g, '&quot;') : ''}" placeholder="Ej: EXCLUSIVO JUGADORES" 
                                         style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 700;">
                                 </div>
                                 <div>
                                     <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
                                         Válido Hasta *
                                     </label>
-                                    <input type="date" name="validUntil" required value="2027-12-31" 
+                                    <input type="date" name="validUntil" required value="${isEdit ? (promo.validUntil || '2027-12-31') : '2027-12-31'}" 
                                         style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 700;">
                                 </div>
                             </div>
 
                             <div>
                                 <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
-                                    Descripción
+                                    Descripción visible para jugadores
                                 </label>
                                 <textarea name="description" rows="2" placeholder="Condiciones de aplicación del cupón..." 
-                                    style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 600;"></textarea>
+                                    style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 600;">${isEdit ? (promo.description || '') : ''}</textarea>
                             </div>
 
                             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
@@ -1944,7 +2070,7 @@
                                 </button>
                                 <button type="submit" 
                                     style="background: #CCFF00; color: #000; border: 1.5px solid #000; padding: 10px 22px; border-radius: 10px; font-weight: 950; font-size: 0.88rem; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
-                                    Guardar Cupón
+                                    ${isEdit ? 'Actualizar Cupón' : 'Guardar Cupón'}
                                 </button>
                             </div>
                         </form>
@@ -1953,10 +2079,11 @@
             `;
         }
 
-        savePromoForm(e) {
+        savePromoForm(e, promoId = '') {
             e.preventDefault();
             const form = e.target;
             const promoData = {
+                id: promoId || null,
                 title: form.title.value.trim(),
                 code: form.code.value.trim().toUpperCase(),
                 discountText: form.discountText.value.trim(),
@@ -1967,15 +2094,15 @@
 
             this.service.savePromotion(promoData);
             this.closeModal();
-            this.showToast(`Cupón "${promoData.code}" creado con éxito`);
-            this.render();
+            this.showToast(`Cupón "${promoData.code}" ${promoId ? 'actualizado' : 'creado'} con éxito`);
+            this.refreshActiveAdminView();
         }
 
         deletePromo(promoId) {
             if (confirm('¿Eliminar esta promoción?')) {
                 this.service.deletePromotion(promoId);
                 this.showToast('Promoción eliminada');
-                this.render();
+                this.refreshActiveAdminView();
             }
         }
 
@@ -2099,8 +2226,24 @@
                             </div>
 
                             <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #059669; margin-bottom: 5px; text-transform: uppercase;">
+                                    Ventaja Pública para Jugadores (visible en la App y Store)
+                                </label>
+                                <textarea name="publicBenefit" rows="2" placeholder="Ej: 15% de descuento directo para jugadores de SomosPadel acreditando tu perfil..." 
+                                    style="width: 100%; box-sizing: border-box; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.86rem; font-weight: 600;">${isEdit ? (partner.publicBenefit || '') : ''}</textarea>
+                            </div>
+
+                            <div>
                                 <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
-                                    Notas Internas Contractuales
+                                    URL del Logo (Opcional — si se deja vacío usa las siglas)
+                                </label>
+                                <input type="url" name="logoUrl" value="${isEdit ? (partner.logoUrl || '') : ''}" placeholder="https://.../logo-marca.png" 
+                                    style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.85rem; font-weight: 600;">
+                            </div>
+
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 5px; text-transform: uppercase;">
+                                    Notas Internas Contractuales (Solo Admin)
                                 </label>
                                 <textarea name="internalNotes" rows="2" placeholder="Descuentos extras, material para premios, condiciones..." 
                                     style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 11px 14px; color: #0f172a; font-size: 0.88rem; font-weight: 600;">${isEdit ? (partner.internalNotes || '') : ''}</textarea>
@@ -2129,6 +2272,7 @@
                 id: partnerId || null,
                 name: form.name.value.trim(),
                 logoText: form.logoText.value.trim().toUpperCase() || 'SP',
+                logoUrl: form.logoUrl ? form.logoUrl.value.trim() : '',
                 agreementType: form.agreementType.value.trim(),
                 agreedCommission: form.agreedCommission.value.trim(),
                 contactPerson: form.contactPerson.value.trim(),
@@ -2136,13 +2280,14 @@
                 email: form.email.value.trim(),
                 web: form.web.value.trim(),
                 renewalDate: form.renewalDate.value,
+                publicBenefit: form.publicBenefit ? form.publicBenefit.value.trim() : '',
                 internalNotes: form.internalNotes.value.trim()
             };
 
             this.service.savePartner(partnerData);
             this.closeModal();
             this.showToast('Marca colaboradora guardada correctamente');
-            this.render();
+            this.refreshActiveAdminView();
         }
 
         confirmDeletePartner(partnerId) {
@@ -2151,7 +2296,7 @@
             if (confirm(`¿Estás seguro de que deseas eliminar al proveedor "${pt.name}"? Los productos existentes mantendrán su información.`)) {
                 this.service.deletePartner(partnerId);
                 this.showToast(`Proveedor "${pt.name}" eliminado correctamente`);
-                this.render();
+                this.refreshActiveAdminView();
             }
         }
 
