@@ -51,6 +51,8 @@
                 'entrenos': () => this.handleCommunityRoute('entrenos'),
                 'partidas_abiertas': () => this.handleCommunityRoute('entrenos'),
                 'my_team': () => this.handleCommunityRoute('my_team'),
+                'convo': () => this.handleConvoRoute(),
+                'convocatorias': () => this.handleConvoRoute(),
                 'records': () => this.handleCommunityRoute('records'),
                 'inscriptions': () => this.handleCommunityRoute('inscriptions'),
                 'inscripciones': () => this.handleCommunityRoute('inscriptions'),
@@ -260,6 +262,17 @@
             }
         }
 
+        handleConvoRoute() {
+            if (window.SubnavManager && typeof window.SubnavManager.renderCommunity === 'function') {
+                window.SubnavManager.renderCommunity('convo');
+            }
+            if (window.TeamConvoHubView && typeof window.TeamConvoHubView.render === 'function') {
+                window.TeamConvoHubView.render('content-area');
+            } else {
+                this.handleCommunityRoute('my_team');
+            }
+        }
+
         handleSosRoute() {
             this.navigate('dashboard', false, true);
             setTimeout(() => {
@@ -380,7 +393,7 @@
             if (prevRoute && prevRoute === newRoute) return;
 
             const isEntrenos = ['entrenos', 'partidas_abiertas'].includes(newRoute);
-            const isCommunity = ['comunidad', 'community', 'community_home', 'equipos', 'teams', 'agenda', 'tournaments', 'my_team', 'records', 'inscriptions', 'inscripciones'].includes(newRoute);
+            const isCommunity = ['comunidad', 'community', 'community_home', 'equipos', 'teams', 'agenda', 'tournaments', 'my_team', 'convo', 'convocatorias', 'records', 'inscriptions', 'inscripciones'].includes(newRoute);
             const isAmericanas = ['events', 'americanas', 'finished_americanas', 'agenda_americanas', 'help_americanas', 'meteo', 'clima', 'weather'].includes(newRoute);
             const isRanking = ['ranking'].includes(newRoute);
             const isProfile = ['profile'].includes(newRoute);
@@ -390,6 +403,12 @@
                 if (window.SubnavManager) window.SubnavManager.hide();
                 const comBar = document.getElementById('community-hub-bar');
                 if (comBar) comBar.remove();
+            }
+
+            if (prevRoute === 'convo' || prevRoute === 'convocatorias') {
+                if (window.TeamConvoHubView && typeof window.TeamConvoHubView.cleanup === 'function') {
+                    window.TeamConvoHubView.cleanup();
+                }
             }
 
             const controllersToCleanup = [

@@ -720,7 +720,8 @@
             wrapper.innerHTML = `
                 <iframe width="100%" 
                         height="320" 
-                        src="https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=°C&metricWind=km/h&zoom=10&overlay=${overlay}&product=ecmwf&level=surface&lat=${loc.lat}&lon=${loc.lon}&detailLat=${loc.lat}&detailLon=${loc.lon}&marker=true" 
+                        src="https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=°C&metricWind=km/h&zoom=10&overlay=${overlay === 'radar' ? 'rain' : overlay}&product=ecmwf&level=surface&lat=${loc.lat}&lon=${loc.lon}&detailLat=${loc.lat}&detailLon=${loc.lon}&marker=true" 
+                        sandbox="allow-scripts allow-same-origin"
                         frameborder="0"
                         title="Radar Windy en Vivo"
                         style="border:0; width:100%; height:320px; display:block;">

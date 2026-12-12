@@ -1683,21 +1683,215 @@
 
             this._posterTab = 'poster'; // 'poster' | 'matches'
             this._posterFormat = this._posterFormat || 'whatsapp'; // 'whatsapp' | 'story'
-            this._posterTheme = this._posterTheme || 'neon'; // 'neon' | 'light' | 'gold'
+            this._posterTheme = this._posterTheme || 'light'; // 'light' (Blanco Club por defecto) | 'neon' | 'gold'
             this._posterMode = this._posterMode || 'upcoming'; // 'upcoming' | 'results'
             this._posterMatchFilter = 'all'; // 'all' | 'home' | 'away'
             this._lastPosterResult = null;
+
+            this._ensurePosterLightStyles();
 
             const existing = document.getElementById('next-matches-summary-overlay');
             if (existing) existing.remove();
 
             const overlay = document.createElement('div');
             overlay.id = 'next-matches-summary-overlay';
-            overlay.className = 'tp-poster-sheet';
+            overlay.className = 'tp-poster-sheet sp-poster-v2-light';
             document.body.appendChild(overlay);
             document.body.style.overflow = 'hidden';
 
             this._renderPosterModal(teams);
+        }
+
+        _ensurePosterLightStyles() {
+            if (document.getElementById('sp-poster-light-pro-styles')) return;
+            const style = document.createElement('style');
+            style.id = 'sp-poster-light-pro-styles';
+            style.textContent = `
+                .tp-poster-sheet.sp-poster-v2-light {
+                    background: #f8fafc !important;
+                    color: #0f172a !important;
+                    font-family: 'Inter', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif !important;
+                }
+                .sp-poster-v2-light .tp-poster-header {
+                    background: #ffffff !important;
+                    border-bottom: 1px solid #e2e8f0 !important;
+                    padding: 12px 16px 12px !important;
+                    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04) !important;
+                }
+                .sp-poster-v2-light .tp-icon-btn {
+                    background: #f1f5f9 !important;
+                    color: #0f172a !important;
+                    border: 1px solid #e2e8f0 !important;
+                    width: 38px !important;
+                    height: 38px !important;
+                    border-radius: 12px !important;
+                }
+                .sp-poster-v2-light .tp-icon-btn:hover {
+                    background: #e2e8f0 !important;
+                }
+                .sp-poster-v2-light .tp-sheet-tabs {
+                    background: #f1f5f9 !important;
+                    padding: 4px !important;
+                    border-radius: 14px !important;
+                    border: 1px solid #e2e8f0 !important;
+                    display: grid !important;
+                    grid-template-columns: 1fr 1fr !important;
+                    gap: 4px !important;
+                }
+                .sp-poster-v2-light .tp-sheet-tab {
+                    background: transparent !important;
+                    color: #475569 !important;
+                    border: none !important;
+                    border-radius: 10px !important;
+                    padding: 9px 10px !important;
+                    font-size: 0.82rem !important;
+                    font-weight: 800 !important;
+                    box-shadow: none !important;
+                }
+                .sp-poster-v2-light .tp-sheet-tab.active {
+                    background: #ffffff !important;
+                    color: #0f172a !important;
+                    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+                }
+                .sp-poster-v2-light .tp-poster-body {
+                    background: #f8fafc !important;
+                    padding: 14px 14px 24px !important;
+                }
+                .sp-poster-v2-controls-card {
+                    background: #ffffff;
+                    border: 1px solid #e2e8f0;
+                    border-radius: 18px;
+                    padding: 12px 14px;
+                    margin-bottom: 14px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+                }
+                .sp-poster-v2-ctrl-group {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                }
+                .sp-poster-v2-ctrl-label {
+                    font-size: 0.7rem;
+                    font-weight: 850;
+                    text-transform: uppercase;
+                    letter-spacing: 0.5px;
+                    color: #64748b;
+                    min-width: 72px;
+                }
+                .sp-poster-v2-seg {
+                    display: flex;
+                    flex: 1;
+                    gap: 4px;
+                    background: #f1f5f9;
+                    padding: 3px;
+                    border-radius: 11px;
+                }
+                .sp-poster-v2-seg-btn {
+                    flex: 1;
+                    border: none;
+                    background: transparent;
+                    color: #475569;
+                    font-size: 0.75rem;
+                    font-weight: 800;
+                    padding: 7px 8px;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 5px;
+                    transition: all 0.16s ease;
+                    white-space: nowrap;
+                }
+                .sp-poster-v2-seg-btn.active {
+                    background: #0f172a;
+                    color: #ffffff;
+                    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+                }
+                .sp-poster-v2-light .tp-poster-stage {
+                    background: #ffffff !important;
+                    border: 1px solid #e2e8f0 !important;
+                    border-radius: 20px !important;
+                    padding: 12px !important;
+                    box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.1) !important;
+                    text-align: center;
+                }
+                .sp-poster-v2-light .tp-poster-img {
+                    border-radius: 14px !important;
+                    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12) !important;
+                }
+                .sp-poster-v2-light .tp-poster-match-card {
+                    background: #ffffff !important;
+                    border: 1px solid #e2e8f0 !important;
+                    border-radius: 18px !important;
+                    padding: 14px 16px !important;
+                    margin-bottom: 10px !important;
+                    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03) !important;
+                    color: #0f172a !important;
+                }
+                .sp-poster-v2-match-action {
+                    border: 1px solid #e2e8f0;
+                    background: #f8fafc;
+                    color: #0f172a;
+                    border-radius: 10px;
+                    padding: 7px 10px;
+                    font-size: 0.74rem;
+                    font-weight: 800;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 5px;
+                }
+                .sp-poster-v2-match-action.is-primary {
+                    background: #0f172a;
+                    color: #ccff00;
+                    border-color: #0f172a;
+                }
+                .sp-poster-v2-match-action.is-wa {
+                    background: #f0fdf4;
+                    color: #15803d;
+                    border-color: #bbf7d0;
+                }
+                .sp-poster-v2-light .tp-poster-footer {
+                    background: #ffffff !important;
+                    border-top: 1px solid #e2e8f0 !important;
+                    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+                    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.05) !important;
+                }
+                .sp-poster-v2-light .tp-poster-btn-wa {
+                    background: #16a34a !important;
+                    color: #ffffff !important;
+                    border: none !important;
+                    border-radius: 14px !important;
+                    padding: 12px 16px !important;
+                    font-size: 0.84rem !important;
+                    font-weight: 900 !important;
+                    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25) !important;
+                }
+                .sp-poster-v2-light .tp-poster-btn-dl {
+                    background: #0f172a !important;
+                    color: #ffffff !important;
+                    border: none !important;
+                    border-radius: 12px !important;
+                    font-size: 0.76rem !important;
+                    font-weight: 850 !important;
+                }
+                .sp-poster-v2-light .tp-poster-btn-copy {
+                    background: #f1f5f9 !important;
+                    color: #0f172a !important;
+                    border: 1px solid #cbd5e1 !important;
+                    border-radius: 12px !important;
+                    font-size: 0.76rem !important;
+                    font-weight: 850 !important;
+                }
+            `;
+            document.head.appendChild(style);
         }
 
         _renderPosterModal(teams) {
@@ -1721,16 +1915,16 @@
 
             overlay.innerHTML = `
                 <div class="tp-poster-header">
-                    <div class="tp-sheet-nav" style="margin-bottom:8px;">
+                    <div class="tp-sheet-nav" style="margin-bottom:10px;">
                         <button type="button" class="tp-icon-btn" onclick="window.TeamView.closeNextMatchesSummaryModal()" aria-label="Cerrar">
                             <i class="fas fa-arrow-left"></i>
                         </button>
                         <div style="text-align:center;">
-                            <div style="font-size:0.62rem;font-weight:900;color:#ccff00;letter-spacing:0.8px;text-transform:uppercase;">Cartelera Oficial HD</div>
-                            <div style="font-size:1.05rem;font-weight:950;color:#ffffff;">${effectiveMode === 'upcoming' ? 'Próxima Jornada' : 'Últimos Resultados'}</div>
+                            <div style="font-size:0.65rem;font-weight:900;color:#059669;letter-spacing:0.7px;text-transform:uppercase;">Liga Somos Pádel BCN</div>
+                            <div style="font-size:1.08rem;font-weight:950;color:#0f172a;font-family:'Outfit',sans-serif;">${effectiveMode === 'upcoming' ? 'Próxima Jornada' : 'Últimos Resultados'}</div>
                         </div>
-                        <button type="button" class="tp-icon-btn" onclick="window.TeamView.downloadSummaryImage('summary-dl-btn')" aria-label="Descargar PNG">
-                            <i class="fas fa-download" style="color:#ccff00;"></i>
+                        <button type="button" class="tp-icon-btn" onclick="window.TeamView.downloadSummaryImage('summary-dl-btn')" aria-label="Descargar PNG" title="Descargar imagen HD">
+                            <i class="fas fa-download" style="color:#0f172a;"></i>
                         </button>
                     </div>
 
@@ -1746,52 +1940,75 @@
 
                 <div class="tp-poster-body">
                     ${this._posterTab === 'poster' ? `
-                        <!-- Controles rápidos de diseño -->
-                        <div class="tp-poster-controls">
-                            <div class="tp-poster-row">
-                                <button type="button" class="tp-poster-pill ${this._posterFormat === 'whatsapp' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('format','whatsapp')">
-                                    <i class="fab fa-whatsapp"></i> WhatsApp 4:5
-                                </button>
-                                <button type="button" class="tp-poster-pill ${this._posterFormat === 'story' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('format','story')">
-                                    <i class="fab fa-instagram"></i> Stories 9:16
-                                </button>
+                        <!-- Panel limpio de personalización (3 controles claros en 1 tarjeta blanca) -->
+                        <div class="sp-poster-v2-controls-card">
+                            <div class="sp-poster-v2-ctrl-group">
+                                <span class="sp-poster-v2-ctrl-label">Contenido</span>
+                                <div class="sp-poster-v2-seg">
+                                    <button type="button" class="sp-poster-v2-seg-btn ${effectiveMode === 'upcoming' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('mode','upcoming')">
+                                        📅 Próxima Jornada
+                                    </button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${effectiveMode === 'results' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('mode','results')">
+                                        🏅 Resultados
+                                    </button>
+                                </div>
                             </div>
-                            <div class="tp-poster-row">
-                                <button type="button" class="tp-poster-pill ${this._posterTheme === 'neon' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('theme','neon')">
-                                    ⚡ Neón Pro
-                                </button>
-                                <button type="button" class="tp-poster-pill ${this._posterTheme === 'light' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('theme','light')">
-                                    ☀️ Blanco Club
-                                </button>
-                                <button type="button" class="tp-poster-pill ${this._posterTheme === 'gold' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('theme','gold')">
-                                    🏆 Oro Élite
-                                </button>
+
+                            <div class="sp-poster-v2-ctrl-group">
+                                <span class="sp-poster-v2-ctrl-label">Diseño</span>
+                                <div class="sp-poster-v2-seg">
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterTheme === 'light' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('theme','light')">
+                                        ☀️ Blanco Club
+                                    </button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterTheme === 'neon' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('theme','neon')">
+                                        ⚡ Oscuro
+                                    </button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterTheme === 'gold' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('theme','gold')">
+                                        🏆 Oro
+                                    </button>
+                                </div>
                             </div>
-                            <div class="tp-poster-row">
-                                <button type="button" class="tp-poster-pill ${effectiveMode === 'upcoming' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('mode','upcoming')">
-                                    📅 Próxima Jornada
-                                </button>
-                                <button type="button" class="tp-poster-pill ${effectiveMode === 'results' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('mode','results')">
-                                    🏅 Últimos Resultados
-                                </button>
+
+                            <div class="sp-poster-v2-ctrl-group">
+                                <span class="sp-poster-v2-ctrl-label">Formato</span>
+                                <div class="sp-poster-v2-seg">
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterFormat === 'whatsapp' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('format','whatsapp')">
+                                        <i class="fab fa-whatsapp"></i> WhatsApp (4:5)
+                                    </button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterFormat === 'story' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('format','story')">
+                                        <i class="fab fa-instagram"></i> Stories (9:16)
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
                         <!-- Previsualización REAL de la imagen HD -->
                         <div class="tp-poster-stage" id="tp-poster-stage">
-                            <div style="padding:40px 20px;text-align:center;color:#94a3b8;font-size:0.82rem;font-weight:800;">
-                                <i class="fas fa-circle-notch fa-spin" style="font-size:1.5rem;color:#ccff00;margin-bottom:10px;display:block;"></i>
-                                Renderizando cartel en Alta Definición...
+                            <div style="padding:36px 20px;text-align:center;color:#64748b;font-size:0.82rem;font-weight:750;">
+                                <i class="fas fa-circle-notch fa-spin" style="font-size:1.5rem;color:#0f172a;margin-bottom:10px;display:block;"></i>
+                                Generando cartel en Alta Definición...
                             </div>
                         </div>
 
-                        <div id="tp-poster-feedback" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.18);border:1px solid rgba(52,211,153,0.4);color:#6ee7b7;font-size:0.75rem;font-weight:800;text-align:center;"></div>
+                        <div id="tp-poster-feedback" style="display:none;margin-top:10px;padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:0.78rem;font-weight:800;text-align:center;"></div>
                     ` : `
-                        <!-- Pestaña Partidos Interactivos -->
-                        <div class="tp-poster-row" style="margin-bottom:12px;">
-                            <button type="button" class="tp-poster-pill ${this._posterMatchFilter === 'all' ? 'active' : ''}" onclick="window.TeamView.filterSummaryMatches('all')">Todos (${entries.length})</button>
-                            <button type="button" class="tp-poster-pill ${this._posterMatchFilter === 'home' ? 'active' : ''}" onclick="window.TeamView.filterSummaryMatches('home')">🏠 Casa</button>
-                            <button type="button" class="tp-poster-pill ${this._posterMatchFilter === 'away' ? 'active' : ''}" onclick="window.TeamView.filterSummaryMatches('away')">✈️ Fuera</button>
+                        <!-- Pestaña Partidos Interactivos (Light Mode Pro) -->
+                        <div class="sp-poster-v2-controls-card" style="padding:10px 12px;">
+                            <div class="sp-poster-v2-ctrl-group">
+                                <span class="sp-poster-v2-ctrl-label">Ver</span>
+                                <div class="sp-poster-v2-seg">
+                                    <button type="button" class="sp-poster-v2-seg-btn ${effectiveMode === 'upcoming' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('mode','upcoming')">Próxima</button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${effectiveMode === 'results' ? 'active' : ''}" onclick="window.TeamView.setPosterOption('mode','results')">Resultados</button>
+                                </div>
+                            </div>
+                            <div class="sp-poster-v2-ctrl-group">
+                                <span class="sp-poster-v2-ctrl-label">Filtro</span>
+                                <div class="sp-poster-v2-seg">
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterMatchFilter === 'all' ? 'active' : ''}" onclick="window.TeamView.filterSummaryMatches('all')">Todos (${entries.length})</button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterMatchFilter === 'home' ? 'active' : ''}" onclick="window.TeamView.filterSummaryMatches('home')">🏠 Casa</button>
+                                    <button type="button" class="sp-poster-v2-seg-btn ${this._posterMatchFilter === 'away' ? 'active' : ''}" onclick="window.TeamView.filterSummaryMatches('away')">✈️ Fuera</button>
+                                </div>
+                            </div>
                         </div>
 
                         ${filteredEntries.map(({ team, match, type }) => {
@@ -1802,28 +2019,28 @@
                             return `
                                 <div class="tp-poster-match-card">
                                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-                                        <span style="font-size:0.8rem;font-weight:950;color:#ccff00;">${this.getShortTeamName(team.name)} • J${match.j}</span>
+                                        <span style="font-size:0.78rem;font-weight:900;color:#0f172a;background:#f1f5f9;padding:3px 9px;border-radius:7px;">${this.getShortTeamName(team.name)} · J${match.j}</span>
                                         ${res.valid
-                                            ? `<span class="tp-loc-pill ${res.isWin ? 'home' : 'away'}" style="${res.isWin ? '' : 'background:rgba(239,68,68,0.2);color:#fca5a5;border-color:rgba(239,68,68,0.4);'}">${res.isWin ? 'VICTORIA' : 'DERROTA'} ${res.displayScore}</span>`
-                                            : `<span class="tp-loc-pill ${isHome ? 'home' : 'away'}">${isHome ? '🏠 Casa' : '✈️ Fuera'}</span>`
+                                            ? `<span style="font-size:0.72rem;font-weight:900;padding:4px 10px;border-radius:8px;background:${res.isWin ? '#dcfce7' : '#fee2e2'};color:${res.isWin ? '#166534' : '#b91c1c'};">${res.isWin ? 'VICTORIA' : 'DERROTA'} ${res.displayScore}</span>`
+                                            : `<span style="font-size:0.72rem;font-weight:850;padding:4px 10px;border-radius:8px;background:${isHome ? '#ecfdf5' : '#eff6ff'};color:${isHome ? '#047857' : '#1d4ed8'};">${isHome ? '🏠 Casa' : '✈️ Fuera'}</span>`
                                         }
                                     </div>
-                                    <div style="font-size:1rem;font-weight:950;color:#ffffff;margin-bottom:6px;">vs ${match.opponent}</div>
-                                    <div style="font-size:0.74rem;color:#cbd5e1;font-weight:700;margin-bottom:10px;">
-                                        <div><i class="far fa-calendar-alt" style="color:#ccff00;width:16px;"></i> ${match.date || 'Por definir'} ${match.time ? '• ' + match.time : ''}</div>
-                                        <div style="margin-top:2px;"><i class="fas fa-map-marker-alt" style="color:#38bdf8;width:16px;"></i> ${venue}</div>
+                                    <div style="font-size:1.02rem;font-weight:950;color:#0f172a;margin-bottom:6px;font-family:'Outfit',sans-serif;">vs ${match.opponent}</div>
+                                    <div style="font-size:0.78rem;color:#475569;font-weight:600;margin-bottom:12px;line-height:1.45;">
+                                        <div><i class="far fa-calendar-alt" style="color:#059669;width:16px;"></i> ${match.date || 'Por definir'} ${match.time ? '· ' + match.time : ''}</div>
+                                        <div style="margin-top:2px;"><i class="fas fa-map-marker-alt" style="color:#0284c7;width:16px;"></i> ${venue}</div>
                                     </div>
                                     <div style="display:flex;gap:6px;">
-                                        <button type="button" class="tp-poster-pill active" style="flex:1;" onclick="window.TeamView.closeNextMatchesSummaryModal(); window.TeamController.openPlayerRsvpModal('${team.id}', '${match.j}')">
-                                            <i class="fas fa-check-circle"></i> RSVP
+                                        <button type="button" class="sp-poster-v2-match-action is-primary" style="flex:1;" onclick="window.TeamView.closeNextMatchesSummaryModal(); window.TeamController.openPlayerRsvpModal('${team.id}', '${match.j}')">
+                                            <i class="fas fa-check-circle"></i> Convocatoria
                                         </button>
-                                        <button type="button" class="tp-poster-pill" onclick="window.TeamView.openMapsForVenue('${safeVenue}')">
+                                        <button type="button" class="sp-poster-v2-match-action" onclick="window.TeamView.openMapsForVenue('${safeVenue}')">
                                             <i class="fas fa-directions"></i> Mapa
                                         </button>
-                                        <button type="button" class="tp-poster-pill" onclick="window.TeamView.jumpToTeamFromModal('${team.id}')">
+                                        <button type="button" class="sp-poster-v2-match-action" onclick="window.TeamView.jumpToTeamFromModal('${team.id}')">
                                             <i class="fas fa-shield-alt"></i> Ficha
                                         </button>
-                                        <button type="button" class="tp-poster-pill" style="background:rgba(37,211,102,0.2);border-color:#25D366;color:#4ade80;" onclick="window.TeamView.shareSingleMatchWhatsApp('${team.id}', '${match.j}')">
+                                        <button type="button" class="sp-poster-v2-match-action is-wa" onclick="window.TeamView.shareSingleMatchWhatsApp('${team.id}', '${match.j}')" aria-label="Compartir por WhatsApp">
                                             <i class="fab fa-whatsapp"></i>
                                         </button>
                                     </div>
@@ -1835,15 +2052,15 @@
 
                 <div class="tp-poster-footer">
                     <button type="button" id="summary-wa-img-btn" class="tp-poster-btn-wa" onclick="window.TeamView.shareSummaryWhatsAppImage('summary-wa-img-btn')">
-                        <i class="fab fa-whatsapp" style="font-size:1.25rem;"></i>
-                        <span>COMPARTIR EN WHATSAPP CON IMAGEN HD</span>
+                        <i class="fab fa-whatsapp" style="font-size:1.15rem;"></i>
+                        <span>Compartir en WhatsApp (Imagen HD)</span>
                     </button>
                     <div class="tp-poster-sub-actions">
                         <button type="button" id="summary-dl-btn" class="tp-poster-btn-dl" onclick="window.TeamView.downloadSummaryImage('summary-dl-btn')">
-                            <i class="fas fa-download"></i> <span>DESCARGAR PNG HD</span>
+                            <i class="fas fa-download"></i> <span>Descargar PNG</span>
                         </button>
                         <button type="button" id="summary-copy-txt-btn" class="tp-poster-btn-copy" onclick="window.TeamView.copySummaryToClipboard()">
-                            <i class="far fa-copy"></i> <span>COPIAR TEXTO</span>
+                            <i class="far fa-copy"></i> <span>Copiar Texto</span>
                         </button>
                     </div>
                 </div>

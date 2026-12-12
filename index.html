@@ -2778,6 +2778,7 @@
                             { id: 'teams', icon: 'fa-shield-alt', label: 'EQUIPOS DEL CLUB', badge: '8 EQUIPOS', action: "window.PlayerView?.haptic?.(15); window.Router.navigate('equipos');" },
                             { id: 'my_team', icon: 'fa-user-shield', label: 'MI EQUIPO', badge: 'CONVOCATORIA', action: "window.PlayerView?.haptic?.(15); window.Router.navigate('my_team');" },
                             { id: 'jornada', icon: 'fa-calendar-check', label: 'SIGUIENTE JORNADA', badge: 'MATCHDAY', action: "window.PlayerView?.haptic?.(15); if (window.TeamView?.openNextMatchesSummaryModal) window.TeamView.openNextMatchesSummaryModal(); else window.Router.navigate('equipos');" },
+                            { id: 'convo', icon: 'fa-clipboard-check', label: 'CONVO', badge: 'RSVP', isSuccessBadge: true, action: "window.PlayerView?.haptic?.(15); window.Router.navigate('convo');" },
                             { id: 'records', icon: 'fa-trophy', label: 'RÉCORDS & STATS', badge: 'TOP', action: "window.PlayerView?.haptic?.(15); window.Router.navigate('records');" }
                         ];
 
@@ -6316,7 +6317,7 @@
     <script src="js/core/CacheService.js" defer></script>
     <script src="js/core/DatabaseService.js" defer></script>
     <script src="js/core/AuthService.js?v=12.5_FAILSAFE" defer></script>
-    <script src="js/core/Router.js?v=RANKING_SUBNAV_v5" defer></script>
+    <script src="js/core/Router.js?v=CONVO_HUB_v6" defer></script>
     <script src="js/core/SmartTicker.js?v=4_PROSHOP" defer></script>
     <script src="js/core/UpdateManager.js" defer></script>
     <script src="js/core/SocialChannelsService.js?v=1.1" defer></script>
@@ -6374,7 +6375,7 @@
     <!-- Layer 4: Views & controllers -->
     <!-- Dashboard Components (NEW) -->
     <script src="js/modules/common/WeatherService.js" defer></script>
-    <script src="js/modules/common/EventWeatherModal.js?v=1.0" defer></script>
+    <script src="js/modules/common/EventWeatherModal.js?v=1.1_NO_WINDY_ALERT" defer></script>
     <!-- HeroCard eliminado -->
     <script src="js/modules/dashboard/PowerLevelCard.js" defer></script>
     <script src="js/modules/dashboard/QuickStats.js" defer></script>
@@ -6404,7 +6405,7 @@
     <script src="js/modules/chat/ChatService.js?v=3.0_PREMIUM_REDESIGN" defer></script>
     <script src="js/modules/chat/ChatView.js?v=3.0_PREMIUM_REDESIGN" defer></script>
     <script src="js/modules/americanas/EntrenoLiveView.js" defer></script>
-    <script src="js/modules/americanas/EventsController_V6.js?v=CARTELERA_PLAYTOMIC_V6_1" defer></script>
+    <script src="js/modules/americanas/EventsController_V6.js?v=CARTELERA_PLAYTOMIC_V6_2_NO_WINDY_ALERT" defer></script>
     <script src="js/modules/common/SocialShareService.js" defer></script>
     <script src="js/modules/admin/SocialShareView.js" defer></script>
 
@@ -6433,6 +6434,7 @@
     <script src="js/modules/tienda/TiendaService.js?v=20261212_STORE_V8" defer></script>
     <script src="js/modules/tienda/TiendaView.js?v=20261212_STORE_V7" defer></script>
     <script src="js/modules/tienda/TiendaController.js?v=20261212_STORE_V2" defer></script>
+    <script src="js/modules/ui/ContextualDockNav.js?v=3.2_CONVO" defer></script>
 
     <!-- Community Home Module -->
     <script src="js/modules/community/CommunityHomeView.js" defer></script>
@@ -6444,11 +6446,12 @@
     <script src="js/modules/teams/TeamSeasonService.js?v=1.8" defer></script>
     <script src="js/modules/teams/TeamConvocatoriaService.js?v=1.2" defer></script>
     <script src="js/modules/teams/TeamConvocatoriaProUI.js?v=2.2" defer></script>
+    <script src="js/modules/teams/TeamConvoHubView.js?v=1.0" defer></script>
     <script src="js/modules/teams/SeasonCampaignService.js?v=2.4" defer></script>
     <script src="js/modules/teams/SeasonCampaignView.js?v=GENDER_COLORS_v1" defer></script>
     <script src="js/modules/admin-season-campaign.js?v=2.2" defer></script>
     <script src="js/modules/teams/MatchdayPosterEngine.js?v=20261126_REV1" defer></script>
-    <script src="js/modules/teams/TeamView.js?v=20261212_MYTEAM_PADELBLUE_V3" defer></script>
+    <script src="js/modules/teams/TeamView.js?v=20261212_POSTER_LIGHT_PRO_V4" defer></script>
     <script src="js/modules/teams/TeamController.js?v=39" defer></script>
     <script src="js/modules/tournaments/TournamentView.js?v=21" defer></script>
     <script src="js/modules/tournaments/TournamentController.js?v=21" defer></script>

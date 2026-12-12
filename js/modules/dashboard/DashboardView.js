@@ -911,7 +911,7 @@ console.log("✅ [v40] DashboardView Loaded Correctly");
                                 </div>
                             </div>
                             <div style="width: 100%; height: 280px; position: relative;">
-                                <iframe width="100%" height="100%" src="https://embed.windy.com/embed2.html?lat=41.320&lon=2.040&zoom=10&level=surface&overlay=radar&product=radar&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1" frameborder="0" style="filter: contrast(1.1) brightness(0.8) grayscale(0.3);"></iframe>
+                                <iframe width="100%" height="100%" src="https://embed.windy.com/embed2.html?lat=41.320&lon=2.040&zoom=10&level=surface&overlay=rain&product=ecmwf&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1" frameborder="0" sandbox="allow-scripts allow-same-origin" style="filter: contrast(1.1) brightness(0.9);"></iframe>
                                 
                                 <!-- WAR ROOM TACTICAL OVERLAYS -->
                                 <div style="pointer-events:none; position:absolute; inset:0; box-shadow: inset 0 0 50px rgba(0,0,0,0.8); background: radial-gradient(circle at 50% 50%, transparent 60%, rgba(204,255,0,0.03) 100%);"></div>

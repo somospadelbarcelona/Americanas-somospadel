@@ -2231,7 +2231,7 @@ if (typeof window !== 'undefined') {
                 const container = document.getElementById('dynamic-blog-posts-container');
                 if (!container) return;
                 try {
-                    // 1. Obtener catálogo masivo curado de inmediato (0ms)
+                    // 1. Obtener Edición Diaria fresca (6 noticias nuevas hoy + catálogo rotado) de inmediato (0ms)
                     let posts = [];
                     if (window.NewsCatalog && typeof window.NewsCatalog.getFullCatalog === 'function') {
                         posts = [...window.NewsCatalog.getFullCatalog()];
@@ -2239,34 +2239,24 @@ if (typeof window !== 'undefined') {
                         posts = [...window.SomosPadelNewsEngine.getDeterministicFallbackPosts()];
                     }
 
-                    // Rotación periódica inteligente: asegurar que novedades aparezcan al inicio
-                    const appNewsPosts = posts.filter(p => p.id && (p.id.includes('app-noticia') || (p.category && p.category.includes('NOVEDADES'))));
-                    if (appNewsPosts.length > 0) {
-                        const appSlot = Math.floor(Date.now() / (1000 * 60 * 60 * 4));
-                        const featuredAppNews = appNewsPosts[appSlot % appNewsPosts.length];
-                        const curAppIdx = posts.findIndex(p => p.id === featuredAppNews.id);
-                        if (curAppIdx !== -1) posts.splice(curAppIdx, 1);
-                        posts.unshift(featuredAppNews);
-                    }
-
-                    // Pintar inmediatamente (0ms) para que el usuario nunca vea la caja vacía
+                    // Pintar inmediatamente (0ms) para que el usuario vea noticias frescas del día desde el primer instante
                     if (posts.length > 0) {
                         this.cachedBlogPosts = posts;
                         this.renderBlogPostsHTML(posts, 'ALL');
                     }
 
-                    // 2. Enriquecer con Firestore en segundo plano de forma protegida
+                    // 2. Enriquecer con Firestore en segundo plano de forma protegida (hasta 20 noticias recientes)
                     try {
                         const db = window.db || firebase.firestore();
                         if (db) {
-                            const snapshot = await db.collection('blog_posts').orderBy('timestamp', 'desc').limit(8).get();
+                            const snapshot = await db.collection('blog_posts').orderBy('timestamp', 'desc').limit(20).get();
                             if (!snapshot.empty) {
                                 const remotePosts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
                                 const existingTitles = new Set(posts.map(p => (p.title || '').trim().toLowerCase()));
                                 const toAdd = [];
                                 remotePosts.forEach(rp => {
                                     const t = (rp.title || '').trim().toLowerCase();
-                                    if (!existingTitles.has(t)) {
+                                    if (t && !existingTitles.has(t)) {
                                         toAdd.push(rp);
                                         existingTitles.add(t);
                                     }
@@ -3169,21 +3159,25 @@ if (typeof window !== 'undefined') {
                     });
                 }
 
-                // Resolver la mejor imagen de fondo para la cabecera (Fototeca Curada HD o pool local 100% Pádel)
+                // Resolver la mejor imagen de fondo para la cabecera (Imagen diaria IA o Fototeca Curada HD 100% Pádel)
                 let articleImg = (this.currentImagesMap && this.currentImagesMap[postId]) || 
                                  (this.currentImagesMap && this.currentImagesMap[cleanPostId]) || 
+                                 post.freshImageUrl ||
                                  post.imageUrl;
 
                 const isPadelImage = (url) => {
-                    return url && typeof url === 'string' && url.startsWith('img/') && !url.includes('unsplash');
+                    if (window.NewsCatalog && typeof window.NewsCatalog.isValidJournalImage === 'function') {
+                        return window.NewsCatalog.isValidJournalImage(url);
+                    }
+                    return url && typeof url === 'string' && (url.startsWith('img/') || url.startsWith('https://image.pollinations.ai/')) && !url.includes('unsplash');
                 };
 
                 if ((!articleImg || !isPadelImage(articleImg)) && window.NewsCatalog) {
-                    const assigned = window.NewsCatalog.assignUniquePhotos([post]);
+                    const assigned = window.NewsCatalog.assignUniquePhotos([post], { preferFreshDaily: true, maxFreshAiSlots: 1 });
                     articleImg = assigned[post.id] || assigned[cleanPostId];
                 }
                 if (!articleImg || !isPadelImage(articleImg)) {
-                    articleImg = 'img/pista_padel_azul.png';
+                    articleImg = post.fallbackImageUrl || 'img/blog/padel_night_tournament.jpg';
                 }
 
                 // Detectar si el post tiene acción interactiva integrada

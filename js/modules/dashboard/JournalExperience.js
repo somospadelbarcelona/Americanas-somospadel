@@ -778,17 +778,23 @@
                 return;
             }
 
-            const visiblePosts = filtered.slice(0, 7);
+            const visiblePosts = filtered.slice(0, 10);
+            const postFallbacksMap = window.NewsCatalog && typeof window.NewsCatalog.assignFallbackPhotos === 'function'
+                ? window.NewsCatalog.assignFallbackPhotos(visiblePosts)
+                : {};
             const postImagesMap = window.NewsCatalog
-                ? window.NewsCatalog.assignUniquePhotos(visiblePosts)
+                ? window.NewsCatalog.assignUniquePhotos(visiblePosts, { preferFreshDaily: true, maxFreshAiSlots: 10 })
                 : (() => {
                     const pool = [
+                        'img/blog/padel_volley_net.jpg',
+                        'img/blog/padel_sunset_smash.jpg',
+                        'img/blog/padel_carbon_macro.jpg',
+                        'img/blog/padel_doubles_team.jpg',
+                        'img/blog/padel_training_clinic.jpg',
+                        'img/blog/padel_warmup_health.jpg',
+                        'img/blog/padel_hydration_bench.jpg',
+                        'img/blog/padel_night_tournament.jpg',
                         'img/blog_action_smash.png',
-                        'img/blog_court_night.png',
-                        'img/blog_racket_ball.png',
-                        'img/blog_ball_glass.png',
-                        'img/blog_player_victory.png',
-                        'img/blog_club_lounge.png',
                         'img/pista_padel_azul.png'
                     ];
                     const assigned = {};
@@ -797,6 +803,7 @@
                 })();
 
             dashboardView.currentImagesMap = { ...(dashboardView.currentImagesMap || {}), ...postImagesMap };
+            dashboardView.currentFallbacksMap = { ...(dashboardView.currentFallbacksMap || {}), ...postFallbacksMap };
 
             const featured = visiblePosts[0];
             const deckPosts = visiblePosts.slice(1);
@@ -805,6 +812,8 @@
             const featuredCat = (featured.category || 'ACTUALIDAD').replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'ACTUALIDAD';
             const safeFeaturedTitle = (featured.title || '').replace(/'/g, "\\'");
             const featuredReaders = this.getArticleReadersCount(featured);
+            const featuredFallback = postFallbacksMap[featured.id] || featured.fallbackImageUrl || 'img/blog/padel_night_tournament.jpg';
+            const isFeaturedToday = Boolean(featured.isFreshDaily || String(featured.date || '').toLowerCase().startsWith('hoy'));
 
             // 1. PORTADA HERO CINEMATOGRÁFICA
             const heroHtml = `
@@ -816,13 +825,14 @@
                          loading="lazy"
                          decoding="async"
                          class="sp-j2-hero-img"
-                         onerror="this.onerror=null; this.src='img/pista_padel_azul.png';">
+                         onerror="this.onerror=null; this.src='${featuredFallback}';">
                     <div class="sp-j2-hero-scrim"></div>
 
                     <div class="sp-j2-hero-top">
                         <span class="sp-j2-hero-cat">
                             <span>${featured.emoji || '⚡'}</span>
                             <span>${featuredCat}</span>
+                            ${isFeaturedToday ? '<span style="margin-left:5px;padding:1px 6px;border-radius:999px;background:#0f172a;color:#CCFF00;font-size:0.56rem;font-weight:900;">HOY</span>' : ''}
                         </span>
                         <div class="sp-j2-hero-actions" onclick="event.stopPropagation()">
                             <button type="button"
@@ -873,6 +883,8 @@
                         const catName = (post.category || 'CLUB').replace(/^[^\p{L}\p{N}]+/u, '').trim();
                         const safeTitle = (post.title || '').replace(/'/g, "\\'");
                         const readers = this.getArticleReadersCount(post);
+                        const cardFallback = postFallbacksMap[post.id] || post.fallbackImageUrl || 'img/blog/padel_volley_net.jpg';
+                        const isCardToday = Boolean(post.isFreshDaily || String(post.date || '').toLowerCase().startsWith('hoy'));
                         return `
                             <article data-journal-card-id="${post.id}"
                                      onclick="window.HomeAnalytics?.track('journal_article_open', { id: '${post.id}', slot: 'deck_v2' }); window.DashboardView.openBlogPost('${post.id}')"
@@ -883,9 +895,9 @@
                                          alt="${safeTitle}"
                                          loading="lazy"
                                          decoding="async"
-                                         onerror="this.onerror=null; this.src='img/pista_padel_azul.png';">
+                                         onerror="this.onerror=null; this.src='${cardFallback}';">
                                     <div class="sp-j2-card-scrim"></div>
-                                    <span class="sp-j2-card-cat">${post.emoji || '🎾'} ${catName}</span>
+                                    <span class="sp-j2-card-cat">${post.emoji || '🎾'} ${catName}${isCardToday ? ' · 🆕' : ''}</span>
                                     <div class="sp-j2-card-mini-actions" onclick="event.stopPropagation()">
                                         <button type="button"
                                                 onclick="window.DashboardView.shareToWhatsApp('${post.id}', '${safeTitle}', event, '${postImagesMap[post.id]}')"

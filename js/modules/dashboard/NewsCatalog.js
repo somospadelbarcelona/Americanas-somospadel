@@ -8,6 +8,8 @@
     const PHOTO_LIBRARY = {
         // Pistas panorámicas profesionales de cristal, moqueta azul e iluminación nocturna
         courts: [
+            'img/blog/padel_night_tournament.jpg',
+            'img/blog/padel_training_clinic.jpg',
             'img/pista_padel_azul.png',
             'img/blog_court_night.png',
             'img/americana-mixed.png',
@@ -16,6 +18,7 @@
         ],
         // Palas de carbono, pelotas amarillas sobre moqueta, overgrips y equipación
         material: [
+            'img/blog/padel_carbon_macro.jpg',
             'img/blog_racket_ball.png',
             'img/blog_ball_glass.png',
             'img/americana-pro.png',
@@ -23,6 +26,9 @@
         ],
         // Acción de juego en pista: smash en suspensión, volea cortada, choque de palas
         action: [
+            'img/blog/padel_volley_net.jpg',
+            'img/blog/padel_sunset_smash.jpg',
+            'img/blog/padel_training_clinic.jpg',
             'img/blog_padel_twister_team.jpg',
             'img/blog_action_smash.png',
             'img/padel-event.jpg',
@@ -30,30 +36,38 @@
         ],
         // Salud, fisioterapia de pádel, calentamiento y prevención de lesiones
         health: [
+            'img/blog/padel_warmup_health.jpg',
             'img/blog_padel_health.jpg',
+            'img/blog/padel_hydration_bench.jpg',
             'img/blog_padel_nutrition.jpg',
             'img/blog_action_smash.png'
         ],
         // Nutrición deportiva, sales, hidratación y energía en descansos de americana
         nutrition: [
+            'img/blog/padel_hydration_bench.jpg',
             'img/blog_padel_nutrition.jpg',
             'img/blog_club_lounge.png',
             'img/blog_padel_health.jpg'
         ],
         // Psicología de pista: concentración en punto de oro, guardia en el resto y química de pareja
         mental: [
+            'img/blog/padel_doubles_team.jpg',
+            'img/blog/padel_sunset_smash.jpg',
             'img/blog_player_victory.png',
             'img/blog_padel_twister_team.jpg',
             'img/blog_ball_glass.png'
         ],
         // Comunidad, Fair Play, compañerismo y choque de palas en la red
         community: [
+            'img/blog/padel_doubles_team.jpg',
             'img/blog_padel_twister_team.jpg',
             'img/blog_club_lounge.png',
             'img/blog_player_victory.png'
         ],
         // Torneos, trofeos de campeonato, podiums y medallas de americana
         tournaments: [
+            'img/blog/padel_night_tournament.jpg',
+            'img/blog/padel_sunset_smash.jpg',
             'img/blog_padel_trophy.jpg',
             'img/padel-event.jpg',
             'img/blog_player_victory.png',
@@ -63,8 +77,8 @@
         ]
     };
 
-    // Pool aplanado para deduplicación masiva
-    const ALL_PHOTOS = [
+    // Pool aplanado y único para deduplicación masiva
+    const ALL_PHOTOS = Array.from(new Set([
         ...PHOTO_LIBRARY.courts,
         ...PHOTO_LIBRARY.material,
         ...PHOTO_LIBRARY.action,
@@ -73,7 +87,377 @@
         ...PHOTO_LIBRARY.mental,
         ...PHOTO_LIBRARY.community,
         ...PHOTO_LIBRARY.tournaments
+    ]));
+
+    // Prompts fotográficos 100% de pádel para generación de imágenes siempre nuevas cada día
+    const AI_PHOTO_PROMPTS = {
+        courts: [
+            'photorealistic wide angle sports photography of modern blue glass padel court in Barcelona at golden sunset, dramatic stadium lighting, crisp turf, no text',
+            'cinematic architectural shot of indoor blue padel courts with neon lime LED lighting and reflections on tempered glass walls, ultra sharp sports magazine style, no text',
+            'aerial dynamic view of outdoor blue padel club courts in sunny Barcelona with players rallying, vivid Mediterranean sky, 8k sports photography, no text'
+        ],
+        action: [
+            'dynamic action sports photography of athletic padel player hitting a sharp forehand volley at the net, motion blur on yellow padel ball, blue indoor court, dramatic lighting, no text',
+            'padel player leaping mid-air for an explosive overhead smash remate inside glass padel court, sunset rays, crisp sports photojournalism, no text',
+            'low angle intense shot of padel player executing a sliced bandeja against glass wall, blue artificial turf, stadium floodlights, no text'
+        ],
+        material: [
+            'macro studio sports photography of modern carbon fiber padel racket and three fresh neon yellow padel balls on blue padel turf, dramatic rim lighting, no text',
+            'close up of textured 3D carbon padel racket face with yellow ball bouncing off glass wall, sharp focus bokeh background, sports magazine photography, no text',
+            'flat lay luxury padel gear on court bench, carbon racket, fresh white overgrip, padel clay court shoes and pressurized ball tube, crisp lighting, no text'
+        ],
+        health: [
+            'athletic padel player doing dynamic shoulder mobility warm-up with resistance band next to blue glass padel court, morning sunlight, fitness editorial photography, no text',
+            'sports physiotherapy and leg stretching routine on blue padel court sideline before tournament, authentic athletic photography, no text',
+            'focused padel athlete performing footwork agility ladder warm-up beside modern padel courts, bright crisp photography, no text'
+        ],
+        nutrition: [
+            'close up of frosted sports bottle with citrus isotonic electrolyte drink, banana, nuts and towel on padel court bench, blurred blue court behind, editorial photo, no text',
+            'padel player hydrating with electrolyte bottle during changeover break beside glass padel court, sunlit outdoor club atmosphere, no text',
+            'healthy pre-match sports snack and hydration setup next to padel racket bag at modern Barcelona padel club, bright natural light, no text'
+        ],
+        mental: [
+            'focused intense close up of padel player waiting to return serve at golden point, calm determination, glass court reflections, cinematic sports portrait, no text',
+            'two padel doubles teammates talking strategy and fist bumping between points on blue court, authentic sports emotion, shallow depth of field, no text',
+            'padel player celebrating a crucial break point with raised fist on illuminated night padel court, dramatic stadium lights, no text'
+        ],
+        community: [
+            'smiling mixed padel doubles partners celebrating a great rally by tapping rackets at the net, vibrant Barcelona outdoor padel club, golden hour, no text',
+            'lively amateur padel tournament social gathering around illuminated blue glass courts at dusk, players cheering, warm community atmosphere, no text',
+            'four friendly padel players shaking hands over the net after an exciting americana match, authentic sports photography, no text'
+        ],
+        tournaments: [
+            'dramatic night tournament atmosphere at outdoor blue glass padel courts packed with spectators under LED floodlights, championship vibe, no text',
+            'gleaming silver padel tournament trophy resting on blue court turf with padel balls and glowing stadium lights in background, editorial photography, no text',
+            'championship match point rally in a packed blue glass padel arena at night, cinematic sports photography, no text'
+        ]
+    };
+
+    // Banco editorial diario para generar 6+ noticias COMPLETAMENTE NUEVAS cada día del año
+    const DAILY_FRESH_TEMPLATES = [
+        {
+            slot: 'tactica',
+            category: '💡 CONSEJOS',
+            catColor: '#f59e0b',
+            emoji: '🎯',
+            theme: 'courts',
+            imgGrad: 'linear-gradient(135deg, #f59e0b 0%, #ea580c 100%)',
+            angles: [
+                {
+                    title: 'Plan de Juego del Día: Cómo Castigar el Medio con Voleas Bajas',
+                    snippet: 'Aplica la regla del embudo central hoy en pista para desarmar parejas coordinadas sin regalar ángulos.',
+                    lead: 'Hoy ponemos el foco en el patrón táctico que más partidos decide en las pistas de Barcelona: presionar la línea divisoria con voleas cortadas a baja altura.',
+                    drill: 'Durante el calentamiento, juega 10 bolas seguidas al centro buscando que el segundo bote muera antes de la línea de saque.',
+                    coachKey: 'No busques potencia extrema en el centro: busca peso, profundidad y cero rebote en el cristal.'
+                },
+                {
+                    title: 'Lectura del Globo Rival: Cuándo Esperar Cristal y Cuándo Volear de Aire',
+                    snippet: 'Un segundo de decisión marca la diferencia entre mantener la red o regalar el contraataque.',
+                    lead: 'Decidir en décimas de segundo si impactar una bandeja de aire o dejar pasar la bola al cristal de fondo separa a los jugadores reactivos de los estrategas.',
+                    drill: 'Si el globo supera tu hombro de golpeo y cae detrás de tu línea de cuerpo, gira rápido y usa el cristal para salir con bajada controlada.',
+                    coachKey: 'Tu regla de oro hoy: si te caes hacia atrás al pegar, esa bola era para dejarla pasar al cristal.'
+                },
+                {
+                    title: 'El Resto Inteligente: Cómo Anular el Primer Saque a la T y al Cristal',
+                    snippet: 'El 60% de los breaks empiezan con un resto profundo y sin riesgos que frena la subida del sacador.',
+                    lead: 'Muchos jugadores intentan ganar el punto directamente con el resto y acumulan errores evitables. El resto profesional busca neutralizar la iniciativa rival.',
+                    drill: 'Acorta el armado de la pala y bloquea usando la velocidad del servicio contrario, dirigiendo la bola a los pies del jugador que sube.',
+                    coachKey: 'Un resto lento pero bajo a la cinta vale el triple que un pelotazo plano que rebota cómodo en el cristal.'
+                },
+                {
+                    title: 'Táctica de Cobertura en Paralelo: Cierra el Hueco Cuando tu Pareja Abre Ángulo',
+                    snippet: 'Muévete como un limpiaparabrisas sincronizado para que los rivales nunca encuentren pasillo libre.',
+                    lead: 'En el pádel por parejas no defiendes tu mitad de pista: defiendes en función de dónde está la bola en cada instante.',
+                    drill: 'Cada vez que tu compañero volee cruzado a la reja, da dos pasos inmediatos hacia el centro para cerrar el hueco del medio.',
+                    coachKey: 'Si entre tu compañero y tú caben más de dos metros con los rivales cómodos, os van a pasar por el centro.'
+                },
+                {
+                    title: 'Chiquita + Subida en Bloque: El Combo Que Roba la Red en Dos Golpes',
+                    snippet: 'Cómo pasar de estar acorralado en defensa a dominar la red en apenas tres segundos.',
+                    lead: 'Cuando el globo no entra por culpa del techo o del viento, la chiquita suave a los pies es tu llave maestra para desactivar la volea rival.',
+                    drill: 'Tras soltar una chiquita rasa por debajo de la red, avanza dos pasos en bloque junto a tu pareja y clava el split-step antes de su impacto.',
+                    coachKey: 'La chiquita sin subida no sirve de nada: es un golpe de preparación para atacar la siguiente bola alta.'
+                },
+                {
+                    title: 'Cómo Desactivar a Rivales Que Solo Juegan Globos Altos',
+                    snippet: 'Paciencia táctica, bandejas al pie y cambios de ritmo para desgastar a parejas defensivas.',
+                    lead: 'Enfrentarse a una pareja que devuelve todo por arriba desespera a cualquiera que intente definir en la primera bola.',
+                    drill: 'Encadena tres bandejas profundas al rincón del revés antes de apretar la cuarta bola al centro o a la reja.',
+                    coachKey: 'Gana el punto por acumulación de presión: cada bandeja profunda les hace dar un paso más atrás.'
+                }
+            ]
+        },
+        {
+            slot: 'clinic',
+            category: '🏫 CLINIC',
+            catColor: '#ec4899',
+            emoji: '⚡',
+            theme: 'action',
+            imgGrad: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)',
+            angles: [
+                {
+                    title: 'Clinic Express: La Víbora Cortada Que Muere en la Reja',
+                    snippet: 'Ajusta el punto de impacto a la altura de la sien y consigue un efecto lateral imposible de leer.',
+                    lead: 'La víbora es el arma más temida en pistas rápidas cuando se ejecuta con aceleración de muñeca controlada y terminación envolvente.',
+                    drill: 'Ponte de perfil rápido, señala la bola con tu mano libre y cepilla el lateral derecho de la pelota buscando profundidad al rincón.',
+                    coachKey: 'La velocidad de la víbora nace de la rotación de cadera y hombro, nunca de apretar la empuñadura.'
+                },
+                {
+                    title: 'Bajada de Pared de Derecha: Convierte Defensa en Misil Controlado',
+                    snippet: 'Armado alto temprano y transferencia de peso hacia adelante para castigar globos cortos.',
+                    lead: 'Cuando el globo rival rebota alto en tu cristal de fondo, tienes una oportunidad de oro para invertir el dominio del punto.',
+                    drill: 'Arma la pala por encima del hombro antes del bote en cristal, flexiona piernas y acompaña el golpe hacia el pecho del rival.',
+                    coachKey: 'Apunta a la cadera o al pie del voleador: es la zona más incómoda para bloquear una bajada rápida.'
+                },
+                {
+                    title: 'Volea de Bloqueo en Red: Cómo Absorber Bolas Muy Rápidas Sin Fallar',
+                    snippet: 'Ante un pelotazo rival, menos gesto es más control: usa la firmeza de la muñeca y el peso del cuerpo.',
+                    lead: 'El error más frecuente frente a rivales pegadores es hacer un swing amplio en la red, llegando tarde al impacto.',
+                    drill: 'Mantén la pala siempre delante del pecho, compacta el movimiento y deja que la propia velocidad de la bola haga el trabajo.',
+                    coachKey: 'Una volea de bloqueo firme al centro desarma al pegador y te devuelve el mando en medio segundo.'
+                },
+                {
+                    title: 'El Remate por 3 Liftado: Biomecánica del Arco y Punto de Impacto',
+                    snippet: 'No hace falta fuerza bruta: la altura del impacto y el efecto liftado sacan la bola por la verja.',
+                    lead: 'Sacar la bola por 3 metros depende mucho más de la coordinación de piernas y del cepillado ascendente que de la fuerza del brazo.',
+                    drill: 'Impacta ligeramente por detrás de la cabeza con la muñeca suelta, buscando un bote profundo cerca de la línea de saque rival.',
+                    coachKey: 'Si la bola bota demasiado cerca de tu red, no subirá lo suficiente tras el cristal para salir por 3.'
+                },
+                {
+                    title: 'Salida de Doble Pared Cerrada: Giro Limpio y Globo de Rescate',
+                    snippet: 'Deja de perseguir la bola en el rincón y aprende el paso de giro que te regala tiempo extra.',
+                    lead: 'Las bolas que entran al rincón y abren hacia el centro son el talón de Aquiles en nivel intermedio, pero tienen una solución mecánica sencilla.',
+                    drill: 'Pivota sobre el pie exterior acompañando la bola con la mirada y mantén la pala baja para levantar un globo profundo cruzado.',
+                    coachKey: 'Nunca golpees de espaldas a la red: completa el giro con los pies antes de soltar la mano.'
+                },
+                {
+                    title: 'La Dejada Sorpresa en Red: Cuándo Usarla para Romper el Partido',
+                    snippet: 'El recurso técnico más elegante cuando los rivales se pegan al cristal esperando tu remate.',
+                    lead: 'Cuando has obligado a los rivales a retroceder con dos bandejas profundas, una dejada suave junto a la cinta es punto prácticamente directo.',
+                    drill: 'Finge el mismo armado que tu bandeja habitual y frena la cabeza de la pala en el último instante con toque cortado.',
+                    coachKey: 'Usa la dejada máximo dos veces por set: su eficacia vive 100% del factor sorpresa.'
+                }
+            ]
+        },
+        {
+            slot: 'torneos',
+            category: '🏆 TORNEOS',
+            catColor: '#CCFF00',
+            emoji: '🏆',
+            theme: 'tournaments',
+            imgGrad: 'linear-gradient(135deg, #84cc16 0%, #15803d 100%)',
+            angles: [
+                {
+                    title: 'Claves para Escalar a Pista 1 en tu Próxima Americana SomosPádel',
+                    snippet: 'Gestión de rondas de 20 minutos, arranques en frío y cómo sumar juegos extra en el marcador.',
+                    lead: 'En nuestras americanas cada minuto cuenta: empezar concentrado desde el primer saque suele decidir quién sube a Pista 1 en la ronda 2.',
+                    drill: 'Aplica el pacto de 30 segundos al cambiar de pista: define lado, cobertura del centro y quién resta en punto de oro.',
+                    coachKey: 'Aunque vayas 3-1 abajo, pelea cada juego hasta la bocina: un 3-2 puede darte el podio al final del torneo.'
+                },
+                {
+                    title: 'Estrategia en Sistema Suizo: Por Qué Cada Juego Ganado Vale Doble',
+                    snippet: 'Cómo gestionar el ritmo en 6 rondas express para mantenerte en el grupo de cabeza.',
+                    lead: 'El formato Suizo premia la regularidad absoluta: aquí no basta con ganar partidos ajustados, hay que maximizar cada parcial.',
+                    drill: 'Cuando lideres 4-1, no te relajes ni pruebes tiros de fantasía: cierra el marcador con volumen seguro al centro.',
+                    coachKey: 'En 6 rondas de 20 minutos gana quien menos errores no forzados regala en los últimos 5 minutos de cada manga.'
+                },
+                {
+                    title: 'Mentalidad Twister: Cómo Sacar la Mejor Versión de Cada Nuevo Compañero',
+                    snippet: 'Adaptabilidad táctica y refuerzo positivo para liderar la clasificación individual.',
+                    lead: 'Cambiar de pareja en cada ronda convierte el Twister en una prueba apasionante de inteligencia emocional y lectura rápida de pista.',
+                    drill: 'En los dos primeros juegos observa cuál es el golpe favorito de tu compañero y constrúyele situaciones para que brille.',
+                    coachKey: 'El mejor jugador de Twister hace que cualquiera que juegue a su lado sienta que está en su mejor día.'
+                },
+                {
+                    title: 'Radar Competitivo: Cómo Defender tu Nivel ELO Frente a Rivales en Racha',
+                    snippet: 'Analizamos qué puntos pesan más en el ranking oficial y cómo afrontar duelos de alta tensión.',
+                    lead: 'Subir en el ranking ELO de SomosPádel exige constancia ante parejas de nivel similar y valentía táctica frente a cabezas de serie.',
+                    drill: 'Identifica en el peloteo inicial cuál de los dos rivales tiene menor seguridad en el globo y carga ahí tu volumen.',
+                    coachKey: 'Contra parejas de mayor ranking, simplifica tu juego: hazles jugar siempre una bola más.'
+                },
+                {
+                    title: 'Protocolo Pre-Torneo: Los 15 Minutos Previos Que Deciden tu Primera Ronda',
+                    snippet: 'Activa reflejos, piernas y visión de cristal antes de que suene el primer silbato.',
+                    lead: 'Entrar frío a la primera ronda de una americana suele costar un break temprano difícil de remontar en formato express.',
+                    drill: 'Llega 15 minutos antes, haz movilidad de hombros y tobillos y pelotea 3 minutos suaves buscando profundidad de fondo.',
+                    coachKey: 'Quien entra sudando y activado al primer punto juega con dos marchas más que el resto de la pista.'
+                }
+            ]
+        },
+        {
+            slot: 'salud',
+            category: '💪 SALUD',
+            catColor: '#ef4444',
+            emoji: '💪',
+            theme: 'health',
+            imgGrad: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)',
+            angles: [
+                {
+                    title: 'Blindaje de Rodillas y Tobillos: 4 Ejercicios Clave para Pistas de Césped',
+                    snippet: 'Los giros y frenadas bruscas exigen estabilidad articular: rutina rápida de 5 minutos.',
+                    lead: 'El césped artificial con arena somete a rodillas y tobillos a microfrenadas constantes en cada recuperación defensiva.',
+                    drill: 'Incluye sentadillas isométricas de 30 segundos y apoyos monopolares suaves dos veces por semana para fortalecer estabilizadores.',
+                    coachKey: 'Flexionar un poco más las rodillas en defensa no solo mejora tu golpeo: protege tu zona lumbar y meniscos.'
+                },
+                {
+                    title: 'Prevención del Hombro Sobrecargado Tras Partidos de Muchos Remates',
+                    snippet: 'Descarga del manguito rotador y movilidad escapular para volver a pista sin molestias.',
+                    lead: 'Las jornadas largas con muchas bandejas y remates generan fatiga en la cápsula posterior del hombro que conviene descargar el mismo día.',
+                    drill: 'Al terminar el partido, dedica 4 minutos a estiramiento cruzado suave de hombro y rotaciones externas sin carga.',
+                    coachKey: 'Si notas tirantez en el hombro, prioriza bandejas de colocación sobre remates forzados durante una semana.'
+                },
+                {
+                    title: 'Recuperación Express Post-Americana: Qué Hacer en las 2 Horas Siguientes',
+                    snippet: 'Hidratación, descarga de gemelos y descanso para amanecer fresco al día siguiente.',
+                    lead: 'La recuperación empieza en cuanto sales de la pista: lo que haces en la primera hora determina cómo responderán tus piernas mañana.',
+                    drill: 'Camina 3 minutos suave para bajar pulsaciones, estira gemelos e isquios y repón líquidos con electrolitos y proteína ligera.',
+                    coachKey: 'Dormir bien tras un torneo nocturno repara fibras musculares mejor que cualquier suplemento.'
+                },
+                {
+                    title: 'Adiós a la Sobrecarga de Antebrazo: El Secreto de Soltar la Mano Entre Puntos',
+                    snippet: 'Apretar la pala con tensión constante multiplica el riesgo de epicondilitis.',
+                    lead: 'Muchos dolores de codo no vienen de la pala, sino de mantener el puño crispado durante los 90 minutos de partido.',
+                    drill: 'Entre cada punto, pasa la pala a tu mano no dominante durante 5 segundos y sacude suavemente el brazo ejecutor.',
+                    coachKey: 'Agarra la pala con una firmeza de 5 sobre 10 en espera y sube a 8 solo en el instante del impacto.'
+                },
+                {
+                    title: 'Activación de Gemelos en 3 Minutos para Evitar Tirones en la Ronda 1',
+                    snippet: 'El tríceps sural sufre el 70% de las arrancadas explosivas hacia la red.',
+                    lead: 'Las arrancadas en frío hacia una dejada corta son la causa número uno de microrroturas de gemelo en pádel amateur.',
+                    drill: 'Realiza 20 elevaciones de talón dinámicas y pequeños saltos de comba imaginaria antes de empezar el peloteo.',
+                    coachKey: 'Unos gemelos calientes te dan medio segundo extra de velocidad en cada split-step.'
+                }
+            ]
+        },
+        {
+            slot: 'material',
+            category: '👟 MATERIAL',
+            catColor: '#fb923c',
+            emoji: '🎾',
+            theme: 'material',
+            imgGrad: 'linear-gradient(135deg, #fb923c 0%, #d97706 100%)',
+            angles: [
+                {
+                    title: 'Presión de Pelotas y Temperatura: Cómo Cambia el Juego Hoy en Pista',
+                    snippet: 'Con frío o humedad la bola bota menos y pesa más: adapta tu táctica y revisa tus botes.',
+                    lead: 'Las pelotas de pádel pierden hasta un 25% de presión interna tras dos partidos intensos, alterando por completo el rebote en cristal.',
+                    drill: 'Comprueba el bote antes de empezar: si la bola no rebota viva tras el cristal, juega más a los pies y evita buscar sacar por 3 forzado.',
+                    coachKey: 'Un presurizador de pelotas te ahorra dinero y mantiene la respuesta elástica perfecta semana tras semana.'
+                },
+                {
+                    title: 'Cuándo Cambiar el Overgrip: El Detalle de 2€ Que Salva tu Precisión',
+                    snippet: 'Un overgrip gastado resbala en momentos de sudor y te hace perder control en la volea.',
+                    lead: 'A menudo culpamos a la pala de fallar voleas fáciles cuando el verdadero culpable es un overgrip liso y saturado de humedad.',
+                    drill: 'Renueva el overgrip cada 4 o 5 partidos y asegúrate de que el grosor te permita rodear el mango dejando un dedo de margen.',
+                    coachKey: 'Un agarre fresco y seco te permite relajar el antebrazo y sentir mucho mejor el toque de la chiquita.'
+                },
+                {
+                    title: 'Balance Alto vs Balance Bajo: Descubre Qué Pide tu Estilo de Juego',
+                    snippet: 'Cómo el reparto de pesos en tu pala influye en tu velocidad de reacción en la red.',
+                    lead: 'Dos palas con exactamente 365 gramos pueden sentirse completamente distintas en mano según dónde se concentre su masa.',
+                    drill: 'Si priorizas reflejos rápidos en red y defensa cómoda, busca balance medio-bajo; si defines por arriba, un balance medio-alto te dará palanca.',
+                    coachKey: 'No elijas pala por la que lleva tu jugador pro favorito: elige la que te hace fallar menos bolas fáciles.'
+                },
+                {
+                    title: 'Caras Rugosas 3D vs Planas Lisas: ¿Cuánto Efecto Ganas Realmente?',
+                    snippet: 'Analizamos la diferencia real entre acabado arenoso, relieve 3D y carbono liso.',
+                    lead: 'El acabado rugoso ayuda a morder ligeramente la bola en bandejas y víboras cortadas, siempre que la técnica de cepillado acompañe.',
+                    drill: 'Recuerda limpiar suavemente el polvo de arena de la cara de tu pala para mantener intacta su textura de agarre.',
+                    coachKey: 'El 85% del efecto cortado viene del ángulo de tu muñeca y la trayectoria de arriba abajo, el 15% restante del plano.'
+                },
+                {
+                    title: 'Cuidar tu Pala del Calor y el Frío: Errores Que Acortan su Vida Útil',
+                    snippet: 'Dejar el paletero en el maletero del coche degrada la goma EVA y debilita el marco.',
+                    lead: 'Los cambios bruscos de temperatura endurecen o reblandecen las resinas del carbono y envejecen prematuramente el núcleo.',
+                    drill: 'Guarda siempre tu pala en el compartimento térmico del paletero y nunca la dejes al sol directo ni en el coche.',
+                    coachKey: 'Una pala bien cuidada mantiene su punto dulce vivo y homogéneo durante toda la temporada.'
+                }
+            ]
+        },
+        {
+            slot: 'mental',
+            category: '🧠 MENTAL',
+            catColor: '#38bdf8',
+            emoji: '🧠',
+            theme: 'mental',
+            imgGrad: 'linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)',
+            angles: [
+                {
+                    title: 'Rutina de 10 Segundos Entre Puntos para Resetear Errores No Forzados',
+                    snippet: 'El secreto mental de los jugadores más sólidos para que un fallo nunca se convierta en tres.',
+                    lead: 'En pádel nadie pierde un partido por un error aislado, sino por arrastrar el enfado de ese error a los tres puntos siguientes.',
+                    drill: 'Tras un fallo, da la espalda a la red, suelta el aire lento durante 4 segundos, choca palas con tu pareja y decide el plan del siguiente punto.',
+                    coachKey: 'Tu mejor golpe mental es tener memoria de pez para el fallo y memoria de elefante para la táctica.'
+                },
+                {
+                    title: 'Gestión del Punto de Oro: Frialdad Táctica en el 40-40 Decisivo',
+                    snippet: 'Cómo elegir quién resta y qué patrón seguro maximiza tus opciones bajo presión.',
+                    lead: 'El Punto de Oro concentra toda la adrenalina del juego en un solo intercambio. Aquí gana la pareja que mantiene la cabeza más fría.',
+                    drill: 'Antes de restar el 40-40, acuerda con tu pareja un objetivo simple: meter el resto profundo al cuerpo o al centro sin arriesgar líneas.',
+                    coachKey: 'En el punto decisivo, obliga siempre al rival a tener que ganar el punto; jamás se lo regales tú.'
+                },
+                {
+                    title: 'Comunicación Positiva en Pareja: Las 3 Palabras Que Suman Puntos Gratis',
+                    snippet: 'Cantar la posición rival y animar tras cada bola multiplica la confianza del tándem.',
+                    lead: 'Cuando juegas en silencio, tu compañero golpea a ciegas sin saber si los rivales se han quedado atrás o han subido pegados a la red.',
+                    drill: 'Usa avisos cortos y claros antes de cada impacto de tu pareja: "Atrás", "Pegados", "Centro" o "Tuya".',
+                    coachKey: 'Una pareja que se habla con energía positiva remonta sets que parecían perdidos.'
+                },
+                {
+                    title: 'Nutrición e Hidratación de Pista: Mantén el Foco Intacto en el Tercer Set',
+                    snippet: 'Pequeños sorbos isotónicos y glucosa ligera evitan los despistes mentales del tramo final.',
+                    lead: 'Cuando baja la hidratación o el glucógeno, lo primero que cae no son las piernas: es la velocidad de decisión y la concentración.',
+                    drill: 'Da dos sorbos de agua con electrolitos en cada cambio de campo impar y lleva un plátano o dátiles en el paletero.',
+                    coachKey: 'Si esperas a tener sed en pista, ya llevas 15 minutos compitiendo por debajo de tu nivel real.'
+                },
+                {
+                    title: 'Cómo Cerrar un Partido Cuando Vas 5-3 Arriba Sin Que Tiemble el Brazo',
+                    snippet: 'El miedo a ganar encoge el brazo: juega el último juego con la misma valentía que el primero.',
+                    lead: 'Cerrar un set cuando tienes ventaja es una de las situaciones psicológicas más exigentes porque la mente se adelanta a la victoria.',
+                    drill: 'En el juego de cierre, concéntrate únicamente en meter un alto porcentaje de primeros saques y volear profundo al centro.',
+                    coachKey: 'No cambies el plan táctico que te llevó hasta el 5-3: confía en tu volumen de bola.'
+                }
+            ]
+        }
     ];
+
+    const CLUB_PLAYERS_POOL = [
+        'Alejandro Coscolín',
+        'Bernat Pecharromán',
+        'Jordi Díaz',
+        'Carlos Jiménez',
+        'Alberto Javier Martín',
+        'Marc Soler',
+        'Laura Vidal',
+        'Paula Martínez',
+        'David Ruiz',
+        'Elena Navarro'
+    ];
+
+    function getDateKey(date = new Date()) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    function getDaySeed(date = new Date()) {
+        return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+    }
+
+    function getDayOfYear(date = new Date()) {
+        const start = new Date(date.getFullYear(), 0, 0);
+        return Math.floor((date - start) / (1000 * 60 * 60 * 24));
+    }
+
+    function hashString(str = '') {
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return Math.abs(h);
+    }
 
     // Catálogo masivo de artículos curados y especializados de pádel
     const ARTICLES_DATABASE = [
@@ -933,7 +1317,7 @@
         articles: ARTICLES_DATABASE,
 
         /**
-         * Obtiene una foto temática variada y deduplicada
+         * Obtiene una foto local HD temática variada y rotada por semilla diaria
          */
         getPhoto(theme = 'courts', seed = 0) {
             const list = PHOTO_LIBRARY[theme] || PHOTO_LIBRARY.courts;
@@ -941,69 +1325,99 @@
         },
 
         /**
-         * Obtiene una lista de fotos deduplicadas para un conjunto de posts,
-         * respetando la foto temática del artículo y garantizando fotos 100% de pádel.
+         * Genera una URL de imagen IA 100% nueva y única cada día para cada noticia,
+         * garantizando variedad visual diaria real sobre pádel.
          */
-        assignUniquePhotos(posts) {
+        buildFreshAiImageUrl(post, slotIdx = 0, date = new Date()) {
+            const theme = (post && post.theme) || this.detectTheme(post || {});
+            const prompts = AI_PHOTO_PROMPTS[theme] || AI_PHOTO_PROMPTS.courts;
+            const daySeed = getDaySeed(date);
+            const idHash = hashString(`${post?.id || post?.title || 'padel'}-${slotIdx}`);
+            const promptText = prompts[(daySeed + slotIdx + idHash) % prompts.length];
+            const uniqueSeed = (daySeed * 131 + (slotIdx + 1) * 977 + (idHash % 9973)) % 99999999;
+            return `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=960&height=540&nologo=true&seed=${uniqueSeed}`;
+        },
+
+        /**
+         * Valida si una URL de imagen es apta para SomosPádel Journal
+         */
+        isValidJournalImage(url) {
+            if (!url || typeof url !== 'string') return false;
+            if (url.includes('unsplash.com')) return false;
+            if (url.includes('soccer') || url.includes('football') || url.includes('nike')) return false;
+            return url.startsWith('img/') ||
+                   url.startsWith('https://image.pollinations.ai/') ||
+                   url.startsWith('https://firebasestorage.googleapis.com/') ||
+                   url.startsWith('https://storage.googleapis.com/');
+        },
+
+        /**
+         * Devuelve un mapa de imágenes locales HD de respaldo (sin repetir) para onerror/offline
+         */
+        assignFallbackPhotos(posts, date = new Date()) {
+            const fallbacks = {};
+            const used = new Set();
+            const dayOffset = getDayOfYear(date);
+
+            (posts || []).forEach((post, idx) => {
+                const theme = post.theme || this.detectTheme(post);
+                const themePool = PHOTO_LIBRARY[theme] || PHOTO_LIBRARY.courts;
+                const rotatedThemePool = themePool.map((_, i) => themePool[(i + dayOffset + idx) % themePool.length]);
+                const rotatedAllPool = ALL_PHOTOS.map((_, i) => ALL_PHOTOS[(i + dayOffset + idx) % ALL_PHOTOS.length]);
+
+                const localPreferred = (post.fallbackImageUrl && post.fallbackImageUrl.startsWith('img/'))
+                    ? post.fallbackImageUrl
+                    : (post.imageUrl && post.imageUrl.startsWith('img/') ? post.imageUrl : null);
+
+                let chosen = null;
+                if (localPreferred && !used.has(localPreferred)) {
+                    chosen = localPreferred;
+                } else {
+                    chosen = rotatedThemePool.find(img => !used.has(img))
+                          || rotatedAllPool.find(img => !used.has(img))
+                          || rotatedAllPool[idx % rotatedAllPool.length];
+                }
+                used.add(chosen);
+                fallbacks[post.id] = chosen;
+            });
+
+            return fallbacks;
+        },
+
+        /**
+         * Obtiene una lista de fotos SIEMPRE NUEVAS y deduplicadas para un conjunto de posts.
+         * Por defecto combina imágenes generadas únicas diarias (IA con seed por día+noticia)
+         * para los slots principales, con respaldo automático a la fototeca local HD ampliada.
+         */
+        assignUniquePhotos(posts, options = {}) {
+            const { preferFreshDaily = true, maxFreshAiSlots = 12, date = new Date() } = options;
             const assigned = {};
             const used = new Set();
+            const fallbacks = this.assignFallbackPhotos(posts, date);
 
-            const isValidPadelImage = (url) => {
-                if (!url || typeof url !== 'string') return false;
-                if (url.includes('unsplash.com')) return false; // Descartar URLs externas de Unsplash
-                if (url.includes('soccer') || url.includes('football') || url.includes('nike')) return false;
-                return url.startsWith('img/');
-            };
+            (posts || []).forEach((post, idx) => {
+                // Guardar siempre el fallback local único en el propio objeto si es mutable
+                if (post && typeof post === 'object' && !post.fallbackImageUrl) {
+                    post.fallbackImageUrl = fallbacks[post.id];
+                }
 
-            posts.forEach((post, idx) => {
-                // Si coincide con un artículo curado del catálogo, priorizar su imagen curada
-                const postTitleNorm = (post.title || '').trim().toLowerCase();
-                const catalogMatch = ARTICLES_DATABASE.find(a => 
-                    a.id === post.id || 
-                    (a.title && a.title.trim().toLowerCase() === postTitleNorm) ||
-                    (post.id && post.id.includes(a.id))
-                );
-
-                let preferredUrl = (catalogMatch && catalogMatch.imageUrl) 
-                    ? catalogMatch.imageUrl 
-                    : (isValidPadelImage(post.imageUrl) ? post.imageUrl : null);
-
-                // Asignación de rescate por palabras clave si no hay preferredUrl válida
-                if (!preferredUrl) {
-                    const fullText = (postTitleNorm + ' ' + (post.category || '')).toLowerCase();
-                    if (fullText.includes('twister') || fullText.includes('pareja') || fullText.includes('compañer')) {
-                        preferredUrl = 'img/blog_padel_twister_team.jpg';
-                    } else if (fullText.includes('nutrici') || fullText.includes('hidrat') || fullText.includes('aliment')) {
-                        preferredUrl = 'img/blog_padel_nutrition.jpg';
-                    } else if (fullText.includes('salud') || fullText.includes('codo') || fullText.includes('lesi') || fullText.includes('manguito') || fullText.includes('calentami')) {
-                        preferredUrl = 'img/blog_padel_health.jpg';
-                    } else if (fullText.includes('trofeo') || fullText.includes('torneo') || fullText.includes('campeon') || fullText.includes('premio')) {
-                        preferredUrl = 'img/blog_padel_trophy.jpg';
+                // 1. Si el post ya trae una imagen IA única generada o está en los primeros slots visibles, generar/usar imagen nueva diaria
+                if (preferFreshDaily && idx < maxFreshAiSlots) {
+                    const freshUrl = (post.freshImageUrl && this.isValidJournalImage(post.freshImageUrl))
+                        ? post.freshImageUrl
+                        : ((post.imageUrl && post.imageUrl.startsWith('https://image.pollinations.ai/'))
+                            ? post.imageUrl
+                            : this.buildFreshAiImageUrl(post, idx, date));
+                    if (!used.has(freshUrl)) {
+                        assigned[post.id] = freshUrl;
+                        used.add(freshUrl);
+                        return;
                     }
                 }
 
-                // 1. Si el post tiene imagen válida de pádel y aún no se ha usado en este lote, usarla
-                if (preferredUrl && !used.has(preferredUrl)) {
-                    assigned[post.id] = preferredUrl;
-                    used.add(preferredUrl);
-                    return;
-                }
-
-                // 2. Si ya se utilizó en la misma vista o no es válida, asignar una foto alternativa del mismo tema de pádel
-                const theme = post.theme || (catalogMatch && catalogMatch.theme) || this.detectTheme(post);
-                const candidates = PHOTO_LIBRARY[theme] || PHOTO_LIBRARY.courts;
-                const fresh = candidates.find(img => !used.has(img));
-
-                if (fresh) {
-                    assigned[post.id] = fresh;
-                    used.add(fresh);
-                } else if (preferredUrl) {
-                    assigned[post.id] = preferredUrl;
-                } else {
-                    const fallback = candidates[idx % candidates.length];
-                    assigned[post.id] = fallback;
-                    used.add(fallback);
-                }
+                // 2. Para el resto de la hemeroteca (o si preferFreshDaily=false), usar fototeca local HD deduplicada y rotada por día
+                assigned[post.id] = fallbacks[post.id] || this.getPhoto(this.detectTheme(post), idx + getDayOfYear(date));
+                used.add(assigned[post.id]);
             });
 
             return assigned;
@@ -1011,14 +1425,68 @@
 
         detectTheme(post) {
             const t = ((post.title || '') + ' ' + (post.category || '')).toLowerCase();
-            if (t.includes('material') || t.includes('pala') || t.includes('suela') || t.includes('pelota') || t.includes('grip')) return 'material';
-            if (t.includes('salud') || t.includes('codo') || t.includes('lesi') || t.includes('hombro') || t.includes('calambres')) return 'health';
-            if (t.includes('nutrici') || t.includes('hidrat') || t.includes('comida') || t.includes('recupera')) return 'nutrition';
-            if (t.includes('mental') || t.includes('oro') || t.includes('concentra') || t.includes('nervios')) return 'mental';
-            if (t.includes('torneo') || t.includes('americana') || t.includes('ranking') || t.includes('elo') || t.includes('novedad') || t.includes('push')) return 'tournaments';
-            if (t.includes('comunidad') || t.includes('equipo') || t.includes('pareja') || t.includes('twister')) return 'community';
-            if (t.includes('smash') || t.includes('bandeja') || t.includes('víbora') || t.includes('remate') || t.includes('volea')) return 'action';
+            if (t.includes('material') || t.includes('pala') || t.includes('suela') || t.includes('pelota') || t.includes('grip') || t.includes('overgrip') || t.includes('balance')) return 'material';
+            if (t.includes('salud') || t.includes('codo') || t.includes('lesi') || t.includes('hombro') || t.includes('calambres') || t.includes('rodilla') || t.includes('gemelo') || t.includes('antebrazo')) return 'health';
+            if (t.includes('nutrici') || t.includes('hidrat') || t.includes('comida') || t.includes('recupera') || t.includes('electrolit')) return 'nutrition';
+            if (t.includes('mental') || t.includes('oro') || t.includes('concentra') || t.includes('nervios') || t.includes('resetear') || t.includes('cerrar un partido')) return 'mental';
+            if (t.includes('torneo') || t.includes('americana') || t.includes('ranking') || t.includes('elo') || t.includes('novedad') || t.includes('push') || t.includes('suizo')) return 'tournaments';
+            if (t.includes('comunidad') || t.includes('equipo') || t.includes('pareja') || t.includes('twister') || t.includes('comunicaci')) return 'community';
+            if (t.includes('smash') || t.includes('bandeja') || t.includes('víbora') || t.includes('vibora') || t.includes('remate') || t.includes('volea') || t.includes('bajada') || t.includes('dejada') || t.includes('clinic')) return 'action';
             return 'courts';
+        },
+
+        /**
+         * Genera 6 noticias COMPLETAMENTE NUEVAS cada día (fecha real, contenido editorial,
+         * protagonistas rotativos e imagen única diaria).
+         */
+        generateDailyFreshPosts(date = new Date(), player1 = null, player2 = null) {
+            const dateKey = getDateKey(date);
+            const dayOfYear = getDayOfYear(date);
+            const daySeed = getDaySeed(date);
+            const prettyDate = new Intl.DateTimeFormat('es-ES', {
+                day: 'numeric',
+                month: 'short'
+            }).format(date);
+
+            // Rotar el orden de los 6 bloques cada día para que la Portada Hero cambie de categoría cada día
+            const rotatedTemplates = DAILY_FRESH_TEMPLATES.map((_, i) =>
+                DAILY_FRESH_TEMPLATES[(i + dayOfYear) % DAILY_FRESH_TEMPLATES.length]
+            );
+
+            return rotatedTemplates.map((tpl, idx) => {
+                const angleIdx = (dayOfYear + idx * 2 + Math.floor(daySeed / 7)) % tpl.angles.length;
+                const angle = tpl.angles[angleIdx];
+                const p1 = player1 || CLUB_PLAYERS_POOL[(dayOfYear + idx * 3) % CLUB_PLAYERS_POOL.length];
+                const p2 = player2 || CLUB_PLAYERS_POOL[(dayOfYear + idx * 3 + 4) % CLUB_PLAYERS_POOL.length];
+                const id = `daily-${dateKey}-${tpl.slot}-${angleIdx}`;
+                const fallbackImg = this.getPhoto(tpl.theme, dayOfYear + idx);
+
+                const postObj = {
+                    id,
+                    title: angle.title,
+                    category: tpl.category,
+                    catColor: tpl.catColor,
+                    emoji: tpl.emoji,
+                    theme: tpl.theme,
+                    imgGrad: tpl.imgGrad,
+                    readTime: idx % 2 === 0 ? '3 min' : '4 min',
+                    date: `Hoy · ${prettyDate}`,
+                    isFreshDaily: true,
+                    timestamp: Date.now() - idx * 60000,
+                    snippet: angle.snippet,
+                    fallbackImageUrl: fallbackImg,
+                    content: `
+                        <p><strong>Edición ${prettyDate} · SomosPádel Barcelona:</strong> ${angle.lead}</p>
+                        <p><strong>📋 Aplicación directa en pista hoy:</strong> ${angle.drill}</p>
+                        <p>En nuestras últimas jornadas del club, <strong>${p1}</strong> lo resumía así: <em>«Cuando aplicas este ajuste desde el calentamiento, sientes el control del partido incluso contra parejas muy pegadoras»</em>. Su compañero <strong>${p2}</strong> coincide en que trabajar este detalle durante las americanas semanales marca una diferencia inmediata en el marcador.</p>
+                        <p><strong>💡 Clave del Coach para hoy:</strong> ${angle.coachKey}</p>
+                    `.trim()
+                };
+
+                postObj.freshImageUrl = this.buildFreshAiImageUrl(postObj, idx, date);
+                postObj.imageUrl = postObj.freshImageUrl;
+                return postObj;
+            });
         },
 
         /**
@@ -1037,40 +1505,67 @@
                 emoji: topic.emoji,
                 theme: topic.theme,
                 imageUrl: img,
+                fallbackImageUrl: img,
                 snippet: topic.hook,
                 readTime: '3 min',
-                date: 'Hoy',
+                date: 'Reciente',
                 imgGrad: 'linear-gradient(135deg, #1e293b, #0f172a)',
                 content: `${topic.intro}<br><br>El jugador <strong>${player1}</strong> nos explicaba cómo lo aplica en pista: <em>'${topic.tip}'</em>. Su compañero <strong>${player2}</strong> recalca la importancia de practicar esta situación en los entrenamientos semanales antes de llevarla a la competición oficial.`
             };
         },
 
         /**
-         * Obtiene el catálogo completo listo para renderizar (artículos fijos + procedurales)
+         * Obtiene el catálogo completo rotado diariamente:
+         * 1) 6 noticias frescas generadas HOY con imágenes siempre nuevas
+         * 2) Resto del catálogo curado + procedural rotado según el día del año
          */
-        getFullCatalog(player1 = 'Alejandro Coscolín', player2 = 'Bernat Pecharromán') {
-            const base = ARTICLES_DATABASE.map((art, idx) => {
-                const img = art.imageUrl || this.getPhoto(art.theme, idx);
+        getFullCatalog(player1 = 'Alejandro Coscolín', player2 = 'Bernat Pecharromán', date = new Date()) {
+            const dayOffset = getDayOfYear(date);
+
+            // 1. 6 noticias frescas del día
+            const dailyFresh = this.generateDailyFreshPosts(date);
+
+            // 2. Artículos curados rotados por día para que nunca salgan siempre los mismos al inicio
+            const baseMapped = ARTICLES_DATABASE.map((art, idx) => {
+                const fallbackImg = art.imageUrl || this.getPhoto(art.theme, idx + dayOffset);
                 const content = (art.contentTemplate || art.content || '')
                     .replace(/{PLAYER1}/g, player1)
                     .replace(/{PLAYER2}/g, player2);
 
                 return {
                     ...art,
-                    imageUrl: img,
+                    imageUrl: fallbackImg,
+                    fallbackImageUrl: fallbackImg,
                     content: content,
                     date: art.date || 'Reciente'
                 };
             });
 
-            // Añadir posts procedurales para enriquecer aún más
-            const generated = PROCEDURAL_TOPICS.map((_, i) => 
-                this.generateProceduralPost(player1, player2, i + 100)
+            const shift = (dayOffset * 5) % Math.max(baseMapped.length, 1);
+            const rotatedBase = [
+                ...baseMapped.slice(shift),
+                ...baseMapped.slice(0, shift)
+            ];
+
+            // 3. Posts procedurales también rotados
+            const generated = PROCEDURAL_TOPICS.map((_, i) =>
+                this.generateProceduralPost(player1, player2, i + 100 + dayOffset)
             );
 
-            return [...base, ...generated];
+            // Deduplicar por título normalizado
+            const seenTitles = new Set();
+            const combined = [];
+            [...dailyFresh, ...rotatedBase, ...generated].forEach(item => {
+                const key = (item.title || '').trim().toLowerCase();
+                if (key && !seenTitles.has(key)) {
+                    seenTitles.add(key);
+                    combined.push(item);
+                }
+            });
+
+            return combined;
         }
     };
 
-    console.log(`📚 [NewsCatalog] Cargado catálogo ampliado con ${ARTICLES_DATABASE.length + PROCEDURAL_TOPICS.length} artículos únicos y fototeca de ${ALL_PHOTOS.length} imágenes HD.`);
+    console.log(`📚 [NewsCatalog] Motor diario activo: 6 noticias frescas/día + ${ARTICLES_DATABASE.length + PROCEDURAL_TOPICS.length} artículos curados y fototeca HD de ${ALL_PHOTOS.length} imágenes + generación diaria única.`);
 })();
