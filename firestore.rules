@@ -41,6 +41,27 @@ service cloud.firestore {
              hasDocRole(['captain', 'capitan', 'capitanes']);
     }
 
+    // SuperAdministradores globales de la plataforma Somos Pádel Tech
+    function isSuperAdmin() {
+      return hasClaimRole(['super_admin', 'superadmin']) ||
+             hasDocRole(['super_admin', 'superadmin']);
+    }
+
+    // Aislamiento multiempresa (Modelo B): verifica orgId en Custom Claims o perfil
+    function hasOrgClaim(orgId) {
+      return isAuthenticated() &&
+             request.auth.token.keys().hasAny(['orgId']) &&
+             request.auth.token.orgId == orgId;
+    }
+
+    function isOrgMember(orgId) {
+      return isSuperAdmin() || hasOrgClaim(orgId);
+    }
+
+    function isOrgStaff(orgId) {
+      return isSuperAdmin() || (hasOrgClaim(orgId) && isStaff());
+    }
+
     // Verifica si el documento pertenece al usuario autenticado
     function isOwner(playerId) {
       return isAuthenticated() && request.auth.uid == playerId;
@@ -52,24 +73,20 @@ service cloud.firestore {
     match /players/{playerId} {
       allow read: if isAuthenticated(); 
       
-      // Creación de perfil: solo staff, sesión de administración autorizada o auto-registro de jugador base
+      // Creación de perfil: solo staff o auto-registro de jugador base (sin autoelevación de privilegios)
       allow create: if isStaff() || (
-        isOwner(playerId) && (
-          (request.resource.data.keys().hasAny(['isSessionAdmin']) && request.resource.data.isSessionAdmin == true &&
-           request.resource.data.role in ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'captain', 'marketing_tienda', 'staff_arbitro']) ||
-          ((!request.resource.data.keys().hasAny(['role']) || request.resource.data.role in ['player', 'player_americanas', 'player_somospadel']) &&
-           (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'pending']) &&
-           (!request.resource.data.keys().hasAny(['isSessionAdmin']) || request.resource.data.isSessionAdmin == false))
-        )
+        isOwner(playerId) &&
+        (!request.resource.data.keys().hasAny(['role']) || request.resource.data.role in ['player', 'player_americanas', 'player_somospadel']) &&
+        (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'pending']) &&
+        (!request.resource.data.keys().hasAny(['isSessionAdmin']) || request.resource.data.isSessionAdmin == false) &&
+        !request.resource.data.keys().hasAny(['admin_permissions'])
       );
       
-      // Bloqueamos la edición de roles, niveles y flags de sesión a usuarios normales (excepto sesión admin autorizada)
+      // Bloqueamos la edición de roles, niveles, orgId y flags administrativos a usuarios normales
       allow update: if isStaff() || 
-                    (isOwner(playerId) && (
-                      (request.resource.data.keys().hasAny(['isSessionAdmin']) && request.resource.data.isSessionAdmin == true &&
-                       request.resource.data.role in ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'captain', 'marketing_tienda', 'staff_arbitro']) ||
-                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'level', 'self_rate_level', 'isSessionAdmin', 'admin_permissions'])
-                    ));
+                    (isOwner(playerId) &&
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'level', 'self_rate_level', 'isSessionAdmin', 'admin_permissions', 'orgId'])
+                    );
       
       allow delete: if isStaff();
       
@@ -294,15 +311,79 @@ service cloud.firestore {
     }
 
     // ==========================================
-    // MULTI-TENANT ORGANIZACIONES (CLUBES Y SEDES)
+    // MULTI-TENANT ORGANIZACIONES (CLUBES Y SEDES - MODELO B)
     // ==========================================
     match /organizations/{orgId} {
+      // Lectura pública de metadata básica (logo, colores, dominio) para carga de PWA marca blanca
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isSuperAdmin() || isOrgStaff(orgId);
 
       match /members/{memberId} {
-        allow read: if isAuthenticated();
-        allow write: if isStaff();
+        allow read: if isOrgMember(orgId) || isOwner(memberId);
+        allow write: if isOrgStaff(orgId);
+      }
+
+      match /players/{playerId} {
+        allow read: if isOrgMember(orgId);
+        allow create: if isOrgStaff(orgId) || (
+          isOwner(playerId) && hasOrgClaim(orgId) &&
+          (!request.resource.data.keys().hasAny(['role']) || request.resource.data.role == 'player') &&
+          (!request.resource.data.keys().hasAny(['isSessionAdmin']) || request.resource.data.isSessionAdmin == false) &&
+          !request.resource.data.keys().hasAny(['admin_permissions'])
+        );
+        allow update: if isOrgStaff(orgId) || (
+          isOwner(playerId) && hasOrgClaim(orgId) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'level', 'self_rate_level', 'orgId', 'isSessionAdmin', 'admin_permissions'])
+        );
+        allow delete: if isOrgStaff(orgId);
+      }
+
+      match /americanas/{eventId} {
+        allow read: if isOrgMember(orgId);
+        allow create, delete: if isOrgStaff(orgId);
+        allow update: if isOrgStaff(orgId) || (
+          isOrgMember(orgId) &&
+          resource.data.status == 'open' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'registeredPlayers', 'waitlist', 'fixed_pairs'])
+        );
+      }
+
+      match /entrenos/{eventId} {
+        allow read: if isOrgMember(orgId);
+        allow create, delete: if isOrgStaff(orgId);
+        allow update: if isOrgStaff(orgId) || (
+          isOrgMember(orgId) &&
+          resource.data.status == 'open' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'registeredPlayers', 'waitlist', 'fixed_pairs'])
+        );
+      }
+
+      match /matches/{matchId} {
+        allow read: if isOrgMember(orgId);
+        allow create, delete: if isOrgStaff(orgId);
+        allow update: if isOrgStaff(orgId) || isOrgMember(orgId);
+      }
+
+      match /entrenos_matches/{matchId} {
+        allow read: if isOrgMember(orgId);
+        allow create, delete: if isOrgStaff(orgId);
+        allow update: if isOrgStaff(orgId) || isOrgMember(orgId);
+      }
+
+      match /tienda_store/{docId} {
+        allow read: if true;
+        allow write: if isOrgStaff(orgId);
+      }
+
+      match /tienda_orders/{orderId} {
+        allow read, update, delete: if isOrgStaff(orgId);
+        allow create: if request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']) &&
+                      request.resource.data.customerName is string &&
+                      request.resource.data.customerName.size() > 0 &&
+                      request.resource.data.products is list &&
+                      request.resource.data.products.size() > 0 &&
+                      request.resource.data.totalAmount is number &&
+                      request.resource.data.totalAmount >= 0;
       }
     }
 
@@ -342,7 +423,13 @@ service cloud.firestore {
 
     match /tienda_orders/{orderId} {
       allow read, update, delete: if isStaff();
-      allow create: if request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']);
+      allow create: if request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']) &&
+                    request.resource.data.customerName is string &&
+                    request.resource.data.customerName.size() > 0 &&
+                    request.resource.data.products is list &&
+                    request.resource.data.products.size() > 0 &&
+                    request.resource.data.totalAmount is number &&
+                    request.resource.data.totalAmount >= 0;
     }
 
     // Regla global de cierre: solo Staff

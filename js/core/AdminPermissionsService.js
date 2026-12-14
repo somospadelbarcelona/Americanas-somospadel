@@ -26,6 +26,7 @@
             items: [
                 { key: 'dashboard_home', label: 'Inicio (Motor Admin)', desc: 'Resumen ejecutivo y KPIs principales', icon: 'fas fa-gauge-high' },
                 { key: 'organizacion_erp', label: 'Organización SomosPadel (ERP)', desc: 'Panel empresarial, finanzas y eventos ERP', icon: 'fas fa-chart-line' },
+                { key: 'saas_tenants', label: 'Somos Pádel Tech (SaaS & Clientes)', desc: 'Gestión multiempresa, planes, cuotas y demos marca blanca', icon: 'fas fa-cubes', superAdminOnly: true },
                 { key: 'community_somos_20', label: 'Community Somos 2.0 (IA)', desc: 'Empresa autónoma multi-agente de Marca Personal e Instagram', icon: 'fas fa-robot', superAdminOnly: true }
             ]
         },

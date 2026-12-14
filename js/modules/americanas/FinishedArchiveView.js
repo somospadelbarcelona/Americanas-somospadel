@@ -948,8 +948,8 @@
                 : null;
 
             const dbStatusHtml = store.loading
-                ? `<span style="display:inline-flex; align-items:center; gap:5px; background:rgba(251,191,36,0.18); border:1px solid rgba(251,191,36,0.45); color:#fde047; padding:3px 9px; border-radius:999px; font-size:0.62rem; font-weight:900;"><i class="fas fa-circle-notch fa-spin"></i> SINCRONIZANDO ACTAS...</span>`
-                : `<span style="display:inline-flex; align-items:center; gap:5px; background:rgba(34,197,94,0.18); border:1px solid rgba(74,222,128,0.45); color:#86efac; padding:3px 9px; border-radius:999px; font-size:0.62rem; font-weight:900;"><i class="fas fa-database"></i> BD ACTIVA · ${store.allMatches.length} PARTIDOS</span>`;
+                ? `<span style="display:inline-flex; align-items:center; gap:5px; background:rgba(251,191,36,0.18); border:1px solid rgba(251,191,36,0.45); color:#fde047; padding:3px 9px; border-radius:999px; font-size:0.62rem; font-weight:900; white-space:nowrap; flex-shrink:0;"><i class="fas fa-circle-notch fa-spin"></i> SINCRONIZANDO ACTAS...</span>`
+                : `<span style="display:inline-flex; align-items:center; gap:5px; background:rgba(34,197,94,0.18); border:1px solid rgba(74,222,128,0.45); color:#86efac; padding:3px 9px; border-radius:999px; font-size:0.62rem; font-weight:900; white-space:nowrap; flex-shrink:0;"><i class="fas fa-database"></i> BD ACTIVA · ${store.allMatches.length} PARTIDOS</span>`;
 
             const monthLabels = { '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR', '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO', '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC' };
             const isFiltered = this.hasActiveFilters(f);
@@ -989,6 +989,25 @@
                             .sp-archive-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
                         }
                         .sp-archive-row-hover:hover { background: ${theme.accentSoft} !important; }
+                        .sp-archive-header-layout { display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 2; }
+                        .sp-archive-header-info { min-width: 0; width: 100%; }
+                        .sp-archive-header-topmeta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+                        .sp-archive-header-title { margin: 0; font-size: 1.48rem; font-weight: 950; line-height: 1.08; letter-spacing: -0.4px; color: #ffffff; }
+                        .sp-archive-header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; width: 100%; }
+                        .sp-archive-header-actions.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                        .sp-archive-header-btn { min-height: 38px; padding: 8px 10px; border-radius: 11px; font-size: 0.7rem; font-weight: 950; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; width: 100%; }
+                        @media (min-width: 440px) {
+                            .sp-archive-header-actions.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+                        }
+                        @media (min-width: 780px) {
+                            .sp-archive-header-layout { flex-direction: row; align-items: center; justify-content: space-between; gap: 18px; }
+                            .sp-archive-header-info { flex: 1 1 320px; min-width: 280px; width: auto; }
+                            .sp-archive-header-title { font-size: 1.65rem; }
+                            .sp-archive-header-actions,
+                            .sp-archive-header-actions.cols-3,
+                            .sp-archive-header-actions.cols-4 { display: flex; align-items: center; gap: 8px; width: auto; flex-shrink: 0; }
+                            .sp-archive-header-btn { width: auto; padding: 8px 12px; }
+                        }
                     </style>
 
                     <div class="sp-archive-shell">
@@ -996,47 +1015,61 @@
                     <div style="background:${theme.gradient}; border:1.5px solid ${theme.accent}66; border-radius:22px; padding:18px 16px; margin-bottom:14px; color:#ffffff; position:relative; overflow:hidden; box-shadow:0 14px 28px -10px rgba(15,23,42,0.55);">
                         <div style="position:absolute; top:-40px; right:-30px; width:160px; height:160px; background:radial-gradient(circle, ${theme.accent}44 0%, transparent 70%); pointer-events:none;"></div>
 
-                        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; position:relative; z-index:2;">
-                            <div style="min-width:0; flex:1;">
-                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-                                    <span style="font-size:0.66rem; font-weight:900; letter-spacing:1.2px; text-transform:uppercase; color:#e2e8f0;">
+                        <div class="sp-archive-header-layout">
+                            <div class="sp-archive-header-info">
+                                <div class="sp-archive-header-topmeta">
+                                    <span style="font-size:0.66rem; font-weight:900; letter-spacing:1.1px; text-transform:uppercase; color:#e2e8f0;">
                                         <i class="fas fa-server" aria-hidden="true" style="color:${theme.accentBright}; margin-right:4px;"></i> ${theme.subtitle}
                                     </span>
                                     ${dbStatusHtml}
                                 </div>
-                                <h2 style="margin:0; font-size:1.6rem; font-weight:950; line-height:1.05; letter-spacing:-0.5px; color:#ffffff;">
+                                <h2 class="sp-archive-header-title">
                                     ${theme.titlePrefix} <span style="color:${theme.accentBright};">${theme.titleAccent}</span>
                                 </h2>
                                 <div style="margin-top:9px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                                    <span style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); padding:4px 10px; border-radius:9px; font-size:0.72rem; font-weight:900; color:#ffffff;">
+                                    <span style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); padding:4px 10px; border-radius:9px; font-size:0.72rem; font-weight:900; color:#ffffff; white-space:nowrap;">
                                         ${totalFiltered} / ${allSummaries.length} REGISTROS
                                     </span>
-                                    ${isFiltered ? `<span style="background:${theme.accentBright}; color:${theme.accentTextOnBright}; padding:4px 9px; border-radius:9px; font-size:0.66rem; font-weight:950;">FILTRO ACTIVO</span>` : ''}
+                                    ${isFiltered ? `<span style="background:${theme.accentBright}; color:${theme.accentTextOnBright}; padding:4px 9px; border-radius:9px; font-size:0.66rem; font-weight:950; white-space:nowrap;">FILTRO ACTIVO</span>` : ''}
                                 </div>
                             </div>
 
-                            <div style="display:flex; align-items:center; gap:7px; flex-shrink:0; flex-wrap:wrap;">
+                            <div class="sp-archive-header-actions ${type === 'entreno' ? 'cols-4' : 'cols-3'}">
+                                ${type === 'entreno' ? `
+                                    <button type="button"
+                                            class="sp-archive-header-btn"
+                                            onclick="window.showEntrenoRulesModal && window.showEntrenoRulesModal('pozo')"
+                                            title="Ver Normativa Visual de Entrenos"
+                                            aria-label="Ver Normativa Visual de Entrenos"
+                                            style="background:rgba(255,0,127,0.22); border:1px solid rgba(255,0,127,0.65); color:#ffffff;">
+                                        <i class="fas fa-balance-scale" aria-hidden="true" style="color:#fde047;"></i>
+                                        <span>NORMATIVA</span>
+                                    </button>
+                                ` : ''}
                                 <button type="button"
+                                        class="sp-archive-header-btn"
                                         onclick="window.FinishedArchiveView.syncDatabase('${type}')"
                                         title="Sincronizar registros desde Firestore"
                                         aria-label="Sincronizar registros desde Firestore"
-                                        style="min-height:38px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#ffffff; padding:8px 11px; border-radius:11px; font-size:0.7rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                                        style="background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#ffffff;">
                                     <i class="fas fa-sync-alt ${store.loading ? 'fa-spin' : ''}" aria-hidden="true" style="color:${theme.accentBright};"></i>
                                     <span>SYNC</span>
                                 </button>
                                 <button type="button"
+                                        class="sp-archive-header-btn"
                                         onclick="window.FinishedArchiveView.exportFilteredExcel('${type}')"
                                         title="Descargar Excel (.xlsx multi-hoja) según los filtros activos"
                                         aria-label="Descargar Excel según filtros activos"
-                                        style="min-height:38px; background:linear-gradient(135deg, #16a34a 0%, #15803d 100%); border:none; color:#ffffff; padding:8px 12px; border-radius:11px; font-size:0.7rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 4px 12px rgba(22,163,74,0.35);">
+                                        style="background:linear-gradient(135deg, #16a34a 0%, #15803d 100%); border:none; color:#ffffff; box-shadow:0 4px 12px rgba(22,163,74,0.35);">
                                     <i class="fas fa-file-excel" aria-hidden="true"></i>
                                     <span>EXCEL</span>
                                 </button>
                                 <button type="button"
+                                        class="sp-archive-header-btn"
                                         onclick="window.FinishedArchiveView.exportFilteredPDF('${type}')"
                                         title="Descargar PDF editorial A4 según los filtros activos"
                                         aria-label="Descargar PDF según filtros activos"
-                                        style="min-height:38px; background:${theme.btnGradient}; border:none; color:${theme.btnText}; padding:8px 12px; border-radius:11px; font-size:0.7rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 4px 12px ${theme.accent}44;">
+                                        style="background:${theme.btnGradient}; border:none; color:${theme.btnText}; box-shadow:0 4px 12px ${theme.accent}44;">
                                     <i class="fas fa-file-pdf" aria-hidden="true"></i>
                                     <span>PDF</span>
                                 </button>
@@ -2090,7 +2123,16 @@
                                 </button>
                             </div>
                         </div>
-                        <div class="sp-acta-tiebreak-note">${tiebreakNote}</div>
+                        <div class="sp-acta-tiebreak-note" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span style="min-width:0; flex:1;">${tiebreakNote}</span>
+                            ${(isPozoEntreno || s.isSwiss) ? `
+                                <button type="button"
+                                        onclick="window.showEntrenoRulesModal && window.showEntrenoRulesModal('${s.isSwiss ? 'suizo' : 'pozo'}')"
+                                        style="background:#0f172a; color:#fde047; border:1px solid rgba(255,0,127,0.45); border-radius:7px; padding:3px 8px; font-size:0.6rem; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                                    Ver normativa →
+                                </button>
+                            ` : ''}
+                        </div>
                         ${viewMode === 'full' ? `<div class="sp-acta-scroll-hint">↔ Desliza horizontalmente para ver todas las columnas</div>` : ''}
                         <div class="sp-archive-scroll sp-acta-table-wrap">
                             <table class="sp-acta-table ${viewMode === 'full' ? 'sp-acta-full' : ''}">

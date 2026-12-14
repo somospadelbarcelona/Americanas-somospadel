@@ -1695,6 +1695,11 @@
                         <span class="nav-text" style="font-weight: 900; color: #ffffff !important; font-size: 0.82rem;">COMMUNITY SOMOS 2.0</span>
                         <span class="nav-badge" style="background: #ccff00; color: #0f172a !important; font-weight: 900; font-size: 0.6rem; padding: 2px 6px; margin-left: auto; flex-shrink: 0;">IA 2.0</span>
                     </button>
+                    <button class="nav-item-pro btn-saas-tenants" data-view="saas_tenants" data-perm="saas_tenants" onclick="loadAdminView('saas_tenants')" style="margin-top: 6px; background: linear-gradient(135deg, #091122 0%, #11242B 100%) !important; border: 1.5px solid #00E5FF !important; text-align: left; width: 100%; display: flex; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0,229,255,0.12);">
+                        <span class="icon-box" style="color: #00E5FF !important; font-size: 1rem;"><i class="fas fa-cubes" style="color: #00E5FF !important;"></i></span>
+                        <span class="nav-text" style="font-weight: 900; color: #ffffff !important; font-size: 0.82rem;">SAAS MULTIEMPRESA</span>
+                        <span class="nav-badge" style="background: #00E5FF; color: #0f172a !important; font-weight: 900; font-size: 0.6rem; padding: 2px 6px; margin-left: auto; flex-shrink: 0;">TECH</span>
+                    </button>
                 </div>
 
                 <!-- ========================================== -->
@@ -3207,6 +3212,7 @@
 
             <!-- App Config -->
             <script src="js/firebase-config.js"></script>
+            <script src="js/core/TenantService.js?v=20261214_SAAS_V1"></script>
             <script src="js/firebase-init.js?v=5009"></script>
 
             <!-- CORE ARCHITECTURE (Absolute Priority) -->
@@ -3345,6 +3351,8 @@
 
             <!-- 📢 Marketing Hub & Coopatrocinios (Superadmin) -->
             <script src="js/modules/admin-marketing.js?v=20261011_V1"></script>
+            <!-- 🏢 SaaS Multiempresa & Demos White-Label (Superadmin) -->
+            <script src="js/modules/admin-saas-tenants.js?v=20261214_SAAS_V1"></script>
 
 
             <!-- DIAGNOSTIC SCRIPT (Optional) -->
@@ -4505,6 +4513,7 @@
             { href: 'promo-studio.html?mode=copilot', label: 'Copiloto Alex', icon: 'fa-wand-magic-sparkles', target: '_blank' },
 
             // 6. 🛠️ SISTEMA & MANTENIMIENTO
+            { view: 'saas_tenants', label: 'SaaS Multiempresa', icon: 'fa-cubes', isPrimary: true },
             { view: 'community_somos_20', label: 'Community 2.0 IA', icon: 'fa-robot', isPrimary: true },
             { view: 'roles_permissions', label: 'Roles & Permisos', icon: 'fa-user-shield', isPrimary: true },
             { view: 'logic_lab', label: 'Logic Lab', icon: 'fa-flask-vial', isPrimary: true },

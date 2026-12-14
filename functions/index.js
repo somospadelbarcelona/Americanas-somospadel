@@ -1796,9 +1796,52 @@ exports.unregisterFromEvent = functions.https.onCall(async (data, context) => {
 // 15. GESTIÓN MULTI-TENANT DE ORGANIZACIONES Y CLUBES (FASE 1)
 // ==========================================
 
+const SAAS_PLAN_DEFAULTS = {
+    core: {
+        id: 'core',
+        name: 'PACK 01 · CORE',
+        monthlyFee: 99,
+        setupFee: 390,
+        maxPlayers: 80,
+        maxAdmins: 2,
+        customDomain: false,
+        features: ['pwa', 'teams', 'convocatorias', 'entrenos', 'elo', 'chat', 'push', 'admin_panel']
+    },
+    pro: {
+        id: 'pro',
+        name: 'PACK 02 · PRO',
+        monthlyFee: 199,
+        setupFee: 790,
+        maxPlayers: 300,
+        maxAdmins: 5,
+        customDomain: true,
+        features: ['pwa', 'teams', 'convocatorias', 'entrenos', 'elo', 'chat', 'push', 'admin_panel', 'offline_cache', 'americanas_pareja_fija', 'americanas_twister', 'control_tower', 'tv_mode', 'exports_csv_pdf', 'journal_xp', 'referrals', 'tienda_sponsors']
+    },
+    pro_club: {
+        id: 'pro_club',
+        name: 'PACK 02+ · CLUB 1 SEDE',
+        monthlyFee: 299,
+        setupFee: 1190,
+        maxPlayers: 600,
+        maxAdmins: 10,
+        customDomain: true,
+        features: ['pwa', 'teams', 'convocatorias', 'entrenos', 'elo', 'chat', 'push', 'admin_panel', 'offline_cache', 'americanas_pareja_fija', 'americanas_twister', 'control_tower', 'tv_mode', 'exports_csv_pdf', 'journal_xp', 'referrals', 'tienda_sponsors', 'multiequipo', 'promo_studio', 'rbac_basic']
+    },
+    enterprise: {
+        id: 'enterprise',
+        name: 'PACK 03 · ENTERPRISE',
+        monthlyFee: 499,
+        setupFee: 1990,
+        maxPlayers: 1000,
+        maxAdmins: 999,
+        customDomain: true,
+        features: ['pwa', 'teams', 'convocatorias', 'entrenos', 'elo', 'chat', 'push', 'admin_panel', 'offline_cache', 'americanas_pareja_fija', 'americanas_twister', 'control_tower', 'tv_mode', 'exports_csv_pdf', 'journal_xp', 'referrals', 'tienda_sponsors', 'multiequipo', 'promo_studio', 'rbac_basic', 'multi_sede', 'playtomic_connector', 'erp_club', 'rbac_advanced', 'custom_integrations', 'priority_sla']
+    }
+};
+
 /**
  * Callable: createOrganization
- * Permite a la directiva dar de alta un club o entidad organizadora con su espacio de gestión independiente.
+ * Permite a la directiva dar de alta un club o entidad organizadora con su espacio de gestión independiente (Modelo B).
  */
 exports.createOrganization = functions.https.onCall(async (data, context) => {
     const isAuthorized = await checkCallerIsStaff(context);
@@ -1806,12 +1849,31 @@ exports.createOrganization = functions.https.onCall(async (data, context) => {
         throw new functions.https.HttpsError('permission-denied', 'Solo personal autorizado puede crear nuevas organizaciones.');
     }
 
-    const { name, slug, address, phone, contactEmail, maxCourts = 4 } = data || {};
+    const {
+        name,
+        slug,
+        address,
+        city = '',
+        phone,
+        contactEmail,
+        maxCourts = 4,
+        plan = 'pro',
+        maxPlayers,
+        customDomain = '',
+        subdomain = '',
+        branding = {},
+        billing = {},
+        onboarding = {}
+    } = data || {};
     if (!name || !slug) {
         throw new functions.https.HttpsError('invalid-argument', 'El nombre y el slug de la organización son obligatorios.');
     }
 
-    const orgRef = db.collection('organizations').doc(slug);
+    const cleanSlug = String(slug).trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+    const cleanPlanKey = String(plan || 'pro').toLowerCase();
+    const planCfg = SAAS_PLAN_DEFAULTS[cleanPlanKey] || SAAS_PLAN_DEFAULTS.pro;
+
+    const orgRef = db.collection('organizations').doc(cleanSlug);
     const existingOrg = await orgRef.get();
     if (existingOrg.exists) {
         throw new functions.https.HttpsError('already-exists', 'Ya existe una organización con este identificador.');
@@ -1819,11 +1881,41 @@ exports.createOrganization = functions.https.onCall(async (data, context) => {
 
     const orgPayload = {
         name: String(name).trim(),
-        slug: String(slug).trim().toLowerCase(),
+        slug: cleanSlug,
+        city: String(city || '').trim(),
         address: address ? String(address).trim() : '',
         phone: phone ? String(phone).trim() : '',
         contactEmail: contactEmail ? String(contactEmail).trim() : '',
-        maxCourts: parseInt(maxCourts) || 4,
+        maxCourts: parseInt(maxCourts, 10) || 4,
+        plan: planCfg.id,
+        maxPlayers: parseInt(maxPlayers, 10) || planCfg.maxPlayers,
+        maxAdmins: planCfg.maxAdmins,
+        features: planCfg.features,
+        customDomain: String(customDomain || '').trim().toLowerCase(),
+        subdomain: String(subdomain || `${cleanSlug}.somospadel.tech`).trim().toLowerCase(),
+        branding: {
+            appName: branding.appName || String(name).trim(),
+            shortName: branding.shortName || String(name).trim().slice(0, 14),
+            primaryColor: branding.primaryColor || '#CCFF00',
+            secondaryColor: branding.secondaryColor || '#0F172A',
+            accentColor: branding.accentColor || '#00E5FF',
+            logoUrl: branding.logoUrl || 'img/logo_somospadel.png'
+        },
+        billing: {
+            monthlyFee: Number(billing.monthlyFee) || planCfg.monthlyFee,
+            setupFee: Number(billing.setupFee) || planCfg.setupFee,
+            cycle: billing.cycle === 'annual' ? 'annual' : 'monthly',
+            commitmentMonths: parseInt(billing.commitmentMonths, 10) || 6,
+            sepaActive: Boolean(billing.sepaActive),
+            dpaSigned: Boolean(billing.dpaSigned)
+        },
+        onboarding: {
+            phase1Demo: onboarding.phase1Demo !== false,
+            phase2Branding: Boolean(onboarding.phase2Branding),
+            phase3Training: Boolean(onboarding.phase3Training),
+            phase4Launch: Boolean(onboarding.phase4Launch)
+        },
+        dataIsolationMode: 'subcollections_v1',
         status: 'active',
         created_at: admin.firestore.FieldValue.serverTimestamp(),
         created_by: context.auth.uid
@@ -1831,8 +1923,103 @@ exports.createOrganization = functions.https.onCall(async (data, context) => {
 
     await orgRef.set(orgPayload);
 
-    console.log(`🏛️ [createOrganization] Club/Organización '${name}' creada por ${context.auth.uid}`);
-    return { success: true, orgId: slug, organization: orgPayload };
+    console.log(`🏛️ [createOrganization] Club/Organización '${name}' (${planCfg.id}) creada por ${context.auth.uid}`);
+    return { success: true, orgId: cleanSlug, organization: orgPayload };
+});
+
+/**
+ * Callable: updateOrganizationPlanAndBranding
+ * Actualiza plan, cuota de jugadores, dominio, branding y estado comercial de un tenant.
+ */
+exports.updateOrganizationPlanAndBranding = functions.https.onCall(async (data, context) => {
+    const isAuthorized = await checkCallerIsStaff(context);
+    if (!isAuthorized) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo personal autorizado puede actualizar organizaciones.');
+    }
+
+    const { orgId, plan, maxPlayers, customDomain, branding, billing, onboarding, status } = data || {};
+    if (!orgId) {
+        throw new functions.https.HttpsError('invalid-argument', 'orgId es obligatorio.');
+    }
+
+    const orgRef = db.collection('organizations').doc(String(orgId).trim().toLowerCase());
+    const snap = await orgRef.get();
+    if (!snap.exists) {
+        throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+    }
+
+    const patch = {
+        updated_at: admin.firestore.FieldValue.serverTimestamp(),
+        updated_by: context.auth.uid
+    };
+
+    if (plan && SAAS_PLAN_DEFAULTS[String(plan).toLowerCase()]) {
+        const planCfg = SAAS_PLAN_DEFAULTS[String(plan).toLowerCase()];
+        patch.plan = planCfg.id;
+        patch.features = planCfg.features;
+        patch.maxAdmins = planCfg.maxAdmins;
+        patch.maxPlayers = parseInt(maxPlayers, 10) || planCfg.maxPlayers;
+    } else if (maxPlayers) {
+        patch.maxPlayers = parseInt(maxPlayers, 10);
+    }
+
+    if (customDomain !== undefined) patch.customDomain = String(customDomain).trim().toLowerCase();
+    if (branding && typeof branding === 'object') patch.branding = branding;
+    if (billing && typeof billing === 'object') patch.billing = billing;
+    if (onboarding && typeof onboarding === 'object') patch.onboarding = onboarding;
+    if (status) patch.status = String(status);
+
+    await orgRef.set(patch, { merge: true });
+    return { success: true, orgId, patch };
+});
+
+/**
+ * Callable: checkOrganizationQuota
+ * Verifica la cuota de jugadores activos de una organización antes de nuevas altas.
+ */
+exports.checkOrganizationQuota = functions.https.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError('unauthenticated', 'Autenticación requerida.');
+    }
+
+    const orgId = String((data && data.orgId) || 'somospadel-bcn').trim().toLowerCase();
+    const isLegacy = orgId === 'somospadel-bcn';
+    let limit = 1000;
+    let planId = 'enterprise';
+
+    if (!isLegacy) {
+        const orgSnap = await db.collection('organizations').doc(orgId).get();
+        if (!orgSnap.exists) {
+            throw new functions.https.HttpsError('not-found', 'Organización no encontrada.');
+        }
+        const orgData = orgSnap.data() || {};
+        planId = String(orgData.plan || 'pro').toLowerCase();
+        const planCfg = SAAS_PLAN_DEFAULTS[planId] || SAAS_PLAN_DEFAULTS.pro;
+        limit = Number(orgData.maxPlayers) || planCfg.maxPlayers;
+    }
+
+    const playersRef = isLegacy
+        ? db.collection('players')
+        : db.collection('organizations').doc(orgId).collection('players');
+
+    const countSnap = await playersRef.where('status', '==', 'active').count().get().catch(async () => {
+        const fallbackSnap = await playersRef.select().get();
+        return { data: () => ({ count: fallbackSnap.size }) };
+    });
+
+    const used = Number(countSnap.data().count) || 0;
+    const remaining = Math.max(0, limit - used);
+    const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+
+    return {
+        orgId,
+        plan: planId,
+        used,
+        limit,
+        remaining,
+        percent,
+        canAdd: used < limit
+    };
 });
 
 /**

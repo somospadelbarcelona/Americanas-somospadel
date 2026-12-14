@@ -2,7 +2,7 @@
  * admin-tienda.js
  * Módulo de Administración Profesional de TIENDA SOMOSPADEL BCN
  * 
- * Acceso restringido por contraseña maestra: "PADEL21"
+ * Acceso restringido mediante roles y permisos oficiales (RBAC / Firebase Auth)
  * Diseño: Fondo blanco y texto negro de alta legibilidad
  * Proporciona un Backoffice E-Commerce completo:
  * 1. Autenticación de seguridad para la sección de tienda
@@ -57,7 +57,7 @@
                 return;
             }
 
-            // Validar autenticación de seguridad con la contraseña PADEL21
+            // Validar sesión administrativa real (RBAC / Firebase Auth)
             if (!this.service.isStoreAdminAuthenticated()) {
                 this.renderLoginScreen();
                 return;
@@ -433,7 +433,7 @@
         }
 
         // =========================================================================
-        // 🔒 PANTALLA DE ACCESO RESTRINGIDO (CONTRASEÑA "PADEL21") - TEMA CLARO
+        // 🔒 PANTALLA DE ACCESO RESTRINGIDO (RBAC / STAFF AUTORIZADO) - TEMA CLARO
         // =========================================================================
         renderLoginScreen(errorMessage = '') {
             const container = document.getElementById(this.containerId);
@@ -441,25 +441,23 @@
 
             container.innerHTML = `
                 <div style="min-height: 72vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #f8fafc;">
-                    <div style="max-width: 440px; width: 100%; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 24px; padding: 38px 32px; box-shadow: 0 20px 45px rgba(0,0,0,0.06); text-align: center; color: #0f172a; position: relative; overflow: hidden;">
-                        
-                        <!-- Acentos decorativos de marca -->
+                    <div style="max-width: 460px; width: 100%; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 24px; padding: 38px 32px; box-shadow: 0 20px 45px rgba(0,0,0,0.06); text-align: center; color: #0f172a; position: relative; overflow: hidden;">
                         <div style="position: absolute; top: -45px; right: -45px; width: 130px; height: 130px; background: rgba(204,255,0,0.25); border-radius: 50%; filter: blur(28px); pointer-events: none;"></div>
                         <div style="position: absolute; bottom: -45px; left: -45px; width: 130px; height: 130px; background: rgba(16,185,129,0.15); border-radius: 50%; filter: blur(28px); pointer-events: none;"></div>
 
                         <div style="width: 76px; height: 76px; margin: 0 auto 20px; background: #f1f5f9; border: 2.5px solid #0f172a; border-radius: 22px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,0.08);">
-                            <i class="fas fa-lock" style="font-size: 2rem; color: #0f172a;"></i>
+                            <i class="fas fa-user-shield" style="font-size: 2rem; color: #0f172a;"></i>
                         </div>
 
                         <span style="display: inline-block; background: #fef08a; color: #713f12; font-size: 0.72rem; font-weight: 900; letter-spacing: 1px; padding: 4px 14px; border-radius: 20px; text-transform: uppercase; margin-bottom: 12px; border: 1px solid #fde047;">
-                            🔒 Área Restringida
+                            🔒 Control RBAC Activo
                         </span>
 
-                        <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.6rem; font-weight: 950; margin: 0 0 8px; color: #0f172a;">
+                        <h2 style="font-family: 'Outfit', sans-serif; font-size: 1.55rem; font-weight: 950; margin: 0 0 8px; color: #0f172a;">
                             ADMIN TIENDA ONLINE
                         </h2>
-                        <p style="color: #475569; font-size: 0.85rem; margin: 0 0 24px; line-height: 1.5;">
-                            Introduce la clave de administración para acceder al catálogo, pedidos, stock, precios y proveedores oficiales de SomosPadel BCN.
+                        <p style="color: #475569; font-size: 0.85rem; margin: 0 0 22px; line-height: 1.5;">
+                            El acceso al catálogo, pedidos, stock y partners requiere una sesión de <strong>Staff autorizado</strong> en el panel de administración (sin claves fijas).
                         </p>
 
                         ${errorMessage ? `
@@ -469,74 +467,40 @@
                             </div>
                         ` : ''}
 
-                        <form onsubmit="window.AdminTienda.handleLogin(event)" style="display: flex; flex-direction: column; gap: 16px; text-align: left;">
-                            <div>
-                                <label style="display: block; font-size: 0.75rem; font-weight: 850; color: #0f172a; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">
-                                    Contraseña de Tienda
-                                </label>
-                                <div style="position: relative;">
-                                    <input type="password" id="sp-tienda-admin-pass" required autofocus placeholder="Introduce la contraseña..." 
-                                        style="width: 100%; box-sizing: border-box; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 13px 44px 13px 14px; color: #0f172a; font-size: 0.95rem; font-weight: 700; outline: none; transition: border-color 0.2s;"
-                                        onfocus="this.style.borderColor='#0f172a'" onblur="this.style.borderColor='#cbd5e1'">
-                                    <button type="button" onclick="window.AdminTienda.togglePasswordVisibility()" 
-                                        style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #64748b; cursor: pointer; padding: 4px; font-size: 1rem;">
-                                        <i class="fas fa-eye" id="sp-tienda-eye-icon"></i>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <button type="submit" 
-                                style="width: 100%; background: #CCFF00; color: #000; border: 1.5px solid #000; padding: 13px; border-radius: 12px; font-weight: 950; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.1); transition: transform 0.15s ease;"
-                                onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
-                                <i class="fas fa-key"></i> DESBLOQUEAR PANEL TIENDA
-                            </button>
-                        </form>
+                        <button type="button" onclick="window.AdminTienda.handleLogin(event)" 
+                            style="width: 100%; background: #CCFF00; color: #000; border: 1.5px solid #000; padding: 13px; border-radius: 12px; font-weight: 950; font-size: 0.92rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.1);">
+                            <i class="fas fa-rotate"></i> REVALIDAR SESIÓN DE STAFF
+                        </button>
 
                         <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem;">
                             <a href="tienda.html" style="color: #0f172a; font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 6px;">
                                 <i class="fas fa-arrow-left"></i> Ver Tienda Pública
                             </a>
-                            <span style="color: #64748b; font-weight: 600;">Clave requerida</span>
+                            <span style="color: #64748b; font-weight: 600;">Seguridad Firebase RBAC</span>
                         </div>
                     </div>
                 </div>
             `;
         }
 
-        togglePasswordVisibility() {
-            const input = document.getElementById('sp-tienda-admin-pass');
-            const icon = document.getElementById('sp-tienda-eye-icon');
-            if (input && icon) {
-                if (input.type === 'password') {
-                    input.type = 'text';
-                    icon.classList.remove('fa-eye');
-                    icon.classList.add('fa-eye-slash');
-                } else {
-                    input.type = 'password';
-                    icon.classList.remove('fa-eye-slash');
-                    icon.classList.add('fa-eye');
-                }
-            }
-        }
-
         handleLogin(e) {
-            e.preventDefault();
-            const input = document.getElementById('sp-tienda-admin-pass');
-            const password = input ? input.value : '';
-
-            if (this.service.loginStoreAdmin(password)) {
-                this.showToast('¡Acceso concedido al Área de Administración de Tienda! 🎾');
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (this.service.isStoreAdminAuthenticated()) {
+                this.showToast('¡Sesión de Staff validada en Tienda Online! 🎾');
                 this.render();
             } else {
-                this.renderLoginScreen('Contraseña incorrecta. Contacta con Dirección.');
+                this.renderLoginScreen('Tu sesión actual no tiene permisos RBAC de Tienda (tienda_admin). Inicia sesión como administrador.');
             }
         }
 
         handleLogout() {
-            if (confirm('¿Deseas salir del panel de administración de tienda? Se volverá a requerir la contraseña para acceder a la gestión.')) {
+            if (confirm('¿Deseas volver al inicio del panel de administración?')) {
                 this.service.logoutStoreAdmin();
-                this.showToast('Sesión de administración de tienda cerrada.');
-                this.renderLoginScreen();
+                if (typeof window.loadAdminView === 'function') {
+                    window.loadAdminView('dashboard_home');
+                } else {
+                    this.renderLoginScreen();
+                }
             }
         }
 

@@ -2296,6 +2296,38 @@
                         </p>
                     </div>
 
+                    <!-- ACCESO DIRECTO A NORMATIVA VISUAL -->
+                    <button type="button"
+                            onclick="window.showEntrenoRulesModal ? window.showEntrenoRulesModal('pozo') : null"
+                            style="
+                                width: 100%;
+                                margin-bottom: 14px;
+                                background: linear-gradient(135deg, #090e1a 0%, #3b0724 100%);
+                                border: 1.5px solid rgba(255, 0, 127, 0.55);
+                                border-radius: 18px;
+                                padding: 13px 15px;
+                                color: #ffffff;
+                                font-family: 'Outfit', sans-serif;
+                                cursor: pointer;
+                                display: flex;
+                                align-items: center;
+                                justify-content: space-between;
+                                gap: 10px;
+                                text-align: left;
+                                box-shadow: 0 10px 24px -8px rgba(255, 0, 127, 0.4);
+                            ">
+                        <div style="display: flex; align-items: center; gap: 11px; min-width: 0;">
+                            <span style="width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #ff007f 0%, #e11d48 100%); color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0;">
+                                <i class="fas fa-balance-scale"></i>
+                            </span>
+                            <div style="min-width: 0;">
+                                <div style="font-size: 0.86rem; font-weight: 950; color: #ffffff; line-height: 1.2;">VER NORMATIVA VISUAL Y DESEMPATES</div>
+                                <div style="font-size: 0.68rem; font-weight: 600; color: #fda4af; margin-top: 2px;">Gráfico de pistas P1–P4, Pozo, Suizo y puntos Ranking</div>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right" style="color: #fda4af; font-size: 0.8rem; flex-shrink: 0;"></i>
+                    </button>
+
                     <!-- 3 BLOQUES CLAVE -->
                     <div style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px;">
                         <div style="background: #ffffff; border: 1.5px solid #fecdd3; border-left: 4px solid #ff007f; border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.04);">
@@ -2447,53 +2479,81 @@
                                     </div>
                                 </div>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                                <button type="button"
-                                        onclick="window.Router && window.Router.navigate('ranking')"
-                                        title="Ver Ranking de Entrenos"
-                                        style="
-                                            background: rgba(255, 0, 127, 0.16);
-                                            border: 1px solid rgba(255, 0, 127, 0.5);
-                                            color: #fda4af;
-                                            padding: 6px 9px;
-                                            border-radius: 10px;
-                                            font-size: 0.63rem;
-                                            font-weight: 900;
-                                            cursor: pointer;
-                                            display: inline-flex;
-                                            align-items: center;
-                                            gap: 4px;
-                                            flex-shrink: 0;
-                                            transition: all 0.2s;
-                                        "
-                                        onmouseover="this.style.background='#ff007f'; this.style.color='#ffffff';"
-                                        onmouseout="this.style.background='rgba(255, 0, 127, 0.16)'; this.style.color='#fda4af';">
-                                    <i class="fas fa-medal" style="font-size: 0.64rem;"></i>
-                                    <span>RANKING</span>
-                                </button>
-                                <button type="button"
-                                        onclick="window.EventsController.renderEntrenoGuideModal()"
-                                        style="
-                                            background: rgba(255, 255, 255, 0.1);
-                                            border: 1px solid rgba(255, 0, 127, 0.45);
-                                            color: #ffffff;
-                                            padding: 6px 9px;
-                                            border-radius: 10px;
-                                            font-size: 0.63rem;
-                                            font-weight: 900;
-                                            cursor: pointer;
-                                            display: inline-flex;
-                                            align-items: center;
-                                            gap: 4px;
-                                            flex-shrink: 0;
-                                            transition: all 0.2s;
-                                        "
-                                        onmouseover="this.style.background='#ff007f'; this.style.borderColor='#ff007f';"
-                                        onmouseout="this.style.background='rgba(255, 255, 255, 0.1)'; this.style.borderColor='rgba(255, 0, 127, 0.45)';">
-                                    <i class="fas fa-book-open" style="font-size: 0.64rem;"></i>
-                                    <span>GUÍA</span>
-                                </button>
-                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; position: relative; z-index: 2;">
+                            <button type="button"
+                                    onclick="window.Router && window.Router.navigate('ranking')"
+                                    title="Ver Ranking de Entrenos"
+                                    style="
+                                        background: rgba(255, 255, 255, 0.08);
+                                        border: 1px solid rgba(255, 255, 255, 0.2);
+                                        color: #e2e8f0;
+                                        padding: 7px 6px;
+                                        border-radius: 10px;
+                                        font-family: 'Outfit', sans-serif;
+                                        font-size: 0.64rem;
+                                        font-weight: 900;
+                                        cursor: pointer;
+                                        display: inline-flex;
+                                        align-items: center;
+                                        justify-content: center;
+                                        gap: 4px;
+                                        min-width: 0;
+                                        white-space: nowrap;
+                                        transition: all 0.2s;
+                                    ">
+                                <i class="fas fa-medal" style="font-size: 0.66rem; color: #facc15;"></i>
+                                <span>RANKING</span>
+                            </button>
+                            <button type="button"
+                                    onclick="window.showEntrenoRulesModal ? window.showEntrenoRulesModal('pozo') : null"
+                                    title="Ver Normativa Visual de Entrenos"
+                                    style="
+                                        background: linear-gradient(135deg, rgba(255, 0, 127, 0.28) 0%, rgba(250, 204, 21, 0.16) 100%);
+                                        border: 1px solid rgba(255, 0, 127, 0.65);
+                                        color: #ffffff;
+                                        padding: 7px 6px;
+                                        border-radius: 10px;
+                                        font-family: 'Outfit', sans-serif;
+                                        font-size: 0.64rem;
+                                        font-weight: 950;
+                                        cursor: pointer;
+                                        display: inline-flex;
+                                        align-items: center;
+                                        justify-content: center;
+                                        gap: 4px;
+                                        min-width: 0;
+                                        white-space: nowrap;
+                                        box-shadow: 0 3px 10px rgba(255, 0, 127, 0.25);
+                                        transition: all 0.2s;
+                                    ">
+                                <i class="fas fa-balance-scale" style="font-size: 0.66rem; color: #fde047;"></i>
+                                <span>NORMATIVA</span>
+                            </button>
+                            <button type="button"
+                                    onclick="window.EventsController.renderEntrenoGuideModal()"
+                                    title="Guía de Modos de Juego"
+                                    style="
+                                        background: rgba(255, 255, 255, 0.08);
+                                        border: 1px solid rgba(255, 255, 255, 0.2);
+                                        color: #ffffff;
+                                        padding: 7px 6px;
+                                        border-radius: 10px;
+                                        font-family: 'Outfit', sans-serif;
+                                        font-size: 0.64rem;
+                                        font-weight: 900;
+                                        cursor: pointer;
+                                        display: inline-flex;
+                                        align-items: center;
+                                        justify-content: center;
+                                        gap: 4px;
+                                        min-width: 0;
+                                        white-space: nowrap;
+                                        transition: all 0.2s;
+                                    ">
+                                <i class="fas fa-book-open" style="font-size: 0.66rem; color: #fda4af;"></i>
+                                <span>GUÍA</span>
+                            </button>
                         </div>
                         ${nextStripHtml}
                     </div>

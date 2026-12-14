@@ -19,9 +19,10 @@
     const STORAGE_KEY_STATS = 'somospadel_tienda_stats_v1';
     const STORAGE_KEY_ROLE = 'somospadel_tienda_current_role';
     const STORAGE_KEY_ORDERS = 'somospadel_tienda_pedidos_v1';
+    const STORAGE_KEY_ORDERS_CLOUD_SYNCED = 'somospadel_tienda_orders_cloud_synced_v1';
     const STORAGE_KEY_SETTINGS = 'somospadel_tienda_settings_v1';
-    const TIENDA_ADMIN_PASSWORD = 'PADEL21';
     const SESSION_AUTH_KEY = 'sp_tienda_admin_auth';
+    const STAFF_TIENDA_ROLES = ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn', 'organizer_bcn', 'marketing_tienda'];
 
     const DEFAULT_SETTINGS = {
         storeName: 'Tienda Oficial SomosPadel Barcelona',
@@ -821,12 +822,30 @@
             return null;
         }
 
+        _getStoreCollection(baseName) {
+            try {
+                if (window.TenantService && typeof window.TenantService.getCollectionPath === 'function') {
+                    return window.TenantService.getCollectionPath(baseName);
+                }
+            } catch (e) {}
+            return baseName;
+        }
+
+        _getOrgId() {
+            try {
+                if (window.TenantService && typeof window.TenantService.getOrgId === 'function') {
+                    return window.TenantService.getOrgId();
+                }
+            } catch (e) {}
+            return 'somospadel-bcn';
+        }
+
         _isCloudStaffWriteAllowed() {
             try {
                 if (this.isStoreAdminAuthenticated()) return true;
                 const u = window.Store?.getState?.('currentUser');
                 const role = String(u?.role || '').toLowerCase();
-                return ['admin', 'admin_player', 'super_admin', 'superadmin', 'organizador', 'organizer', 'organizador_bcn'].includes(role);
+                return STAFF_TIENDA_ROLES.includes(role);
             } catch (e) {
                 return false;
             }
@@ -836,8 +855,9 @@
             const db = this._getFirestore();
             if (!db) return false;
             try {
-                await db.collection('tienda_store').doc(docId).set({
+                await db.collection(this._getStoreCollection('tienda_store')).doc(docId).set({
                     payload: data,
+                    orgId: this._getOrgId(),
                     updatedAt: new Date().toISOString()
                 }, { merge: true });
                 return true;
@@ -851,8 +871,9 @@
             const db = this._getFirestore();
             if (!db || !order || !order.id) return false;
             try {
-                await db.collection('tienda_orders').doc(order.id).set({
+                await db.collection(this._getStoreCollection('tienda_orders')).doc(order.id).set({
                     ...order,
+                    orgId: this._getOrgId(),
                     updatedAt: new Date().toISOString()
                 }, { merge: true });
                 return true;
@@ -866,7 +887,7 @@
             const db = this._getFirestore();
             if (!db || !orderId) return false;
             try {
-                await db.collection('tienda_orders').doc(orderId).delete();
+                await db.collection(this._getStoreCollection('tienda_orders')).doc(orderId).delete();
                 return true;
             } catch (e) {
                 return false;
@@ -881,7 +902,7 @@
             this._isSyncingCloud = true;
             let changed = false;
             try {
-                const col = db.collection('tienda_store');
+                const col = db.collection(this._getStoreCollection('tienda_store'));
                 const [catSnap, partSnap, clubsSnap, promoSnap, setSnap] = await Promise.all([
                     col.doc('catalog').get().catch(() => null),
                     col.doc('partners').get().catch(() => null),
@@ -916,21 +937,24 @@
 
                 // Sincronizar pedidos solo si es staff/admin autenticado
                 if (this._isCloudStaffWriteAllowed()) {
-                    const ordersSnap = await db.collection('tienda_orders').get().catch(() => null);
-                    if (ordersSnap && !ordersSnap.empty) {
+                    const ordersSnap = await db.collection(this._getStoreCollection('tienda_orders')).get().catch(() => null);
+                    if (ordersSnap) {
+                        localStorage.setItem(STORAGE_KEY_ORDERS_CLOUD_SYNCED, '1');
                         const remoteOrders = [];
                         ordersSnap.forEach(doc => {
                             const d = doc.data();
                             if (d && d.id) remoteOrders.push(d);
                         });
-                        if (remoteOrders.length > 0) {
-                            // Mezclar remotos con locales sin duplicados
+                        if (!ordersSnap.empty && remoteOrders.length > 0) {
                             const localOrders = this.getOrders();
                             const byId = new Map();
                             localOrders.forEach(o => byId.set(o.id, o));
                             remoteOrders.forEach(o => byId.set(o.id, o));
                             const merged = Array.from(byId.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
                             localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(merged));
+                            changed = true;
+                        } else if (ordersSnap.empty && window.TenantService && !window.TenantService.isLegacyDefault()) {
+                            localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify([]));
                             changed = true;
                         }
                     }
@@ -1380,9 +1404,12 @@
         getOrders() {
             try {
                 const data = localStorage.getItem(STORAGE_KEY_ORDERS);
-                return data ? JSON.parse(data) : DEFAULT_ORDERS;
-            } catch (e) {
+                if (data) return JSON.parse(data);
+                if (localStorage.getItem(STORAGE_KEY_ORDERS_CLOUD_SYNCED) === '1') return [];
+                if (window.TenantService && !window.TenantService.isLegacyDefault()) return [];
                 return DEFAULT_ORDERS;
+            } catch (e) {
+                return (window.TenantService && !window.TenantService.isLegacyDefault()) ? [] : DEFAULT_ORDERS;
             }
         }
 
@@ -1486,33 +1513,30 @@
         }
 
         // ==========================================
-        // 🔒 SEGURIDAD & AUTENTICACIÓN ADMIN TIENDA
-        // Contraseña oficial: "PADEL21"
+        // 🔒 SEGURIDAD & AUTENTICACIÓN ADMIN TIENDA (RBAC REAL)
         // ==========================================
-        getAdminPassword() {
-            return TIENDA_ADMIN_PASSWORD;
-        }
-
-        verifyAdminPassword(password) {
-            return String(password || '').trim() === TIENDA_ADMIN_PASSWORD;
-        }
-
         isStoreAdminAuthenticated() {
             try {
-                return sessionStorage.getItem(SESSION_AUTH_KEY) === TIENDA_ADMIN_PASSWORD;
+                if (window.AdminPermissionsService && typeof window.AdminPermissionsService.hasPermission === 'function') {
+                    if (window.AdminPermissionsService.hasPermission('tienda_admin')) return true;
+                }
+                const adminUser = window.AdminAuth?.currentUser || window.Store?.getState?.('currentUser');
+                if (adminUser) {
+                    const role = String(adminUser.role || '').toLowerCase();
+                    if (STAFF_TIENDA_ROLES.includes(role)) return true;
+                }
+                if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
+                    const currentPath = (typeof window !== 'undefined' && window.location) ? window.location.pathname : '';
+                    if (currentPath.includes('admin.html')) return true;
+                }
+                return false;
             } catch (e) {
                 return false;
             }
         }
 
-        loginStoreAdmin(password) {
-            if (this.verifyAdminPassword(password)) {
-                try {
-                    sessionStorage.setItem(SESSION_AUTH_KEY, TIENDA_ADMIN_PASSWORD);
-                } catch (e) {}
-                return true;
-            }
-            return false;
+        loginStoreAdmin() {
+            return this.isStoreAdminAuthenticated();
         }
 
         logoutStoreAdmin() {

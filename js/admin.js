@@ -492,6 +492,15 @@ window.loadAdminView = async function (rawViewName) {
                 throw new Error("Roles & Permissions Module not loaded");
             }
         }
+        else if (viewName === 'saas_tenants') {
+            const titleEl = document.getElementById('page-title');
+            if (titleEl) titleEl.textContent = 'SOMOS PÁDEL TECH · GESTIÓN SAAS MULTIEMPRESA';
+            if (window.AdminSaasTenants && typeof window.AdminSaasTenants.init === 'function') {
+                await window.AdminSaasTenants.init();
+            } else {
+                throw new Error("AdminSaasTenants Module not loaded");
+            }
+        }
         else if (viewName === 'notifications_manager') {
             if (window.AdminViews && window.AdminViews.notifications_manager) {
                 await window.AdminViews.notifications_manager();

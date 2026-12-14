@@ -2507,6 +2507,18 @@
                                         <i class="fas fa-balance-scale" style="font-size: 0.82rem;"></i>
                                         <span style="text-transform: uppercase; font-weight: 950;">PUNTOS RANKING</span>
                                     </button>
+                                    <button class="esm-pro-btn inactive"
+                                        style="border: 1px solid rgba(255, 0, 127, 0.55); color: #fda4af; background: rgba(255, 0, 127, 0.14);"
+                                        onclick="(function(btn){
+                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
+                                            if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
+                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                        })(this)"
+                                        aria-label="Normativa Visual de Entrenos">
+                                        <i class="fas fa-scroll" style="font-size: 0.82rem; color: #fde047;"></i>
+                                        <span style="text-transform: uppercase; font-weight: 950;">NORMATIVA</span>
+                                    </button>
                                 </div>
                                 <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
                                     <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
@@ -2574,6 +2586,18 @@
                                         aria-label="Sistema Oficial de Puntos">
                                         <i class="fas fa-balance-scale" style="font-size: 0.82rem;"></i>
                                         <span style="text-transform: uppercase; font-weight: 950;">PUNTOS RANKING</span>
+                                    </button>
+                                    <button class="esm-pro-btn inactive"
+                                        style="border: 1px solid rgba(255, 0, 127, 0.55); color: #fda4af; background: rgba(255, 0, 127, 0.14);"
+                                        onclick="(function(btn){
+                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
+                                            if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
+                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                        })(this)"
+                                        aria-label="Normativa Visual de Entrenos">
+                                        <i class="fas fa-scroll" style="font-size: 0.82rem; color: #fde047;"></i>
+                                        <span style="text-transform: uppercase; font-weight: 950;">NORMATIVA</span>
                                     </button>
                                 </div>
                                 <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
@@ -2648,6 +2672,18 @@
                                         aria-label="Sistema Oficial de Puntos">
                                         <i class="fas fa-balance-scale" style="font-size: 0.82rem;"></i>
                                         <span style="text-transform: uppercase; font-weight: 950;">PUNTOS RANKING</span>
+                                    </button>
+                                    <button class="esm-pro-btn inactive"
+                                        style="border: 1px solid rgba(255, 0, 127, 0.55); color: #fda4af; background: rgba(255, 0, 127, 0.14);"
+                                        onclick="(function(btn){
+                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
+                                            if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
+                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                        })(this)"
+                                        aria-label="Normativa Visual de Entrenos">
+                                        <i class="fas fa-scroll" style="font-size: 0.82rem; color: #fde047;"></i>
+                                        <span style="text-transform: uppercase; font-weight: 950;">NORMATIVA</span>
                                     </button>
                                 </div>
                                 <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
@@ -6306,6 +6342,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-messaging.js" defer></script>
     <script src="js/firebase-config.js" defer></script>
+    <script src="js/core/TenantService.js?v=20261214_SAAS_V1" defer></script>
     <script src="js/firebase-init.js?v=1.3_AUTH_FAILSAFE" defer></script>
     
     <!-- CORE SERVICES -->
@@ -6405,8 +6442,8 @@
     <script src="js/modules/chat/ChatView.js?v=3.0_PREMIUM_REDESIGN" defer></script>
     <script src="js/modules/americanas/EntrenoLiveView.js" defer></script>
     <script src="js/modules/americanas/ArchiveExportService.js?v=20261214_EXPORT_PRO_V2" defer></script>
-    <script src="js/modules/americanas/FinishedArchiveView.js?v=20261214_ARCHIVE_MODAL_MOBILE" defer></script>
-    <script src="js/modules/americanas/EventsController_V6.js?v=CARTELERA_PLAYTOMIC_V6_7_SEDE_UNIFY" defer></script>
+    <script src="js/modules/americanas/FinishedArchiveView.js?v=20261214_ARCHIVE_HEADER_CLEAN_V2" defer></script>
+    <script src="js/modules/americanas/EventsController_V6.js?v=20261214_ENTRENO_RULES_V1" defer></script>
     <script src="js/modules/common/SocialShareService.js" defer></script>
     <script src="js/modules/admin/SocialShareView.js" defer></script>
 
@@ -6418,6 +6455,7 @@
     <!-- UI Components -->
     <script src="js/modules/ui/PremiumModal.js" defer></script>
     <script src="js/modules/ui/PointsPolicyModal.js?v=1.1_ADMIN_ONLY" defer></script>
+    <script src="js/modules/ui/EntrenoRulesModal.js?v=20261214_ENTRENO_RULES_CLEAR_V3" defer></script>
     <script src="js/modules/ui/PlayerAutocomplete.js" defer></script>
     <script src="js/modules/ui/MatchCard.js?v=3.0" defer></script>
     <script src="js/modules/ui/EventHeader.js?v=3.1_ARCHIVE_BACK" defer></script>
