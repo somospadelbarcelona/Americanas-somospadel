@@ -650,61 +650,10 @@
         }
 
         initInteractiveBubble() {
-            const bubble = document.getElementById('padel-ball-bubble');
-            const textEl = document.getElementById('padel-ball-bubble-text');
-            const tagEl = document.getElementById('padel-ball-bubble-tag');
-            const ctaEl = bubble ? bubble.querySelector('.pbb-cta') : null;
-            const btn = document.getElementById('header-padel-hub-btn');
-            if (!bubble || !textEl) return;
-
-            // Mover el bocadillo directamente a document.body para que NUNCA quede por debajo
-            // de barras sticky o headers de otras secciones (Entrenos, Americanas, Equipos, etc.)
-            if (bubble.parentElement !== document.body) {
-                document.body.appendChild(bubble);
-            }
-
-            window.addEventListener('resize', () => {
-                if (bubble.classList.contains('show')) this.positionBubble();
-            });
-
-            bubble.addEventListener('click', () => this.onBallClick());
-
-            const showNextBubble = () => {
-                if (this.isOpen || this.bubbleDismissed) return;
-                const messages = this.getDynamicBubbleMessages();
-                const item = this.pickNextUniqueBubble(messages);
-                if (!item) return;
-
-                if (tagEl) tagEl.textContent = item.tag || '🎾 EH!';
-                textEl.textContent = item.text;
-                if (ctaEl) ctaEl.textContent = item.cta || 'Ver →';
-
-                // Rotar tema visual dinámico (fondo, borde, letra y tipografía)
-                this.bubbleThemes.forEach(t => bubble.classList.remove(t));
-                const isUrg = Boolean(item.urgent);
-                bubble.classList.toggle('is-urgent', isUrg);
-                const nextTheme = this.pickNextTheme(isUrg);
-                if (nextTheme) bubble.classList.add(nextTheme);
-
-                this.positionBubble();
-                bubble.classList.add('show');
-
-                if (btn) {
-                    const animClass = isUrg ? 'is-excited' : 'is-wiggling';
-                    btn.classList.remove('is-wiggling', 'is-excited');
-                    void btn.offsetWidth;
-                    btn.classList.add(animClass);
-                    setTimeout(() => btn.classList.remove(animClass), 980);
-                }
-
-                clearTimeout(this.bubbleHideTimeout);
-                this.bubbleHideTimeout = setTimeout(() => {
-                    if (!this.isOpen) bubble.classList.remove('show');
-                }, 6500);
-            };
-
-            setTimeout(showNextBubble, 2200);
-            this.bubbleTimer = setInterval(showNextBubble, 15500);
+            this.bubbleDismissed = true;
+            clearInterval(this.bubbleTimer);
+            clearTimeout(this.bubbleHideTimeout);
+            document.getElementById('padel-ball-bubble')?.remove();
         }
 
         dismissBubble() {
@@ -725,6 +674,20 @@
             }
             window.PlayerView?.haptic?.(18);
             this.toggleWindow();
+        }
+
+        onBubbleClick() {
+            clearTimeout(this.bubbleHideTimeout);
+            const bubble = document.getElementById('padel-ball-bubble');
+            const btn = document.getElementById('header-padel-hub-btn');
+            if (bubble) bubble.classList.remove('show');
+            if (btn) {
+                btn.classList.remove('is-boing');
+                void btn.offsetWidth;
+                btn.classList.add('is-boing');
+                setTimeout(() => btn.classList.remove('is-boing'), 440);
+            }
+            this.openInTab('chat');
         }
 
         createUI() {

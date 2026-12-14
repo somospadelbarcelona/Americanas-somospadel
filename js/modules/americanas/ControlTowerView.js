@@ -91,11 +91,12 @@
             if (countEl) countEl.innerText = count;
         }
 
-        prepareLoad(id, type = null, action = null) {
-            console.log("🚀 [ControlTowerView] Preparing to load:", id, "Type:", type, "Action:", action);
+        prepareLoad(id, type = null, action = null, initialTab = null) {
+            console.log("🚀 [ControlTowerView] Preparing to load:", id, "Type:", type, "Action:", action, "InitialTab:", initialTab);
             this.pendingId = id;
             this.pendingType = type;
             this.pendingAction = action;
+            this.pendingInitialTab = initialTab;
 
             // Si ya estamos en la ruta 'live', el Router no llamará a handleLiveRoute, así que lo disparamos directamente
             const currentRoute = window.Router?.currentRoute || window.Router?.getCurrentRoute?.();
@@ -109,12 +110,14 @@
                 const targetId = this.pendingId;
                 const targetType = this.pendingType;
                 const action = this.pendingAction;
+                const initialTab = this.pendingInitialTab || null;
 
                 this.pendingId = null;
                 this.pendingType = null;
                 this.pendingAction = null;
+                this.pendingInitialTab = null;
 
-                await this.load(targetId, targetType);
+                await this.load(targetId, targetType, initialTab);
 
                 if (action === 'confirm_waitlist') {
                     if (window.EventsController) {
@@ -128,7 +131,7 @@
             }
         }
 
-        async load(eventId, forceType = null) {
+        async load(eventId, forceType = null, initialTab = null) {
             // Evitar ejecución duplicada concurrente sobre el mismo evento
             if (this._isLoading && this._currentLoadingId === eventId) {
                 console.log("⏳ [ControlTowerView] Carga en curso para:", eventId);
@@ -169,9 +172,15 @@
 
             let isEntreno = forceType ? (forceType === 'entreno') : (localEvent?.type === 'entreno' || !!localEvent?.isEntreno);
 
+            const resolvedInitialTab = initialTab
+                ? ((initialTab === 'summary' || initialTab === 'stats') ? 'resumen' : initialTab)
+                : null;
+
             if (localEvent) {
                 this.currentAmericanaDoc = { ...localEvent, isEntreno };
-                if (this.currentAmericanaDoc.status === 'finished') {
+                if (resolvedInitialTab) {
+                    this.activeTab = resolvedInitialTab;
+                } else if (this.currentAmericanaDoc.status === 'finished') {
                     this.activeTab = 'results';
                 }
                 console.log("⚡ [ControlTowerView] Evento resuelto inmediatamente desde memoria:", this.currentAmericanaDoc.name || eventId);
@@ -236,7 +245,9 @@
                     }
 
                     // UX Improvement: Check status explicitly
-                    if (this.currentAmericanaDoc.status === 'finished') {
+                    if (resolvedInitialTab) {
+                        this.activeTab = resolvedInitialTab;
+                    } else if (this.currentAmericanaDoc.status === 'finished') {
                         this.activeTab = 'results'; // Show matches grid first, even if finished
                     } else {
                         this.activeTab = 'results';
@@ -424,9 +435,11 @@
                         }
                     }
 
-                    // Auto-reconcile desincronizaciones entre jugadores inscritos y partidos programados (solo 1 vez por carga)
+                    // Auto-reconcile desincronizaciones entre jugadores inscritos y partidos programados (solo 1 vez por carga y nunca en eventos finalizados/anulados)
+                    const currentEvtStatus = (this.currentAmericanaDoc?.status || '').toLowerCase();
+                    const isArchiveStatus = ['finished', 'finalizado', 'completed', 'cancelled'].includes(currentEvtStatus);
                     if (!this._reconciledEvents) this._reconciledEvents = new Set();
-                    if (!this._reconciledEvents.has(eventId) && this.allMatches.length > 0 && window.RoundAutoRegenerationService && !this.isGeneratingRound) {
+                    if (!isArchiveStatus && !this._reconciledEvents.has(eventId) && this.allMatches.length > 0 && window.RoundAutoRegenerationService && !this.isGeneratingRound) {
                         this._reconciledEvents.add(eventId);
                         window.RoundAutoRegenerationService.reconcileEventRounds(eventId, actualIsEntreno ? 'entreno' : 'americana').catch(() => {});
                     }
@@ -495,6 +508,8 @@
 
         checkRoundCompletion(matches) {
             if (!this.currentAmericanaDoc || matches.length === 0) return;
+            const docStatus = (this.currentAmericanaDoc.status || '').toLowerCase();
+            if (['finished', 'finalizado', 'completed', 'cancelled'].includes(docStatus)) return;
 
             // 1. Determine the Highest Round with matches
             const maxRound = Math.max(...matches.map(m => parseInt(m.round || 1)));

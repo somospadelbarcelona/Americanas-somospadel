@@ -38,6 +38,9 @@
             const eventDate = americanaDoc?.date || 'Fecha por confirmar';
             const eventTime = americanaDoc?.time || americanaDoc?.horario || americanaDoc?.schedule || '';
             const eventSede = americanaDoc?.sede || americanaDoc?.location || americanaDoc?.club || '';
+            const docStatus = (americanaDoc?.status || '').toLowerCase();
+            const isHistoricalArchive = ['finished', 'finalizado', 'completed'].includes(docStatus);
+            const backTargetRoute = isEntreno ? 'finished' : 'finished_americanas';
 
             return `
                 <div class="tour-header-context" style="background: ${heroBg}; padding: 22px 16px 20px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08); position: relative; overflow: hidden; color: #ffffff;">
@@ -47,6 +50,15 @@
 
                     <!-- Top Action Bar (Modalidad + Acciones Rápidas) -->
                     <div class="tour-header-action-bar" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; position: relative; z-index: 10; width: 100%; min-width: 0;">
+                        ${isHistoricalArchive ? `
+                            <button type="button"
+                                    onclick="window.Router && typeof window.Router.navigate === 'function' ? window.Router.navigate('${backTargetRoute}') : (window.EventsController && window.EventsController.setTab('${backTargetRoute}'))"
+                                    title="Volver al historial de ${isEntreno ? 'entrenos' : 'americanas'}"
+                                    style="display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; padding: 6px 11px; border-radius: 20px; font-size: 0.66rem; font-weight: 950; cursor: pointer; flex-shrink: 0; white-space: nowrap;">
+                                <i class="fas fa-arrow-left" style="font-size: 0.65rem;"></i>
+                                <span>HISTORIAL</span>
+                            </button>
+                        ` : ''}
                         <!-- Event Badge Tag -->
                         <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.14); padding: 6px 13px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); flex-shrink: 0;">
                             <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: ${heroAccent}; box-shadow: 0 0 10px ${heroAccent};"></span>

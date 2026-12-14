@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tu Propia App de Pádel para Equipos &amp; Comunidades • Tecnología Somos Pádel BCN</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --ink: #070B14;
+            --ink-2: #0F172A;
+            --ink-soft: #334155;
+            --muted: #64748B;
+            --white: #FFFFFF;
+            --surface: #F8FAFC;
+            --border: #E2E8F0;
+
+            /* Paleta Explosiva */
+            --lime: #CCFF00;
+            --lime-deep: #65A30D;
+            --cyan: #00E5FF;
+            --cyan-deep: #0284C7;
+            --magenta: #FF2E93;
+            --violet: #7C3AED;
+            --orange: #FF6B00;
+            --emerald: #10B981;
+
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: #0D1322;
+            font-family: var(--font-body);
+            color: var(--ink-2);
+            line-height: 1.45;
+            padding: 20px 0 60px 0;
+        }
+
+        /* ========================================================= */
+        /* BARRA FLOTANTE INTERACTIVA (SOLO WEB, OCULTA EN PDF)      */
+        /* ========================================================= */
+        .web-toolbar {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(7, 11, 20, 0.90);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            padding: 7px 10px 7px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(204, 255, 0, 0.4);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+        .toolbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--white);
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 11.5px;
+            letter-spacing: 0.6px;
+            padding-right: 10px;
+            border-right: 1px solid rgba(255,255,255,0.16);
+            white-space: nowrap;
+        }
+        .toolbar-brand img {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+        }
+        .toolbar-nav {
+            display: flex;
+            gap: 3px;
+        }
+        .toolbar-nav a {
+            color: #CBD5E1;
+            text-decoration: none;
+            font-family: var(--font-display);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 6px 9px;
+            border-radius: 999px;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+        .toolbar-nav a:hover {
+            background: rgba(255,255,255,0.1);
+            color: var(--lime);
+        }
+        .btn-toolbar {
+            font-family: var(--font-display);
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-toolbar:hover {
+            transform: translateY(-1px);
+        }
+        .btn-print {
+            background: linear-gradient(135deg, var(--lime) 0%, #9EFF00 100%);
+            color: var(--ink);
+            box-shadow: 0 4px 14px rgba(204, 255, 0, 0.35);
+        }
+        .btn-app {
+            background: rgba(0, 229, 255, 0.14);
+            color: var(--cyan);
+            border: 1px solid rgba(0, 229, 255, 0.45);
+        }
+
+        /* ========================================================= */
+        /* LIENZO A4 EDITORIAL                                       */
+        /* ========================================================= */
+        @page {
+            size: A4 portrait;
+            margin: 0;
+        }
+
+        .page {
+            width: 210mm;
+            height: 297mm;
+            margin: 22px auto;
+            position: relative;
+            overflow: hidden;
+            background: var(--white);
+            border-radius: 10px;
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+            page-break-after: always;
+            break-after: page;
+            display: flex;
+            flex-direction: column;
+        }
+        .page:first-of-type {
+            margin-top: 56px;
+        }
+        .page:last-of-type {
+            page-break-after: auto;
+            break-after: auto;
+        }
+
+        @media print {
+            body {
+                background: var(--white);
+                padding: 0;
+            }
+            .web-toolbar {
+                display: none !important;
+            }
+            .page {
+                margin: 0 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+            }
+        }
+
+        .page-dark {
+            background: var(--ink);
+            color: var(--white);
+        }
+
+        /* Fondos Mesh Explosivos */
+        .mesh-cover {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 14% 14%, rgba(0, 229, 255, 0.28) 0%, transparent 44%),
+                radial-gradient(circle at 86% 18%, rgba(204, 255, 0, 0.28) 0%, transparent 44%),
+                radial-gradient(circle at 78% 84%, rgba(255, 46, 147, 0.28) 0%, transparent 46%),
+                radial-gradient(circle at 16% 84%, rgba(124, 58, 237, 0.30) 0%, transparent 46%),
+                linear-gradient(155deg, #050812 0%, #0B1226 52%, #070B14 100%);
+            z-index: 0;
+        }
+        .mesh-dark-violet {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 88% 12%, rgba(124, 58, 237, 0.32) 0%, transparent 45%),
+                radial-gradient(circle at 10% 88%, rgba(0, 229, 255, 0.22) 0%, transparent 42%),
+                radial-gradient(circle at 55% 50%, rgba(204, 255, 0, 0.08) 0%, transparent 50%),
+                #070B14;
+            z-index: 0;
+        }
+        .mesh-dark-pop {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 15% 15%, rgba(255, 46, 147, 0.26) 0%, transparent 42%),
+                radial-gradient(circle at 85% 25%, rgba(204, 255, 0, 0.22) 0%, transparent 44%),
+                radial-gradient(circle at 50% 92%, rgba(0, 229, 255, 0.24) 0%, transparent 46%),
+                #060913;
+            z-index: 0;
+        }
+        .mesh-light-accent {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 96% 6%, rgba(204, 255, 0, 0.24) 0%, transparent 28%),
+                radial-gradient(circle at 4% 94%, rgba(255, 46, 147, 0.12) 0%, transparent 28%),
+                #FFFFFF;
+            z-index: 0;
+        }
+
+        /* ========================================================= */
+        /* CABECERA Y PIE DE PÁGINA                                  */
+        /* ========================================================= */
+        .page-header {
+            position: relative;
+            z-index: 2;
+            padding: 11mm 14mm 4.5mm 14mm;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .page-dark .page-header {
+            border-bottom-color: rgba(255, 255, 255, 0.12);
+        }
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-display);
+            font-weight: 900;
+            font-size: 11px;
+            letter-spacing: 1.4px;
+            text-transform: uppercase;
+            color: var(--ink);
+        }
+        .page-dark .header-brand {
+            color: var(--white);
+        }
+        .header-brand img {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            object-fit: contain;
+        }
+        .header-tag {
+            font-family: var(--font-display);
+            font-size: 9.5px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #F1F5F9;
+            color: var(--ink-2);
+        }
+        .page-dark .header-tag {
+            background: rgba(204, 255, 0, 0.15);
+            color: var(--lime);
+            border: 1px solid rgba(204, 255, 0, 0.3);
+        }
+
+        .page-body {
+            position: relative;
+            z-index: 2;
+            flex: 1;
+            padding: 7mm 14mm 5mm 14mm;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .page-footer {
+            position: relative;
+            z-index: 2;
+            padding: 4mm 14mm 7mm 14mm;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 9px;
+            font-weight: 600;
+            color: var(--muted);
+            border-top: 1px solid var(--border);
+        }
+        .page-dark .page-footer {
+            color: #94A3B8;
+            border-top-color: rgba(255, 255, 255, 0.1);
+        }
+        .page-num {
+            font-family: var(--font-display);
+            font-weight: 900;
+            font-size: 10px;
+            color: var(--ink);
+            background: var(--lime);
+            padding: 2px 9px;
+            border-radius: 999px;
+        }
+
+        /* ========================================================= */
+        /* TIPOGRAFÍA Y PILLS                                        */
+        /* ========================================================= */
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-display);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        .eyebrow-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 26px;
+            font-weight: 900;
+            line-height: 1.08;
+            letter-spacing: -0.6px;
+            margin-bottom: 6px;
+            color: var(--ink);
+        }
+        .page-dark .section-title {
+            color: var(--white);
+        }
+        .gradient-text {
+            background: linear-gradient(90deg, var(--lime) 0%, var(--cyan) 55%, var(--magenta) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .gradient-text-dark {
+            background: linear-gradient(90deg, #7C3AED 0%, #FF2E93 52%, #FF6B00 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .section-lead {
+            font-size: 11px;
+            color: var(--ink-soft);
+            max-width: 96%;
+            margin-bottom: 11px;
+        }
+        .page-dark .section-lead {
+            color: #CBD5E1;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-family: var(--font-display);
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            padding: 4px 10px;
+            border-radius: 999px;
+            width: fit-content;
+        }
+        .pill-lime { background: var(--lime); color: var(--ink); }
+        .pill-cyan { background: rgba(0, 229, 255, 0.16); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); }
+        .pill-magenta { background: rgba(255, 46, 147, 0.15); color: #FF4DA6; border: 1px solid rgba(255, 46, 147, 0.45); }
+        .pill-violet { background: #EDE9FE; color: #5B21B6; }
+        .pill-orange { background: #FFEDD5; color: #C2410C; }
+        .pill-emerald { background: #D1FAE5; color: #065F46; }
+        .pill-dark { background: var(--ink); color: var(--lime); }
+
+        /* ========================================================= */
+        /* GRIDS Y COMPONENTES                                       */
+        /* ========================================================= */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+
+        /* Phone Mockup Realista */
+        .iphone-frame {
+            background: #0B1120;
+            border-radius: 22px;
+            padding: 6px;
+            border: 2.5px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 18px 36px rgba(0, 0, 0, 0.42);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .iphone-frame.glow-lime {
+            border-color: rgba(204, 255, 0, 0.72);
+            box-shadow: 0 16px 36px rgba(204, 255, 0, 0.18);
+        }
+        .iphone-frame.glow-cyan {
+            border-color: rgba(0, 229, 255, 0.72);
+            box-shadow: 0 16px 36px rgba(0, 229, 255, 0.18);
+        }
+        .iphone-frame.glow-magenta {
+            border-color: rgba(255, 46, 147, 0.72);
+            box-shadow: 0 16px 36px rgba(255, 46, 147, 0.18);
+        }
+        .iphone-notch {
+            width: 34%;
+            height: 7px;
+            background: #050811;
+            border-radius: 999px;
+            margin: 1px auto 4px auto;
+        }
+        .iphone-screen {
+            width: 100%;
+            border-radius: 15px;
+            object-fit: cover;
+            object-position: top center;
+            display: block;
+            background: #050811;
+        }
+        .iphone-label {
+            text-align: center;
+            font-family: var(--font-display);
+            font-size: 9px;
+            font-weight: 800;
+            color: var(--lime);
+            padding: 5px 4px 1px 4px;
+            letter-spacing: 0.4px;
+        }
+
+        /* Photo Frame con caption */
+        .photo-card {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.15);
+        }
+        .photo-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .photo-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(7,11,20,0.05) 35%, rgba(7,11,20,0.88) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 11px 13px;
+            color: var(--white);
+        }
+        .photo-overlay strong {
+            font-family: var(--font-display);
+            font-size: 12.5px;
+            font-weight: 800;
+            line-height: 1.2;
+        }
+        .photo-overlay span {
+            font-size: 9.2px;
+            color: #CBD5E1;
+            margin-top: 2px;
+        }
+        .photo-overlay .pill-lime {
+            color: var(--ink) !important;
+            margin-top: 0;
+        }
+        .photo-overlay .pill-cyan {
+            color: var(--cyan) !important;
+            margin-top: 0;
+        }
+
+        /* Bento Cards Explosivas */
+        .bento {
+            border-radius: 16px;
+            padding: 12px 14px;
+            position: relative;
+            overflow: hidden;
+        }
+        .bento-white {
+            background: var(--white);
+            border: 1.5px solid var(--border);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+        }
+        .bento-dark {
+            background: linear-gradient(145deg, #0D1528 0%, #15223E 100%);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--white);
+        }
+        .bento-lime {
+            background: linear-gradient(135deg, #CCFF00 0%, #A3E635 100%);
+            color: var(--ink);
+        }
+        .bento-cyan {
+            background: linear-gradient(135deg, #00E5FF 0%, #0EA5E9 100%);
+            color: var(--ink);
+        }
+        .bento-magenta {
+            background: linear-gradient(135deg, #FF2E93 0%, #7C3AED 100%);
+            color: var(--white);
+        }
+        .bento-orange {
+            background: linear-gradient(135deg, #FF6B00 0%, #FF2E93 100%);
+            color: var(--white);
+        }
+        .bento-violet {
+            background: linear-gradient(135deg, #6D28D9 0%, #2563EB 100%);
+            color: var(--white);
+        }
+
+        .kpi-big {
+            font-family: var(--font-display);
+            font-size: 25px;
+            font-weight: 900;
+            line-height: 1.02;
+            letter-spacing: -0.6px;
+        }
+        .kpi-sub {
+            font-size: 9.3px;
+            font-weight: 700;
+            margin-top: 4px;
+            line-height: 1.28;
+        }
+
+        ul.check-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        ul.check-list li {
+            position: relative;
+            padding-left: 17px;
+            font-size: 9.9px;
+            line-height: 1.38;
+        }
+        ul.check-list li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            top: 0;
+            font-weight: 900;
+            color: var(--lime-deep);
+        }
+        .page-dark ul.check-list li::before,
+        .bento-dark ul.check-list li::before,
+        .bento-magenta ul.check-list li::before,
+        .bento-violet ul.check-list li::before {
+            color: var(--lime);
+        }
+
+        /* Portada */
+        .cover-photo-bg {
+            position: absolute;
+            right: -12mm;
+            top: 0;
+            width: 68%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.22;
+            mask-image: linear-gradient(to left, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 100%);
+            -webkit-mask-image: linear-gradient(to left, rgba(0,0,0,1) 25%, rgba(0,0,0,0) 100%);
+            z-index: 1;
+        }
+        .cover-wrap {
+            position: relative;
+            z-index: 2;
+            padding: 13mm 15mm 11mm 15mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+        }
+        .cover-h1 {
+            font-family: var(--font-display);
+            font-size: 44px;
+            font-weight: 900;
+            line-height: 0.96;
+            letter-spacing: -1.4px;
+            color: var(--white);
+            margin-top: 10px;
+        }
+        .cover-h1 .hl-lime { color: var(--lime); }
+        .cover-h1 .hl-cyan { color: var(--cyan); }
+        .cover-badge-float {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 11px;
+            border-radius: 12px;
+            font-family: var(--font-display);
+            font-size: 9.5px;
+            font-weight: 800;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+        }
+
+        /* Progress Bars Visuales */
+        .bar-track {
+            width: 100%;
+            height: 10px;
+            background: #E2E8F0;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+        }
+
+        /* Tarjetas Timeline 7 Días con Fotos */
+        .timeline-step-card {
+            border-radius: 12px;
+            padding: 11px 10px;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+        .timeline-step-head {
+            flex-shrink: 0;
+            min-height: 84px;
+        }
+        .timeline-step-photo {
+            position: relative;
+            flex: 1;
+            min-height: 36mm;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 9px 0 8px 0;
+            background: #050811;
+        }
+        .timeline-step-photo img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 20%;
+            display: block;
+        }
+        .timeline-step-photo::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, rgba(7,11,20,0.02) 48%, rgba(7,11,20,0.48) 100%);
+            pointer-events: none;
+        }
+        .timeline-step-foot {
+            font-size: 8.5px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- =============================================================== -->
+    <!-- BARRA FLOTANTE INTERACTIVA (WEB)                                -->
+    <!-- =============================================================== -->
+    <div class="web-toolbar">
+        <div class="toolbar-brand">
+            <img src="img/logo_somospadel.png" alt="Logo">
+            APP PARA EQUIPOS
+        </div>
+        <div class="toolbar-nav">
+            <a href="#p1">Portada</a>
+            <a href="#p2">El Salto</a>
+            <a href="#p3">Módulos</a>
+            <a href="#p4">Entrenos</a>
+            <a href="#p5">Por Dentro</a>
+            <a href="#p6">Ingresos</a>
+            <a href="#p7">Planes</a>
+            <a href="#p8">Demo</a>
+        </div>
+        <a class="btn-toolbar btn-app" href="https://somospadel.eu" target="_blank">Ver App Real</a>
+        <button class="btn-toolbar btn-print" onclick="window.print()">Descargar PDF A4</button>
+    </div>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 1: PORTADA EXPLOSIVA                                     -->
+    <!-- =============================================================== -->
+    <section id="p1" class="page page-dark">
+        <div class="mesh-cover"></div>
+        <img class="cover-photo-bg" src="img/americana-pro.png" alt="Comunidad de Pádel">
+
+        <svg style="position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none; opacity:0.18;" viewBox="0 0 800 1130" fill="none">
+            <circle cx="710" cy="140" r="190" stroke="#00E5FF" stroke-width="1.5" stroke-dasharray="8 8"/>
+            <circle cx="90" cy="940" r="190" stroke="#CCFF00" stroke-width="1.5" stroke-dasharray="6 10"/>
+            <path d="M-20 420 L820 260" stroke="url(#gline2)" stroke-width="1.2"/>
+            <defs>
+                <linearGradient id="gline2" x1="0" y1="0" x2="800" y2="0">
+                    <stop offset="0%" stop-color="#00E5FF" stop-opacity="0"/>
+                    <stop offset="50%" stop-color="#CCFF00" stop-opacity="0.8"/>
+                    <stop offset="100%" stop-color="#FF2E93" stop-opacity="0"/>
+                </linearGradient>
+            </defs>
+        </svg>
+
+        <div class="cover-wrap">
+            <!-- Top Bar -->
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:11px;">
+                    <img src="img/logo_somospadel.png" alt="Somos Pádel BCN" style="width:48px; height:48px; border-radius:14px; background:rgba(255,255,255,0.06); padding:4px; border:1.5px solid rgba(204,255,0,0.55);">
+                    <div>
+                        <div style="font-family:var(--font-display); font-weight:900; font-size:17px; letter-spacing:1.2px; color:#FFF;">SOMOS PÁDEL <span style="color:var(--lime);">TECH</span></div>
+                        <div style="font-size:10px; color:#94A3B8; font-weight:600; letter-spacing:1px; text-transform:uppercase;">Plataforma Marca Blanca para Pádel</div>
+                    </div>
+                </div>
+                <span class="pill pill-lime" style="font-size:10px; padding:6px 13px;">Para Equipos &amp; Comunidades</span>
+            </div>
+
+            <!-- Hero Central -->
+            <div style="display:grid; grid-template-columns: 1.24fr 0.86fr; gap:16px; align-items:center; margin-top:4mm;">
+                <div>
+                    <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:8px;">
+                        <span class="pill pill-cyan">100% Tu Logo y Colores</span>
+                        <span class="pill pill-magenta">Lista en Días</span>
+                    </div>
+                    <h1 class="cover-h1">
+                        TU EQUIPO<br>
+                        MERECE <span class="hl-lime">SU</span><br>
+                        <span class="hl-cyan">PROPIA APP.</span>
+                    </h1>
+                    <div style="width:74px; height:5px; border-radius:999px; background:linear-gradient(90deg, var(--cyan), var(--lime), var(--magenta)); margin:14px 0;"></div>
+                    <p style="font-size:12.2px; color:#E2E8F0; line-height:1.55; max-width:96%;">
+                        Te entregamos exactamente la misma <strong style="color:var(--lime);">App ultra visual, rápida y probada</strong> que usamos en <strong>Somos Pádel Barcelona</strong>, personalizada al 100% para tu equipo, club amateur o comunidad de pádel.
+                    </p>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;">
+                        <div class="cover-badge-float" style="background:rgba(204,255,0,0.14); border:1px solid rgba(204,255,0,0.5); color:var(--lime);">
+                            ⚡ Entrenos, Liga y Americanas
+                        </div>
+                        <div class="cover-badge-float" style="background:rgba(0,229,255,0.14); border:1px solid rgba(0,229,255,0.5); color:var(--cyan);">
+                            🏆 Ranking ELO + Podios Automáticos
+                        </div>
+                        <div class="cover-badge-float" style="background:rgba(255,46,147,0.15); border:1px solid rgba(255,46,147,0.5); color:#FF6BB5;">
+                            📲 iOS &amp; Android con Notificaciones Push
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Mockup Teléfono con Captura Blanca Actual -->
+                <div style="position:relative;">
+                    <div class="iphone-frame glow-cyan" style="transform: rotate(1.5deg);">
+                        <div class="iphone-notch"></div>
+                        <img class="iphone-screen" src="img/dossier_app_acceso_blanco.jpg" alt="App Blanca Actual Personalizable" style="width:100%; height:auto; display:block; background:#FFFFFF;">
+                        <div class="iphone-label" style="color:var(--cyan);">AQUI VA EL LOGO Y NOMBRE DE TU EQUIPO</div>
+                    </div>
+                    <div style="position:absolute; bottom:38px; left:-18px; background:linear-gradient(135deg, #CCFF00, #00E5FF); color:#070B14; padding:7px 12px; border-radius:12px; font-family:var(--font-display); font-weight:900; font-size:10px; box-shadow:0 12px 24px rgba(0,229,255,0.4);">
+                        ✨ 100% PERSONALIZADA
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Bloques Inferiores -->
+            <div class="grid-3" style="margin-top:8mm;">
+                <div class="bento" style="background:rgba(204,255,0,0.1); border:1.5px solid rgba(204,255,0,0.45); padding:11px 13px;">
+                    <div style="font-family:var(--font-display); font-size:11px; font-weight:900; color:var(--lime); letter-spacing:0.6px;">01 • IMAGEN DE CLUB PRO</div>
+                    <p style="font-size:9.6px; color:#E2E8F0; margin-top:4px;">Sorprende a tus jugadores con una App propia que parece salida de Premier Padel.</p>
+                </div>
+                <div class="bento" style="background:rgba(0,229,255,0.1); border:1.5px solid rgba(0,229,255,0.45); padding:11px 13px;">
+                    <div style="font-family:var(--font-display); font-size:11px; font-weight:900; color:var(--cyan); letter-spacing:0.6px;">02 • ADIÓS AL CAOS WHATSAPP</div>
+                    <p style="font-size:9.6px; color:#E2E8F0; margin-top:4px;">Plazas, bajas, listas de espera, cruces, resultados y ranking centralizados en 1 clic.</p>
+                </div>
+                <div class="bento" style="background:rgba(255,46,147,0.12); border:1.5px solid rgba(255,46,147,0.5); padding:11px 13px;">
+                    <div style="font-family:var(--font-display); font-size:11px; font-weight:900; color:#FF6BB5; letter-spacing:0.6px;">03 • SE PAGA SOLA</div>
+                    <p style="font-size:9.6px; color:#E2E8F0; margin-top:4px;">Incluye Tienda Online y espacio de Patrocinadores para financiar vuestras equipaciones y ligas.</p>
+                </div>
+            </div>
+
+            <!-- Footer Portada -->
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; padding-top:8px; border-top:1px solid rgba(255,255,255,0.14);">
+                <div style="font-size:9.8px; color:#94A3B8;">
+                    Tecnología probada en producción por <strong style="color:#FFF;">Somos Pádel Barcelona</strong> (+160 jugadores activos)
+                </div>
+                <div style="font-family:var(--font-display); font-weight:900; font-size:16px; color:var(--lime); letter-spacing:0.5px;">somospadel.eu</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 2: DEL CAOS DE WHATSAPP A UNA APP PRO                    -->
+    <!-- =============================================================== -->
+    <section id="p2" class="page">
+        <div class="mesh-light-accent"></div>
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag">01 • El Salto de Nivel</div>
+        </div>
+
+        <div class="page-body">
+            <div class="eyebrow" style="color:var(--violet);"><span class="eyebrow-dot" style="background:var(--magenta);"></span> Por qué las comunidades dan el salto</div>
+            <h2 class="section-title">Deja atrás las listas de WhatsApp y <span class="gradient-text-dark">profesionaliza tu equipo</span></h2>
+            <p class="section-lead">
+                Si organizas entrenos, americanas o equipos de liga, sabes lo agotador que es copiar y pegar listas en WhatsApp, perseguir bajas de última hora y calcular clasificaciones a mano. <strong>Con tu propia App todo funciona solo.</strong>
+            </p>
+
+            <!-- 4 KPIs -->
+            <div class="grid-4" style="margin-bottom:13px;">
+                <div class="bento bento-lime">
+                    <div class="kpi-big">-85%</div>
+                    <div class="kpi-sub">Tiempo de gestión semanal para el capitán u organizador</div>
+                </div>
+                <div class="bento bento-cyan">
+                    <div class="kpi-big">x3</div>
+                    <div class="kpi-sub">Más rápido llenando plazas con alertas Push al móvil</div>
+                </div>
+                <div class="bento bento-magenta">
+                    <div class="kpi-big">100%</div>
+                    <div class="kpi-sub">Tu marca: logo, colores, dominio y base de datos propia</div>
+                </div>
+                <div class="bento bento-dark">
+                    <div class="kpi-big" style="color:var(--lime);">7 días</div>
+                    <div class="kpi-sub" style="color:#CBD5E1;">Plazo de entrega lista para usar en iOS y Android</div>
+                </div>
+            </div>
+
+            <!-- GRÁFICO VISUAL: IMPACTO REAL EN TU COMUNIDAD -->
+            <div class="bento bento-white" style="padding:14px 16px; margin-bottom:13px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <div>
+                        <div style="font-family:var(--font-display); font-size:14px; font-weight:900; color:var(--ink);">Impacto real al lanzar la App propia de tu comunidad</div>
+                        <div style="font-size:9.3px; color:var(--muted);">Basado en nuestra propia experiencia gestionando 160–190 jugadores semanales en Somos Pádel BCN</div>
+                    </div>
+                    <span class="pill pill-dark">Tecnología Probada</span>
+                </div>
+
+                <div class="grid-2" style="gap:14px;">
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800;">
+                            <span>⚡ Velocidad llenando entrenos y americanas</span>
+                            <span style="color:var(--lime-deep);">96%</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:96%; background:linear-gradient(90deg, #84CC16, #CCFF00);"></div></div>
+
+                        <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; margin-top:10px;">
+                            <span>🔄 Cobertura automática de bajas (lista de espera)</span>
+                            <span style="color:var(--cyan-deep);">94%</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:94%; background:linear-gradient(90deg, #0284C7, #00E5FF);"></div></div>
+                    </div>
+                    <div>
+                        <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800;">
+                            <span>🔥 Compromiso y sentimiento de pertenencia</span>
+                            <span style="color:var(--magenta);">98%</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:98%; background:linear-gradient(90deg, #7C3AED, #FF2E93);"></div></div>
+
+                        <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; margin-top:10px;">
+                            <span>🤝 Atractivo para atraer patrocinadores locales</span>
+                            <span style="color:var(--orange);">92%</span>
+                        </div>
+                        <div class="bar-track"><div class="bar-fill" style="width:92%; background:linear-gradient(90deg, #FF6B00, #FF2E93);"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comparativa Antes vs Después -->
+            <div class="grid-2" style="flex:1; align-items:stretch;">
+                <div class="bento" style="background:#FFF1F2; border:1.5px solid #FECDD3; display:flex; flex-direction:column; justify-content:space-between; padding:15px 16px;">
+                    <div>
+                        <span class="pill" style="background:#FFE4E6; color:#BE123C; margin-bottom:8px;">✕ Antes: WhatsApp + Excel</span>
+                        <h3 style="font-family:var(--font-display); font-size:16px; font-weight:900; color:#881337; margin-bottom:8px;">Desgaste constante del organizador</h3>
+                        <ul class="check-list" style="color:#4C0519; gap:8px;">
+                            <li style="font-size:10.2px;">Listas infinitas copiadas y pegadas donde la gente se borra mal.</li>
+                            <li style="font-size:10.2px;">Mensajes importantes perdidos entre cientos de comentarios y stickers.</li>
+                            <li style="font-size:10.2px;">Cruces, pistas y resultados apuntados en papel o Excel tras el torneo.</li>
+                            <li style="font-size:10.2px;">Difícil convencer a patrocinadores sin un soporte visual profesional.</li>
+                        </ul>
+                    </div>
+                    <div style="margin-top:12px; padding:9px 11px; border-radius:10px; background:rgba(190,18,60,0.08); font-size:9.5px; font-weight:700; color:#9F1239;">
+                        Resultado: organizadores quemados y comunidad estancada.
+                    </div>
+                </div>
+
+                <div class="bento bento-dark" style="border:2px solid var(--lime); display:flex; flex-direction:column; justify-content:space-between; padding:15px 16px;">
+                    <div>
+                        <span class="pill pill-lime" style="margin-bottom:8px;">⚡ Ahora: Tu Propia App Oficial</span>
+                        <h3 style="font-family:var(--font-display); font-size:16px; font-weight:900; color:#FFF; margin-bottom:8px;">Una experiencia brutal en el móvil</h3>
+                        <ul class="check-list" style="color:#E2E8F0; gap:8px;">
+                            <li style="font-size:10.2px;"><strong>Inscripción en 1 clic</strong> con plazas en vivo y lista de espera automática.</li>
+                            <li style="font-size:10.2px;"><strong>Notificaciones Push</strong> directas para avisar de nuevos eventos o última plaza.</li>
+                            <li style="font-size:10.2px;"><strong>Cruces automáticos, Podios y Ranking ELO</strong> calculados al segundo.</li>
+                            <li style="font-size:10.2px;"><strong>Imagen espectacular</strong> que enamora a jugadores, clubes y sponsors.</li>
+                        </ul>
+                    </div>
+                    <div style="margin-top:12px; padding:9px 11px; border-radius:10px; background:rgba(204,255,0,0.14); border:1px solid rgba(204,255,0,0.35); font-size:9.5px; font-weight:700; color:var(--lime);">
+                        Resultado: menos trabajo, más diversión y una comunidad imparable.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • Tu Propia App para Equipos &amp; Comunidades</span>
+            <span class="page-num">02 / 08</span>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 3: LOS 6 MÓDULOS ESTRELLA DE TU APP                      -->
+    <!-- =============================================================== -->
+    <section id="p3" class="page">
+        <div class="mesh-light-accent"></div>
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag">02 • Todo lo que Incluye</div>
+        </div>
+
+        <div class="page-body">
+            <div class="eyebrow" style="color:var(--cyan-deep);"><span class="eyebrow-dot" style="background:var(--cyan);"></span> Ecosistema Completo 360°</div>
+            <h2 class="section-title">6 módulos explosivos en <span style="color:var(--cyan-deep);">una sola App personalizada</span></h2>
+            <p class="section-lead">
+                No tienes que empezar de cero ni gastar miles de euros en programación. Activamos los módulos que necesite tu equipo o comunidad, con tu identidad visual.
+            </p>
+
+            <!-- Banner Visual Moderno: Arquitectura Real de la App -->
+            <div style="display:grid; grid-template-columns: 1.25fr 0.75fr; gap:11px; margin-bottom:12px; align-items:stretch;">
+                <div class="bento bento-dark" style="padding:12px 15px; display:flex; flex-direction:column; justify-content:space-between; border:1.5px solid rgba(204,255,0,0.45);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">
+                        <span class="pill pill-lime" style="font-size:8.5px; padding:3px 9px;">⚡ Navegación Real • 100% Intuitiva</span>
+                        <span style="font-family:var(--font-display); font-size:9px; font-weight:800; color:var(--cyan); letter-spacing:0.8px;">TU ESCUDO + TUS COLORES</span>
+                    </div>
+                    <!-- Simulación limpia del menú superior real de la App -->
+                    <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:6px; margin-bottom:7px;">
+                        <div style="background:linear-gradient(135deg, #CCFF00, #A3E635); color:#070B14; border-radius:9px; padding:6px 4px; text-align:center; font-family:var(--font-display); font-size:9.5px; font-weight:900;">🏠 INICIO</div>
+                        <div style="background:rgba(0,229,255,0.14); border:1px solid rgba(0,229,255,0.45); color:#00E5FF; border-radius:9px; padding:6px 4px; text-align:center; font-family:var(--font-display); font-size:9.5px; font-weight:900;">🎾 EVENTOS</div>
+                        <div style="background:rgba(255,46,147,0.16); border:1px solid rgba(255,46,147,0.45); color:#FF6BB5; border-radius:9px; padding:6px 4px; text-align:center; font-family:var(--font-display); font-size:9.5px; font-weight:900;">🏆 RANKING</div>
+                        <div style="background:rgba(124,58,237,0.22); border:1px solid rgba(167,139,250,0.45); color:#C4B5FD; border-radius:9px; padding:6px 4px; text-align:center; font-family:var(--font-display); font-size:9.5px; font-weight:900;">👤 PERFIL</div>
+                    </div>
+                    <div style="font-size:8.9px; color:#CBD5E1; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Todo accesible en 1 toque: <strong>Entrenos · Americanas · Agenda · Resultados</strong></span>
+                        <span style="color:var(--lime); font-weight:800;">0 fricción</span>
+                    </div>
+                </div>
+                <div class="photo-card" style="height:34mm;">
+                    <img src="img/americana-mixed.png" alt="Comunidad jugando">
+                    <div class="photo-overlay" style="padding:8px 10px;">
+                        <span class="pill pill-lime" style="margin-bottom:3px;">iOS + Android</span>
+                        <strong style="font-size:11px;">Instalable en 1 clic sin App Store</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6 Bento Cards Coloridas -->
+            <div class="grid-2" style="gap:10px; flex:1;">
+                <div class="bento bento-white" style="border-left:5px solid #7C3AED; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill pill-violet" style="margin-bottom:5px;">01 • Entrenos &amp; Equipos</span>
+                        <h3 style="font-family:var(--font-display); font-size:14px; font-weight:900; color:var(--ink); margin-bottom:4px;">Convocatorias y Plazas en Vivo</h3>
+                        <p style="font-size:9.5px; color:var(--ink-soft);">Crea entrenos por nivel, género o equipo. Control de pistas, precios socio/externo, bajas y <strong>lista de espera automática</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="bento bento-white" style="border-left:5px solid #00E5FF; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill" style="background:#E0F2FE; color:#0369A1; margin-bottom:5px;">02 • Torneos &amp; Americanas</span>
+                        <h3 style="font-family:var(--font-display); font-size:14px; font-weight:900; color:var(--ink); margin-bottom:4px;">Control Tower &amp; Sync Playtomic</h3>
+                        <p style="font-size:9.5px; color:var(--ink-soft);">Gestiona americanas de 2 a 10 pistas con <strong>cruces automáticos</strong>, rondas, subida/bajada de pista y enlace directo a Playtomic.</p>
+                    </div>
+                </div>
+
+                <div class="bento bento-white" style="border-left:5px solid #65A30D; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill" style="background:#ECFCCB; color:#365314; margin-bottom:5px;">03 • Gamificación</span>
+                        <h3 style="font-family:var(--font-display); font-size:14px; font-weight:900; color:var(--ink); margin-bottom:4px;">Ranking ELO, Perfil Pro y Logros</h3>
+                        <p style="font-size:9.5px; color:var(--ink-soft);">Cada jugador tiene su perfil con nivel, ratio de victoria, rachas, logros desbloqueables y <strong>botón de compartir victoria en Instagram</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="bento bento-white" style="border-left:5px solid #FF2E93; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill" style="background:#FCE7F3; color:#9D174D; margin-bottom:5px;">04 • Resultados &amp; Podios</span>
+                        <h3 style="font-family:var(--font-display); font-size:14px; font-weight:900; color:var(--ink); margin-bottom:4px;">Resultados en Vivo &amp; Podio Final</h3>
+                        <p style="font-size:9.5px; color:var(--ink-soft);">Introduce marcadores por ronda en 2 toques, genera el <strong>podio automático</strong> al acabar y comparte la victoria en Instagram.</p>
+                    </div>
+                </div>
+
+                <div class="bento bento-white" style="border-left:5px solid #FF6B00; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill pill-orange" style="margin-bottom:5px;">05 • Autofinanciación</span>
+                        <h3 style="font-family:var(--font-display); font-size:14px; font-weight:900; color:var(--ink); margin-bottom:4px;">Tienda Online &amp; Patrocinadores</h3>
+                        <p style="font-size:9.5px; color:var(--ink-soft);">Vende vuestras camisetas, sudaderas y material, y ofrece <strong>banners dedicados</strong> a empresas locales para financiar el equipo.</p>
+                    </div>
+                </div>
+
+                <div class="bento bento-dark" style="border:2px solid var(--lime); display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill pill-lime" style="margin-bottom:5px;">06 • Comunicación Directa</span>
+                        <h3 style="font-family:var(--font-display); font-size:14px; font-weight:900; color:#FFF; margin-bottom:4px;">Notificaciones Push + Promo Studio</h3>
+                        <p style="font-size:9.5px; color:#CBD5E1;">Envía avisos directos al móvil de todos tus jugadores y genera <strong>carteles HD</strong> listos para WhatsApp e Instagram en segundos.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • Tu Propia App para Equipos &amp; Comunidades</span>
+            <span class="page-num">03 / 08</span>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 4: ENTRENOS Y EQUIPOS SIN ESTRÉS (FONDO BLANCO LUMINOSO) -->
+    <!-- =============================================================== -->
+    <section id="p4" class="page">
+        <div class="mesh-light-accent"></div>
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag" style="background:#FCE7F3; color:#BE185D;">03 • Gestión de Equipos y Entrenos</div>
+        </div>
+
+        <div class="page-body">
+            <div class="eyebrow" style="color:var(--magenta);"><span class="eyebrow-dot" style="background:var(--magenta);"></span> Ciclo Completo de Cada Entreno</div>
+            <h2 class="section-title">Entrenos, resultados y <span class="gradient-text-dark">podio final en 1 sola App</span></h2>
+            <p class="section-lead">
+                Todo lo que pasa antes, durante y después de cada entreno de tu equipo queda centralizado y visual en el móvil: <strong>convocatoria, marcadores por ronda, podio oficial y subida de nivel ELO</strong>.
+            </p>
+
+            <!-- BLOQUE SUPERIOR (2 COLUMNAS EQUILIBRADAS SOBRE FONDO BLANCO) -->
+            <div style="display:grid; grid-template-columns: 0.90fr 1.10fr; gap:13px; align-items:stretch; margin-bottom:12px;">
+                <!-- Izquierda: Captura Oficial Entrenos MÁS GRANDE Y NÍTIDA -->
+                <div class="iphone-frame" style="background:#0F172A; border:2.5px solid #FF2E93; justify-content:space-between; box-shadow:0 16px 34px rgba(255,46,147,0.18);">
+                    <div class="iphone-notch"></div>
+                    <img class="iphone-screen" src="img/dossier_app_entrenos_actual.jpg" alt="Gestión de Entrenos en la App" style="width:100%; height:auto; display:block; background:#FFFFFF;">
+                    <div class="iphone-label" style="color:#FF6BB5; font-size:9.2px; padding:6px 4px 2px 4px;">1. CONVOCATORIA • CLIMA RADAR • PLAZAS EN VIVO</div>
+                </div>
+
+                <!-- Derecha: Foto Oficial + Registro de Resultados en Vivo (Nítido sobre blanco) -->
+                <div style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+                    <!-- Foto Oficial de los Entrenos -->
+                    <div class="photo-card" style="height:46mm; border:2px solid #00E5FF; box-shadow:0 12px 26px rgba(2,132,199,0.15);">
+                        <img src="img/entreno todo prat.jpg" alt="Imagen oficial de los Entrenos Somos Pádel">
+                        <div class="photo-overlay" style="padding:10px 13px;">
+                            <span class="pill pill-lime" style="margin-bottom:4px;">Imagen Oficial Entrenos</span>
+                            <strong style="font-size:13.5px;">Entrenos Masculinos, Femeninos y Mixtos</strong>
+                            <span>Nivel medio en vivo, clima en pista, sede GPS y chat integrado</span>
+                        </div>
+                    </div>
+
+                    <!-- Bloque 2: Agregar Resultados en Vivo por Ronda (Tarjeta blanca limpia y súper nítida) -->
+                    <div class="bento bento-white" style="border:2px solid #0284C7; padding:11px 13px; flex:1; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 10px 24px rgba(2,132,199,0.08);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <strong style="font-family:var(--font-display); font-size:13.5px; color:#0369A1;">2. Agregamos resultados en vivo</strong>
+                            <div style="display:flex; gap:3px;">
+                                <span style="background:var(--lime); color:var(--ink); font-family:var(--font-display); font-size:8px; font-weight:900; padding:2px 6px; border-radius:5px;">R1</span>
+                                <span style="background:var(--lime); color:var(--ink); font-family:var(--font-display); font-size:8px; font-weight:900; padding:2px 6px; border-radius:5px;">R2</span>
+                                <span style="background:#0284C7; color:#FFF; font-family:var(--font-display); font-size:8px; font-weight:900; padding:2px 6px; border-radius:5px;">R3</span>
+                                <span style="background:#E2E8F0; color:#64748B; font-family:var(--font-display); font-size:8px; font-weight:800; padding:2px 6px; border-radius:5px;">R4</span>
+                            </div>
+                        </div>
+
+                        <!-- Tarjeta Pista 1 -->
+                        <div style="background:#F8FAFC; border:1.5px solid #CBD5E1; border-left:4px solid #65A30D; border-radius:10px; padding:7px 10px; margin-bottom:6px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#64748B; margin-bottom:3px; font-weight:800;">
+                                <span>🏟️ PISTA 1 • NIVEL ALTO</span>
+                                <span style="color:#4D7C0F;">● FINALIZADO</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                <div style="flex:1; font-size:9.4px; font-weight:800; color:var(--ink);">Álex / Carlos <span style="color:#94A3B8; font-weight:600;">vs</span> Dani / Marc</div>
+                                <div style="display:flex; align-items:center; gap:4px;">
+                                    <span style="background:var(--ink); color:var(--lime); font-family:var(--font-display); font-weight:900; font-size:12.5px; padding:1px 8px; border-radius:6px;">6</span>
+                                    <span style="color:#64748B; font-weight:800;">-</span>
+                                    <span style="background:#E2E8F0; color:var(--ink); font-family:var(--font-display); font-weight:900; font-size:12.5px; padding:1px 8px; border-radius:6px;">4</span>
+                                </div>
+                                <span style="background:var(--lime); color:var(--ink); font-family:var(--font-display); font-size:8px; font-weight:900; padding:3px 7px; border-radius:6px;">GUARDADO ✓</span>
+                            </div>
+                        </div>
+
+                        <!-- Tarjeta Pista 2 -->
+                        <div style="background:#F8FAFC; border:1.5px solid #CBD5E1; border-left:4px solid #0284C7; border-radius:10px; padding:7px 10px; margin-bottom:6px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#64748B; margin-bottom:3px; font-weight:800;">
+                                <span>🏟️ PISTA 2 • SUBE / BAJA AUTOMÁTICO</span>
+                                <span style="color:#0284C7;">● EN JUEGO</span>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                <div style="flex:1; font-size:9.4px; font-weight:800; color:var(--ink);">Laura / Marta <span style="color:#94A3B8; font-weight:600;">vs</span> Pau / Javi</div>
+                                <div style="display:flex; align-items:center; gap:4px;">
+                                    <span style="background:#0284C7; color:#FFF; font-family:var(--font-display); font-weight:900; font-size:12.5px; padding:1px 8px; border-radius:6px;">6</span>
+                                    <span style="color:#64748B; font-weight:800;">-</span>
+                                    <span style="background:#E2E8F0; color:var(--ink); font-family:var(--font-display); font-weight:900; font-size:12.5px; padding:1px 8px; border-radius:6px;">3</span>
+                                </div>
+                                <span style="background:#00E5FF; color:var(--ink); font-family:var(--font-display); font-size:8px; font-weight:900; padding:3px 7px; border-radius:6px;">+ SUBIR ✓</span>
+                            </div>
+                        </div>
+
+                        <p style="font-size:9px; color:var(--ink-soft); line-height:1.38;">
+                            Marcadores en <strong>2 toques</strong>: la App recalcula al segundo quién sube o baja de pista, suma puntos y activa <strong>«Compartir Victoria»</strong>.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BLOQUE INFERIOR FULL-WIDTH BLANCO SUPER NÍTIDO: PODIO 3D + GRÁFICO SVG ELO -->
+            <div class="bento bento-white" style="flex:1; border:2px solid var(--ink); padding:13px 16px; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 14px 32px rgba(15,23,42,0.09);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <div>
+                        <span class="pill pill-dark" style="font-size:8.2px; padding:3px 10px; margin-bottom:4px;">3. Cierre Automático del Entreno</span>
+                        <h3 style="font-family:var(--font-display); font-size:16.5px; font-weight:900; color:var(--ink); line-height:1.1;">Al acabar la última ronda: <span class="gradient-text-dark">¡Podio Oficial, Evolución ELO y Stories!</span></h3>
+                    </div>
+                    <div style="background:linear-gradient(135deg, #CCFF00, #A3E635); color:var(--ink); padding:6px 12px; border-radius:11px; text-align:center; font-family:var(--font-display); font-weight:900; font-size:11px; border:1.5px solid #65A30D;">
+                        -85% TIEMPO<br><span style="font-size:8px; font-weight:800;">GESTIÓN EN 30s</span>
+                    </div>
+                </div>
+
+                <!-- Grid interno: Podio 3D vibrante (izq) + Gráfico SVG Progresión ELO (der) -->
+                <div style="display:grid; grid-template-columns: 1.15fr 0.85fr; gap:14px; align-items:end; flex:1;">
+                    <!-- PODIO 3D ESCALONADO CON COLORES EXPLOSIVOS -->
+                    <div style="display:grid; grid-template-columns: 1fr 1.18fr 1fr; gap:9px; align-items:end; height:100%;">
+                        <!-- 2º Puesto (Cyan) -->
+                        <div style="background:linear-gradient(180deg, #00E5FF 0%, #0284C7 100%); color:#FFF; border-radius:13px; padding:10px 8px; text-align:center; height:84%; display:flex; flex-direction:column; justify-content:center; box-shadow:0 10px 20px rgba(2,132,199,0.22);">
+                            <div style="font-size:19px; line-height:1;">🥈</div>
+                            <div style="font-family:var(--font-display); font-size:10.5px; font-weight:900; color:#FFF; margin-top:4px;">2º PUESTO</div>
+                            <div style="font-size:9px; font-weight:800; color:#E0F2FE; margin-top:2px;">Carlos / Marc</div>
+                            <div style="display:inline-block; margin:5px auto 0 auto; background:rgba(7,11,20,0.28); color:#FFF; font-family:var(--font-display); font-size:8.5px; font-weight:900; padding:2px 8px; border-radius:999px;">+18 pts ELO</div>
+                        </div>
+
+                        <!-- 1º Campeón (Lima + Negro Contraste Máximo) -->
+                        <div style="background:linear-gradient(180deg, #070B14 0%, #1E293B 100%); border:3px solid #CCFF00; border-radius:15px; padding:12px 8px; text-align:center; height:100%; display:flex; flex-direction:column; justify-content:center; box-shadow:0 14px 26px rgba(15,23,42,0.26);">
+                            <div style="font-size:23px; line-height:1;">🏆</div>
+                            <div style="font-family:var(--font-display); font-size:12px; font-weight:900; color:var(--lime); margin-top:4px; letter-spacing:0.5px;">CAMPEÓN MVP</div>
+                            <div style="font-size:9.8px; font-weight:900; color:#FFF; margin-top:2px;">Álex / Laura</div>
+                            <div style="display:inline-block; margin:6px auto 0 auto; background:var(--lime); color:var(--ink); font-family:var(--font-display); font-size:8.8px; font-weight:900; padding:3px 10px; border-radius:999px;">+25 pts • 5/5 W</div>
+                        </div>
+
+                        <!-- 3º Puesto (Magenta / Violeta) -->
+                        <div style="background:linear-gradient(180deg, #FF2E93 0%, #7C3AED 100%); color:#FFF; border-radius:13px; padding:9px 8px; text-align:center; height:74%; display:flex; flex-direction:column; justify-content:center; box-shadow:0 10px 20px rgba(255,46,147,0.22);">
+                            <div style="font-size:18px; line-height:1;">🥉</div>
+                            <div style="font-family:var(--font-display); font-size:10px; font-weight:900; color:#FFF; margin-top:3px;">3º PUESTO</div>
+                            <div style="font-size:9px; font-weight:800; color:#FCE7F3; margin-top:2px;">Dani / Pau</div>
+                            <div style="display:inline-block; margin:4px auto 0 auto; background:rgba(7,11,20,0.28); color:#FFF; font-family:var(--font-display); font-size:8.5px; font-weight:900; padding:2px 8px; border-radius:999px;">+12 pts ELO</div>
+                        </div>
+                    </div>
+
+                    <!-- DERECHA: GRÁFICO SVG EVOLUCIÓN DE NIVEL ELO + BENEFICIOS -->
+                    <div style="background:#F8FAFC; border:1.5px solid #CBD5E1; border-radius:13px; padding:10px 12px; height:100%; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong style="font-family:var(--font-display); font-size:10.5px; color:var(--ink);">📈 Evolución Nivel ELO</strong>
+                            <span style="background:#ECFCCB; color:#365314; font-family:var(--font-display); font-size:8.5px; font-weight:900; padding:2px 7px; border-radius:999px;">+0.42 esta temp.</span>
+                        </div>
+
+                        <!-- Gráfico SVG Curva Ascendente de Nivel -->
+                        <svg viewBox="0 0 240 76" style="width:100%; height:auto; display:block; margin:3px 0;">
+                            <defs>
+                                <linearGradient id="eloFill" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#7C3AED" stop-opacity="0.32"/>
+                                    <stop offset="100%" stop-color="#00E5FF" stop-opacity="0.02"/>
+                                </linearGradient>
+                                <linearGradient id="eloStroke" x1="0" y1="0" x2="1" y2="0">
+                                    <stop offset="0%" stop-color="#0284C7"/>
+                                    <stop offset="50%" stop-color="#7C3AED"/>
+                                    <stop offset="100%" stop-color="#FF2E93"/>
+                                </linearGradient>
+                            </defs>
+                            <line x1="8" y1="62" x2="232" y2="62" stroke="#CBD5E1" stroke-dasharray="3 3"/>
+                            <line x1="8" y1="36" x2="232" y2="36" stroke="#E2E8F0" stroke-dasharray="3 3"/>
+                            <path d="M12 58 L54 50 L96 44 L140 31 L184 24 L226 12 L226 62 L12 62 Z" fill="url(#eloFill)"/>
+                            <path d="M12 58 L54 50 L96 44 L140 31 L184 24 L226 12" fill="none" stroke="url(#eloStroke)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <circle cx="12" cy="58" r="3.5" fill="#0284C7"/>
+                            <circle cx="96" cy="44" r="3.5" fill="#7C3AED"/>
+                            <circle cx="184" cy="24" r="3.5" fill="#DB2777"/>
+                            <circle cx="226" cy="12" r="5" fill="#CCFF00" stroke="#070B14" stroke-width="2"/>
+                            <text x="12" y="73" font-family="Outfit" font-size="8" font-weight="800" fill="#64748B">E1</text>
+                            <text x="90" y="73" font-family="Outfit" font-size="8" font-weight="800" fill="#64748B">E3</text>
+                            <text x="176" y="73" font-family="Outfit" font-size="8" font-weight="800" fill="#64748B">E5</text>
+                            <text x="210" y="73" font-family="Outfit" font-size="8.5" font-weight="900" fill="#FF2E93">HOY</text>
+                        </svg>
+
+                        <div style="font-size:8.6px; color:var(--ink-soft); font-weight:600; line-height:1.35;">
+                            Cada entreno actualiza el <strong>Ranking ELO</strong>, genera la clasificación y crea la tarjeta lista para <strong>Instagram Stories</strong>.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • Tu Propia App para Equipos &amp; Comunidades</span>
+            <span class="page-num">04 / 08</span>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 5: EXPERIENCIA REAL DEL JUGADOR DENTRO DE LA APP         -->
+    <!-- =============================================================== -->
+    <section id="p5" class="page page-dark">
+        <div class="mesh-dark-pop"></div>
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag">04 • Experiencia Real del Jugador</div>
+        </div>
+
+        <div class="page-body">
+            <div class="eyebrow" style="color:var(--lime);"><span class="eyebrow-dot" style="background:var(--magenta);"></span> Dentro de la App • En Pista y Fuera de Pista</div>
+            <h2 class="section-title">Una experiencia de jugador que <span class="gradient-text">engancha desde el primer partido</span></h2>
+            <p class="section-lead">
+                Capturas reales del interior de nuestra App en pleno funcionamiento. Tus jugadores no solo se apuntan: siguen sus rondas, llevan el marcador en pista, analizan su nivel y presumen de sus victorias.
+            </p>
+
+            <!-- 3 PANTALLAS REALES DEL INTERIOR DE LA APP -->
+            <div style="display:grid; grid-template-columns: 0.98fr 1.08fr 0.92fr; gap:13px; align-items:center; margin:2px 0 12px 0;">
+                <!-- Izquierda: Rondas, Sorteo y Compartir Victoria -->
+                <div class="iphone-frame glow-lime" style="transform: rotate(-1.2deg) translateY(4px); box-shadow: 0 22px 44px rgba(204,255,0,0.18);">
+                    <div class="iphone-notch"></div>
+                    <img class="iphone-screen" src="img/portfolio_results.png" alt="Rondas en vivo y botón Compartir Victoria" style="height:86mm; object-fit:cover; object-position:top center; background:#050811;">
+                    <div class="iphone-label" style="font-size:8.4px; letter-spacing:0.2px;">RONDAS • COMPARTIR VICTORIA</div>
+                </div>
+
+                <!-- Centro Protagonista: Perfil Pro del Jugador -->
+                <div class="iphone-frame glow-cyan" style="transform: scale(1.02); border-width:3px; box-shadow: 0 26px 56px rgba(0,229,255,0.28); z-index:2;">
+                    <div class="iphone-notch"></div>
+                    <img class="iphone-screen" src="img/portfolio_profile.png" alt="Perfil Pro del Jugador con Análisis IA y Logros" style="height:94mm; object-fit:cover; object-position:top center; background:#050811;">
+                    <div class="iphone-label" style="color:var(--cyan); font-size:9.5px;">★ PERFIL PRO • ANÁLISIS IA &amp; LOGROS</div>
+                </div>
+
+                <!-- Derecha: Marcador Táctil en Pista -->
+                <div class="iphone-frame glow-magenta" style="transform: rotate(1.2deg) translateY(4px); box-shadow: 0 22px 44px rgba(255,46,147,0.2);">
+                    <div class="iphone-notch"></div>
+                    <img class="iphone-screen" src="img/dossier_app_marcador.png" alt="Marcador Táctil en Pista con Punto de Oro" style="height:86mm; object-fit:contain; object-position:center; background:#060911;">
+                    <div class="iphone-label" style="color:#FF6BB5; font-size:8.4px; letter-spacing:0.2px;">MARCADOR • PUNTO DE ORO</div>
+                </div>
+            </div>
+
+            <!-- BLOQUE INFERIOR: 4 PILARES DEL JUGADOR + BARRA STORIES & BUCLE VIRAL -->
+            <div style="display:grid; grid-template-columns: 1.28fr 0.92fr; gap:11px; flex:1; min-height:0; align-items:stretch;">
+                <!-- Columna izquierda: Grid 2x2 de los 4 pilares reales -->
+                <div class="grid-2" style="gap:9px; min-height:0;">
+                    <div class="bento" style="background:rgba(0,229,255,0.09); border:1.5px solid rgba(0,229,255,0.45); padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div style="font-family:var(--font-display); font-size:11.5px; font-weight:900; color:var(--cyan); margin-bottom:4px;">📊 Perfil Pro &amp; Análisis IA</div>
+                            <p style="font-size:9.1px; color:#E2E8F0; line-height:1.4;">Nivel real en vivo, sello de fiabilidad, comparativa <em>vs.</em> media de la comunidad, ratio de victoria y lectura táctica personalizada.</p>
+                        </div>
+                        <div style="font-size:8.2px; font-weight:800; color:var(--cyan); margin-top:6px;">Ficha de jugador estilo circuito pro</div>
+                    </div>
+
+                    <div class="bento" style="background:rgba(204,255,0,0.09); border:1.5px solid rgba(204,255,0,0.45); padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div style="font-family:var(--font-display); font-size:11.5px; font-weight:900; color:var(--lime); margin-bottom:4px;">🎾 Rondas, Sorteo y Compartir</div>
+                            <p style="font-size:9.1px; color:#E2E8F0; line-height:1.4;">Pistas y parejas por ronda (1ª a 6ª), sorteo animado en directo y botón <strong>«Compartir Victoria»</strong> listo para Instagram.</p>
+                        </div>
+                        <div style="font-size:8.2px; font-weight:800; color:var(--lime); margin-top:6px;">Adiós a preguntar en qué pista juegas</div>
+                    </div>
+
+                    <div class="bento" style="background:rgba(255,46,147,0.11); border:1.5px solid rgba(255,46,147,0.48); padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div style="font-family:var(--font-display); font-size:11.5px; font-weight:900; color:#FF6BB5; margin-bottom:4px;">⚡ Marcador Táctil en Pista</div>
+                            <p style="font-size:9.1px; color:#E2E8F0; line-height:1.4;">Marcador a pantalla completa con saque, juegos, sets y <em>Punto de Oro</em> para llevar cada partido en el móvil sin discusiones.</p>
+                        </div>
+                        <div style="font-size:8.2px; font-weight:800; color:#FF6BB5; margin-top:6px;">Modo pista alto contraste en 1 toque</div>
+                    </div>
+
+                    <div class="bento" style="background:rgba(124,58,237,0.16); border:1.5px solid rgba(167,139,250,0.48); padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div style="font-family:var(--font-display); font-size:11.5px; font-weight:900; color:#C4B5FD; margin-bottom:4px;">🏆 Ranking ELO, Rachas y Logros</div>
+                            <p style="font-size:9.1px; color:#E2E8F0; line-height:1.4;">Clasificación viva por temporada, rachas de victorias e insignias desbloqueables que disparan las ganas de jugar cada semana.</p>
+                        </div>
+                        <div style="font-size:8.2px; font-weight:800; color:var(--lime); margin-top:6px;">Gamificación real que fideliza</div>
+                    </div>
+                </div>
+
+                <!-- Columna derecha: Barra Stories real + Bucle viral -->
+                <div style="display:flex; flex-direction:column; gap:9px; justify-content:space-between; min-height:0;">
+                    <div class="bento" style="background:linear-gradient(145deg, #0D162C 0%, #162344 100%); border:1.5px solid rgba(0,229,255,0.45); padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <strong style="font-family:var(--font-display); font-size:10.5px; color:var(--cyan);">📲 Barra Stories &amp; En Vivo en la Home</strong>
+                            <span class="pill pill-lime" style="font-size:7.5px; padding:2px 7px;">Captura Real</span>
+                        </div>
+                        <img src="img/dossier_app_stories_bar.png" alt="Barra Destacados y En Vivo de la App" style="width:100%; height:auto; display:block; border-radius:9px; border:1px solid rgba(255,255,255,0.18);">
+                        <p style="font-size:8.6px; color:#CBD5E1; margin-top:6px; line-height:1.35;">
+                            Acceso directo tipo Instagram a <strong>Noticias LIVE, Top 1, Entrenos, Equipos y Tienda</strong> nada más abrir la App.
+                        </p>
+                    </div>
+
+                    <div class="bento" style="background:linear-gradient(135deg, rgba(204,255,0,0.14), rgba(255,46,147,0.14)); border:1.5px solid rgba(204,255,0,0.5); padding:10px 12px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div style="font-family:var(--font-display); font-size:10.8px; font-weight:900; color:var(--lime);">🔁 El bucle viral de tu comunidad</div>
+                        <div style="display:flex; flex-direction:column; gap:4px; margin:5px 0;">
+                            <div style="font-size:8.8px; color:#FFF;"><strong style="color:var(--cyan);">1.</strong> Juegan y llevan el marcador en pista</div>
+                            <div style="font-size:8.8px; color:#FFF;"><strong style="color:var(--lime);">2.</strong> Suben su nivel ELO, racha y logros</div>
+                            <div style="font-size:8.8px; color:#FFF;"><strong style="color:#FF6BB5;">3.</strong> Comparten la victoria en Stories</div>
+                        </div>
+                        <div style="font-size:8.4px; color:#E2E8F0; line-height:1.35; border-top:1px solid rgba(255,255,255,0.14); padding-top:5px;">
+                            El escudo y colores de tu equipo circulando en redes tras cada jornada.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • Tu Propia App para Equipos &amp; Comunidades</span>
+            <span class="page-num">05 / 08</span>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 6: MONETIZA TU COMUNIDAD (TIENDA + PATROCINADORES)       -->
+    <!-- =============================================================== -->
+    <section id="p6" class="page">
+        <div class="mesh-light-accent"></div>
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag">05 • Haz que tu App se Pague Sola</div>
+        </div>
+
+        <div class="page-body">
+            <div class="eyebrow" style="color:var(--orange);"><span class="eyebrow-dot" style="background:var(--orange);"></span> Ingresos Reales para tu Equipo</div>
+            <h2 class="section-title">No es un gasto: <span class="gradient-text-dark">tu App puede financiar tu comunidad</span></h2>
+            <p class="section-lead">
+                Tener tu propia plataforma digital abre puertas que un grupo de WhatsApp jamás tendría: <strong>patrocinadores locales, tienda oficial de equipaciones y eventos abiertos</strong>.
+            </p>
+
+            <div style="display:grid; grid-template-columns: 0.78fr 1.22fr; gap:13px; flex:1; align-items:stretch;">
+                <!-- Izquierda: Captura real Tienda Online encuadrada exacta -->
+                <div style="display:flex; flex-direction:column; gap:10px; justify-content:flex-start;">
+                    <div class="iphone-frame glow-lime">
+                        <div class="iphone-notch"></div>
+                        <img class="iphone-screen" src="img/dossier_app_tienda_catalogo.png" alt="Tienda Online en la App" style="width:100%; height:auto; display:block;">
+                        <div class="iphone-label">TIENDA PROPIA + ESPACIO SPONSORS</div>
+                    </div>
+
+                    <div class="bento bento-lime" style="padding:11px 13px; flex:1; display:flex; flex-direction:column; justify-content:center;">
+                        <div style="font-family:var(--font-display); font-size:12px; font-weight:900; color:var(--ink);">💡 Con solo 1 o 2 sponsors locales</div>
+                        <div style="font-size:9.3px; font-weight:600; color:#1A2E05; margin-top:4px; line-height:1.45;">Muchos equipos cubren el 100% del coste de su App e incluso financian equipaciones, sudaderas y botes de bolas de toda la temporada.</div>
+                    </div>
+                </div>
+
+                <!-- Derecha: 3 vías de ingresos + foto -->
+                <div style="display:flex; flex-direction:column; gap:10px; justify-content:flex-start;">
+                    <div class="bento bento-dark" style="border-left:5px solid var(--lime); padding:14px 15px;">
+                        <span class="pill pill-lime" style="margin-bottom:6px;">Vía 1 • Patrocinadores Locales</span>
+                        <h3 style="font-family:var(--font-display); font-size:15px; font-weight:900; color:#FFF; margin-bottom:4px;">Ofrece visibilidad real a marcas y negocios</h3>
+                        <p style="font-size:9.8px; color:#CBD5E1;">Con una App propia puedes vender espacios de patrocinio (restaurantes, fisios, tiendas, concesionarios) en la <strong>Home, Tienda Oficial, carteles HD y notificaciones Push</strong>.</p>
+                    </div>
+
+                    <div class="bento bento-white" style="border-left:5px solid var(--magenta); padding:14px 15px;">
+                        <span class="pill" style="background:#FCE7F3; color:#9D174D; margin-bottom:6px;">Vía 2 • Tienda Oficial Integrada</span>
+                        <h3 style="font-family:var(--font-display); font-size:15px; font-weight:900; color:var(--ink); margin-bottom:4px;">Vende equipaciones, sudaderas y palas</h3>
+                        <p style="font-size:9.8px; color:var(--ink-soft);">Gestiona los pedidos de camisetas del equipo, sudaderas, mochilas o acuerdos con tiendas de pádel directamente desde la pestaña <strong>Tienda</strong>.</p>
+                    </div>
+
+                    <div class="bento bento-white" style="border-left:5px solid var(--cyan); padding:14px 15px;">
+                        <span class="pill" style="background:#E0F2FE; color:#0369A1; margin-bottom:6px;">Vía 3 • Americanas y Eventos Propios</span>
+                        <h3 style="font-family:var(--font-display); font-size:15px; font-weight:900; color:var(--ink); margin-bottom:4px;">Organiza torneos abiertos con imagen Pro</h3>
+                        <p style="font-size:9.8px; color:var(--ink-soft);">Abre tus americanas a nuevos jugadores de tu zona, cobra inscripciones limpias (o vía Playtomic) y haz crecer tu comunidad cada mes.</p>
+                    </div>
+
+                    <div class="photo-card" style="flex:1; min-height:46mm;">
+                        <img src="img/blog_padel_trophy.jpg" alt="Premios y patrocinadores">
+                        <div class="photo-overlay" style="padding:11px 13px;">
+                            <span class="pill pill-lime" style="margin-bottom:4px;">Efecto Marca</span>
+                            <strong>Un equipo con App propia negocia en otra liga</strong>
+                            <span>Mejor trato con clubes, más patrocinadores y más jugadores queriendo unirse</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • Tu Propia App para Equipos &amp; Comunidades</span>
+            <span class="page-num">06 / 08</span>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 7: 100% PERSONALIZADA + PLANES FLEXIBLES                 -->
+    <!-- =============================================================== -->
+    <section id="p7" class="page">
+        <div class="mesh-light-accent"></div>
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag">06 • Modalidades &amp; Puesta en Marcha</div>
+        </div>
+
+        <div class="page-body">
+            <div class="eyebrow" style="color:var(--violet);"><span class="eyebrow-dot" style="background:var(--cyan);"></span> Solución Llave en Mano</div>
+            <h2 class="section-title">Tu marca, tus colores y <span class="gradient-text-dark">cero dolores de cabeza técnicos</span></h2>
+            <p class="section-lead">
+                Nos encargamos de todo el montaje técnico, personalización visual, alojamiento y mantenimiento. Vosotros solo os dedicáis a jugar y hacer crecer vuestra comunidad.
+            </p>
+
+            <!-- 3 MODALIDADES -->
+            <div class="grid-3" style="margin-bottom:13px; align-items:stretch;">
+                <div class="bento bento-white" style="border-top:5px solid var(--cyan); display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill" style="background:#E0F2FE; color:#0369A1; margin-bottom:6px;">Pack 01 • Esencial</span>
+                        <h3 style="font-family:var(--font-display); font-size:15.5px; font-weight:900; color:var(--ink); margin-bottom:5px;">App Equipo / Grupo</h3>
+                        <p style="font-size:9.3px; color:var(--muted); margin-bottom:9px;">Ideal para equipos de liga y grupos de amigos (hasta 60 jugadores).</p>
+                        <ul class="check-list">
+                            <li>Personalizada con tu logo y colores.</li>
+                            <li>Gestión de entrenos y convocatorias.</li>
+                            <li>Lista de espera automática y chat.</li>
+                            <li>Perfiles de jugador y Ranking ELO.</li>
+                            <li>Notificaciones Push ilimitadas.</li>
+                        </ul>
+                    </div>
+                    <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-family:var(--font-display); font-size:10px; font-weight:800; color:#0284C7;">
+                        Ideal para: Equipos de competición
+                    </div>
+                </div>
+
+                <div class="bento bento-dark" style="border:2.5px solid var(--lime); display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 16px 32px rgba(7,11,20,0.22);">
+                    <div>
+                        <span class="pill pill-lime" style="margin-bottom:6px;">★ Pack 02 • Más Popular</span>
+                        <h3 style="font-family:var(--font-display); font-size:15.5px; font-weight:900; color:#FFF; margin-bottom:5px;">App Comunidad Pro</h3>
+                        <p style="font-size:9.3px; color:#CBD5E1; margin-bottom:9px;">La experiencia completa idéntica a Somos Pádel Barcelona.</p>
+                        <ul class="check-list" style="color:#E2E8F0;">
+                            <li><strong>Todo lo incluido en Pack 01.</strong></li>
+                            <li>Módulo Americanas + Control Tower.</li>
+                            <li>Resultados en vivo + Podio automático.</li>
+                            <li>Tienda Online + Espacio Sponsors.</li>
+                            <li>Dominio propio (<em>app.tuequipo.com</em>).</li>
+                        </ul>
+                    </div>
+                    <div style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.16); font-family:var(--font-display); font-size:10px; font-weight:800; color:var(--lime);">
+                        Ideal para: Comunidades activas
+                    </div>
+                </div>
+
+                <div class="bento bento-white" style="border-top:5px solid var(--magenta); display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span class="pill" style="background:#FCE7F3; color:#9D174D; margin-bottom:6px;">Pack 03 • A Medida</span>
+                        <h3 style="font-family:var(--font-display); font-size:15.5px; font-weight:900; color:var(--ink); margin-bottom:5px;">Club / Liga Multiequipo</h3>
+                        <p style="font-size:9.3px; color:var(--muted); margin-bottom:9px;">Para escuelas, clubes o grandes comunidades con varias sedes.</p>
+                        <ul class="check-list">
+                            <li><strong>Todo lo incluido en Pack 02.</strong></li>
+                            <li>Sincronización automática Playtomic.</li>
+                            <li>Promo Studio HD (flyers y vídeos).</li>
+                            <li>Múltiples administradores y sedes.</li>
+                            <li>Soporte prioritario y mejoras a medida.</li>
+                        </ul>
+                    </div>
+                    <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); font-family:var(--font-display); font-size:10px; font-weight:800; color:var(--magenta);">
+                        Ideal para: Clubes y grandes ligas
+                    </div>
+                </div>
+            </div>
+
+            <!-- TIMELINE VISUAL EN 7 DÍAS -->
+            <div class="bento bento-dark" style="padding:16px 18px; flex:1; min-height:0; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
+                    <div>
+                        <span class="pill pill-cyan" style="margin-bottom:5px;">Lanzamiento Rápido</span>
+                        <h3 style="font-family:var(--font-display); font-size:17px; font-weight:900; color:#FFF;">Tu App propia funcionando en menos de 7 días</h3>
+                    </div>
+                    <div style="font-family:var(--font-display); font-size:28px; font-weight:900; color:var(--lime);">7d</div>
+                </div>
+
+                <div class="grid-4" style="gap:10px; flex:1; min-height:0; align-items:stretch;">
+                    <div class="timeline-step-card" style="background:rgba(255,255,255,0.06); border:1px solid rgba(204,255,0,0.35);">
+                        <div class="timeline-step-head">
+                            <div style="font-family:var(--font-display); font-size:20px; font-weight:900; color:var(--lime);">01</div>
+                            <strong style="font-family:var(--font-display); font-size:11.5px; color:#FFF; display:block; margin:4px 0;">Demo en Vivo</strong>
+                            <p style="font-size:9.2px; color:#CBD5E1; line-height:1.4;">Te enseñamos nuestra App real por dentro y elegimos los módulos que necesitas.</p>
+                        </div>
+                        <div class="timeline-step-photo" style="border:1px solid rgba(204,255,0,0.45);">
+                            <img src="img/dossier_paso1_demo.png" alt="Demo en vivo de la App para equipos de pádel">
+                        </div>
+                        <div class="timeline-step-foot" style="color:var(--lime);">15 min • Sin compromiso</div>
+                    </div>
+                    <div class="timeline-step-card" style="background:rgba(255,255,255,0.06); border:1px solid rgba(0,229,255,0.35);">
+                        <div class="timeline-step-head">
+                            <div style="font-family:var(--font-display); font-size:20px; font-weight:900; color:var(--cyan);">02</div>
+                            <strong style="font-family:var(--font-display); font-size:11.5px; color:#FFF; display:block; margin:4px 0;">Tu Branding</strong>
+                            <p style="font-size:9.2px; color:#CBD5E1; line-height:1.4;">Aplicamos tu escudo, colores corporativos, nombre y dominio exclusivo.</p>
+                        </div>
+                        <div class="timeline-step-photo" style="border:1px solid rgba(0,229,255,0.45);">
+                            <img src="img/dossier_paso2_branding.png" alt="Personalización de escudo y colores de tu equipo en la App" style="object-position:center;">
+                        </div>
+                        <div class="timeline-step-foot" style="color:var(--cyan);">Días 2–4 • Diseño</div>
+                    </div>
+                    <div class="timeline-step-card" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,46,147,0.4);">
+                        <div class="timeline-step-head">
+                            <div style="font-family:var(--font-display); font-size:20px; font-weight:900; color:#FF6BB5;">03</div>
+                            <strong style="font-family:var(--font-display); font-size:11.5px; color:#FFF; display:block; margin:4px 0;">Formación Exprés</strong>
+                            <p style="font-size:9.2px; color:#CBD5E1; line-height:1.4;">Te enseñamos en 10 minutos a crear entrenos, americanas y enviar Push.</p>
+                        </div>
+                        <div class="timeline-step-photo" style="border:1px solid rgba(255,46,147,0.48);">
+                            <img src="img/dossier_paso3_formacion.png" alt="Formación exprés a pie de pista para gestionar eventos y Push">
+                        </div>
+                        <div class="timeline-step-foot" style="color:#FF6BB5;">Día 5–6 • Puesta a punto</div>
+                    </div>
+                    <div class="timeline-step-card" style="background:linear-gradient(135deg, rgba(204,255,0,0.22), rgba(0,229,255,0.18)); border:1.5px solid var(--lime);">
+                        <div class="timeline-step-head">
+                            <div style="font-family:var(--font-display); font-size:20px; font-weight:900; color:var(--lime);">04</div>
+                            <strong style="font-family:var(--font-display); font-size:11.5px; color:#FFF; display:block; margin:4px 0;">¡Lanzamiento!</strong>
+                            <p style="font-size:9.2px; color:#FFF; line-height:1.4;">Tus jugadores se registran con FaceID y estrenáis vuestra App oficial.</p>
+                        </div>
+                        <div class="timeline-step-photo" style="border:1px solid rgba(204,255,0,0.7);">
+                            <img src="img/dossier_paso4_lanzamiento.png" alt="Comunidad de jugadores celebrando el estreno de su App oficial" style="object-position:center 35%;">
+                        </div>
+                        <div class="timeline-step-foot" style="color:var(--lime);">Día 7 • ¡A jugar!</div>
+                    </div>
+                </div>
+
+                <div style="background:linear-gradient(90deg, rgba(204,255,0,0.16), rgba(0,229,255,0.12)); border:1px solid rgba(204,255,0,0.4); border-radius:12px; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
+                    <div style="font-size:9.8px; color:#FFF;">
+                        <strong style="color:var(--lime);">Base de datos 100% privada e independiente:</strong> tus jugadores, tus rankings y tus patrocinadores son solo tuyos.
+                    </div>
+                    <span class="pill pill-lime">Soporte Incluido</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • Tu Propia App para Equipos &amp; Comunidades</span>
+            <span class="page-num">07 / 08</span>
+        </div>
+    </section>
+
+    <!-- =============================================================== -->
+    <!-- PÁGINA 8: CIERRE EXPLOSIVO Y DEMO EN VIVO                       -->
+    <!-- =============================================================== -->
+    <section id="p8" class="page page-dark">
+        <div class="mesh-cover"></div>
+        <img class="cover-photo-bg" src="img/blog_action_smash.png" alt="Pádel en acción" style="opacity:0.20;">
+
+        <div class="page-header">
+            <div class="header-brand"><img src="img/logo_somospadel.png" alt="Logo"> SOMOS PÁDEL TECH</div>
+            <div class="header-tag">07 • Solicita tu Demo</div>
+        </div>
+
+        <div class="page-body" style="justify-content:space-between; padding-top:10mm;">
+            <div>
+                <span class="pill pill-lime" style="margin-bottom:10px; font-size:10px; padding:5px 13px;">🚀 Pruébala Gratis en Vivo</span>
+                <h2 style="font-family:var(--font-display); font-size:40px; font-weight:900; line-height:1.02; letter-spacing:-1.2px; color:#FFF; max-width:94%;">
+                    ¿TE IMAGINAS ESTA APP CON EL <span style="color:var(--lime);">LOGO</span> DE <span style="color:var(--cyan);">TU EQUIPO</span>?
+                </h2>
+                <p style="font-size:12.5px; color:#CBD5E1; margin-top:12px; max-width:88%; line-height:1.55;">
+                    Escríbenos y te hacemos una <strong>demo personalizada de 15 minutos</strong> (en persona o por videollamada) para que pruebes la App en tu móvil y veas lo fácil que es llevar tu equipo o comunidad al siguiente nivel.
+                </p>
+            </div>
+
+            <!-- Tarjeta de Contacto -->
+            <div style="background:rgba(10,16,34,0.86); border:2px solid rgba(204,255,0,0.55); border-radius:22px; padding:20px 22px; box-shadow:0 24px 50px rgba(0,0,0,0.5);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:20px;">
+                    <div style="flex:1;">
+                        <div style="font-family:var(--font-display); font-size:10px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; color:var(--cyan); margin-bottom:4px;">Hablemos de tu Proyecto</div>
+                        <div style="font-family:var(--font-display); font-size:24px; font-weight:900; color:#FFF; margin-bottom:12px;">Álex • Somos Pádel Barcelona</div>
+
+                        <div class="grid-2" style="gap:10px;">
+                            <div style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:11px 13px;">
+                                <div style="font-size:8.8px; text-transform:uppercase; letter-spacing:1px; color:var(--lime); font-weight:800;">Email Directo</div>
+                                <div style="font-family:var(--font-display); font-size:12.5px; font-weight:800; color:#FFF; margin-top:3px;">somospadeleugestion@gmail.com</div>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:11px 13px;">
+                                <div style="font-size:8.8px; text-transform:uppercase; letter-spacing:1px; color:var(--cyan); font-weight:800;">Prueba nuestra App Real</div>
+                                <div style="font-family:var(--font-display); font-size:14px; font-weight:900; color:#FFF; margin-top:3px;">https://somospadel.eu</div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top:11px; display:flex; gap:8px; flex-wrap:wrap;">
+                            <span class="pill pill-lime">✓ 100% Tu Marca</span>
+                            <span class="pill pill-cyan">✓ Lista en 7 Días</span>
+                            <span class="pill pill-magenta">✓ iOS &amp; Android</span>
+                        </div>
+                    </div>
+
+                    <div style="text-align:center; min-width:125px;">
+                        <img src="img/logo_somospadel.png" alt="Logo Somos Pádel BCN" style="width:105px; height:105px; object-fit:contain; background:rgba(255,255,255,0.05); border:2px solid var(--lime); border-radius:24px; padding:10px; box-shadow:0 0 30px rgba(204,255,0,0.25);">
+                        <div style="font-family:var(--font-display); font-size:11.5px; font-weight:900; color:var(--lime); margin-top:8px; letter-spacing:1px;">SOMOS PÁDEL TECH</div>
+                        <div style="font-size:9px; color:#94A3B8;">Barcelona • España</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Franja inferior de fotos -->
+            <div class="grid-3" style="gap:10px;">
+                <div class="photo-card" style="height:36mm; border:1px solid rgba(255,255,255,0.18);">
+                    <img src="img/americana-night.png" alt="Torneos y Americanas">
+                    <div class="photo-overlay" style="padding:8px 10px;">
+                        <strong style="font-size:10.5px;">Americanas &amp; Ligas Pro</strong>
+                    </div>
+                </div>
+                <div class="photo-card" style="height:36mm; border:1px solid rgba(255,255,255,0.18);">
+                    <img src="img/blog_club_lounge.png" alt="Comunidad y Tercer Tiempo">
+                    <div class="photo-overlay" style="padding:8px 10px;">
+                        <strong style="font-size:10.5px;">Comunidad Unida 365 Días</strong>
+                    </div>
+                </div>
+                <div class="photo-card" style="height:36mm; border:1px solid rgba(255,255,255,0.18);">
+                    <img src="img/padel-event.jpg" alt="Eventos Oficiales">
+                    <div class="photo-overlay" style="padding:8px 10px;">
+                        <strong style="font-size:10.5px;">Tu Marca en Cada Pista</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-footer">
+            <span>Somos Pádel Tech • somospadel.eu • App Marca Blanca para Equipos &amp; Comunidades</span>
+            <span class="page-num">08 / 08</span>
+        </div>
+    </section>
+
+</body>
+</html>

@@ -134,12 +134,15 @@ runTest('Drawer contiene badge STORY 9:16 en la fila de Carta de Jugador FUT', (
     assert(appCode.includes('STORY 9:16'), 'Falta badge STORY 9:16 en Carta de Jugador FUT en js/app.js');
 });
 
-// 13. Opción 3: Banner de Álbumes de Fotos en Facebook en Historial de Americanas
-runTest('EventsController_V6 incluye tarjeta promocional de fotos y álbumes en Facebook', () => {
+// 13. Archivo de Americanas/Eventos Pasados limpio sin banner promocional de Facebook
+runTest('EventsController_V6 y FinishedArchiveView no incluyen el banner de Facebook en Eventos Pasados', () => {
     const eventsCode = fs.readFileSync(path.join(rootDir, 'js/modules/americanas/EventsController_V6.js'), 'utf8');
-    assert(eventsCode.includes('GALERÍA DE LA COMUNIDAD'), 'Falta título Galería de la Comunidad en EventsController_V6');
-    assert(eventsCode.includes('VER ÁLBUMES'), 'Falta botón VER ÁLBUMES en EventsController_V6');
-    assert(eventsCode.includes('openFacebook'), 'Falta openFacebook en EventsController_V6');
+    const archiveCode = fs.readFileSync(path.join(rootDir, 'js/modules/americanas/FinishedArchiveView.js'), 'utf8');
+    assert(!eventsCode.includes('GALERÍA DE LA COMUNIDAD'), 'No debe existir GALERÍA DE LA COMUNIDAD en EventsController_V6');
+    assert(!eventsCode.includes('VER ÁLBUMES'), 'No debe existir VER ÁLBUMES en EventsController_V6');
+    assert(!eventsCode.includes('¿Buscas las fotos de tu americana?'), 'No debe existir banner de fotos de Facebook en EventsController_V6');
+    assert(!archiveCode.includes('Galería HD de Americanas'), 'No debe existir Galería HD de Americanas en FinishedArchiveView');
+    assert(!archiveCode.includes('VER ÁLBUMES'), 'No debe existir VER ÁLBUMES en FinishedArchiveView');
 });
 
 // 14. Opción 3: ControlTowerSummary incluye botón de Álbum en Facebook en el resumen del torneo

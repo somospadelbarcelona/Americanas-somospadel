@@ -6,20 +6,20 @@
     console.log("🔥 [EventsController_V6] SCRIPT LOADED AND EXECUTING!");
 
     // Global handler for results navigation - USE PREMIUM CONTROLTOWER VIEW OR ENTRENO LIVE VIEW
-    window.openResultsView = (id, type) => {
+    window.openResultsView = (id, type, initialTab = null) => {
         if (!type && window.EventsController?.state) {
             const isEnt = (window.EventsController.state.entrenos || []).some(e => e.id === id);
             const isAme = (window.EventsController.state.americanas || []).some(e => e.id === id);
             if (isEnt && !isAme) type = 'entreno';
             else if (isAme) type = 'americana';
         }
-        console.log("🚀 [EventsController] Opening Results for:", id, "Type:", type);
+        console.log("🚀 [EventsController] Opening Results for:", id, "Type:", type, "InitialTab:", initialTab);
 
         // For Americanas & Entrenos (Unified Pro View): Wait for ControlTowerView to be ready
         const waitForControlTower = (attempts = 0) => {
             if (window.ControlTowerView && typeof window.ControlTowerView.prepareLoad === 'function') {
                 console.log("✅ ControlTowerView ready, loading event");
-                window.ControlTowerView.prepareLoad(id, type);
+                window.ControlTowerView.prepareLoad(id, type, null, initialTab);
                 window.Router.navigate('live');
             } else if (attempts < 20) {
                 console.log(`⏳ Waiting for ControlTowerView... (attempt ${attempts + 1})`);
@@ -379,8 +379,16 @@
                     month: 'all',
                     category: 'all',
                     status: 'all',
-                    searchQuery: ''
+                    searchQuery: '',
+                    myLevel: false,
+                    onlyMine: false,
+                    venue: 'all',
+                    format: 'all',
+                    sortBy: 'newest'
                 },
+                archiveViewMode: (() => {
+                    try { return localStorage.getItem('sp_archive_view_mode') || 'cards'; } catch(e) { return 'cards'; }
+                })(),
                 viewMode: (() => {
                     try { localStorage.setItem('sp_events_view_mode', 'detailed'); } catch(e) {}
                     return 'detailed';
@@ -593,10 +601,17 @@
         setFilter(type, value) {
             try { window.PlayerView?.haptic?.(15); } catch (e) {}
             if (!this.state.filters) {
-                this.state.filters = { month: 'all', category: 'all', status: 'all', searchQuery: '', myLevel: false };
+                this.state.filters = { month: 'all', category: 'all', status: 'all', searchQuery: '', myLevel: false, onlyMine: false, venue: 'all', format: 'all', sortBy: 'newest' };
             }
-            if (type === 'myLevel') {
-                this.state.filters.myLevel = !this.state.filters.myLevel;
+            if (type === 'myLevel' || type === 'onlyMine') {
+                this.state.filters[type] = !this.state.filters[type];
+                this._forceFullRender = true;
+                this.render();
+                return;
+            }
+            if (type === 'sortBy') {
+                if (this.state.filters.sortBy === value) return;
+                this.state.filters.sortBy = value;
                 this._forceFullRender = true;
                 this.render();
                 return;
@@ -618,7 +633,7 @@
 
         resetFilters() {
             try { window.PlayerView?.haptic?.(20); } catch (e) {}
-            this.state.filters = { month: 'all', category: 'all', status: 'all', searchQuery: '', myLevel: false };
+            this.state.filters = { month: 'all', category: 'all', status: 'all', searchQuery: '', myLevel: false, onlyMine: false, venue: 'all', format: 'all', sortBy: 'newest' };
             this._forceFullRender = true;
             this.render();
         }
@@ -630,6 +645,9 @@
                    (f.category && f.category !== 'all') || 
                    (f.status && f.status !== 'all') ||
                    Boolean(f.myLevel) ||
+                   Boolean(f.onlyMine) ||
+                   (f.venue && f.venue !== 'all') ||
+                   (f.format && f.format !== 'all') ||
                    (f.searchQuery && f.searchQuery.trim() !== '');
         }
 
@@ -959,6 +977,25 @@
             // Forzar re-render completo: el "smart patching" solo actualiza datos y no cambia Card <-> Lista
             this._forceFullRender = true;
             this.render();
+        }
+
+        setArchiveViewMode(mode) {
+            try { window.PlayerView?.haptic?.(18); } catch (e) {}
+            const normalized = mode === 'list' ? 'list' : 'cards';
+            if (this.state.archiveViewMode === normalized) return;
+            this.state.archiveViewMode = normalized;
+            try { localStorage.setItem('sp_archive_view_mode', normalized); } catch (e) {}
+            this._forceFullRender = true;
+            this.render();
+        }
+
+        escapeAttr(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         // Búsqueda en vivo con debounce: evita re-render por cada tecla y conserva foco/cursor
@@ -1613,8 +1650,16 @@
                 const type = evt ? evt.type : 'americana';
                 const coll = type === 'entreno' ? 'entrenos_matches' : 'matches';
 
-                const snap = await window.db.collection(coll).where('americanaId', '==', eventId).get();
-                const matches = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                let snap = await window.db.collection(coll).where('americana_id', '==', eventId).get();
+                if (!snap || snap.empty) {
+                    const [snapEv, snapCam] = await Promise.all([
+                        window.db.collection(coll).where('eventId', '==', eventId).get().catch(() => null),
+                        window.db.collection(coll).where('americanaId', '==', eventId).get().catch(() => null)
+                    ]);
+                    if (snapEv && !snapEv.empty) snap = snapEv;
+                    else if (snapCam && !snapCam.empty) snap = snapCam;
+                }
+                const matches = snap ? snap.docs.map(d => ({ id: d.id, ...d.data() })) : [];
                 
                 this.state.matchCache[eventId] = {
                     matches: matches,
@@ -1854,9 +1899,12 @@
                 window.SubnavManager.renderEntrenos(this.state.activeTab);
             }
 
-            const searchInput = document.getElementById('events-live-search-input');
-            const wasSearchFocused = (document.activeElement === searchInput);
-            const cursorPosition = searchInput ? searchInput.selectionStart : null;
+            const eventsSearchInput = document.getElementById('events-live-search-input');
+            const archiveSearchInput = document.getElementById('archive-live-search-input');
+            const activeSearchId = (document.activeElement && (document.activeElement === eventsSearchInput || document.activeElement === archiveSearchInput))
+                ? document.activeElement.id
+                : null;
+            const cursorPosition = activeSearchId && document.activeElement ? document.activeElement.selectionStart : null;
 
             container.innerHTML = `<div class="fade-in">${contentHtml}</div>`;
 
@@ -1864,8 +1912,8 @@
                 window.ReferralService.hydrateSectionBanner('section-referral-banner-root', 'americanas', this.state.currentUser);
             }
 
-            if (wasSearchFocused) {
-                const newSearchInput = document.getElementById('events-live-search-input');
+            if (activeSearchId) {
+                const newSearchInput = document.getElementById(activeSearchId);
                 if (newSearchInput) {
                     newSearchInput.focus();
                     if (cursorPosition !== null) {
@@ -4343,12 +4391,50 @@
         }
 
         renderFinishedView(typeFilter = null) {
-            const todayStr = this.getTodayStr();
-            const { month, category } = this.state.filters;
+            if (window.FinishedArchiveView && typeof window.FinishedArchiveView.render === 'function') {
+                return window.FinishedArchiveView.render(typeFilter || 'entreno', this);
+            }
+            const filters = this.state.filters || {};
+            const month = filters.month || 'all';
+            const category = filters.category || 'all';
+            const venue = filters.venue || 'all';
+            const format = filters.format || 'all';
+            const sortBy = filters.sortBy || 'newest';
+            const onlyMine = Boolean(filters.onlyMine);
+            const searchQuery = filters.searchQuery || '';
+            const archiveViewMode = this.state.archiveViewMode === 'list' ? 'list' : 'cards';
+
             const isAmericana = typeFilter === 'americana';
-            
-            // ✅ Logic: Archive includes explicitly finished/cancelled events OR events that have passed date/time
-            let finishedEvents = this.getAllSortedEvents().filter(e => {
+            const isEntrenosView = !isAmericana && typeFilter === 'entreno';
+            const currentUser = this.state.currentUser || null;
+            const uid = currentUser ? (currentUser.uid || currentUser.id || null) : null;
+
+            // Helper local para obtener participantes y formato de forma uniforme
+            const getEventPlayerCount = (evt) => {
+                const players = (evt.players && evt.players.length > 0) ? evt.players : (evt.registeredPlayers || []);
+                const occDeclared = parseInt(evt.occupied_players || 0, 10) || 0;
+                const occFromSpots = (evt.max_players !== undefined && evt.spots_left !== undefined)
+                    ? Math.max(0, (parseInt(evt.max_players || 0, 10) || 0) - (parseInt(evt.spots_left || 0, 10) || 0))
+                    : 0;
+                return Math.max(players.length, occDeclared, occFromSpots);
+            };
+
+            const getEventFormatKey = (evt) => {
+                const mode = (evt.pair_mode || evt.format || '').toLowerCase();
+                const nameUpper = (evt.name || evt.title || '').toUpperCase();
+                if (mode === 'swiss' || nameUpper.includes('SUIZ')) return 'swiss';
+                if (nameUpper.includes('TWISTER') || mode.includes('twister') || mode.includes('rotating') || mode.includes('rotativo')) return 'twister';
+                return 'fixed';
+            };
+
+            const isUserInEvent = (evt) => {
+                if (!uid) return false;
+                const players = (evt.players && evt.players.length > 0) ? evt.players : (evt.registeredPlayers || []);
+                return players.some(p => (p && (p.uid === uid || p.id === uid)));
+            };
+
+            // 1. Base de eventos finalizados filtrados SOLO por tipo (americana vs entreno)
+            const baseFinishedEvents = this.getAllSortedEvents().filter(e => {
                 const isEnt = e.type === 'entreno' || (e.name || e.title || '').toLowerCase().includes('entreno');
                 if (typeFilter) {
                     const isType = isAmericana ? !isEnt : isEnt;
@@ -4356,144 +4442,1263 @@
                 }
                 return this.isEventFinished(e);
             });
-            
-            const totalCount = finishedEvents.length;
 
-            // Apply Filters
-            if (month !== 'all') finishedEvents = finishedEvents.filter(e => e.normDate && e.normDate.startsWith(month));
-            if (category !== 'all') {
-                finishedEvents = finishedEvents.filter(e => {
-                    const cat = (e.category || '').toLowerCase();
-                    if (category === 'male') return cat === 'male' || cat === 'masculina';
-                    if (category === 'female') return cat === 'female' || cat === 'femenina';
-                    if (category === 'mixed') return cat === 'mixed' || cat === 'mixta' || cat === 'mixto';
-                    return cat === category;
-                });
-            }
-            
-            // Sort: Newest first (Descending order)
-            finishedEvents = finishedEvents.sort((a, b) => {
-                const dateCompare = (b.normDate || '').localeCompare(a.normDate || '');
-                if (dateCompare === 0) return (b.time || '').localeCompare(a.time || '');
-                return dateCompare;
+            // 2. Métricas reales sobre la base histórica del tipo activo
+            const totalCount = baseFinishedEvents.length;
+            let myCount = 0;
+            let totalParticipants = 0;
+            const venuesMap = new Map();
+            const monthCountsMap = new Map();
+            const catCounts = { all: totalCount, male: 0, female: 0, mixed: 0, open: 0 };
+            const formatCounts = { fixed: 0, twister: 0, swiss: 0 };
+
+            baseFinishedEvents.forEach(evt => {
+                if (isUserInEvent(evt)) myCount++;
+                totalParticipants += getEventPlayerCount(evt);
+
+                const rawVenue = (evt.sede || evt.location || evt.club || '').trim();
+                if (rawVenue) {
+                    venuesMap.set(rawVenue, (venuesMap.get(rawVenue) || 0) + 1);
+                }
+
+                if (evt.normDate && evt.normDate !== '9999-99-99') {
+                    const [y, m] = evt.normDate.split('-');
+                    if (y && m) {
+                        const ym = `${y}-${m}`;
+                        monthCountsMap.set(ym, (monthCountsMap.get(ym) || 0) + 1);
+                    }
+                }
+
+                const normCat = this.getNormalizedCategory(evt);
+                if (catCounts[normCat] !== undefined) catCounts[normCat]++;
+
+                const fmtKey = getEventFormatKey(evt);
+                if (formatCounts[fmtKey] !== undefined) formatCounts[fmtKey]++;
             });
 
-            // Custom Dark Filter Bar for Premium View
-            const monthsRaw = this.getAvailableMonths(this.getAllSortedEvents().filter(e => this.isEventFinished(e)));
-            // ✅ Reorder: Newest month first (so it appears 2nd after 'Historial Completo')
-            const months = monthsRaw.sort((a, b) => b.localeCompare(a));
-            
-            const currentMonth = this.state.filters.month;
-            const currentCat = this.state.filters.category;
-            const monthLabels = { '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR', '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO', '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC' };
+            const months = Array.from(monthCountsMap.keys()).sort((a, b) => b.localeCompare(a));
+            const venuesList = Array.from(venuesMap.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 
-            const darkFilterBar = `
-                <style>
-                    .custom-scroll-archive::-webkit-scrollbar {
-                        height: 4px;
-                    }
-                    .custom-scroll-archive::-webkit-scrollbar-track {
-                        background: rgba(255,255,255,0.05);
-                        border-radius: 10px;
-                    }
-                    .custom-scroll-archive::-webkit-scrollbar-thumb {
-                        background: #CCFF00;
-                        border-radius: 10px;
-                        box-shadow: 0 0 10px #CCFF00;
-                    }
-                </style>
-                <div class="archive-filters" style="padding: 10px 0 25px; display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 100vw; overflow: hidden;">
-                    <!-- Month Selectors (Dark) -->
-                    <div class="custom-scroll-archive" style="display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; -webkit-overflow-scrolling: touch; width: 100%;">
-                        <button onclick="window.EventsController.setFilter('month', 'all')" 
-                                style="flex-shrink: 0; white-space: nowrap; padding: 12px 22px; border-radius: 12px; font-size: 0.75rem; font-weight: 950; border: 1.5px solid ${currentMonth === 'all' ? '#CCFF00' : 'rgba(255,255,255,0.1)'}; cursor: pointer; transition: all 0.2s; 
-                                ${currentMonth === 'all' ? 'background: #CCFF00; color: #000; box-shadow: 0 0 15px rgba(204,255,0,0.3);' : 'background: rgba(255,255,255,0.05); color: #888;'}">HISTORIAL COMPLETO</button>
-                        ${months.map(m => {
-                            const [year, month] = m.split('-');
-                            const label = `${monthLabels[month]} '${year.slice(2)}`;
-                            const isActive = currentMonth === m;
-                            return `<button onclick="window.EventsController.setFilter('month', '${m}')" style="flex-shrink: 0; white-space: nowrap; padding: 12px 22px; border-radius: 12px; font-size: 0.75rem; font-weight: 950; border: 1.5px solid ${isActive ? '#CCFF00' : 'rgba(255,255,255,0.1)'}; cursor: pointer; transition: all 0.2s; ${isActive ? 'background: #CCFF00; color: #000; box-shadow: 0 0 15px rgba(204,255,0,0.3);' : 'background: rgba(255,255,255,0.05); color: #888;'}">${label}</button>`;
-                        }).join('')}
-                        <div style="flex-shrink: 0; width: 30px;"></div> <!-- Spacer -->
-                    </div>
-                    <!-- Category Selectors (Dark) -->
-                    <div class="custom-scroll-archive" style="display: flex; gap: 10px; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; width: 100%;">
-                        <button onclick="window.EventsController.setFilter('category', 'all')" style="flex-shrink: 0; white-space: nowrap; padding: 8px 18px; border-radius: 14px; font-size: 0.7rem; font-weight: 900; border: 1px solid ${currentCat === 'all' ? '#CCFF00' : 'rgba(255,255,255,0.1)'}; cursor: pointer; transition: all 0.2s; ${currentCat === 'all' ? 'background: #CCFF00; color: #000;' : 'background: transparent; color: #64748b;'}">TODAS</button>
-                        <button onclick="window.EventsController.setFilter('category', 'male')" style="flex-shrink: 0; white-space: nowrap; padding: 8px 18px; border-radius: 14px; font-size: 0.7rem; font-weight: 900; border: 1px solid ${currentCat === 'male' ? '#38bdf8' : 'rgba(255,255,255,0.1)'}; cursor: pointer; transition: all 0.2s; ${currentCat === 'male' ? 'background: #38bdf8; color: #000;' : 'background: transparent; color: #64748b;'}">MASCULINO</button>
-                        <button onclick="window.EventsController.setFilter('category', 'female')" style="flex-shrink: 0; white-space: nowrap; padding: 8px 18px; border-radius: 14px; font-size: 0.7rem; font-weight: 900; border: 1px solid ${currentCat === 'female' ? '#ec4899' : 'rgba(255,255,255,0.1)'}; cursor: pointer; transition: all 0.2s; ${currentCat === 'female' ? 'background: #ec4899; color: #000;' : 'background: transparent; color: #64748b;'}">FEMENINO</button>
-                        <button onclick="window.EventsController.setFilter('category', 'mixed')" style="flex-shrink: 0; white-space: nowrap; padding: 8px 18px; border-radius: 14px; font-size: 0.7rem; font-weight: 900; border: 1px solid ${currentCat === 'mixed' ? '#eab308' : 'rgba(255,255,255,0.1)'}; cursor: pointer; transition: all 0.2s; ${currentCat === 'mixed' ? 'background: #eab308; color: #000;' : 'background: transparent; color: #64748b;'}">MIXTA</button>
-                    </div>
-                </div>
-            `;
+            // 3. Aplicar filtros activos
+            let finishedEvents = baseFinishedEvents.slice();
+
+            if (month !== 'all') {
+                finishedEvents = finishedEvents.filter(e => e.normDate && e.normDate.startsWith(month));
+            }
+            if (category !== 'all') {
+                finishedEvents = finishedEvents.filter(e => this.getNormalizedCategory(e) === category);
+            }
+            if (onlyMine && uid) {
+                finishedEvents = finishedEvents.filter(e => isUserInEvent(e));
+            }
+            if (venue !== 'all') {
+                finishedEvents = finishedEvents.filter(e => (e.sede || e.location || e.club || '').trim() === venue);
+            }
+            if (format !== 'all') {
+                finishedEvents = finishedEvents.filter(e => getEventFormatKey(e) === format);
+            }
+            if (searchQuery && searchQuery.trim()) {
+                const tokens = this.normalizeSearchText(searchQuery).split(/\s+/).filter(Boolean);
+                const catLabels = {
+                    male: 'masculino masculina chicos hombres',
+                    female: 'femenino femenina chicas mujeres',
+                    mixed: 'mixto mixta mixtos',
+                    open: 'open abierta abierto'
+                };
+                finishedEvents = finishedEvents.filter(e => {
+                    const players = (e.players && e.players.length > 0) ? e.players : (e.registeredPlayers || []);
+                    const playerNames = players.map(p => p && (p.name || p.displayName || p.display_name || '')).filter(Boolean).join(' ');
+                    const fmtKey = getEventFormatKey(e);
+                    const fmtLabel = fmtKey === 'swiss' ? 'suizo suiza swiss' : (fmtKey === 'twister' ? 'twister rotativo' : 'pareja fija');
+                    const levelMin = (e.level_min || e.min_level || '').toString();
+                    const levelMax = (e.level_max || e.max_level || '').toString();
+
+                    const haystack = this.normalizeSearchText([
+                        e.name, e.title, e.sede, e.location, e.club, e.address, e.city,
+                        e.organizer, e.category, e.gender,
+                        catLabels[this.getNormalizedCategory(e)] || '',
+                        fmtLabel, e.pair_mode, e.format,
+                        e.level, levelMin, levelMax,
+                        e.date, e.normDate, e.time,
+                        playerNames
+                    ].filter(v => v !== undefined && v !== null && v !== '').join(' '));
+
+                    return tokens.every(t => haystack.includes(t));
+                });
+            }
+
+            // 4. Ordenación
+            finishedEvents.sort((a, b) => {
+                if (sortBy === 'oldest') {
+                    const dc = (a.normDate || '').localeCompare(b.normDate || '');
+                    return dc !== 0 ? dc : (a.time || '').localeCompare(b.time || '');
+                }
+                if (sortBy === 'players') {
+                    const diff = getEventPlayerCount(b) - getEventPlayerCount(a);
+                    if (diff !== 0) return diff;
+                }
+                const dc = (b.normDate || '').localeCompare(a.normDate || '');
+                return dc !== 0 ? dc : (b.time || '').localeCompare(a.time || '');
+            });
+
+            // 5. Etiquetas de meses e idioma
+            const monthShortLabels = {
+                '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR',
+                '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO',
+                '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC'
+            };
+            const monthFullLabels = {
+                '01': 'ENERO', '02': 'FEBRERO', '03': 'MARZO', '04': 'ABRIL',
+                '05': 'MAYO', '06': 'JUNIO', '07': 'JULIO', '08': 'AGOSTO',
+                '09': 'SEPTIEMBRE', '10': 'OCTUBRE', '11': 'NOVIEMBRE', '12': 'DICIEMBRE'
+            };
+
+            const accentHex = isEntrenosView ? '#be123c' : '#4d7c0f';
+            const accentSoftBg = isEntrenosView ? '#fff1f2' : '#f7fee7';
+            const accentSoftBorder = isEntrenosView ? '#fecdd3' : '#bef264';
+            const hasActiveArchiveFilters = Boolean(
+                month !== 'all' ||
+                category !== 'all' ||
+                onlyMine ||
+                venue !== 'all' ||
+                format !== 'all' ||
+                (searchQuery && searchQuery.trim() !== '') ||
+                sortBy !== 'newest'
+            );
+
+            // 6. Agrupación cronológica por mes (si ordenación es cronológica)
+            let groupsHtml = '';
+            if (finishedEvents.length > 0) {
+                if (sortBy === 'players') {
+                    groupsHtml = `
+                        <div class="sp-archive-group">
+                            <div class="sp-archive-month-header">
+                                <span class="sp-archive-month-title">
+                                    <i class="fas fa-users" aria-hidden="true" style="color: ${accentHex};"></i>
+                                    ORDENADO POR MAYOR PARTICIPACIÓN
+                                </span>
+                                <span class="sp-archive-month-count">${finishedEvents.length} ${finishedEvents.length === 1 ? 'evento' : 'eventos'}</span>
+                                <span class="sp-archive-month-line" aria-hidden="true"></span>
+                            </div>
+                            <div class="${archiveViewMode === 'list' ? 'sp-archive-list-stack' : 'sp-archive-cards-grid'}">
+                                ${finishedEvents.map(evt => this.renderArchiveCard(evt, archiveViewMode, isAmericana)).join('')}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const monthGroups = [];
+                    const groupIndexMap = new Map();
+                    finishedEvents.forEach(evt => {
+                        const key = (evt.normDate && evt.normDate !== '9999-99-99' && evt.normDate.length >= 7)
+                            ? evt.normDate.slice(0, 7)
+                            : 'sin-fecha';
+                        if (!groupIndexMap.has(key)) {
+                            groupIndexMap.set(key, monthGroups.length);
+                            monthGroups.push({ key, items: [] });
+                        }
+                        monthGroups[groupIndexMap.get(key)].items.push(evt);
+                    });
+
+                    groupsHtml = monthGroups.map(grp => {
+                        let groupLabel = 'SIN FECHA REGISTRADA';
+                        if (grp.key !== 'sin-fecha') {
+                            const [yr, mo] = grp.key.split('-');
+                            groupLabel = `${monthFullLabels[mo] || mo} ${yr}`;
+                        }
+                        return `
+                            <section class="sp-archive-group" aria-label="${this.escapeAttr(groupLabel)}">
+                                <div class="sp-archive-month-header">
+                                    <span class="sp-archive-month-title">
+                                        <i class="far fa-calendar-check" aria-hidden="true" style="color: ${accentHex};"></i>
+                                        ${groupLabel}
+                                    </span>
+                                    <span class="sp-archive-month-count">${grp.items.length} ${grp.items.length === 1 ? 'evento' : 'eventos'}</span>
+                                    <span class="sp-archive-month-line" aria-hidden="true"></span>
+                                </div>
+                                <div class="${archiveViewMode === 'list' ? 'sp-archive-list-stack' : 'sp-archive-cards-grid'}">
+                                    ${grp.items.map(evt => this.renderArchiveCard(evt, archiveViewMode, isAmericana)).join('')}
+                                </div>
+                            </section>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const eyebrowText = isAmericana
+                ? 'ARCHIVO OFICIAL · AMERICANAS'
+                : (isEntrenosView ? 'ARCHIVO OFICIAL · ENTRENOS' : 'ARCHIVO OFICIAL · HISTORIAL');
+            const headingFirst = isAmericana ? 'AMERICANAS' : (isEntrenosView ? 'ENTRENOS' : 'EVENTOS');
+            const headingSecond = isAmericana ? 'FINALIZADAS' : (isEntrenosView ? 'FINALIZADOS' : 'PASADOS');
+            const searchPlaceholder = isAmericana
+                ? 'Buscar por torneo, club, jugador o fecha...'
+                : 'Buscar por entreno, sede, jugador o fecha...';
 
             return `
-                <div style="background: #ffffff; min-height: 100vh; padding: 25px 20px 140px; font-family: 'Outfit', sans-serif; position: relative; overflow: hidden;">
-                    <!-- Ambient Glow Effects -->
-                    <div style="position: absolute; top: -100px; right: -100px; width: 300px; height: 300px; background: radial-gradient(circle, rgba(204,255,0,0.05) 0%, transparent 70%); pointer-events: none;"></div>
-                    <div style="position: absolute; bottom: 100px; left: -100px; width: 400px; height: 400px; background: radial-gradient(circle, rgba(56,189,248,0.03) 0%, transparent 70%); pointer-events: none;"></div>
+                <div class="sp-archive-root">
+                    <style>
+                        .sp-archive-root {
+                            background: #f8fafc;
+                            min-height: 100vh;
+                            padding: 18px 14px 136px;
+                            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+                            color: #0f172a;
+                            box-sizing: border-box;
+                            font-variant-numeric: tabular-nums;
+                        }
+                        .sp-archive-root *, .sp-archive-root *::before, .sp-archive-root *::after {
+                            box-sizing: border-box;
+                        }
+                        .sp-archive-shell {
+                            max-width: 960px;
+                            margin: 0 auto;
+                        }
+                        .sp-archive-root button:focus-visible,
+                        .sp-archive-root select:focus-visible,
+                        .sp-archive-root input:focus-visible {
+                            outline: 2.5px solid #0284c7;
+                            outline-offset: 2px;
+                        }
+                        /* Header + KPIs */
+                        .sp-archive-hero {
+                            background: #ffffff;
+                            border: 1.5px solid #e2e8f0;
+                            border-radius: 22px;
+                            padding: 18px 16px 16px;
+                            margin-bottom: 14px;
+                            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+                        }
+                        .sp-archive-eyebrow {
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 7px;
+                            font-size: 0.68rem;
+                            font-weight: 900;
+                            letter-spacing: 1.2px;
+                            text-transform: uppercase;
+                            color: #475569;
+                            margin-bottom: 6px;
+                        }
+                        .sp-archive-eyebrow-dot {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 50%;
+                            background: ${accentHex};
+                            flex-shrink: 0;
+                        }
+                        .sp-archive-title {
+                            margin: 0;
+                            font-size: clamp(1.55rem, 5vw, 2.15rem);
+                            font-weight: 950;
+                            line-height: 1.05;
+                            letter-spacing: -0.6px;
+                            color: #0f172a;
+                            text-transform: uppercase;
+                        }
+                        .sp-archive-title span {
+                            color: ${accentHex};
+                        }
+                        .sp-archive-subtitle {
+                            margin: 6px 0 14px;
+                            font-size: 0.84rem;
+                            font-weight: 600;
+                            color: #475569;
+                            line-height: 1.4;
+                        }
+                        .sp-archive-kpis {
+                            display: grid;
+                            grid-template-columns: repeat(3, minmax(0, 1fr));
+                            gap: 8px;
+                        }
+                        .sp-archive-kpi {
+                            background: #f8fafc;
+                            border: 1.5px solid #e2e8f0;
+                            border-radius: 14px;
+                            padding: 10px 10px;
+                            text-align: left;
+                            display: flex;
+                            flex-direction: column;
+                            gap: 2px;
+                        }
+                        .sp-archive-kpi-btn {
+                            cursor: pointer;
+                            transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+                            font-family: inherit;
+                        }
+                        .sp-archive-kpi-btn:hover {
+                            border-color: #94a3b8;
+                        }
+                        .sp-archive-kpi-btn.is-active {
+                            background: #0f172a;
+                            border-color: #0f172a;
+                            color: #ffffff;
+                        }
+                        .sp-archive-kpi-btn.is-active .sp-archive-kpi-val {
+                            color: #CCFF00;
+                        }
+                        .sp-archive-kpi-btn.is-active .sp-archive-kpi-lbl {
+                            color: #cbd5e1;
+                        }
+                        .sp-archive-kpi-val {
+                            font-size: 1.2rem;
+                            font-weight: 950;
+                            color: #0f172a;
+                            line-height: 1.1;
+                        }
+                        .sp-archive-kpi-lbl {
+                            font-size: 0.62rem;
+                            font-weight: 850;
+                            color: #475569;
+                            text-transform: uppercase;
+                            letter-spacing: 0.4px;
+                            white-space: nowrap;
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                        }
+                        /* Control Center */
+                        .sp-archive-controls {
+                            background: #ffffff;
+                            border: 1.5px solid #e2e8f0;
+                            border-radius: 20px;
+                            padding: 13px;
+                            margin-bottom: 18px;
+                            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+                            display: flex;
+                            flex-direction: column;
+                            gap: 10px;
+                        }
+                        .sp-archive-search-row {
+                            display: flex;
+                            align-items: center;
+                            gap: 8px;
+                        }
+                        .sp-archive-search-wrap {
+                            position: relative;
+                            flex: 1;
+                            min-width: 0;
+                        }
+                        .sp-archive-search-icon {
+                            position: absolute;
+                            left: 13px;
+                            top: 50%;
+                            transform: translateY(-50%);
+                            color: #475569;
+                            font-size: 0.85rem;
+                            pointer-events: none;
+                        }
+                        .sp-archive-search-input {
+                            width: 100%;
+                            height: 44px;
+                            background: #f8fafc;
+                            border: 1.5px solid #cbd5e1;
+                            border-radius: 12px;
+                            padding: 0 38px 0 38px;
+                            color: #0f172a;
+                            font-family: inherit;
+                            font-size: 0.84rem;
+                            font-weight: 700;
+                            transition: border-color 0.15s ease, background 0.15s ease;
+                        }
+                        .sp-archive-search-input::placeholder {
+                            color: #64748b;
+                            font-weight: 600;
+                        }
+                        .sp-archive-search-input:focus {
+                            background: #ffffff;
+                            border-color: #0f172a;
+                        }
+                        .sp-archive-clear-input {
+                            position: absolute;
+                            right: 6px;
+                            top: 50%;
+                            transform: translateY(-50%);
+                            width: 32px;
+                            height: 32px;
+                            border: none;
+                            border-radius: 8px;
+                            background: #e2e8f0;
+                            color: #0f172a;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            font-size: 0.85rem;
+                        }
+                        .sp-archive-view-toggle {
+                            display: inline-flex;
+                            align-items: center;
+                            background: #f1f5f9;
+                            border: 1.5px solid #cbd5e1;
+                            border-radius: 12px;
+                            padding: 3px;
+                            gap: 3px;
+                            flex-shrink: 0;
+                            height: 44px;
+                        }
+                        .sp-archive-view-btn {
+                            height: 36px;
+                            padding: 0 11px;
+                            border: none;
+                            border-radius: 9px;
+                            background: transparent;
+                            color: #475569;
+                            font-family: inherit;
+                            font-size: 0.72rem;
+                            font-weight: 900;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 5px;
+                            text-transform: uppercase;
+                        }
+                        .sp-archive-view-btn.is-active {
+                            background: #0f172a;
+                            color: #ffffff;
+                            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+                        }
+                        .sp-archive-hscroll {
+                            display: flex;
+                            align-items: center;
+                            gap: 7px;
+                            overflow-x: auto;
+                            padding: 2px 0;
+                            -webkit-overflow-scrolling: touch;
+                            scrollbar-width: none;
+                        }
+                        .sp-archive-hscroll::-webkit-scrollbar {
+                            display: none;
+                        }
+                        .sp-archive-pill {
+                            flex-shrink: 0;
+                            min-height: 38px;
+                            padding: 7px 13px;
+                            border-radius: 11px;
+                            border: 1.5px solid #cbd5e1;
+                            background: #ffffff;
+                            color: #1e293b;
+                            font-family: inherit;
+                            font-size: 0.73rem;
+                            font-weight: 900;
+                            letter-spacing: 0.2px;
+                            text-transform: uppercase;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 6px;
+                            transition: all 0.15s ease;
+                            white-space: nowrap;
+                        }
+                        .sp-archive-pill:hover {
+                            border-color: #64748b;
+                            background: #f8fafc;
+                        }
+                        .sp-archive-pill.is-active {
+                            background: #0f172a;
+                            border-color: #0f172a;
+                            color: #ffffff;
+                        }
+                        .sp-archive-pill-male.is-active {
+                            background: #0369a1;
+                            border-color: #0369a1;
+                            color: #ffffff;
+                        }
+                        .sp-archive-pill-female.is-active {
+                            background: #be185d;
+                            border-color: #be185d;
+                            color: #ffffff;
+                        }
+                        .sp-archive-pill-mixed.is-active {
+                            background: #b45309;
+                            border-color: #b45309;
+                            color: #ffffff;
+                        }
+                        .sp-archive-pill-open.is-active {
+                            background: #3f6212;
+                            border-color: #3f6212;
+                            color: #ffffff;
+                        }
+                        .sp-archive-pill-mine.is-active {
+                            background: ${accentHex};
+                            border-color: ${accentHex};
+                            color: #ffffff;
+                        }
+                        .sp-archive-pill-count {
+                            font-size: 0.66rem;
+                            font-weight: 900;
+                            opacity: 0.85;
+                        }
+                        .sp-archive-selects-row {
+                            display: grid;
+                            grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+                            gap: 8px;
+                        }
+                        .sp-archive-select-box {
+                            display: flex;
+                            flex-direction: column;
+                            gap: 3px;
+                        }
+                        .sp-archive-select-lbl {
+                            font-size: 0.6rem;
+                            font-weight: 900;
+                            color: #475569;
+                            text-transform: uppercase;
+                            letter-spacing: 0.4px;
+                            padding-left: 2px;
+                        }
+                        .sp-archive-select {
+                            width: 100%;
+                            height: 40px;
+                            padding: 0 10px;
+                            border-radius: 10px;
+                            border: 1.5px solid #cbd5e1;
+                            background: #f8fafc;
+                            color: #0f172a;
+                            font-family: inherit;
+                            font-size: 0.76rem;
+                            font-weight: 800;
+                            cursor: pointer;
+                        }
+                        .sp-archive-summary-bar {
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                            gap: 10px;
+                            padding-top: 8px;
+                            border-top: 1px solid #e2e8f0;
+                            flex-wrap: wrap;
+                        }
+                        .sp-archive-summary-text {
+                            font-size: 0.76rem;
+                            font-weight: 800;
+                            color: #334155;
+                        }
+                        .sp-archive-reset-btn {
+                            min-height: 36px;
+                            padding: 6px 12px;
+                            border-radius: 10px;
+                            border: 1.5px solid #dc2626;
+                            background: #fef2f2;
+                            color: #b91c1c;
+                            font-family: inherit;
+                            font-size: 0.7rem;
+                            font-weight: 900;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 6px;
+                            text-transform: uppercase;
+                        }
+                        .sp-archive-reset-btn:hover {
+                            background: #dc2626;
+                            color: #ffffff;
+                        }
+                        /* Month grouping */
+                        .sp-archive-group {
+                            margin-bottom: 22px;
+                        }
+                        .sp-archive-month-header {
+                            display: flex;
+                            align-items: center;
+                            gap: 10px;
+                            margin-bottom: 12px;
+                            padding: 4px 2px;
+                        }
+                        .sp-archive-month-title {
+                            font-size: 0.78rem;
+                            font-weight: 950;
+                            color: #0f172a;
+                            letter-spacing: 0.8px;
+                            text-transform: uppercase;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 6px;
+                            white-space: nowrap;
+                        }
+                        .sp-archive-month-count {
+                            font-size: 0.66rem;
+                            font-weight: 900;
+                            color: #334155;
+                            background: #e2e8f0;
+                            padding: 3px 9px;
+                            border-radius: 999px;
+                            white-space: nowrap;
+                        }
+                        .sp-archive-month-line {
+                            height: 1.5px;
+                            flex: 1;
+                            background: #cbd5e1;
+                            border-radius: 2px;
+                        }
+                        .sp-archive-cards-grid {
+                            display: grid;
+                            grid-template-columns: 1fr;
+                            gap: 14px;
+                        }
+                        @media (min-width: 720px) {
+                            .sp-archive-cards-grid {
+                                grid-template-columns: repeat(2, minmax(0, 1fr));
+                            }
+                        }
+                        .sp-archive-list-stack {
+                            display: flex;
+                            flex-direction: column;
+                            gap: 10px;
+                        }
+                        /* Archive Card */
+                        .sp-archive-card {
+                            background: #ffffff;
+                            border: 1.5px solid #cbd5e1;
+                            border-radius: 18px;
+                            overflow: hidden;
+                            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+                            display: flex;
+                            flex-direction: column;
+                            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+                        }
+                        .sp-archive-card:hover {
+                            transform: translateY(-2px);
+                            border-color: #94a3b8;
+                            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+                        }
+                        .sp-archive-card-body {
+                            padding: 14px 15px 15px;
+                            display: flex;
+                            flex-direction: column;
+                            gap: 11px;
+                            flex: 1;
+                        }
+                        .sp-archive-card-top {
+                            display: flex;
+                            align-items: flex-start;
+                            gap: 12px;
+                        }
+                        .sp-archive-date-box {
+                            width: 56px;
+                            min-height: 64px;
+                            background: #f8fafc;
+                            border: 1.5px solid #cbd5e1;
+                            border-radius: 13px;
+                            display: flex;
+                            flex-direction: column;
+                            align-items: center;
+                            justify-content: center;
+                            padding: 5px 4px;
+                            flex-shrink: 0;
+                        }
+                        .sp-archive-card-title {
+                            margin: 4px 0 0;
+                            font-size: 1.04rem;
+                            font-weight: 950;
+                            color: #0f172a;
+                            line-height: 1.25;
+                            text-transform: uppercase;
+                            letter-spacing: -0.2px;
+                            display: -webkit-box;
+                            -webkit-line-clamp: 2;
+                            -webkit-box-orient: vertical;
+                            overflow: hidden;
+                        }
+                        .sp-archive-meta-grid {
+                            display: grid;
+                            grid-template-columns: repeat(2, minmax(0, 1fr));
+                            gap: 8px;
+                        }
+                        .sp-archive-meta-tile {
+                            background: #f8fafc;
+                            border: 1px solid #e2e8f0;
+                            border-radius: 11px;
+                            padding: 8px 10px;
+                            min-width: 0;
+                        }
+                        .sp-archive-actions-row {
+                            display: flex;
+                            align-items: center;
+                            gap: 7px;
+                            margin-top: auto;
+                        }
+                        .sp-archive-cta-main {
+                            flex: 1;
+                            min-width: 0;
+                            height: 44px;
+                            border: none;
+                            border-radius: 12px;
+                            background: #0f172a;
+                            color: #ffffff;
+                            font-family: inherit;
+                            font-size: 0.78rem;
+                            font-weight: 950;
+                            letter-spacing: 0.3px;
+                            text-transform: uppercase;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            gap: 7px;
+                            padding: 0 12px;
+                            transition: background 0.15s ease, transform 0.15s ease;
+                        }
+                        .sp-archive-cta-main:hover {
+                            background: #1e293b;
+                        }
+                        .sp-archive-cta-icon {
+                            width: 44px;
+                            height: 44px;
+                            border-radius: 12px;
+                            border: 1.5px solid #cbd5e1;
+                            background: #ffffff;
+                            color: #0f172a;
+                            cursor: pointer;
+                            display: inline-flex;
+                            align-items: center;
+                            justify-content: center;
+                            flex-shrink: 0;
+                            font-size: 0.92rem;
+                            transition: background 0.15s ease, border-color 0.15s ease;
+                        }
+                        .sp-archive-cta-icon:hover {
+                            background: #f1f5f9;
+                            border-color: #64748b;
+                        }
+                        /* List Row */
+                        .sp-archive-row {
+                            background: #ffffff;
+                            border: 1.5px solid #cbd5e1;
+                            border-radius: 15px;
+                            padding: 11px 12px;
+                            display: flex;
+                            align-items: center;
+                            gap: 11px;
+                            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+                            cursor: pointer;
+                            transition: border-color 0.15s ease, transform 0.15s ease;
+                        }
+                        .sp-archive-row:hover {
+                            border-color: #64748b;
+                            transform: translateY(-1px);
+                        }
+                        .sp-archive-empty {
+                            background: #ffffff;
+                            border: 2px dashed #cbd5e1;
+                            border-radius: 22px;
+                            padding: 48px 22px;
+                            text-align: center;
+                        }
+                        @media (max-width: 420px) {
+                            .sp-archive-view-btn span {
+                                display: none;
+                            }
+                            .sp-archive-view-btn {
+                                padding: 0 10px;
+                            }
+                        }
+                    </style>
 
-                    <!-- ARCHIVE HEADER -->
-                    <div style="margin-bottom: 30px; position: relative; z-index: 2;">
-                        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-                            <div style="width: 32px; height: 32px; background: rgba(255,255,255,0.05); border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.1);">
-                                <i class="fas fa-history" style="color: #64748b; font-size: 0.8rem;"></i>
+                    <div class="sp-archive-shell">
+                        <!-- CABECERA EJECUTIVA + KPIS -->
+                        <header class="sp-archive-hero">
+                            <div class="sp-archive-eyebrow">
+                                <span class="sp-archive-eyebrow-dot" aria-hidden="true"></span>
+                                <span>${eyebrowText}</span>
                             </div>
-                            <span style="color: #64748b; font-size: 0.75rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase;">Archivo de Retransmisiones</span>
-                        </div>
-                        <h2 style="font-size: 2.2rem; font-weight: 950; color: #0a192f; margin: 0; line-height: 1; letter-spacing: -1px;">${isAmericana ? 'AMERICANAS' : 'EVENTOS'} <span style="color: #72a800;">${isAmericana ? 'FINALIZADAS' : 'PASADOS'}</span></h2>
-                        <div style="display: flex; align-items: center; gap: 15px; margin-top: 15px;">
-                            <div style="background: rgba(255,255,255,0.05); padding: 8px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 8px;">
-                                <i class="fas fa-database" style="color: #CCFF00; font-size: 0.7rem;"></i>
-                                <span style="color: #0a192f; font-weight: 800; font-size: 0.8rem;">${totalCount} REGISTROS</span>
-                            </div>
-                            <div style="height: 4px; flex: 1; background: rgba(255,255,255,0.05); border-radius: 10px;"></div>
-                        </div>
-                    <!-- CARD OFICIAL DE FOTOS EN FACEBOOK -->
-                    <div style="background: linear-gradient(135deg, rgba(24,119,242,0.12) 0%, rgba(10,25,47,0.06) 100%); border: 1.5px solid rgba(24,119,242,0.35); border-radius: 20px; padding: 16px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
-                        <div style="display: flex; align-items: center; gap: 14px; min-width: 0;">
-                            <div style="width: 44px; height: 44px; border-radius: 12px; background: #1877f2; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.35rem; flex-shrink: 0; box-shadow: 0 4px 14px rgba(24,119,242,0.35);">
-                                <i class="fab fa-facebook-f"></i>
-                            </div>
-                            <div>
-                                <div style="font-size: 0.68rem; font-weight: 900; color: #1877f2; text-transform: uppercase; letter-spacing: 0.5px;">GALERÍA DE LA COMUNIDAD</div>
-                                <div style="font-size: 1rem; font-weight: 950; color: #0a192f; line-height: 1.2;">¿Buscas las fotos de tu americana?</div>
-                                <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">Todos los podios y mejores momentos subidos en HD a Facebook.</div>
-                            </div>
-                        </div>
-                        <button type="button" onclick="window.SocialChannelsService ? window.SocialChannelsService.openFacebook() : window.open('https://www.facebook.com/?locale=es_ES','_blank')"
-                                style="background: #1877f2; color: #ffffff; border: none; padding: 10px 18px; border-radius: 12px; font-weight: 950; font-size: 0.78rem; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(24,119,242,0.3);">
-                            <span>VER ÁLBUMES</span>
-                            <i class="fas fa-arrow-right" style="font-size: 0.7rem;"></i>
-                        </button>
-                    </div>
+                            <h2 class="sp-archive-title">${headingFirst} <span>${headingSecond}</span></h2>
+                            <p class="sp-archive-subtitle">
+                                Consulta clasificaciones finales, cuadros, participantes y resultados oficiales ordenados por fecha.
+                            </p>
 
-                    <!-- DARK FILTER BAR -->
-                    ${darkFilterBar}
-
-                    <!-- EVENTS GRID -->
-                    <div style="display: flex; flex-direction: column; gap: 20px; position: relative; z-index: 2;">
-                        ${finishedEvents.length ? 
-                            finishedEvents.map(evt => this.renderCard(evt, true)).join('') : 
-                            `
-                            <div style="padding: 100px 40px; text-align: center; background: rgba(255,255,255,0.02); border-radius: 30px; border: 2px dashed rgba(255,255,255,0.05); margin-top: 20px;">
-                                <div style="width: 80px; height: 80px; background: rgba(255,255,255,0.03); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
-                                    <i class="fas fa-search" style="font-size: 2rem; color: rgba(255,255,255,0.1);"></i>
+                            <div class="sp-archive-kpis">
+                                <div class="sp-archive-kpi">
+                                    <span class="sp-archive-kpi-val">${totalCount}</span>
+                                    <span class="sp-archive-kpi-lbl">Registros</span>
                                 </div>
-                                <h3 style="color: white; font-weight: 800; margin: 0;">SIN REGISTROS</h3>
-                                <p style="color: #64748b; font-size: 0.9rem; margin-top: 10px;">No se encontraron eventos para los filtros seleccionados.</p>
-                                <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 25px;">
-                                    <button onclick="window.EventsController.setFilter('month', 'all'); window.EventsController.setFilter('category', 'all');" 
-                                            style="background: transparent; border: 1.5px solid #CCFF00; color: #CCFF00; padding: 12px 22px; border-radius: 12px; font-weight: 800; font-size: 0.78rem; cursor: pointer;">REINICIAR FILTROS</button>
-                                    <button onclick="window.PlayerView?.haptic?.(15); window.EventsController.setTab('${isAmericana ? 'events' : 'entrenos'}');" 
-                                            style="background: #CCFF00; color: #000; border: none; padding: 12px 22px; border-radius: 12px; font-weight: 950; font-size: 0.78rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(204,255,0,0.35);">
-                                        <i class="fas ${isAmericana ? 'fa-trophy' : 'fa-table-tennis'}"></i> VER ${isAmericana ? 'AMERICANAS' : 'ENTRENOS'} ACTIVOS
+                                ${uid ? `
+                                    <button type="button"
+                                            class="sp-archive-kpi sp-archive-kpi-btn ${onlyMine ? 'is-active' : ''}"
+                                            aria-pressed="${onlyMine ? 'true' : 'false'}"
+                                            onclick="window.EventsController.setFilter('onlyMine', true)"
+                                            title="Filtrar solo los eventos en los que has participado">
+                                        <span class="sp-archive-kpi-val">${myCount}</span>
+                                        <span class="sp-archive-kpi-lbl">${onlyMine ? '✓ Mis eventos' : 'Jugados'}</span>
+                                    </button>
+                                ` : `
+                                    <div class="sp-archive-kpi">
+                                        <span class="sp-archive-kpi-val">${months.length}</span>
+                                        <span class="sp-archive-kpi-lbl">Meses</span>
+                                    </div>
+                                `}
+                                <div class="sp-archive-kpi">
+                                    <span class="sp-archive-kpi-val">${totalParticipants}</span>
+                                    <span class="sp-archive-kpi-lbl">Jugadores</span>
+                                </div>
+                            </div>
+                        </header>
+
+                        <!-- CENTRO DE CONTROL: BUSCADOR + FILTROS + VISTA -->
+                        <section class="sp-archive-controls" aria-label="Filtros del archivo histórico">
+                            <!-- Fila 1: Buscador + Conmutador de Vista -->
+                            <div class="sp-archive-search-row">
+                                <div class="sp-archive-search-wrap">
+                                    <i class="fas fa-search sp-archive-search-icon" aria-hidden="true"></i>
+                                    <input type="text"
+                                           id="events-live-search-input"
+                                           class="sp-archive-search-input"
+                                           aria-label="Buscar en eventos pasados"
+                                           placeholder="${this.escapeAttr(searchPlaceholder)}"
+                                           value="${this.escapeAttr(searchQuery)}"
+                                           oninput="window.EventsController.onSearchInput(this.value)">
+                                    ${searchQuery ? `
+                                        <button type="button"
+                                                class="sp-archive-clear-input"
+                                                aria-label="Limpiar búsqueda"
+                                                title="Limpiar búsqueda"
+                                                onclick="window.EventsController.setFilter('searchQuery', '')">
+                                            <i class="fas fa-times" aria-hidden="true"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+
+                                <div class="sp-archive-view-toggle" role="group" aria-label="Modo de visualización">
+                                    <button type="button"
+                                            class="sp-archive-view-btn ${archiveViewMode === 'cards' ? 'is-active' : ''}"
+                                            aria-pressed="${archiveViewMode === 'cards' ? 'true' : 'false'}"
+                                            title="Vista en tarjetas"
+                                            onclick="window.EventsController.setArchiveViewMode('cards')">
+                                        <i class="fas fa-th-large" aria-hidden="true"></i>
+                                        <span>Tarjetas</span>
+                                    </button>
+                                    <button type="button"
+                                            class="sp-archive-view-btn ${archiveViewMode === 'list' ? 'is-active' : ''}"
+                                            aria-pressed="${archiveViewMode === 'list' ? 'true' : 'false'}"
+                                            title="Vista en lista rápida"
+                                            onclick="window.EventsController.setArchiveViewMode('list')">
+                                        <i class="fas fa-bars" aria-hidden="true"></i>
+                                        <span>Lista</span>
                                     </button>
                                 </div>
                             </div>
-                            `
-                        }
+
+                            <!-- Fila 2: Categorías + Mis Eventos -->
+                            <div class="sp-archive-hscroll" role="group" aria-label="Filtrar por categoría">
+                                <button type="button"
+                                        class="sp-archive-pill ${category === 'all' ? 'is-active' : ''}"
+                                        aria-pressed="${category === 'all' ? 'true' : 'false'}"
+                                        onclick="window.EventsController.setFilter('category', 'all')">
+                                    <span>TODAS</span>
+                                    <span class="sp-archive-pill-count">(${catCounts.all})</span>
+                                </button>
+                                <button type="button"
+                                        class="sp-archive-pill sp-archive-pill-male ${category === 'male' ? 'is-active' : ''}"
+                                        aria-pressed="${category === 'male' ? 'true' : 'false'}"
+                                        onclick="window.EventsController.setFilter('category', 'male')">
+                                    <i class="fas fa-mars" aria-hidden="true"></i>
+                                    <span>MASCULINO</span>
+                                    <span class="sp-archive-pill-count">(${catCounts.male})</span>
+                                </button>
+                                <button type="button"
+                                        class="sp-archive-pill sp-archive-pill-female ${category === 'female' ? 'is-active' : ''}"
+                                        aria-pressed="${category === 'female' ? 'true' : 'false'}"
+                                        onclick="window.EventsController.setFilter('category', 'female')">
+                                    <i class="fas fa-venus" aria-hidden="true"></i>
+                                    <span>FEMENINO</span>
+                                    <span class="sp-archive-pill-count">(${catCounts.female})</span>
+                                </button>
+                                <button type="button"
+                                        class="sp-archive-pill sp-archive-pill-mixed ${category === 'mixed' ? 'is-active' : ''}"
+                                        aria-pressed="${category === 'mixed' ? 'true' : 'false'}"
+                                        onclick="window.EventsController.setFilter('category', 'mixed')">
+                                    <i class="fas fa-venus-mars" aria-hidden="true"></i>
+                                    <span>MIXTA</span>
+                                    <span class="sp-archive-pill-count">(${catCounts.mixed})</span>
+                                </button>
+                                ${catCounts.open > 0 ? `
+                                    <button type="button"
+                                            class="sp-archive-pill sp-archive-pill-open ${category === 'open' ? 'is-active' : ''}"
+                                            aria-pressed="${category === 'open' ? 'true' : 'false'}"
+                                            onclick="window.EventsController.setFilter('category', 'open')">
+                                        <i class="fas fa-globe" aria-hidden="true"></i>
+                                        <span>OPEN</span>
+                                        <span class="sp-archive-pill-count">(${catCounts.open})</span>
+                                    </button>
+                                ` : ''}
+                                ${uid ? `
+                                    <button type="button"
+                                            class="sp-archive-pill sp-archive-pill-mine ${onlyMine ? 'is-active' : ''}"
+                                            aria-pressed="${onlyMine ? 'true' : 'false'}"
+                                            onclick="window.EventsController.setFilter('onlyMine', true)">
+                                        <i class="fas fa-user-check" aria-hidden="true"></i>
+                                        <span>MIS EVENTOS</span>
+                                        <span class="sp-archive-pill-count">(${myCount})</span>
+                                    </button>
+                                ` : ''}
+                            </div>
+
+                            <!-- Fila 3: Meses -->
+                            ${months.length > 0 ? `
+                                <div class="sp-archive-hscroll" role="group" aria-label="Filtrar por mes">
+                                    <button type="button"
+                                            class="sp-archive-pill ${month === 'all' ? 'is-active' : ''}"
+                                            aria-pressed="${month === 'all' ? 'true' : 'false'}"
+                                            onclick="window.EventsController.setFilter('month', 'all')">
+                                        <i class="far fa-calendar-alt" aria-hidden="true"></i>
+                                        <span>TODOS LOS MESES</span>
+                                    </button>
+                                    ${months.map(m => {
+                                        const [yr, mo] = m.split('-');
+                                        const label = `${monthShortLabels[mo] || mo} '${yr.slice(2)}`;
+                                        const countInMonth = monthCountsMap.get(m) || 0;
+                                        const isActive = month === m;
+                                        return `
+                                            <button type="button"
+                                                    class="sp-archive-pill ${isActive ? 'is-active' : ''}"
+                                                    aria-pressed="${isActive ? 'true' : 'false'}"
+                                                    onclick="window.EventsController.setFilter('month', '${m}')">
+                                                <span>${label}</span>
+                                                <span class="sp-archive-pill-count">(${countInMonth})</span>
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                </div>
+                            ` : ''}
+
+                            <!-- Fila 4: Sede, Formato y Ordenar -->
+                            <div class="sp-archive-selects-row">
+                                ${venuesList.length > 1 ? `
+                                    <div class="sp-archive-select-box">
+                                        <label class="sp-archive-select-lbl" for="sp-archive-venue-select">Sede / Club</label>
+                                        <select id="sp-archive-venue-select"
+                                                class="sp-archive-select"
+                                                aria-label="Filtrar por sede o club"
+                                                onchange="window.EventsController.setFilter('venue', this.value)">
+                                            <option value="all" ${venue === 'all' ? 'selected' : ''}>Todas las sedes (${venuesList.length})</option>
+                                            ${venuesList.map(([vName, vCount]) => `
+                                                <option value="${this.escapeAttr(vName)}" ${venue === vName ? 'selected' : ''}>${this.escapeAttr(vName)} (${vCount})</option>
+                                            `).join('')}
+                                        </select>
+                                    </div>
+                                ` : ''}
+
+                                <div class="sp-archive-select-box">
+                                    <label class="sp-archive-select-lbl" for="sp-archive-format-select">Formato</label>
+                                    <select id="sp-archive-format-select"
+                                            class="sp-archive-select"
+                                            aria-label="Filtrar por formato de juego"
+                                            onchange="window.EventsController.setFilter('format', this.value)">
+                                        <option value="all" ${format === 'all' ? 'selected' : ''}>Todos los formatos</option>
+                                        <option value="fixed" ${format === 'fixed' ? 'selected' : ''}>Pareja Fija (${formatCounts.fixed})</option>
+                                        <option value="twister" ${format === 'twister' ? 'selected' : ''}>Twister (${formatCounts.twister})</option>
+                                        <option value="swiss" ${format === 'swiss' ? 'selected' : ''}>Suizo (${formatCounts.swiss})</option>
+                                    </select>
+                                </div>
+
+                                <div class="sp-archive-select-box">
+                                    <label class="sp-archive-select-lbl" for="sp-archive-sort-select">Ordenar por</label>
+                                    <select id="sp-archive-sort-select"
+                                            class="sp-archive-select"
+                                            aria-label="Ordenar eventos pasados"
+                                            onchange="window.EventsController.setFilter('sortBy', this.value)">
+                                        <option value="newest" ${sortBy === 'newest' ? 'selected' : ''}>Más recientes</option>
+                                        <option value="oldest" ${sortBy === 'oldest' ? 'selected' : ''}>Más antiguos</option>
+                                        <option value="players" ${sortBy === 'players' ? 'selected' : ''}>Más jugadores</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            ${hasActiveArchiveFilters ? `
+                                <div class="sp-archive-summary-bar">
+                                    <span class="sp-archive-summary-text">
+                                        Mostrando <strong>${finishedEvents.length}</strong> de <strong>${totalCount}</strong> registros
+                                    </span>
+                                    <button type="button"
+                                            class="sp-archive-reset-btn"
+                                            onclick="window.EventsController.resetFilters()">
+                                        <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                                        <span>Limpiar filtros</span>
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </section>
+
+                        <!-- LISTADO AGRUPADO -->
+                        ${finishedEvents.length > 0 ? groupsHtml : `
+                            <div class="sp-archive-empty">
+                                <div style="width: 68px; height: 68px; border-radius: 50%; background: #f1f5f9; border: 1.5px solid #cbd5e1; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+                                    <i class="fas fa-search" aria-hidden="true" style="font-size: 1.6rem; color: #475569;"></i>
+                                </div>
+                                <h3 style="margin: 0; font-size: 1.15rem; font-weight: 950; color: #0f172a; text-transform: uppercase;">
+                                    Sin registros encontrados
+                                </h3>
+                                <p style="margin: 8px auto 0; max-width: 360px; font-size: 0.86rem; font-weight: 600; color: #475569; line-height: 1.45;">
+                                    No hay eventos finalizados que coincidan con los filtros seleccionados.
+                                </p>
+                                <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px;">
+                                    <button type="button"
+                                            onclick="window.EventsController.resetFilters()"
+                                            style="min-height: 44px; padding: 0 20px; border-radius: 12px; border: 1.5px solid #0f172a; background: #ffffff; color: #0f172a; font-family: inherit; font-size: 0.78rem; font-weight: 950; cursor: pointer; text-transform: uppercase;">
+                                        Reiniciar filtros
+                                    </button>
+                                    <button type="button"
+                                            onclick="window.PlayerView?.haptic?.(15); window.EventsController.setTab('${isAmericana ? 'events' : 'entrenos'}');"
+                                            style="min-height: 44px; padding: 0 20px; border-radius: 12px; border: none; background: #0f172a; color: #ffffff; font-family: inherit; font-size: 0.78rem; font-weight: 950; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-transform: uppercase;">
+                                        <i class="fas ${isAmericana ? 'fa-trophy' : 'fa-table-tennis'}" aria-hidden="true"></i>
+                                        <span>Ver ${isAmericana ? 'Americanas' : 'Entrenos'} activos</span>
+                                    </button>
+                                </div>
+                            </div>
+                        `}
                     </div>
                 </div>
+            `;
+        }
+
+        renderArchiveCard(evt, archiveViewMode = 'cards', isAmericana = true) {
+            const playersList = (evt.players && evt.players.length > 0) ? evt.players : (evt.registeredPlayers || []);
+            const occDeclared = parseInt(evt.occupied_players || 0, 10) || 0;
+            const occFromSpots = (evt.max_players !== undefined && evt.spots_left !== undefined)
+                ? Math.max(0, (parseInt(evt.max_players || 0, 10) || 0) - (parseInt(evt.spots_left || 0, 10) || 0))
+                : 0;
+            const playerCount = Math.max(playersList.length, occDeclared, occFromSpots);
+            const maxCourts = parseInt(evt.courts || evt.max_courts || (evt.max_players ? Math.ceil(parseInt(evt.max_players, 10) / 4) : 4), 10) || 4;
+            const maxPlayers = parseInt(evt.max_players || evt.maxPlayers || (maxCourts * 4), 10) || (maxCourts * 4);
+
+            const user = this.state.currentUser;
+            const uid = user ? (user.uid || user.id || null) : null;
+            const isJoined = Boolean(uid && playersList.some(p => p && (p.uid === uid || p.id === uid)));
+            const isCancelled = evt.status === 'cancelled';
+            const isEntreno = evt.type === 'entreno' || (evt.name || '').toUpperCase().includes('ENTRENO');
+            const evtType = evt.type || (isEntreno ? 'entreno' : 'americana');
+
+            // Fecha legible
+            const dateObj = this._parseDate(evt.date);
+            const dayNum = dateObj ? dateObj.start.getDate() : '--';
+            const dayName = dateObj ? dateObj.start.toLocaleDateString('es-ES', { weekday: 'short' }).toUpperCase().replace('.', '') : '---';
+            const monthShort = dateObj ? dateObj.start.toLocaleDateString('es-ES', { month: 'short' }).toUpperCase().replace('.', '') : '';
+
+            // Categoría en alto contraste (WCAG AA)
+            const catType = this.getNormalizedCategory(evt);
+            let categoryLabel = 'MASCULINO';
+            let categoryIcon = 'fa-mars';
+            let catColor = '#0369a1';
+            let catBg = '#e0f2fe';
+            let catBorder = '#7dd3fc';
+            if (catType === 'female') {
+                categoryLabel = 'FEMENINO';
+                categoryIcon = 'fa-venus';
+                catColor = '#be185d';
+                catBg = '#fce7f3';
+                catBorder = '#f9a8d4';
+            } else if (catType === 'mixed') {
+                categoryLabel = 'MIXTA';
+                categoryIcon = 'fa-venus-mars';
+                catColor = '#b45309';
+                catBg = '#fef3c7';
+                catBorder = '#fcd34d';
+            } else if (catType === 'open') {
+                categoryLabel = 'OPEN';
+                categoryIcon = 'fa-globe';
+                catColor = '#3f6212';
+                catBg = '#ecfccb';
+                catBorder = '#bef264';
+            }
+
+            // Formato
+            const mode = (evt.pair_mode || evt.format || '').toLowerCase();
+            const nameUpper = (evt.name || '').toUpperCase();
+            const isSwiss = mode === 'swiss' || nameUpper.includes('SUIZ');
+            const isTwister = !isSwiss && (nameUpper.includes('TWISTER') || mode.includes('twister') || mode.includes('rotating') || mode.includes('rotativo'));
+            const formatText = isSwiss ? 'SUIZA' : (isTwister ? 'TWISTER' : 'PAREJA FIJA');
+
+            // Nivel
+            let rawEventLevel = evt.level || null;
+            if (!rawEventLevel && (evt.level_min || evt.level_max)) {
+                rawEventLevel = (evt.level_min && evt.level_max) ? `${evt.level_min}–${evt.level_max}` : (evt.level_min || evt.level_max);
+            }
+            if (!rawEventLevel && evt.name) {
+                const matched = evt.name.match(/\b[1-7]\.[0-9]\b/);
+                if (matched) rawEventLevel = matched[0];
+            }
+
+            const timeLabel = this.formatEventTime(evt);
+            const venueLabel = evt.sede || evt.location || evt.club || 'SomosPadel BCN';
+            const displayName = this.formatEventName(evt.name, evt);
+            const safeJsId = this.escapeAttr(String(evt.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+            const safeJsType = this.escapeAttr(String(evtType).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+            const safeJsTitle = this.escapeAttr(String(evt.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+            const safeJsVenue = this.escapeAttr(String(venueLabel).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+            const safeJsImg = this.escapeAttr(String(evt.image_url || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+
+            const openResultsAction = isCancelled
+                ? "window.PremiumModal?.alert?.({ title: '⛔ ANULADO', message: 'Este evento fue cancelado.', type: 'error' })"
+                : `window.openResultsView('${safeJsId}', '${safeJsType}')`;
+
+            const statusText = isCancelled ? 'ANULADO' : (isEntreno ? 'FINALIZADO' : 'FINALIZADA');
+            const statusStyle = isCancelled
+                ? 'background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5;'
+                : 'background: #e2e8f0; color: #1e293b; border: 1px solid #cbd5e1;';
+
+            // Avatares compactos (hasta 4)
+            const previewAvatars = playersList.slice(0, 4).map((p, idx) => {
+                const photo = p && (p.photoURL || p.photo_url || p.photo);
+                const initial = ((p && p.name) || 'J').charAt(0).toUpperCase();
+                if (photo) {
+                    return `<img src="${this.escapeAttr(photo)}" alt="" style="width:22px; height:22px; border-radius:50%; border:1.5px solid #ffffff; margin-left:${idx === 0 ? '0' : '-6px'}; object-fit:cover; background:#e2e8f0;">`;
+                }
+                return `<span style="width:22px; height:22px; border-radius:50%; border:1.5px solid #ffffff; margin-left:${idx === 0 ? '0' : '-6px'}; background:#e2e8f0; color:#0f172a; font-size:0.56rem; font-weight:950; display:inline-flex; align-items:center; justify-content:center;">${this.escapeAttr(initial)}</span>`;
+            }).join('');
+
+            // MODO LISTA RÁPIDA
+            if (archiveViewMode === 'list') {
+                return `
+                    <article class="sp-archive-row" onclick="${openResultsAction}" aria-label="${this.escapeAttr(displayName)}">
+                        <div style="width: 4px; align-self: stretch; border-radius: 4px; background: ${isCancelled ? '#dc2626' : catColor}; flex-shrink: 0;"></div>
+
+                        <div style="width: 48px; height: 50px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;">
+                            <span style="font-size: 1.1rem; font-weight: 950; color: #0f172a; line-height: 1;">${dayNum}</span>
+                            <span style="font-size: 0.58rem; font-weight: 900; color: #475569; text-transform: uppercase;">${monthShort || dayName}</span>
+                        </div>
+
+                        <div style="flex: 1; min-width: 0;">
+                            <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 3px;">
+                                <span style="background: ${catBg}; color: ${catColor}; border: 1px solid ${catBorder}; padding: 1.5px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 900;">${categoryLabel}</span>
+                                <span style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 1.5px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 850;">${formatText}</span>
+                                ${isJoined ? `<span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 1.5px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 950;">✓ JUGASTE</span>` : ''}
+                            </div>
+                            <h3 style="margin: 0; font-size: 0.9rem; font-weight: 950; color: #0f172a; line-height: 1.2; text-transform: uppercase; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                ${displayName}
+                            </h3>
+                            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; margin-top: 4px; font-size: 0.72rem; font-weight: 700; color: #475569;">
+                                <span style="white-space: nowrap;"><i class="far fa-clock" aria-hidden="true"></i> ${timeLabel}</span>
+                                <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;"><i class="fas fa-location-dot" aria-hidden="true"></i> ${this.escapeAttr(venueLabel)}</span>
+                                <span style="white-space: nowrap;"><i class="fas fa-users" aria-hidden="true"></i> ${playerCount}/${maxPlayers}</span>
+                            </div>
+                        </div>
+
+                        <button type="button"
+                                onclick="event.stopPropagation(); ${openResultsAction}"
+                                aria-label="Ver resultados de ${this.escapeAttr(displayName)}"
+                                style="height: 38px; padding: 0 11px; border-radius: 10px; border: none; background: ${isCancelled ? '#fee2e2' : '#0f172a'}; color: ${isCancelled ? '#b91c1c' : '#ffffff'}; font-family: inherit; font-size: 0.68rem; font-weight: 950; text-transform: uppercase; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;">
+                            <span>${isCancelled ? 'ANULADO' : 'PODIO'}</span>
+                            ${isCancelled ? '' : '<i class="fas fa-arrow-right" aria-hidden="true" style="font-size: 0.62rem;"></i>'}
+                        </button>
+                    </article>
+                `;
+            }
+
+            // MODO TARJETAS (POR DEFECTO)
+            return `
+                <article id="event-card-${this.escapeAttr(evt.id)}" class="sp-archive-card" aria-label="${this.escapeAttr(displayName)}">
+                    <!-- Franja de Categoría -->
+                    <div style="height: 4px; background: ${isCancelled ? '#dc2626' : catColor};"></div>
+
+                    <div class="sp-archive-card-body">
+                        <!-- Cabecera de tarjeta: Fecha + Badges + Título -->
+                        <div class="sp-archive-card-top">
+                            <div class="sp-archive-date-box">
+                                <span style="font-size: 0.58rem; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 0.4px;">${dayName}</span>
+                                <span style="font-size: 1.45rem; font-weight: 950; color: #0f172a; line-height: 1; margin: 2px 0;">${dayNum}</span>
+                                ${monthShort ? `<span style="font-size: 0.58rem; font-weight: 900; color: ${catColor}; text-transform: uppercase;">${monthShort}</span>` : ''}
+                            </div>
+
+                            <div style="flex: 1; min-width: 0;">
+                                <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                                    <span style="background: ${catBg}; color: ${catColor}; border: 1px solid ${catBorder}; padding: 2.5px 7px; border-radius: 7px; font-size: 0.62rem; font-weight: 950; display: inline-flex; align-items: center; gap: 4px;">
+                                        <i class="fas ${categoryIcon}" aria-hidden="true" style="font-size: 0.58rem;"></i>
+                                        <span>${categoryLabel}</span>
+                                    </span>
+                                    <span style="background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1; padding: 2.5px 7px; border-radius: 7px; font-size: 0.62rem; font-weight: 900;">
+                                        ${formatText}
+                                    </span>
+                                    ${rawEventLevel ? `
+                                        <span style="background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; padding: 2.5px 7px; border-radius: 7px; font-size: 0.62rem; font-weight: 900;">
+                                            NV ${this.escapeAttr(rawEventLevel)}
+                                        </span>
+                                    ` : ''}
+                                    ${isJoined ? `
+                                        <span style="background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 2.5px 7px; border-radius: 7px; font-size: 0.62rem; font-weight: 950;">
+                                            ✓ JUGASTE
+                                        </span>
+                                    ` : ''}
+                                    <span style="${statusStyle} padding: 2.5px 7px; border-radius: 7px; font-size: 0.6rem; font-weight: 950; margin-left: auto;">
+                                        ${statusText}
+                                    </span>
+                                </div>
+
+                                <h3 class="sp-archive-card-title" title="${this.escapeAttr(displayName)}">
+                                    ${displayName}
+                                </h3>
+                            </div>
+                        </div>
+
+                        <!-- Meta Grid Organizado -->
+                        <div class="sp-archive-meta-grid">
+                            <div class="sp-archive-meta-tile">
+                                <div style="font-size: 0.58rem; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 0.3px;">
+                                    <i class="far fa-clock" aria-hidden="true" style="color: ${catColor};"></i> Horario
+                                </div>
+                                <div style="font-size: 0.86rem; font-weight: 900; color: #0f172a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    ${timeLabel}
+                                </div>
+                            </div>
+
+                            <div class="sp-archive-meta-tile">
+                                <div style="font-size: 0.58rem; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 0.3px;">
+                                    <i class="fas fa-location-dot" aria-hidden="true" style="color: ${catColor};"></i> Sede / Pistas
+                                </div>
+                                <div style="font-size: 0.84rem; font-weight: 900; color: #0f172a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                    ${this.escapeAttr(venueLabel)} · ${maxCourts}P
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Participantes + Avatares -->
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 11px;">
+                            <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+                                ${previewAvatars ? `<div style="display: inline-flex; align-items: center; flex-shrink: 0;">${previewAvatars}</div>` : `<i class="fas fa-users" aria-hidden="true" style="color: #475569; font-size: 0.8rem;"></i>`}
+                                <span style="font-size: 0.78rem; font-weight: 900; color: #0f172a; white-space: nowrap;">
+                                    ${playerCount} / ${maxPlayers} jugadores
+                                </span>
+                            </div>
+                            <button type="button"
+                                    onclick="event.stopPropagation(); window.EventsController.showInscritosModal('${safeJsId}', '${safeJsType}')"
+                                    style="background: #ffffff; border: 1px solid #cbd5e1; color: #0f172a; padding: 4px 9px; border-radius: 8px; font-family: inherit; font-size: 0.66rem; font-weight: 900; cursor: pointer; white-space: nowrap;">
+                                Ver lista
+                            </button>
+                        </div>
+
+                        <!-- Barra de Acciones -->
+                        <div class="sp-archive-actions-row">
+                            ${isCancelled ? `
+                                <div style="flex: 1; height: 44px; border-radius: 12px; background: #fee2e2; border: 1.5px solid #fca5a5; color: #b91c1c; font-size: 0.78rem; font-weight: 950; display: flex; align-items: center; justify-content: center; gap: 6px; text-transform: uppercase;">
+                                    <i class="fas fa-ban" aria-hidden="true"></i>
+                                    <span>Evento anulado</span>
+                                </div>
+                            ` : `
+                                <button type="button"
+                                        class="sp-archive-cta-main"
+                                        onclick="${openResultsAction}">
+                                    <i class="fas fa-trophy" aria-hidden="true" style="color: #CCFF00;"></i>
+                                    <span>Ver resultados y podio</span>
+                                    <i class="fas fa-arrow-right" aria-hidden="true" style="font-size: 0.7rem;"></i>
+                                </button>
+                            `}
+
+                            ${evt.image_url ? `
+                                <button type="button"
+                                        class="sp-archive-cta-icon"
+                                        aria-label="Ver cartel de ${this.escapeAttr(displayName)}"
+                                        title="Ver cartel oficial"
+                                        onclick="window.EventsController.openPosterModal('${safeJsImg}', '${safeJsTitle}', '${safeJsVenue}')">
+                                    <i class="fas fa-image" aria-hidden="true"></i>
+                                </button>
+                            ` : ''}
+
+                            <button type="button"
+                                    class="sp-archive-cta-icon"
+                                    aria-label="Compartir ${this.escapeAttr(displayName)}"
+                                    title="Compartir resumen del evento"
+                                    onclick="window.EventsController.shareEvent('${safeJsId}', '${safeJsType}')">
+                                <i class="fas fa-share-nodes" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
             `;
         }
 
@@ -4687,7 +5892,7 @@
                 cardAction = "window.PremiumModal.alert({ title: '⛔ ANULADO', message: 'Este evento ha sido cancelado.', type: 'error' })";
                 fabAction = cardAction;
             } else if (isFinished || evt.status === 'finished') {
-                btnLabel = isEntreno ? 'FINALIZADO' : 'FINALIZADA'; btnIcon = 'fa-history'; btnColor = '#475569';
+                btnLabel = 'VER RESULTADOS'; btnIcon = 'fa-chart-bar'; btnColor = '#0f172a';
                 cardAction = `window.openResultsView('${evt.id}', '${evt.type || (isEntreno ? 'entreno' : 'americana')}')`;
                 fabAction = cardAction;
             } else if (isLive) {
@@ -5304,9 +6509,9 @@
                                         title="${isJoined ? 'Estás inscrito. Toca para darte de baja' : btnLabel}"
                                         style="
                                             height: 42px;
-                                            background: ${isFinished ? '#e2e8f0' : (isLive ? '#dc2626' : (isJoined ? '#dcfce7' : (isGenderMismatch ? '#f1f5f9' : (isFull ? '#fef08a' : '#CCFF00'))))} !important;
-                                            color: ${isFinished ? '#475569' : (isLive ? '#ffffff' : (isJoined ? '#15803d' : (isGenderMismatch ? '#64748b' : '#000000')))} !important;
-                                            border: ${isJoined ? '1.5px solid #86efac' : (isGenderMismatch ? '1.5px solid #cbd5e1' : (isFull ? '1.5px solid #fde047' : '1.5px solid #84cc16'))} !important;
+                                            background: ${isFinished ? '#334155' : (isLive ? '#dc2626' : (isJoined ? '#dcfce7' : (isGenderMismatch ? '#f1f5f9' : (isFull ? '#fef08a' : '#CCFF00'))))} !important;
+                                            color: ${isFinished ? '#ffffff' : (isLive ? '#ffffff' : (isJoined ? '#15803d' : (isGenderMismatch ? '#64748b' : '#000000')))} !important;
+                                            border: ${isFinished ? '1.5px solid #334155' : (isJoined ? '1.5px solid #86efac' : (isGenderMismatch ? '1.5px solid #cbd5e1' : (isFull ? '1.5px solid #fde047' : '1.5px solid #84cc16')))} !important;
                                             padding: 0 14px;
                                             border-radius: 12px;
                                             font-size: 0.76rem;
@@ -5681,7 +6886,7 @@
                                     ${isLive ? `<div style="position: absolute; inset: -3px; border-radius: 14px; background: #ef4444; opacity: 0.35; animation: status-breathe 1.2s ease-in-out infinite; filter: blur(4px); pointer-events: none;"></div>` : ''}
 
                                     ${(() => {
-                                        if (isJoined) {
+                                        if (isJoined && !isFinished && !isCancelled) {
                                             return `
                                                 <!-- Botón Principal: ENTRAR AL ENTRENO / TORNEO -->
                                                 <button type="button" 
@@ -5773,9 +6978,9 @@
                                             ctaTextColor = '#ffffff';
                                             ctaShadow = '0 4px 14px rgba(239, 68, 68, 0.3)';
                                         } else if (isFinished || evt.status === 'finished') {
-                                            ctaBg = '#64748b';
+                                            ctaBg = '#0f172a';
                                             ctaTextColor = '#ffffff';
-                                            ctaShadow = '0 2px 8px rgba(0, 0, 0, 0.12)';
+                                            ctaShadow = '0 2px 8px rgba(15, 23, 42, 0.22)';
                                         } else if (isWaitlistPending) {
                                             ctaBg = 'linear-gradient(135deg, #CCFF00 0%, #84cc16 100%)';
                                             ctaTextColor = '#0b1329';

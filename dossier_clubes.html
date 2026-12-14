@@ -63,6 +63,7 @@
             display: flex;
             align-items: center;
             gap: 8px;
+            max-width: calc(100vw - 24px);
             background: rgba(7, 11, 20, 0.88);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
@@ -164,18 +165,62 @@
             break-after: auto;
         }
 
+        .print-fallback-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10000;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            max-width: calc(100vw - 24px);
+            background: rgba(7, 11, 20, 0.96);
+            color: var(--white);
+            padding: 12px 16px;
+            border-radius: 14px;
+            border: 1.5px solid var(--lime);
+            box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+            font-size: 12px;
+        }
+        .print-fallback-toast.is-visible {
+            display: flex;
+        }
+        .print-fallback-close {
+            background: rgba(255, 255, 255, 0.12);
+            color: var(--white);
+            border: none;
+            border-radius: 999px;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
         @media print {
-            body {
-                background: var(--white);
-                padding: 0;
+            html, body {
+                width: 210mm;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #FFFFFF !important;
             }
-            .web-toolbar {
+            .web-toolbar,
+            .print-fallback-toast {
                 display: none !important;
             }
             .page {
+                width: 210mm !important;
+                height: 296.8mm !important;
                 margin: 0 !important;
                 border-radius: 0 !important;
                 box-shadow: none !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .page:last-of-type {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
             }
         }
 
@@ -681,7 +726,8 @@
             <a href="#p8">Contacto</a>
         </div>
         <a class="btn-toolbar btn-app" href="https://somospadel.eu" target="_blank">somospadel.eu</a>
-        <button class="btn-toolbar btn-print" onclick="window.print()">Descargar PDF A4</button>
+        <a class="btn-toolbar btn-print" href="docs/Dossier_Clubes_SomosPadel_BCN.pdf" download="Dossier_Clubes_SomosPadel_BCN.pdf" target="_blank" rel="noopener">Descargar PDF A4</a>
+        <button type="button" class="btn-toolbar btn-app" id="btnPrintDossier" title="Imprimir (Ctrl+P)" style="padding: 7px 11px;">🖨️</button>
     </div>
 
     <!-- =============================================================== -->
@@ -1040,7 +1086,7 @@
                         <ul class="check-list" style="color:#E2E8F0; gap:8px;">
                             <li style="font-size:10.2px;"><strong>Filtro inteligente por nivel:</strong> la App indica al jugador exactamente qué americanas encajan con su nivel real.</li>
                             <li style="font-size:10.2px;"><strong>Control Tower en tiempo real:</strong> el jugador ve en qué pista juega, contra quién y su clasificación al segundo.</li>
-                            <li style="font-size:10.2px;"><strong>Marcador Live TV en pista:</strong> convertimos una americana normal en un torneo con estética World Padel Tour.</li>
+                            <li style="font-size:10.2px;"><strong>Marcador Live TV en pista:</strong> convertimos una americana normal en un torneo con estética Premier Padel.</li>
                             <li style="font-size:10.2px;"><strong>Cobro 100% limpio para el club:</strong> cada inscrito pasa por el flujo oficial de Playtomic de tu club sin intermediarios raros.</li>
                         </ul>
                         <div style="padding-top:8px; border-top:1px solid rgba(255,255,255,0.12); font-size:9.3px; color:#94A3B8;">
@@ -1082,13 +1128,17 @@
                 Contamos con <strong>160–190 jugadores compitiendo en Liga Anual</strong> que entrenan cada semana. Las pistas que ocupamos en tu club para estos entrenamientos quedan <strong>100% centralizadas y gestionadas desde nuestra App</strong>.
             </p>
 
-            <!-- Barra real de módulos de la App -->
-            <div style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.15); border-radius:14px; padding:7px 10px; margin-bottom:12px; display:flex; align-items:center; gap:12px;">
-                <img src="img/dossier_app_stories_bar.png" alt="Módulos App Somos Pádel" style="height:22mm; border-radius:8px; object-fit:contain; background:#FFF; padding:3px;">
-                <div>
-                    <span class="pill pill-lime" style="margin-bottom:4px;">Módulo Dedicado en Home</span>
-                    <div style="font-family:var(--font-display); font-size:12px; font-weight:800; color:#FFF;">Acceso directo a ENTRENOS &amp; EQUIPOS desde la pantalla principal</div>
-                    <div style="font-size:9.3px; color:#CBD5E1;">Cada jugador ve sede, horario, pistas asignadas, plazas libres y lista de espera en 1 clic.</div>
+            <!-- Banner visual de navegación real de la App -->
+            <div style="background:rgba(255,255,255,0.06); border:1.5px solid rgba(204,255,0,0.4); border-radius:14px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
+                <div style="flex:1;">
+                    <span class="pill pill-lime" style="margin-bottom:4px;">Sección Dedicada en la App</span>
+                    <div style="font-family:var(--font-display); font-size:12.5px; font-weight:900; color:#FFF;">Acceso directo a ENTRENOS &amp; EQUIPOS desde el menú principal</div>
+                    <div style="font-size:9.2px; color:#CBD5E1; margin-top:2px;">Cada jugador consulta sede, horario, pistas asignadas, plazas libres y lista de espera en 1 clic.</div>
+                </div>
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                    <div style="background:var(--lime); color:var(--ink); padding:6px 10px; border-radius:9px; font-family:var(--font-display); font-size:9.5px; font-weight:900;">🎾 ENTRENOS</div>
+                    <div style="background:rgba(0,229,255,0.16); border:1px solid rgba(0,229,255,0.45); color:var(--cyan); padding:6px 10px; border-radius:9px; font-family:var(--font-display); font-size:9.5px; font-weight:900;">🏆 AMERICANAS</div>
+                    <div style="background:rgba(255,46,147,0.18); border:1px solid rgba(255,46,147,0.45); color:#FF6BB5; padding:6px 10px; border-radius:9px; font-family:var(--font-display); font-size:9.5px; font-weight:900;">📅 AGENDA</div>
                 </div>
             </div>
 
@@ -1098,7 +1148,7 @@
                 <div style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
                     <div class="iphone-frame glow-magenta">
                         <div class="iphone-notch"></div>
-                        <img class="iphone-screen" src="img/portfolio_agenda.png" alt="Módulo Entrenos Somos Pádel" style="width:100%; height:auto; display:block;">
+                        <img class="iphone-screen" src="img/dossier_app_entrenos_actual.jpg" alt="Módulo Entrenos Somos Pádel" style="width:100%; height:auto; display:block;">
                         <div class="iphone-label" style="color:#FF6BB5;">SEDE • PISTAS • PLAZAS • LISTA DE ESPERA</div>
                     </div>
 
@@ -1183,7 +1233,7 @@
                 <div class="iphone-frame glow-lime" style="justify-content:space-between;">
                     <div>
                         <div class="iphone-notch"></div>
-                        <img class="iphone-screen" src="img/portfolio_agenda.png" alt="Entrenos y Sedes" style="height:74mm; object-fit:cover; object-position:top center;">
+                        <img class="iphone-screen" src="img/dossier_app_entrenos_actual.jpg" alt="Entrenos y Sedes" style="height:74mm; object-fit:cover; object-position:top center;">
                     </div>
                     <div class="iphone-label">ENTRENOS &amp; SEDES</div>
                 </div>
@@ -1597,6 +1647,48 @@
             <span class="page-num">08 / 08</span>
         </div>
     </section>
+
+    <div class="print-fallback-toast" id="printFallbackToast" role="status" aria-live="polite">
+        <span>Este visor bloquea la impresión directa. Usa la descarga directa del PDF oficial o pulsa <strong>Ctrl+P</strong> en el navegador.</span>
+        <a class="btn-toolbar btn-print" href="docs/Dossier_Clubes_SomosPadel_BCN.pdf" download="Dossier_Clubes_SomosPadel_BCN.pdf" target="_blank" rel="noopener">Descargar PDF</a>
+        <button type="button" class="print-fallback-close" id="btnClosePrintToast" aria-label="Cerrar aviso">✕</button>
+    </div>
+
+    <script>
+        (function () {
+            var beforePrintFired = false;
+            var btnPrint = document.getElementById('btnPrintDossier');
+            var toast = document.getElementById('printFallbackToast');
+            var btnClose = document.getElementById('btnClosePrintToast');
+
+            window.addEventListener('beforeprint', function () {
+                beforePrintFired = true;
+                if (toast) toast.classList.remove('is-visible');
+            });
+
+            if (btnClose && toast) {
+                btnClose.addEventListener('click', function () {
+                    toast.classList.remove('is-visible');
+                });
+            }
+
+            if (btnPrint) {
+                btnPrint.addEventListener('click', function () {
+                    beforePrintFired = false;
+                    var t0 = Date.now();
+                    try {
+                        window.focus();
+                        window.print();
+                    } catch (e) {}
+                    setTimeout(function () {
+                        if (!beforePrintFired && (Date.now() - t0) < 350 && toast) {
+                            toast.classList.add('is-visible');
+                        }
+                    }, 400);
+                });
+            }
+        })();
+    </script>
 
 </body>
 </html>
