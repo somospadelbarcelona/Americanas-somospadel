@@ -8974,6 +8974,20 @@
             }
         }
 
+        async registerInEvent(id, type = null) {
+            let resolvedType = type;
+            if (!resolvedType) {
+                if (this._currentInscritosEventId === id && this._currentInscritosType) {
+                    resolvedType = this._currentInscritosType;
+                } else if ((this.state.entrenos || []).some(e => e && (e.id === id || e.doc_id === id))) {
+                    resolvedType = 'entreno';
+                } else {
+                    resolvedType = 'americana';
+                }
+            }
+            return this.joinEvent(id, resolvedType);
+        }
+
         async leaveEvent(id, type = 'americana') {
             try {
                 if (!this.state.currentUser) {
@@ -9151,7 +9165,7 @@
             this._currentInscritosEventId = id;
             this._currentInscritosType = type;
 
-            const evt = await this.findEventById(id, type);
+            let evt = await this.findEventById(id, type);
             if (!evt) {
                 if (window.Router) {
                     window.Router.navigate(type === 'entreno' ? 'entrenos' : 'americanas');
@@ -10811,11 +10825,17 @@
             }).join('');
 
             // Vacant Slot Cards (COMPACTAS)
+            const safeEventId = String(evt.id || id || '').replace(/'/g, "\\'");
+            const resolvedEventType = (type === 'entreno' || evt.type === 'entreno' || (this.state.entrenos || []).some(e => e && e.id === (evt.id || id)))
+                ? 'entreno'
+                : (type || evt.type || 'americana');
+            const safeEventType = String(resolvedEventType).replace(/'/g, "\\'");
+
             let vacantSlotsHtml = '';
             for (let i = 0; i < slotsLeft; i++) {
                 const slotNum = totalPlayers + i + 1;
                 vacantSlotsHtml += `
-                    <div class="battle-ready-item vacant-slot-card" data-filter-type="vacant" data-player-names="libre disponible vacante plaza" data-player-levels="" onclick="document.getElementById('inscritos-modal').style.display = 'none'; if(window.EventsController) window.EventsController.registerInEvent('${evt.id}');" style="
+                    <div class="battle-ready-item vacant-slot-card" data-filter-type="vacant" data-player-names="libre disponible vacante plaza" data-player-levels="" onclick="if(window.closeBattleReadyModal) window.closeBattleReadyModal(); else { const m = document.getElementById('inscritos-modal'); if(m) m.style.display = 'none'; } if(window.EventsController) window.EventsController.joinEvent('${safeEventId}', '${safeEventType}');" style="
                         background: #f0fdf4;
                         border: 1.5px dashed #22c55e;
                         border-radius: 14px;
@@ -10930,7 +10950,7 @@
                     `;
                 } else {
                     return `
-                        <div class="court-player-slot vacant" onclick="document.getElementById('inscritos-modal').style.display = 'none'; if(window.EventsController) window.EventsController.registerInEvent('${evt.id}');" style="
+                        <div class="court-player-slot vacant" onclick="if(window.closeBattleReadyModal) window.closeBattleReadyModal(); else { const m = document.getElementById('inscritos-modal'); if(m) m.style.display = 'none'; } if(window.EventsController) window.EventsController.joinEvent('${safeEventId}', '${safeEventType}');" style="
                             background: rgba(255, 255, 255, 0.12);
                             border: 1.5px dashed rgba(255, 255, 255, 0.55);
                             border-radius: 10px;
