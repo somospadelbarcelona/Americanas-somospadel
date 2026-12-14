@@ -104,6 +104,55 @@
                 .trim();
         }
 
+        _normalizeSede(raw) {
+            if (typeof window !== 'undefined' && typeof window.normalizeSedeName === 'function') {
+                return window.normalizeSedeName(raw);
+            }
+            const cleaned = String(raw || '')
+                .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ' ')
+                .replace(/[\uFE00-\uFE0F\u200D\u2600-\u27BF]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .replace(/^[\s\-·•,|]+|[\s\-·•,|]+$/g, '')
+                .trim();
+            if (!cleaned) return 'SomosPadel BCN';
+            const norm = this._normStr(cleaned).replace(/[^a-z0-9]+/g, ' ').trim();
+            if (!norm) return 'SomosPadel BCN';
+            if (norm.includes('new play') || norm.includes('play padel pro') || norm.includes('newpadel') || norm.includes('new padel')) return 'New Play Pádel Pro';
+            if (norm.includes('delfos')) return 'Delfos Cornellà';
+            if ((norm.includes('cem') && norm.includes('hospitalet')) || (norm.includes('cem') && norm.includes('tennis') && !norm.includes('estruch'))) return 'CEM Tennis Hospitalet';
+            if (norm.includes('estruch')) return 'CEM Estruch El Prat';
+            if ((norm.includes('club tennis') || norm.startsWith('ct ') || norm.includes(' ct ')) && norm.includes('prat')) return 'CT Pádel El Prat';
+            if (norm.includes('prat') || norm === 'bcn padel' || norm === 'bcn padel prat') return 'Barcelona Pádel el Prat';
+            if (norm.includes('aurial')) return 'Aurial Cornellà';
+            if (norm.includes('pell') || norm.includes('parc esportiu llobregat')) return 'PELL Cornellà Pádel';
+            if (norm.includes('mercader')) return 'Can Mercader Cornellà';
+            if (norm.includes('indoor') && norm.includes('hospitalet')) return 'Pádel Indoor Hospitalet';
+            if (norm.includes('bellvitge') || norm.includes('sergio manzano')) return 'Complex Bellvitge';
+            if (norm.includes('padelarium')) return 'Padelarium Gavà';
+            if (norm.includes('bela')) return 'Bela Pádel';
+            if (norm.includes('xaloc')) return 'Xaloc';
+            if (norm.includes('go go padel') || norm.includes('gogopadel')) return 'Go go Padel';
+            return cleaned;
+        }
+
+        _getSedeKey(raw) {
+            const canonical = this._normalizeSede(raw);
+            return this._normStr(canonical).replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+
+        _pickBestSedeLabel(currentLabel, candidateLabel) {
+            if (!currentLabel) return candidateLabel;
+            if (!candidateLabel) return currentLabel;
+            const score = (lbl) => {
+                let s = 0;
+                if (/[áéíóúüñàèìòùÁÉÍÓÚÜÑ]/.test(lbl)) s += 3;
+                if (lbl !== lbl.toUpperCase() && lbl !== lbl.toLowerCase()) s += 4;
+                s += Math.min(lbl.length, 40) * 0.01;
+                return s;
+            };
+            return score(candidateLabel) > score(currentLabel) ? candidateLabel : currentLabel;
+        }
+
         _normalizeDate(d) {
             if (!d) return '9999-99-99';
             if (window.EventService && typeof window.EventService.normalizeDate === 'function') {
@@ -593,7 +642,9 @@
                 : (evt.time || '--:--');
 
             const normDate = evt.normDate || this._normalizeDate(evt.date);
-            const sede = (evt.sede || evt.location || evt.club || 'SomosPadel BCN').trim();
+            const rawSede = (evt.sede || evt.location || evt.club || 'SomosPadel BCN').trim();
+            const sede = this._normalizeSede(rawSede);
+            const sedeKey = this._getSedeKey(sede);
 
             const playersList = this._extractPlayersFromEventAndMatches(evt, matches);
             const occDeclared = parseInt(evt.occupied_players || 0);
@@ -683,6 +734,7 @@
                 displayName,
                 evt.name,
                 sede,
+                rawSede,
                 evt.date,
                 normDate,
                 formatLabel,
@@ -700,6 +752,7 @@
                 normDate,
                 timeLabel,
                 sede,
+                sedeKey,
                 catType,
                 formatKey,
                 formatLabel,
@@ -766,9 +819,9 @@
                 return this.computeEventSummary(evt, evMatches, currentUser);
             });
 
-            // Month, sede & category counts (strictly for this type!)
+            // Month, sede (deduplicada por sedeKey) & category counts (strictly for this type!)
             const monthCounts = new Map();
-            const sedeCounts = new Map();
+            const sedeGroups = new Map();
             const catCounts = { all: allSummaries.length, male: 0, female: 0, mixed: 0 };
             let myTotalCount = 0;
             let withResultsTotalCount = 0;
@@ -780,8 +833,11 @@
                         monthCounts.set(ym, (monthCounts.get(ym) || 0) + 1);
                     }
                 }
-                if (s.sede) {
-                    sedeCounts.set(s.sede, (sedeCounts.get(s.sede) || 0) + 1);
+                if (s.sedeKey) {
+                    const existing = sedeGroups.get(s.sedeKey) || { key: s.sedeKey, label: s.sede, count: 0 };
+                    existing.label = this._pickBestSedeLabel(existing.label, s.sede);
+                    existing.count++;
+                    sedeGroups.set(s.sedeKey, existing);
                 }
                 const cat = (s.catType || '').toLowerCase();
                 if (cat === 'male' || cat === 'masculina') catCounts.male++;
@@ -791,14 +847,34 @@
                 if (s.scoredMatchesCount > 0) withResultsTotalCount++;
             });
 
-            const availableMonths = Array.from(monthCounts.keys()).sort((a, b) => b.localeCompare(a));
-            const availableSedes = Array.from(sedeCounts.keys()).sort((a, b) => a.localeCompare(b));
+            // Unificar la etiqueta canónica de sede en todos los resúmenes
+            allSummaries.forEach(s => {
+                if (s.sedeKey && sedeGroups.has(s.sedeKey)) {
+                    s.sede = sedeGroups.get(s.sedeKey).label;
+                }
+            });
 
-            // Reset invalid month/sede filter if dataset changed
+            const sedeCounts = new Map();
+            const availableSedeItems = Array.from(sedeGroups.values())
+                .sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label, 'es'));
+            availableSedeItems.forEach(item => sedeCounts.set(item.label, item.count));
+
+            const availableMonths = Array.from(monthCounts.keys()).sort((a, b) => b.localeCompare(a));
+            const availableSedes = availableSedeItems.map(item => item.label);
+
+            // Reset invalid month/sede filter if dataset changed (resolviendo alias si venía de versión previa)
             if (f.month !== 'all' && !monthCounts.has(f.month)) f.month = 'all';
-            if (f.sede !== 'all' && !sedeCounts.has(f.sede)) f.sede = 'all';
+            if (f.sede !== 'all') {
+                const selectedKey = this._getSedeKey(f.sede);
+                if (sedeGroups.has(selectedKey)) {
+                    f.sede = sedeGroups.get(selectedKey).label;
+                } else if (!sedeCounts.has(f.sede)) {
+                    f.sede = 'all';
+                }
+            }
 
             // Apply all filters
+            const activeSedeKey = f.sede !== 'all' ? this._getSedeKey(f.sede) : null;
             let filtered = allSummaries.filter(s => {
                 if (f.month !== 'all' && (!s.normDate || !s.normDate.startsWith(f.month))) return false;
                 if (f.category !== 'all') {
@@ -808,7 +884,7 @@
                     if (f.category === 'mixed' && cat !== 'mixed' && cat !== 'mixta' && cat !== 'mixto') return false;
                 }
                 if (f.format !== 'all' && s.formatKey !== f.format) return false;
-                if (f.sede !== 'all' && s.sede !== f.sede) return false;
+                if (activeSedeKey && s.sedeKey !== activeSedeKey && s.sede !== f.sede) return false;
                 if (f.onlyMine && !s.myResult.participated) return false;
                 if (f.onlyWithResults && s.scoredMatchesCount === 0) return false;
                 if (f.searchQuery && f.searchQuery.trim() !== '') {
@@ -869,6 +945,9 @@
 
             const monthLabels = { '01': 'ENE', '02': 'FEB', '03': 'MAR', '04': 'ABR', '05': 'MAY', '06': 'JUN', '07': 'JUL', '08': 'AGO', '09': 'SEP', '10': 'OCT', '11': 'NOV', '12': 'DIC' };
             const isFiltered = this.hasActiveFilters(f);
+            const filterDesc = (window.ArchiveExportService && typeof window.ArchiveExportService.describeActiveFilters === 'function')
+                ? window.ArchiveExportService.describeActiveFilters(f, type)
+                : { summaryText: isFiltered ? 'Filtros personalizados activos' : 'Historial Completo (sin filtros)' };
 
             // Render active sub-view body
             let bodyHtml = '';
@@ -928,22 +1007,30 @@
                                 </div>
                             </div>
 
-                            <div style="display:flex; align-items:center; gap:7px; flex-shrink:0;">
+                            <div style="display:flex; align-items:center; gap:7px; flex-shrink:0; flex-wrap:wrap;">
                                 <button type="button"
                                         onclick="window.FinishedArchiveView.syncDatabase('${type}')"
                                         title="Sincronizar registros desde Firestore"
                                         aria-label="Sincronizar registros desde Firestore"
-                                        style="min-height:38px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#ffffff; padding:8px 12px; border-radius:11px; font-size:0.7rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
+                                        style="min-height:38px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.28); color:#ffffff; padding:8px 11px; border-radius:11px; font-size:0.7rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
                                     <i class="fas fa-sync-alt ${store.loading ? 'fa-spin' : ''}" aria-hidden="true" style="color:${theme.accentBright};"></i>
                                     <span>SYNC</span>
                                 </button>
                                 <button type="button"
-                                        onclick="window.FinishedArchiveView.exportFilteredCSV('${type}')"
-                                        title="Exportar historial filtrado a Excel / CSV"
-                                        aria-label="Exportar historial filtrado a CSV"
+                                        onclick="window.FinishedArchiveView.exportFilteredExcel('${type}')"
+                                        title="Descargar Excel (.xlsx multi-hoja) según los filtros activos"
+                                        aria-label="Descargar Excel según filtros activos"
+                                        style="min-height:38px; background:linear-gradient(135deg, #16a34a 0%, #15803d 100%); border:none; color:#ffffff; padding:8px 12px; border-radius:11px; font-size:0.7rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 4px 12px rgba(22,163,74,0.35);">
+                                    <i class="fas fa-file-excel" aria-hidden="true"></i>
+                                    <span>EXCEL</span>
+                                </button>
+                                <button type="button"
+                                        onclick="window.FinishedArchiveView.exportFilteredPDF('${type}')"
+                                        title="Descargar PDF editorial A4 según los filtros activos"
+                                        aria-label="Descargar PDF según filtros activos"
                                         style="min-height:38px; background:${theme.btnGradient}; border:none; color:${theme.btnText}; padding:8px 12px; border-radius:11px; font-size:0.7rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 4px 12px ${theme.accent}44;">
-                                    <i class="fas fa-file-csv" aria-hidden="true"></i>
-                                    <span>CSV</span>
+                                    <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                                    <span>PDF</span>
                                 </button>
                             </div>
                         </div>
@@ -1117,6 +1204,31 @@
                                         ✕ Limpiar
                                     </button>
                                 ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Franja contextual de descarga según filtros activos -->
+                        <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <div style="font-size:0.7rem; font-weight:800; color:#334155; display:flex; align-items:center; gap:6px; min-width:0;">
+                                <i class="fas fa-download" aria-hidden="true" style="color:${theme.accentDark};"></i>
+                                <span style="overflow:hidden; text-overflow:ellipsis;">Exportar vista actual (<strong>${totalFiltered}</strong> · ${this.escHtml(filterDesc.summaryText)})</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                <button type="button"
+                                        onclick="window.FinishedArchiveView.exportFilteredPDF('${type}')"
+                                        style="padding:5px 10px; border-radius:8px; border:1px solid ${theme.accent}; background:${theme.accentSoft}; color:${theme.accentDark}; font-size:0.66rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                    <i class="fas fa-file-pdf" aria-hidden="true"></i> PDF
+                                </button>
+                                <button type="button"
+                                        onclick="window.FinishedArchiveView.exportFilteredExcel('${type}')"
+                                        style="padding:5px 10px; border-radius:8px; border:1px solid #16a34a; background:#dcfce7; color:#15803d; font-size:0.66rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                    <i class="fas fa-file-excel" aria-hidden="true"></i> Excel (.xlsx)
+                                </button>
+                                <button type="button"
+                                        onclick="window.FinishedArchiveView.exportFilteredCSV('${type}')"
+                                        style="padding:5px 9px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#475569; font-size:0.66rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                    <i class="fas fa-file-csv" aria-hidden="true"></i> CSV
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1349,6 +1461,20 @@
                             <span>TORRE / PODIO</span>
                         </button>
                         <button type="button"
+                                onclick="event.stopPropagation(); window.FinishedArchiveView.exportSessionPDF('${this.escJs(s.id)}', '${theme.type}')"
+                                title="Descargar Acta en PDF"
+                                aria-label="Descargar Acta en PDF de ${this.escAttr(s.displayName)}"
+                                style="width:42px; height:42px; border:1.5px solid #fecdd3; border-radius:11px; background:#fff1f2; color:#be123c; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+                            <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                        </button>
+                        <button type="button"
+                                onclick="event.stopPropagation(); window.FinishedArchiveView.exportSessionExcel('${this.escJs(s.id)}', '${theme.type}')"
+                                title="Descargar Acta en Excel (.xlsx)"
+                                aria-label="Descargar Acta en Excel de ${this.escAttr(s.displayName)}"
+                                style="width:42px; height:42px; border:1.5px solid #bbf7d0; border-radius:11px; background:#f0fdf4; color:#15803d; cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
+                            <i class="fas fa-file-excel" aria-hidden="true"></i>
+                        </button>
+                        <button type="button"
                                 onclick="event.stopPropagation(); window.EventsController && window.EventsController.showInscritosModal('${this.escJs(s.id)}', '${s.type}')"
                                 title="Ver asistentes"
                                 aria-label="Ver asistentes de ${this.escAttr(s.displayName)}"
@@ -1385,7 +1511,19 @@
                             <i class="fas fa-table" style="color:${theme.accentBright}; margin-right:6px;"></i>
                             REGISTRO TABULAR (${summaries.length} SESIONES)
                         </span>
-                        <span style="font-size:0.65rem; color:#cbd5e1; font-weight:700;">Toca cualquier fila para abrir el acta completa</span>
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="font-size:0.65rem; color:#cbd5e1; font-weight:700; margin-right:4px;">Toca cualquier fila para abrir el acta</span>
+                            <button type="button"
+                                    onclick="window.FinishedArchiveView.exportFilteredPDF('${theme.type}')"
+                                    style="background:${theme.btnGradient}; color:${theme.btnText}; border:none; border-radius:8px; padding:5px 9px; font-size:0.62rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                <i class="fas fa-file-pdf" aria-hidden="true"></i> PDF
+                            </button>
+                            <button type="button"
+                                    onclick="window.FinishedArchiveView.exportFilteredExcel('${theme.type}')"
+                                    style="background:#16a34a; color:#ffffff; border:none; border-radius:8px; padding:5px 9px; font-size:0.62rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+                                <i class="fas fa-file-excel" aria-hidden="true"></i> EXCEL
+                            </button>
+                        </div>
                     </div>
                     <div class="sp-archive-scroll" style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
                         <table style="width:100%; border-collapse:collapse; min-width:680px; text-align:left; font-size:0.74rem;">
@@ -1487,12 +1625,14 @@
                 fItem.players += s.playerCount;
                 formatAgg.set(s.formatLabel, fItem);
 
-                // Sede aggregation
-                const sItem = sedeAgg.get(s.sede) || { label: s.sede, sessions: 0, matches: 0, players: 0 };
+                // Sede aggregation (deduplicada por sedeKey)
+                const sedeKey = s.sedeKey || this._getSedeKey(s.sede);
+                const sItem = sedeAgg.get(sedeKey) || { label: s.sede, sessions: 0, matches: 0, players: 0 };
+                sItem.label = this._pickBestSedeLabel(sItem.label, s.sede);
                 sItem.sessions++;
                 sItem.matches += s.scoredMatchesCount;
                 sItem.players += s.playerCount;
-                sedeAgg.set(s.sede, sItem);
+                sedeAgg.set(sedeKey, sItem);
 
                 const seenInSession = new Set();
 
@@ -2012,13 +2152,23 @@
                         <div style="display:flex; gap:7px; flex-wrap:wrap;">
                             <button type="button"
                                     onclick="window.FinishedArchiveView.copySessionSummary('${this.escJs(s.id)}', '${theme.type}')"
-                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#0f172a; padding:8px 12px; border-radius:10px; font-size:0.68rem; font-weight:900; cursor:pointer;">
-                                📋 COPIAR RESUMEN
+                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#0f172a; padding:8px 11px; border-radius:10px; font-size:0.68rem; font-weight:900; cursor:pointer;">
+                                📋 COPIAR
+                            </button>
+                            <button type="button"
+                                    onclick="window.FinishedArchiveView.exportSessionPDF('${this.escJs(s.id)}', '${theme.type}')"
+                                    style="background:#fff1f2; border:1.5px solid #fb7185; color:#be123c; padding:8px 11px; border-radius:10px; font-size:0.68rem; font-weight:950; cursor:pointer;">
+                                📄 PDF ACTA
+                            </button>
+                            <button type="button"
+                                    onclick="window.FinishedArchiveView.exportSessionExcel('${this.escJs(s.id)}', '${theme.type}')"
+                                    style="background:#dcfce7; border:1.5px solid #4ade80; color:#15803d; padding:8px 11px; border-radius:10px; font-size:0.68rem; font-weight:950; cursor:pointer;">
+                                📊 EXCEL ACTA
                             </button>
                             <button type="button"
                                     onclick="window.FinishedArchiveView.exportSessionCSV('${this.escJs(s.id)}', '${theme.type}')"
-                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#0f172a; padding:8px 12px; border-radius:10px; font-size:0.68rem; font-weight:900; cursor:pointer;">
-                                📥 CSV ACTA
+                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#475569; padding:8px 10px; border-radius:10px; font-size:0.66rem; font-weight:900; cursor:pointer;">
+                                CSV
                             </button>
                         </div>
                         <button type="button"
@@ -2195,6 +2345,70 @@
             const t = type === 'americana' ? 'americana' : 'entreno';
             const csv = this.buildSessionCSVContent(eventId, t);
             this._downloadCSV(`somospadel_acta_${String(eventId).replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`, csv);
+        }
+
+        async _ensureExportContextReady(type = 'entreno') {
+            const t = type === 'americana' ? 'americana' : 'entreno';
+            if (!this.matchStore[t].loaded) {
+                await this.ensureMatchesLoaded(t, false);
+            }
+            this.render(t, this._getController());
+            return this.lastFilteredSummaries[t] || [];
+        }
+
+        async _getSingleSessionSummaryReady(eventId, type = 'entreno') {
+            const t = type === 'americana' ? 'americana' : 'entreno';
+            const eid = String(eventId || '').trim();
+            const existing = this.matchStore[t].matchesByEvent.get(eid);
+            if (!existing || existing.length === 0) {
+                await this.loadSingleEventMatches(eid, t);
+            }
+            const prevType = this.modalState.type;
+            const prevId = this.modalState.eventId;
+            this.modalState.type = t;
+            this.modalState.eventId = eid;
+            const summary = this._findSummaryForModal();
+            this.modalState.type = prevType;
+            this.modalState.eventId = prevId;
+            return summary;
+        }
+
+        async exportFilteredPDF(type = 'entreno') {
+            const t = type === 'americana' ? 'americana' : 'entreno';
+            const summaries = await this._ensureExportContextReady(t);
+            if (window.ArchiveExportService && typeof window.ArchiveExportService.exportFilteredPDF === 'function') {
+                return await window.ArchiveExportService.exportFilteredPDF(summaries, this.filters[t], t, this._getCurrentUser());
+            }
+            window.NotificationService?.showToast?.('El servicio de exportación PDF aún se está cargando.', 'warning');
+            return null;
+        }
+
+        async exportFilteredExcel(type = 'entreno') {
+            const t = type === 'americana' ? 'americana' : 'entreno';
+            const summaries = await this._ensureExportContextReady(t);
+            if (window.ArchiveExportService && typeof window.ArchiveExportService.exportFilteredExcel === 'function') {
+                return await window.ArchiveExportService.exportFilteredExcel(summaries, this.filters[t], t, this._getCurrentUser());
+            }
+            return this.exportFilteredCSV(t);
+        }
+
+        async exportSessionPDF(eventId, type = 'entreno') {
+            const t = type === 'americana' ? 'americana' : 'entreno';
+            const summary = await this._getSingleSessionSummaryReady(eventId, t);
+            if (window.ArchiveExportService && typeof window.ArchiveExportService.exportSessionPDF === 'function') {
+                return await window.ArchiveExportService.exportSessionPDF(summary, t, this._getCurrentUser());
+            }
+            window.NotificationService?.showToast?.('El servicio de exportación PDF aún se está cargando.', 'warning');
+            return null;
+        }
+
+        async exportSessionExcel(eventId, type = 'entreno') {
+            const t = type === 'americana' ? 'americana' : 'entreno';
+            const summary = await this._getSingleSessionSummaryReady(eventId, t);
+            if (window.ArchiveExportService && typeof window.ArchiveExportService.exportSessionExcel === 'function') {
+                return await window.ArchiveExportService.exportSessionExcel(summary, t, this._getCurrentUser());
+            }
+            return this.exportSessionCSV(eventId, t);
         }
     }
 

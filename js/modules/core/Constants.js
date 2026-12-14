@@ -666,5 +666,106 @@ if (document.readyState === 'loading') {
     setTimeout(window.syncOrganizationsToClubsCatalog, 1200);
 }
 
+/**
+ * Normaliza nombres de sedes/clubes históricos para evitar duplicados en filtros y estadísticas.
+ */
+window.normalizeSedeName = function (raw) {
+    const cleaned = String(raw || '')
+        .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ' ')
+        .replace(/[\uFE00-\uFE0F\u200D\u2600-\u27BF]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s\-·•,|]+|[\s\-·•,|]+$/g, '')
+        .trim();
+
+    if (!cleaned) return 'SomosPadel BCN';
+
+    const norm = cleaned
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+
+    if (!norm) return 'SomosPadel BCN';
+
+    if (norm.includes('new play') || norm.includes('play padel pro') || norm.includes('newpadel') || norm.includes('new padel')) {
+        return 'New Play Pádel Pro';
+    }
+    if (norm.includes('delfos')) {
+        return 'Delfos Cornellà';
+    }
+    if ((norm.includes('cem') && norm.includes('hospitalet')) || (norm.includes('cem') && norm.includes('tennis') && !norm.includes('estruch'))) {
+        return 'CEM Tennis Hospitalet';
+    }
+    if (norm.includes('estruch')) {
+        return 'CEM Estruch El Prat';
+    }
+    if ((norm.includes('club tennis') || norm.startsWith('ct ') || norm.includes(' ct ')) && norm.includes('prat')) {
+        return 'CT Pádel El Prat';
+    }
+    if (norm.includes('prat') || norm === 'bcn padel' || norm === 'bcn padel prat') {
+        return 'Barcelona Pádel el Prat';
+    }
+    if (norm.includes('aurial')) {
+        return 'Aurial Cornellà';
+    }
+    if (norm.includes('pell') || norm.includes('parc esportiu llobregat')) {
+        return 'PELL Cornellà Pádel';
+    }
+    if (norm.includes('mercader')) {
+        return 'Can Mercader Cornellà';
+    }
+    if (norm.includes('indoor') && norm.includes('hospitalet')) {
+        return 'Pádel Indoor Hospitalet';
+    }
+    if (norm.includes('bellvitge') || norm.includes('sergio manzano')) {
+        return 'Complex Bellvitge';
+    }
+    if (norm.includes('padelarium')) {
+        return 'Padelarium Gavà';
+    }
+    if (norm.includes('bela')) {
+        return 'Bela Pádel';
+    }
+    if (norm.includes('xaloc')) {
+        return 'Xaloc';
+    }
+    if (norm.includes('go go padel') || norm.includes('gogopadel')) {
+        return 'Go go Padel';
+    }
+
+    const catalog = [
+        ...(Array.isArray(window.AppConstants?.CLUBS) ? window.AppConstants.CLUBS : []),
+        ...(Array.isArray(window.PADEL_CLUBS_CATALOG) ? window.PADEL_CLUBS_CATALOG : [])
+    ];
+    for (const club of catalog) {
+        if (!club) continue;
+        const candidates = [club.name, club.shortName, club.sede].filter(Boolean);
+        for (const cand of candidates) {
+            const cNorm = String(cand)
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim();
+            if (cNorm && cNorm === norm) {
+                return club.sede || club.name;
+            }
+        }
+    }
+
+    return cleaned;
+};
+
+window.getSedeCanonicalKey = function (raw) {
+    const canonical = window.normalizeSedeName(raw);
+    return String(canonical || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+};
+
 console.log("🚀 AppConstants Loaded with Padel Clubs Catalog (Favorites on top) & SedeCombobox");
 

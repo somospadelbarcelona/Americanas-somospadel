@@ -4457,8 +4457,11 @@
                 totalParticipants += getEventPlayerCount(evt);
 
                 const rawVenue = (evt.sede || evt.location || evt.club || '').trim();
-                if (rawVenue) {
-                    venuesMap.set(rawVenue, (venuesMap.get(rawVenue) || 0) + 1);
+                const normVenue = rawVenue
+                    ? (typeof window.normalizeSedeName === 'function' ? window.normalizeSedeName(rawVenue) : rawVenue)
+                    : '';
+                if (normVenue) {
+                    venuesMap.set(normVenue, (venuesMap.get(normVenue) || 0) + 1);
                 }
 
                 if (evt.normDate && evt.normDate !== '9999-99-99') {
@@ -4492,7 +4495,11 @@
                 finishedEvents = finishedEvents.filter(e => isUserInEvent(e));
             }
             if (venue !== 'all') {
-                finishedEvents = finishedEvents.filter(e => (e.sede || e.location || e.club || '').trim() === venue);
+                finishedEvents = finishedEvents.filter(e => {
+                    const rv = (e.sede || e.location || e.club || '').trim();
+                    const nv = rv ? (typeof window.normalizeSedeName === 'function' ? window.normalizeSedeName(rv) : rv) : '';
+                    return nv === venue;
+                });
             }
             if (format !== 'all') {
                 finishedEvents = finishedEvents.filter(e => getEventFormatKey(e) === format);
