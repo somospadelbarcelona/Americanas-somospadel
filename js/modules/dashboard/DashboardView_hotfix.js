@@ -605,6 +605,165 @@ if (typeof window !== 'undefined') {
                 }
             };
 
+            window.copyLitCollaboratorCoupon = (btnEl = null) => {
+                const code = 'LITXSomosPádelBCN';
+                const url = 'https://litsalt.com';
+                if (window.ProShopPartnersWidget && typeof window.ProShopPartnersWidget.copyCouponAndOpen === 'function') {
+                    window.ProShopPartnersWidget.copyCouponAndOpen(code, url, btnEl);
+                    return;
+                }
+                try {
+                    navigator.clipboard?.writeText(code);
+                } catch (_) {}
+                if (btnEl) {
+                    const orig = btnEl.innerHTML;
+                    btnEl.innerHTML = '<i class="fas fa-check"></i> ¡Copiado!';
+                    setTimeout(() => { btnEl.innerHTML = orig; }, 2200);
+                }
+                if (window.NotificationService?.show) {
+                    window.NotificationService.show(`🎟️ Cupón ${code} copiado al portapapeles`, 'success');
+                }
+                window.open(url, '_blank', 'noopener,noreferrer');
+            };
+
+            window.shareLitCollaboratorWhatsApp = () => {
+                const text = '🔥 *Ventaja SomosPadel BCN × LIT* 🔥\n\nTienes *10 € de descuento* en cualquier pedido en *litsalt.com* (sin compra mínima, válido para compras únicas, no acumulable).\n\n🎟️ Código exclusivo: *LITXSomosPádelBCN*\n🌐 https://litsalt.com';
+                window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+            };
+
+            window.openLitCollaboratorFlyerModal = () => {
+                const existing = document.getElementById('sp-lit-flyer-modal');
+                if (existing) existing.remove();
+
+                const overlay = document.createElement('div');
+                overlay.id = 'sp-lit-flyer-modal';
+                overlay.setAttribute('role', 'dialog');
+                overlay.setAttribute('aria-modal', 'true');
+                overlay.setAttribute('aria-label', 'Flyer promocional LIT SomosPadel BCN');
+                overlay.style.cssText = 'position:fixed;inset:0;z-index:100060;background:rgba(2,6,23,0.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+                overlay.innerHTML = `
+                    <div style="position:relative;width:100%;max-width:410px;background:#0f172a;border:1.5px solid rgba(204,255,0,0.5);border-radius:22px;padding:14px;box-shadow:0 24px 64px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:12px;">
+                        <button type="button" id="sp-lit-flyer-close" aria-label="Cerrar flyer LIT"
+                            style="position:absolute;top:10px;right:10px;z-index:3;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:rgba(15,23,42,0.85);color:#ffffff;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <div style="border-radius:16px;overflow:hidden;border:1px solid rgba(204,255,0,0.25);background:#020617;">
+                            <img src="img/flyer-lit-somospadel.png?v=1" alt="Flyer LIT 10 € de descuento SomosPadel BCN"
+                                style="width:100%;max-height:66vh;object-fit:contain;display:block;">
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                            <button type="button"
+                                onclick="window.PlayerView?.haptic?.(20); window.copyLitCollaboratorCoupon && window.copyLitCollaboratorCoupon(this);"
+                                style="flex:1;min-width:170px;background:linear-gradient(135deg,#CCFF00 0%,#a3e600 100%);color:#0f172a;border:none;border-radius:12px;padding:11px 14px;font-size:0.82rem;font-weight:950;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;">
+                                <i class="fas fa-copy"></i> Copiar código e ir a LIT
+                            </button>
+                            <button type="button"
+                                onclick="window.PlayerView?.haptic?.(15); window.shareLitCollaboratorWhatsApp && window.shareLitCollaboratorWhatsApp();"
+                                style="background:#25D366;color:#ffffff;border:none;border-radius:12px;padding:11px 14px;font-size:0.8rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;">
+                                <i class="fab fa-whatsapp"></i> Compartir
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const closeModal = () => {
+                    overlay.remove();
+                    document.removeEventListener('keydown', onKey);
+                };
+                const onKey = (e) => {
+                    if (e.key === 'Escape') closeModal();
+                };
+                overlay.addEventListener('click', (e) => {
+                    if (e.target === overlay) closeModal();
+                });
+                document.body.appendChild(overlay);
+                document.getElementById('sp-lit-flyer-close')?.addEventListener('click', closeModal);
+                document.addEventListener('keydown', onKey);
+            };
+
+            window.goToPromoFlyerSlide = (idx) => {
+                const track = document.getElementById('sp-promo-flyers-track');
+                const carousel = document.getElementById('sp-promo-flyers-carousel');
+                if (!track || !carousel) return;
+                const slides = carousel.querySelectorAll('.sp-promo-flyer-slide');
+                const total = slides.length;
+                if (total <= 0) return;
+
+                const safeIdx = ((Number(idx) % total) + total) % total;
+                window._spPromoFlyersIdx = safeIdx;
+                track.style.transform = `translateX(-${safeIdx * 100}%)`;
+
+                const dots = carousel.querySelectorAll('.sp-promo-flyer-dot');
+                dots.forEach((dot, i) => {
+                    const active = i === safeIdx;
+                    dot.style.width = active ? '22px' : '7px';
+                    dot.style.background = active ? '#CCFF00' : 'rgba(148, 163, 184, 0.45)';
+                    dot.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+            };
+
+            window.initPromoFlyersCarousel = () => {
+                if (window._spPromoFlyersTimer) {
+                    clearInterval(window._spPromoFlyersTimer);
+                    window._spPromoFlyersTimer = null;
+                }
+                const carousel = document.getElementById('sp-promo-flyers-carousel');
+                const track = document.getElementById('sp-promo-flyers-track');
+                if (!carousel || !track) return;
+
+                const slides = carousel.querySelectorAll('.sp-promo-flyer-slide');
+                if (slides.length <= 1) return;
+
+                const startAutoplay = () => {
+                    if (window._spPromoFlyersTimer) clearInterval(window._spPromoFlyersTimer);
+                    window._spPromoFlyersTimer = setInterval(() => {
+                        if (!document.getElementById('sp-promo-flyers-carousel')) {
+                            clearInterval(window._spPromoFlyersTimer);
+                            window._spPromoFlyersTimer = null;
+                            return;
+                        }
+                        const nextIdx = (Number(window._spPromoFlyersIdx || 0) + 1) % slides.length;
+                        window.goToPromoFlyerSlide(nextIdx);
+                    }, 5500);
+                };
+
+                window.goToPromoFlyerSlide(Number(window._spPromoFlyersIdx || 0) % slides.length);
+                startAutoplay();
+
+                if (!carousel.dataset.spCarouselBound) {
+                    carousel.dataset.spCarouselBound = '1';
+                    let touchStartX = 0;
+
+                    carousel.addEventListener('mouseenter', () => {
+                        if (window._spPromoFlyersTimer) {
+                            clearInterval(window._spPromoFlyersTimer);
+                            window._spPromoFlyersTimer = null;
+                        }
+                    });
+                    carousel.addEventListener('mouseleave', () => {
+                        startAutoplay();
+                    });
+                    carousel.addEventListener('touchstart', (e) => {
+                        if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+                        if (window._spPromoFlyersTimer) {
+                            clearInterval(window._spPromoFlyersTimer);
+                            window._spPromoFlyersTimer = null;
+                        }
+                    }, { passive: true });
+                    carousel.addEventListener('touchend', (e) => {
+                        if (e.changedTouches && e.changedTouches[0]) {
+                            const dx = e.changedTouches[0].clientX - touchStartX;
+                            if (Math.abs(dx) > 40) {
+                                const cur = Number(window._spPromoFlyersIdx || 0);
+                                window.goToPromoFlyerSlide(dx < 0 ? cur + 1 : cur - 1);
+                            }
+                        }
+                        startAutoplay();
+                    }, { passive: true });
+                }
+            };
+
             // Handlers para abrir popups modales minimizados
             window.showSocialModal = () => this.showSocialModal();
             window.openSocialModal = () => this.showSocialModal();
@@ -816,6 +975,9 @@ if (typeof window !== 'undefined') {
                     if (window.ProShopPartnersWidget) {
                         window.ProShopPartnersWidget.render('proshop-partners-widget-root');
                     }
+                    if (window.initPromoFlyersCarousel) {
+                        window.initPromoFlyersCarousel();
+                    }
 
                     // Refresh Real Events Tracks (Americanas & Entrenos)
                     this.hydrateRealEventsTracks();
@@ -936,21 +1098,29 @@ if (typeof window !== 'undefined') {
                     <!-- ════════ CUERPO DEL FEED (SECCIONES EN CAPAS CONTRASTADAS) ════════ -->
                     <div class="sp-home-feed-body">
 
-                    <!-- ════════ BLOQUE 2.2: FLYER DESTACADO 5º OPEN SOMOS PÁDEL BCN (1 LÍNEA) ════════ -->
-                    <div id="sp-5open-flyer-card" style="
-                        position: relative;
-                        border-radius: 18px;
-                        overflow: hidden;
-                        background: linear-gradient(135deg, #05112b 0%, #0b2a66 56%, #06183d 100%);
-                        border: 1.5px solid rgba(255, 234, 0, 0.55);
-                        box-shadow: 0 10px 24px rgba(5, 17, 43, 0.22), 0 0 0 1px rgba(56, 189, 248, 0.16) inset;
-                        padding: 12px;
-                        margin-bottom: 6px;
-                        display: flex;
-                        align-items: stretch;
-                        gap: 12px;
-                        animation: floatUp 0.35s ease-out forwards;
-                    ">
+                    <!-- ════════ BLOQUE 2.2: CARRUSEL AUTOMÁTICO DE FLYERS DESTACADOS ════════ -->
+                    <div id="sp-promo-flyers-carousel" style="position: relative; margin-bottom: 6px;">
+                        <div style="overflow: hidden; border-radius: 18px;">
+                            <div id="sp-promo-flyers-track" style="display: flex; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform;">
+
+                                <!-- SLIDE 1: 5º OPEN SOMOS PÁDEL BCN -->
+                                <div class="sp-promo-flyer-slide" style="min-width: 100%; width: 100%; flex-shrink: 0; box-sizing: border-box;">
+                                    <div id="sp-5open-flyer-card" style="
+                                        position: relative;
+                                        border-radius: 18px;
+                                        overflow: hidden;
+                                        background: linear-gradient(135deg, #05112b 0%, #0b2a66 56%, #06183d 100%);
+                                        border: 1.5px solid rgba(255, 234, 0, 0.55);
+                                        box-shadow: 0 10px 24px rgba(5, 17, 43, 0.22), 0 0 0 1px rgba(56, 189, 248, 0.16) inset;
+                                        padding: 12px;
+                                        margin-bottom: 0;
+                                        height: 100%;
+                                        box-sizing: border-box;
+                                        display: flex;
+                                        align-items: stretch;
+                                        gap: 12px;
+                                        animation: floatUp 0.35s ease-out forwards;
+                                    ">
                         <!-- Halo decorativo sutil -->
                         <div aria-hidden="true" style="
                             position: absolute;
@@ -1104,6 +1274,207 @@ if (typeof window !== 'undefined') {
                             </div>
                         </div>
                     </div>
+                                </div><!-- /slide 1 -->
+
+                                <!-- SLIDE 2: COLABORADOR OFICIAL LIT -->
+                                <div class="sp-promo-flyer-slide" style="min-width: 100%; width: 100%; flex-shrink: 0; box-sizing: border-box;">
+                                    <div id="sp-lit-flyer-card" style="
+                                        position: relative;
+                                        border-radius: 18px;
+                                        overflow: hidden;
+                                        background: linear-gradient(135deg, #09101f 0%, #132238 58%, #09101f 100%);
+                                        border: 1.5px solid rgba(204, 255, 0, 0.55);
+                                        box-shadow: 0 10px 24px rgba(9, 16, 31, 0.22), 0 0 0 1px rgba(204, 255, 0, 0.12) inset;
+                                        padding: 12px;
+                                        margin-bottom: 0;
+                                        height: 100%;
+                                        box-sizing: border-box;
+                                        display: flex;
+                                        align-items: stretch;
+                                        gap: 12px;
+                                        animation: floatUp 0.38s ease-out forwards;
+                                    ">
+                        <div aria-hidden="true" style="
+                            position: absolute;
+                            top: -35px;
+                            right: -25px;
+                            width: 130px;
+                            height: 130px;
+                            border-radius: 50%;
+                            background: radial-gradient(circle, rgba(204, 255, 0, 0.2) 0%, rgba(204, 255, 0, 0) 70%);
+                            pointer-events: none;
+                        "></div>
+
+                        <!-- Miniatura clicable del flyer LIT -->
+                        <div role="button"
+                             tabindex="0"
+                             aria-label="Ampliar flyer promocional LIT SomosPadel BCN"
+                             onclick="window.PlayerView?.haptic?.(15); window.openLitCollaboratorFlyerModal && window.openLitCollaboratorFlyerModal();"
+                             style="
+                                position: relative;
+                                width: 92px;
+                                min-width: 92px;
+                                border-radius: 12px;
+                                overflow: hidden;
+                                border: 1.5px solid rgba(204, 255, 0, 0.65);
+                                background: #020817;
+                                cursor: pointer;
+                                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+                                flex-shrink: 0;
+                             ">
+                            <img src="img/flyer-lit-somospadel.png?v=1"
+                                 alt="Flyer LIT 10 € de descuento SomosPadel BCN"
+                                 decoding="async"
+                                 style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <span style="
+                                position: absolute;
+                                left: 0;
+                                right: 0;
+                                bottom: 0;
+                                background: rgba(2, 8, 23, 0.86);
+                                color: #CCFF00;
+                                font-size: 0.56rem;
+                                font-weight: 900;
+                                text-align: center;
+                                padding: 3px 2px;
+                                letter-spacing: 0.3px;
+                            ">
+                                <i class="fas fa-search-plus"></i> VER FLYER
+                            </span>
+                        </div>
+
+                        <!-- Información del cupón y acciones -->
+                        <div style="position: relative; z-index: 2; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
+                                    <span style="
+                                        background: #CCFF00;
+                                        color: #09101f;
+                                        font-size: 0.60rem;
+                                        font-weight: 950;
+                                        padding: 2px 7px;
+                                        border-radius: 6px;
+                                        letter-spacing: 0.4px;
+                                        text-transform: uppercase;
+                                    ">
+                                        ⚡ COLABORADOR OFICIAL
+                                    </span>
+                                    <span style="
+                                        background: rgba(16, 185, 129, 0.2);
+                                        color: #6ee7b7;
+                                        border: 1px solid rgba(16, 185, 129, 0.4);
+                                        font-size: 0.60rem;
+                                        font-weight: 900;
+                                        padding: 2px 7px;
+                                        border-radius: 6px;
+                                    ">
+                                        🎟️ -10 € DTO
+                                    </span>
+                                </div>
+
+                                <h3 style="
+                                    margin: 0 0 3px;
+                                    font-size: 0.96rem;
+                                    font-weight: 950;
+                                    color: #ffffff;
+                                    line-height: 1.15;
+                                    letter-spacing: -0.2px;
+                                ">
+                                    LIT · 10 € de descuento exclusivo
+                                </h3>
+
+                                <div style="
+                                    font-size: 0.66rem;
+                                    font-weight: 600;
+                                    color: #cbd5e1;
+                                    line-height: 1.25;
+                                    margin-bottom: 5px;
+                                ">
+                                    Sin compra mínima · Compras únicas · No acumulable
+                                </div>
+
+                                <div style="
+                                    display: inline-flex;
+                                    align-items: center;
+                                    gap: 5px;
+                                    background: rgba(255, 255, 255, 0.08);
+                                    border: 1px dashed rgba(204, 255, 0, 0.45);
+                                    border-radius: 7px;
+                                    padding: 3px 8px;
+                                    font-size: 0.66rem;
+                                    color: #e2e8f0;
+                                    font-weight: 700;
+                                    max-width: 100%;
+                                    overflow: hidden;
+                                    text-overflow: ellipsis;
+                                    white-space: nowrap;
+                                ">
+                                    <span>Código:</span>
+                                    <code style="font-family: monospace; font-weight: 900; color: #CCFF00;">LITXSomosPádelBCN</code>
+                                </div>
+                            </div>
+
+                            <div style="display: flex; align-items: center; gap: 6px; margin-top: 9px; flex-wrap: wrap;">
+                                <button type="button"
+                                        onclick="window.PlayerView?.haptic?.(25); window.copyLitCollaboratorCoupon && window.copyLitCollaboratorCoupon(this);"
+                                        style="
+                                            flex: 1;
+                                            min-width: 126px;
+                                            background: linear-gradient(135deg, #CCFF00 0%, #a3e600 100%);
+                                            color: #09101f;
+                                            border: none;
+                                            border-radius: 10px;
+                                            padding: 8px 12px;
+                                            font-size: 0.76rem;
+                                            font-weight: 950;
+                                            cursor: pointer;
+                                            display: inline-flex;
+                                            align-items: center;
+                                            justify-content: center;
+                                            gap: 6px;
+                                            box-shadow: 0 4px 12px rgba(204, 255, 0, 0.28);
+                                            white-space: nowrap;
+                                        ">
+                                    <i class="fas fa-copy"></i> Copiar e ir a LIT
+                                </button>
+                                <button type="button"
+                                        aria-label="Compartir cupón LIT por WhatsApp"
+                                        onclick="window.PlayerView?.haptic?.(15); window.shareLitCollaboratorWhatsApp && window.shareLitCollaboratorWhatsApp();"
+                                        style="
+                                            background: rgba(37, 211, 102, 0.18);
+                                            color: #4ade80;
+                                            border: 1px solid rgba(37, 211, 102, 0.4);
+                                            border-radius: 10px;
+                                            padding: 8px 10px;
+                                            font-size: 0.76rem;
+                                            font-weight: 850;
+                                            cursor: pointer;
+                                            display: inline-flex;
+                                            align-items: center;
+                                            justify-content: center;
+                                            gap: 5px;
+                                            white-space: nowrap;
+                                        ">
+                                    <i class="fab fa-whatsapp"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                                </div><!-- /slide 2 -->
+
+                            </div><!-- /sp-promo-flyers-track -->
+                        </div>
+
+                        <!-- Indicadores del carrusel -->
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 7px;" role="tablist" aria-label="Selector de flyers destacados">
+                            <button type="button" class="sp-promo-flyer-dot" data-slide="0" aria-label="Ver flyer 1: 5º Open Somos Pádel BCN" aria-selected="true"
+                                onclick="window.goToPromoFlyerSlide && window.goToPromoFlyerSlide(0);"
+                                style="width: 22px; height: 7px; border-radius: 999px; border: none; padding: 0; cursor: pointer; background: #CCFF00; transition: all 0.25s ease;"></button>
+                            <button type="button" class="sp-promo-flyer-dot" data-slide="1" aria-label="Ver flyer 2: Descuento LIT" aria-selected="false"
+                                onclick="window.goToPromoFlyerSlide && window.goToPromoFlyerSlide(1);"
+                                style="width: 7px; height: 7px; border-radius: 999px; border: none; padding: 0; cursor: pointer; background: rgba(148, 163, 184, 0.45); transition: all 0.25s ease;"></button>
+                        </div>
+                    </div><!-- /sp-promo-flyers-carousel -->
 
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
@@ -1630,6 +2001,9 @@ if (typeof window !== 'undefined') {
                 try {
                     if (window.ProShopPartnersWidget) {
                         window.ProShopPartnersWidget.render('proshop-partners-widget-root');
+                    }
+                    if (window.initPromoFlyersCarousel) {
+                        window.initPromoFlyersCarousel();
                     }
                 } catch (e) {
                     console.error("Error rendering ProShopPartnersWidget:", e);

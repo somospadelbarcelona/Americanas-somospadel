@@ -150,7 +150,26 @@
     ];
 
     // Colaboradores y proveedores por defecto
+    const OFFICIAL_LIT_PARTNER = {
+        id: 'partner-lit-salt',
+        name: 'LIT',
+        logoText: 'lit.',
+        contactPerson: 'Isaque Nsi (Commercial Director)',
+        email: 'isaque@litsalt.com',
+        phone: '+34 642 458 284',
+        web: 'https://litsalt.com',
+        agreementType: 'Colaborador Oficial · Hidratación & Bienestar',
+        agreedCommission: '0%',
+        renewalDate: '2027-12-31',
+        promoCode: 'LITXSomosPádelBCN',
+        publicBenefit: '10 € de descuento en cualquier pedido en litsalt.com, sin compra mínima y válido para compras únicas (no acumulable a otros descuentos). Código: LITXSomosPádelBCN',
+        internalNotes: 'Primer colaborador oficial con cupón exclusivo para la comunidad SomosPadel BCN. Contacto: Isaque Nsi (isaque@litsalt.com / +34 642 458 284).',
+        totalGeneratedSales: 0,
+        accumulatedCommission: 0
+    };
+
     const DEFAULT_PARTNERS = [
+        OFFICIAL_LIT_PARTNER,
         {
             id: 'partner-bullpadel',
             name: 'Bullpadel España',
@@ -229,7 +248,22 @@
     ];
 
     // Campañas promocionales activas por defecto
+    const OFFICIAL_LIT_COUPON = {
+        id: 'promo-lit-somospadelbcn',
+        partnerId: 'partner-lit-salt',
+        partnerName: 'LIT',
+        title: '10 € de descuento en LIT',
+        code: 'LITXSomosPádelBCN',
+        discountText: '-10 € DTO',
+        validUntil: 'Sin fecha límite',
+        badge: 'COLABORADOR OFICIAL',
+        externalUrl: 'https://litsalt.com',
+        description: '10 € de descuento en cualquier pedido en la tienda online de LIT (litsalt.com). Sin compra mínima y válido para compras únicas. No acumulable a otros descuentos.',
+        associatedProducts: []
+    };
+
     const DEFAULT_PROMOTIONS = [
+        OFFICIAL_LIT_COUPON,
         {
             id: 'promo-exclusiva-jugadores',
             title: 'Descuento Exclusivo Jugadores SomosPadel',
@@ -799,6 +833,7 @@
                 if (!localStorage.getItem(STORAGE_KEY_ROLE)) {
                     localStorage.setItem(STORAGE_KEY_ROLE, 'Jugador');
                 }
+                this._ensureOfficialCollaboratorSeed(false);
             } catch (e) {
                 console.warn('[TiendaService] Error accediendo a localStorage:', e);
             }
@@ -932,6 +967,9 @@
                 }
                 if (setSnap && setSnap.exists && setSnap.data()?.payload && typeof setSnap.data().payload === 'object') {
                     localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify({ ...DEFAULT_SETTINGS, ...setSnap.data().payload }));
+                    changed = true;
+                }
+                if (this._ensureOfficialCollaboratorSeed(true)) {
                     changed = true;
                 }
 
@@ -1193,7 +1231,52 @@
             return partnerData;
         }
 
+        _ensureOfficialCollaboratorSeed(pushIfStaff = false) {
+            try {
+                if (window.TenantService && typeof window.TenantService.isLegacyDefault === 'function' && !window.TenantService.isLegacyDefault()) {
+                    return false;
+                }
+                if (localStorage.getItem('sp_tienda_dismissed_lit_v1') === '1') {
+                    return false;
+                }
+
+                let updated = false;
+                const partners = this.getPartners();
+                const hasLitPartner = Array.isArray(partners) && partners.some(p =>
+                    p && (p.id === OFFICIAL_LIT_PARTNER.id || String(p.name || '').trim().toLowerCase() === 'lit')
+                );
+                if (!hasLitPartner) {
+                    const nextPartners = [OFFICIAL_LIT_PARTNER, ...(Array.isArray(partners) ? partners : [])];
+                    localStorage.setItem(STORAGE_KEY_PARTNERS, JSON.stringify(nextPartners));
+                    if (pushIfStaff && this._isCloudStaffWriteAllowed()) {
+                        this._pushDocToCloud('partners', nextPartners);
+                    }
+                    updated = true;
+                }
+
+                const promos = this.getPromotions();
+                const hasLitPromo = Array.isArray(promos) && promos.some(pr =>
+                    pr && (pr.id === OFFICIAL_LIT_COUPON.id || String(pr.code || '').trim() === OFFICIAL_LIT_COUPON.code)
+                );
+                if (!hasLitPromo) {
+                    const nextPromos = [OFFICIAL_LIT_COUPON, ...(Array.isArray(promos) ? promos : [])];
+                    localStorage.setItem(STORAGE_KEY_PROMOS, JSON.stringify(nextPromos));
+                    if (pushIfStaff && this._isCloudStaffWriteAllowed()) {
+                        this._pushDocToCloud('promotions', nextPromos);
+                    }
+                    updated = true;
+                }
+
+                return updated;
+            } catch (e) {
+                return false;
+            }
+        }
+
         deletePartner(id) {
+            if (id === OFFICIAL_LIT_PARTNER.id) {
+                try { localStorage.setItem('sp_tienda_dismissed_lit_v1', '1'); } catch (e) {}
+            }
             let partners = this.getPartners();
             partners = partners.filter(p => p.id !== id);
             try {
@@ -1297,6 +1380,9 @@
         }
 
         deletePromotion(id) {
+            if (id === OFFICIAL_LIT_COUPON.id) {
+                try { localStorage.setItem('sp_tienda_dismissed_lit_v1', '1'); } catch (e) {}
+            }
             let promos = this.getPromotions();
             promos = promos.filter(p => p.id !== id);
             try {

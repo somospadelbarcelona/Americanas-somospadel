@@ -460,6 +460,125 @@
                     gap: 7px;
                     text-decoration: none;
                 }
+                .sp-ps-promos-wrap {
+                    margin-top: 14px;
+                    padding-top: 14px;
+                    border-top: 1px dashed #e2e8f0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                }
+                .sp-ps-promos-label {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-size: 0.72rem;
+                    font-weight: 900;
+                    text-transform: uppercase;
+                    letter-spacing: 0.5px;
+                    color: #0f172a;
+                }
+                .sp-ps-promo-card {
+                    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+                    color: #ffffff;
+                    border-radius: 16px;
+                    padding: 14px;
+                    border: 1px solid rgba(204, 255, 0, 0.28);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    min-width: 268px;
+                    max-width: 310px;
+                    scroll-snap-align: start;
+                    flex-shrink: 0;
+                    box-sizing: border-box;
+                }
+                .sp-ps-promo-top {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                }
+                .sp-ps-promo-badge {
+                    background: #ccff00;
+                    color: #0f172a;
+                    font-size: 0.62rem;
+                    font-weight: 950;
+                    padding: 3px 8px;
+                    border-radius: 999px;
+                    letter-spacing: 0.4px;
+                    white-space: nowrap;
+                }
+                .sp-ps-promo-discount {
+                    color: #4ade80;
+                    font-size: 0.74rem;
+                    font-weight: 900;
+                    white-space: nowrap;
+                }
+                .sp-ps-promo-title {
+                    margin: 0;
+                    font-family: 'Outfit', sans-serif;
+                    font-size: 0.94rem;
+                    font-weight: 900;
+                    color: #ffffff;
+                    line-height: 1.2;
+                }
+                .sp-ps-promo-desc {
+                    margin: 0;
+                    font-size: 0.72rem;
+                    color: #cbd5e1;
+                    line-height: 1.38;
+                    display: -webkit-box;
+                    -webkit-line-clamp: 3;
+                    -webkit-box-orient: vertical;
+                    overflow: hidden;
+                }
+                .sp-ps-promo-footer {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-top: 2px;
+                    background: rgba(255, 255, 255, 0.08);
+                    border: 1px dashed rgba(204, 255, 0, 0.4);
+                    border-radius: 11px;
+                    padding: 6px 8px;
+                }
+                .sp-ps-promo-code {
+                    font-family: monospace;
+                    font-size: 0.78rem;
+                    font-weight: 900;
+                    color: #ccff00;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .sp-ps-promo-cta {
+                    background: #ccff00;
+                    color: #0f172a;
+                    border: none;
+                    border-radius: 8px;
+                    padding: 6px 10px;
+                    font-size: 0.68rem;
+                    font-weight: 900;
+                    cursor: pointer;
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                }
+                .sp-partner-coupon-box {
+                    background: #0f172a;
+                    color: #ffffff;
+                    border-radius: 14px;
+                    padding: 12px 14px;
+                    margin-bottom: 16px;
+                    border: 1px solid rgba(204, 255, 0, 0.35);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
             `;
             document.head.appendChild(style);
             this._stylesInjected = true;
@@ -508,6 +627,63 @@
             return [];
         }
 
+        getPromotionsList() {
+            if (window.TiendaService && typeof window.TiendaService.getPromotions === 'function') {
+                const promos = window.TiendaService.getPromotions();
+                return Array.isArray(promos) ? promos : [];
+            }
+            return [];
+        }
+
+        copyCouponAndOpen(code, externalUrl = '', btnEl = null) {
+            const cleanCode = String(code || '').trim();
+            if (!cleanCode) return;
+
+            try { window.PlayerView?.haptic?.(15); } catch (_) {}
+
+            const onCopied = () => {
+                if (btnEl) {
+                    const orig = btnEl.dataset.origHtml || btnEl.innerHTML;
+                    btnEl.dataset.origHtml = orig;
+                    btnEl.innerHTML = '<i class="fas fa-check"></i> ¡Copiado!';
+                    setTimeout(() => {
+                        if (btnEl && btnEl.dataset.origHtml) btnEl.innerHTML = btnEl.dataset.origHtml;
+                    }, 2200);
+                }
+                if (window.NotificationService && typeof window.NotificationService.show === 'function') {
+                    window.NotificationService.show(`🎟️ Cupón ${cleanCode} copiado al portapapeles`, 'success');
+                }
+            };
+
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(cleanCode).then(onCopied).catch(() => {
+                    this._fallbackCopyText(cleanCode);
+                    onCopied();
+                });
+            } else {
+                this._fallbackCopyText(cleanCode);
+                onCopied();
+            }
+
+            if (externalUrl && /^https?:\/\//i.test(externalUrl)) {
+                window.open(externalUrl, '_blank', 'noopener,noreferrer');
+            }
+        }
+
+        _fallbackCopyText(text) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            } catch (_) {}
+        }
+
         openStore(productId = null) {
             try { window.PlayerView?.haptic?.(15); } catch (_) {}
             if (window.Router && typeof window.Router.navigate === 'function') {
@@ -540,6 +716,13 @@
                 || `Partner colaborador de SomosPadel BCN (${partner.agreementType || 'Alianza Oficial'}). Consulta en la Tienda del Club los productos oficiales y ventajas vigentes para jugadores acreditados.`;
 
             const safeWeb = (partner.web && /^https?:\/\//i.test(partner.web)) ? partner.web : '';
+            const promos = this.getPromotionsList();
+            const partnerPromo = promos.find(pr =>
+                pr && (pr.partnerId === partner.id || (partner.promoCode && pr.code === partner.promoCode))
+            ) || null;
+            const promoTargetUrl = (partnerPromo?.externalUrl && /^https?:\/\//i.test(partnerPromo.externalUrl))
+                ? partnerPromo.externalUrl
+                : safeWeb;
 
             const overlay = document.createElement('div');
             overlay.id = 'sp-partner-detail-modal';
@@ -576,6 +759,26 @@
                         </div>
                         <div>${escapeHtml(publicBenefit)}</div>
                     </div>
+
+                    ${partnerPromo ? `
+                        <div class="sp-partner-coupon-box">
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                <span style="font-size: 0.65rem; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; color: #ccff00;">
+                                    <i class="fas fa-ticket"></i> Cupón Exclusivo Comunidad
+                                </span>
+                                <span style="font-size: 0.7rem; font-weight: 900; color: #4ade80;">
+                                    ${escapeHtml(partnerPromo.discountText || partnerPromo.badge || 'ACTIVO')}
+                                </span>
+                            </div>
+                            <div class="sp-ps-promo-footer" style="margin-top: 0;">
+                                <code class="sp-ps-promo-code">${escapeHtml(partnerPromo.code)}</code>
+                                <button type="button" class="sp-ps-promo-cta"
+                                    onclick="window.ProShopPartnersWidget && window.ProShopPartnersWidget.copyCouponAndOpen('${escapeHtml(partnerPromo.code)}', '${escapeHtml(promoTargetUrl)}', this)">
+                                    <i class="fas fa-copy"></i> ${promoTargetUrl ? 'Copiar e ir a la tienda' : 'Copiar código'}
+                                </button>
+                            </div>
+                        </div>
+                    ` : ''}
 
                     <div class="sp-partner-modal-actions" style="${safeWeb ? '' : 'grid-template-columns: 1fr;'}">
                         <button type="button" class="sp-partner-btn-primary" id="sp-partner-go-shop">
@@ -626,6 +829,7 @@
             const products = this.getFeaturedProducts(6);
             const clubs = this.getCollaboratorClubsList();
             const partners = this.getPartnersList();
+            const promos = this.getPromotionsList();
 
             const productsSectionHtml = products.length > 0 ? `
                 <section class="sp-ps-card-wrap" aria-label="Pro Shop SomosPadel destacados">
@@ -726,7 +930,38 @@
                         </div>
                     ` : ''}
 
-                    <div class="sp-ps-dossier-bar" style="${partners.length === 0 ? 'margin-top: 0; padding-top: 4px; border-top: none;' : ''}">
+                    ${promos.length > 0 ? `
+                        <div class="sp-ps-promos-wrap">
+                            <div class="sp-ps-promos-label">
+                                <i class="fas fa-ticket" style="color: #059669;"></i>
+                                <span>Cupones Exclusivos</span>
+                            </div>
+                            <div class="sp-ps-track" role="list">
+                                ${promos.map(pr => {
+                                    const extUrl = (pr.externalUrl && /^https?:\/\//i.test(pr.externalUrl)) ? pr.externalUrl : '';
+                                    return `
+                                        <article class="sp-ps-promo-card" role="listitem">
+                                            <div class="sp-ps-promo-top">
+                                                <span class="sp-ps-promo-badge">${escapeHtml(pr.badge || 'CUPÓN')}</span>
+                                                <span class="sp-ps-promo-discount">${escapeHtml(pr.discountText || '')}</span>
+                                            </div>
+                                            <h4 class="sp-ps-promo-title">${escapeHtml(pr.title || 'Ventaja SomosPadel')}</h4>
+                                            <p class="sp-ps-promo-desc">${escapeHtml(pr.description || '')}</p>
+                                            <div class="sp-ps-promo-footer">
+                                                <code class="sp-ps-promo-code">${escapeHtml(pr.code)}</code>
+                                                <button type="button" class="sp-ps-promo-cta haptic-feedback"
+                                                    onclick="window.ProShopPartnersWidget && window.ProShopPartnersWidget.copyCouponAndOpen('${escapeHtml(pr.code)}', '${escapeHtml(extUrl)}', this)">
+                                                    <i class="fas fa-copy"></i> ${extUrl ? 'Copiar e ir a la tienda' : 'Copiar código'}
+                                                </button>
+                                            </div>
+                                        </article>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <div class="sp-ps-dossier-bar" style="${partners.length === 0 && promos.length === 0 ? 'margin-top: 0; padding-top: 4px; border-top: none;' : ''}">
                         <span class="sp-ps-dossier-copy">
                             ¿Quieres que tu marca aparezca ante toda la comunidad SomosPadel BCN?
                         </span>

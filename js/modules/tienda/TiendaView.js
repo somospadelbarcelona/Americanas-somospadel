@@ -2227,9 +2227,17 @@
                                         <p>${this.escapeHtml(pr.description)}</p>
                                         <div class="sp-v2-coupon-row">
                                             <code>${this.escapeHtml(pr.code)}</code>
-                                            <button type="button" class="sp-v2-copy-btn" onclick="window.TiendaController && window.TiendaController.copyCoupon('${this.escapeHtml(pr.code)}')">
-                                                <i class="fas fa-copy"></i> Copiar
-                                            </button>
+                                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                                <button type="button" class="sp-v2-copy-btn" onclick="window.TiendaController && window.TiendaController.copyCoupon('${this.escapeHtml(pr.code)}')">
+                                                    <i class="fas fa-copy"></i> Copiar
+                                                </button>
+                                                ${(pr.externalUrl && /^https?:\/\//i.test(pr.externalUrl)) ? `
+                                                    <button type="button" class="sp-v2-copy-btn" style="background: #0f172a; color: #ccff00; border-color: #0f172a;"
+                                                        onclick="if(window.ProShopPartnersWidget){window.ProShopPartnersWidget.copyCouponAndOpen('${this.escapeHtml(pr.code)}','${this.escapeHtml(pr.externalUrl)}',this);}else{if(window.TiendaController)window.TiendaController.copyCoupon('${this.escapeHtml(pr.code)}');window.open('${this.escapeHtml(pr.externalUrl)}','_blank','noopener,noreferrer');}">
+                                                        <i class="fas fa-arrow-up-right-from-square"></i> Copiar e ir a la tienda
+                                                    </button>
+                                                ` : ''}
+                                            </div>
                                         </div>
                                     </div>
                                 `).join('')}
@@ -2260,14 +2268,22 @@
                             <h3 style="font-size: 1.2rem; font-family: var(--sp-shop-font-title); color: #0f172a; margin: 0 0 8px 0;">${this.escapeHtml(pr.title)}</h3>
                             <p style="font-size: 0.82rem; color: #475569; margin: 0 0 14px 0; line-height: 1.45;">${this.escapeHtml(pr.description)}</p>
 
-                            <div style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;">
                                 <div>
                                     <div style="font-size: 0.68rem; color: #64748b; font-weight: 700;">CUPÓN ACTIVO</div>
                                     <div style="font-family: monospace; font-size: 1rem; font-weight: 900; color: #0284c7;">${pr.code}</div>
                                 </div>
-                                <button class="sp-btn-details" onclick="window.TiendaController && window.TiendaController.copyCoupon('${pr.code}')">
-                                    <i class="fas fa-copy"></i> Copiar
-                                </button>
+                                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <button class="sp-btn-details" onclick="window.TiendaController && window.TiendaController.copyCoupon('${pr.code}')">
+                                        <i class="fas fa-copy"></i> Copiar
+                                    </button>
+                                    ${(pr.externalUrl && /^https?:\/\//i.test(pr.externalUrl)) ? `
+                                        <button class="sp-btn-details" style="background: #0f172a; color: #ccff00; border-color: #0f172a;"
+                                            onclick="if(window.ProShopPartnersWidget){window.ProShopPartnersWidget.copyCouponAndOpen('${this.escapeHtml(pr.code)}','${this.escapeHtml(pr.externalUrl)}',this);}else{if(window.TiendaController)window.TiendaController.copyCoupon('${this.escapeHtml(pr.code)}');window.open('${this.escapeHtml(pr.externalUrl)}','_blank','noopener,noreferrer');}">
+                                            <i class="fas fa-arrow-up-right-from-square"></i> Copiar e ir a la tienda
+                                        </button>
+                                    ` : ''}
+                                </div>
                             </div>
 
                             <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #64748b;">
