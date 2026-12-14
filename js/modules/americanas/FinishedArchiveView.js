@@ -31,6 +31,7 @@
                 eventId: null,
                 type: 'entreno',
                 tab: 'standings', // 'standings' | 'matches' | 'info'
+                standingsViewMode: 'compact', // 'compact' | 'full'
                 roundFilter: 'all',
                 playerSearch: '',
                 loadingMatches: false,
@@ -609,7 +610,14 @@
                 }
                 if (isEntreno) {
                     if (b.won !== a.won) return b.won - a.won;
+                    const aWinLastC1 = (a.lastMatchCourt === 1 && a.lastMatchWon) ? 1 : 0;
+                    const bWinLastC1 = (b.lastMatchCourt === 1 && b.lastMatchWon) ? 1 : 0;
+                    if (bWinLastC1 !== aWinLastC1) return bWinLastC1 - aWinLastC1;
                     if (a.lastMatchCourt !== b.lastMatchCourt) return a.lastMatchCourt - b.lastMatchCourt;
+                    const aLastWon = a.lastMatchWon ? 1 : 0;
+                    const bLastWon = b.lastMatchWon ? 1 : 0;
+                    if (bLastWon !== aLastWon) return bLastWon - aLastWon;
+                    if (b.court1Count !== a.court1Count) return b.court1Count - a.court1Count;
                     if (b.diff !== a.diff) return b.diff - a.diff;
                     return b.points - a.points;
                 }
@@ -1832,11 +1840,13 @@
             try { window.PlayerView?.haptic?.(15); } catch (_) {}
 
             const navIds = (this.lastFilteredSummaries[t] || []).map(s => String(s.id));
+            const prevStandingsMode = this.modalState?.standingsViewMode === 'full' ? 'full' : 'compact';
             this.modalState = {
                 open: true,
                 eventId: eid,
                 type: t,
                 tab: 'standings',
+                standingsViewMode: prevStandingsMode,
                 roundFilter: 'all',
                 playerSearch: '',
                 loadingMatches: false,
@@ -1886,6 +1896,11 @@
             this.renderModalContent();
         }
 
+        setModalStandingsMode(mode) {
+            this.modalState.standingsViewMode = (mode === 'full') ? 'full' : 'compact';
+            this.renderModalContent();
+        }
+
         setModalRound(round) {
             this.modalState.roundFilter = round;
             this.renderModalContent();
@@ -1918,11 +1933,13 @@
             if (!modal) {
                 modal = document.createElement('div');
                 modal.id = 'sp-archive-acta-modal';
-                modal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.82); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); z-index:14000; display:flex; align-items:center; justify-content:center; padding:12px; box-sizing:border-box;';
+                modal.className = 'sp-acta-overlay';
                 modal.onclick = (e) => {
                     if (e.target === modal) this.closeActaModal();
                 };
                 document.body.appendChild(modal);
+            } else if (!modal.classList.contains('sp-acta-overlay')) {
+                modal.classList.add('sp-acta-overlay');
             }
 
             const prevInput = document.getElementById('sp-acta-player-search');
@@ -1986,14 +2003,14 @@
                                             <span>RONDA ${m.round || 1} · PISTA ${m.court || 1} ${isMyMatch ? '· ⭐ TU PARTIDO' : ''}</span>
                                             <span style="color:${this._isScoredMatch(m) ? '#16a34a' : '#94a3b8'};">${this._isScoredMatch(m) ? 'FINALIZADO' : 'PENDIENTE'}</span>
                                         </div>
-                                        <div style="display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px;">
-                                            <div style="font-size:0.76rem; font-weight:${aWon ? '950' : '700'}; color:${aWon ? '#0f172a' : '#475569'};">
+                                        <div style="display:grid; grid-template-columns:minmax(0, 1fr) auto minmax(0, 1fr); align-items:center; gap:8px;">
+                                            <div style="min-width:0; word-break:break-word; font-size:0.76rem; font-weight:${aWon ? '950' : '700'}; color:${aWon ? '#0f172a' : '#475569'};">
                                                 ${aWon ? '🏆 ' : ''}${this.escHtml(aNames)}
                                             </div>
                                             <div style="background:#0f172a; color:#ffffff; padding:5px 10px; border-radius:8px; font-size:0.86rem; font-weight:950; white-space:nowrap;">
                                                 ${sA} - ${sB}
                                             </div>
-                                            <div style="font-size:0.76rem; font-weight:${bWon ? '950' : '700'}; color:${bWon ? '#0f172a' : '#475569'}; text-align:right;">
+                                            <div style="min-width:0; word-break:break-word; font-size:0.76rem; font-weight:${bWon ? '950' : '700'}; color:${bWon ? '#0f172a' : '#475569'}; text-align:right;">
                                                 ${this.escHtml(bNames)}${bWon ? ' 🏆' : ''}
                                             </div>
                                         </div>
@@ -2005,7 +2022,7 @@
             } else if (this.modalState.tab === 'info') {
                 tabBodyHtml = `
                     <div style="display:flex; flex-direction:column; gap:12px;">
-                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; font-size:0.74rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px; font-size:0.74rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(135px, 1fr)); gap:8px;">
                             <div><span style="color:#64748b; font-weight:700; display:block; font-size:0.62rem;">ID FIRESTORE</span><strong style="color:#0f172a; word-break:break-all;">${this.escHtml(s.id)}</strong></div>
                             <div><span style="color:#64748b; font-weight:700; display:block; font-size:0.62rem;">FECHA Y HORA</span><strong style="color:#0f172a;">${this.escHtml(s.normDate)} · ${this.escHtml(s.timeLabel)}</strong></div>
                             <div><span style="color:#64748b; font-weight:700; display:block; font-size:0.62rem;">SEDE</span><strong style="color:#0f172a;">${this.escHtml(s.sede)}</strong></div>
@@ -2023,9 +2040,9 @@
 
                         <div>
                             <div style="font-size:0.72rem; font-weight:950; color:#0f172a; margin-bottom:8px;">ASISTENTES REGISTRADOS (${s.playersList.length})</div>
-                            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:6px;">
+                            <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:6px;">
                                 ${s.playersList.map(p => `
-                                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0;">
                                         <span style="font-size:0.74rem; font-weight:800; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${this.escHtml(p.name)}</span>
                                         ${p.level ? `<span style="font-size:0.62rem; font-weight:900; background:#f1f5f9; color:#334155; padding:2px 6px; border-radius:6px; flex-shrink:0;">${this.escHtml(p.level)}</span>` : ''}
                                     </div>
@@ -2040,50 +2057,83 @@
                 const rows = s.ranking
                     .map((r, idx) => ({ ...r, rank: idx + 1 }))
                     .filter(r => !qNorm || this._normStr(r.name).includes(qNorm));
+                const viewMode = this.modalState.standingsViewMode === 'full' ? 'full' : 'compact';
+                const isPozoEntreno = s.isEntreno && !s.isSwiss;
+                const scoreColLabel = isPozoEntreno ? 'JF' : 'Pts';
+                const scoreColTitle = isPozoEntreno ? 'Juegos a Favor' : 'Puntos Totales (Juegos a Favor)';
+                const tiebreakNote = isPozoEntreno
+                    ? '⚖️ <strong>Desempate Pozo:</strong> V → Ganador P1 final → Pista final (P1&gt;P2&gt;P3...) → Ganador última pista → Veces P1 → Diff → JF'
+                    : (s.isSwiss
+                        ? '⚖️ <strong>Desempate Suizo:</strong> Pts (JF) → Diff → V → Menos JC'
+                        : '⚖️ <strong>Desempate Americana:</strong> Pts (JF) → V → Diff');
 
                 tabBodyHtml = s.ranking.length === 0
                     ? `<div style="padding:36px 16px; text-align:center; color:#64748b; font-size:0.82rem; font-weight:700;">No hay clasificación calculable todavía (0 partidos con marcador).</div>`
                     : `
-                        <div style="margin-bottom:9px;">
+                        <div class="sp-acta-standings-bar">
                             <input id="sp-acta-player-search"
                                    type="text"
                                    value="${this.escAttr(this.modalState.playerSearch)}"
-                                   placeholder="Filtrar jugador en esta clasificación..."
+                                   placeholder="Filtrar jugador..."
                                    oninput="window.FinishedArchiveView.setModalSearch(this.value)"
-                                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:10px; border:1.5px solid #e2e8f0; background:#f8fafc; color:#0f172a; font-family:'Outfit',sans-serif; font-size:0.76rem; font-weight:700;" />
+                                   class="sp-acta-search-input" />
+                            <div class="sp-acta-mode-switch" role="group" aria-label="Vista de tabla">
+                                <button type="button"
+                                        class="sp-acta-mode-btn ${viewMode === 'compact' ? 'active' : ''}"
+                                        onclick="window.FinishedArchiveView.setModalStandingsMode('compact')">
+                                    MÓVIL
+                                </button>
+                                <button type="button"
+                                        class="sp-acta-mode-btn ${viewMode === 'full' ? 'active' : ''}"
+                                        onclick="window.FinishedArchiveView.setModalStandingsMode('full')">
+                                    COMPLETA
+                                </button>
+                            </div>
                         </div>
-                        <div class="sp-archive-scroll" style="overflow-x:auto;">
-                            <table style="width:100%; border-collapse:collapse; min-width:500px; font-size:0.74rem; text-align:left;">
+                        <div class="sp-acta-tiebreak-note">${tiebreakNote}</div>
+                        ${viewMode === 'full' ? `<div class="sp-acta-scroll-hint">↔ Desliza horizontalmente para ver todas las columnas</div>` : ''}
+                        <div class="sp-archive-scroll sp-acta-table-wrap">
+                            <table class="sp-acta-table ${viewMode === 'full' ? 'sp-acta-full' : ''}">
                                 <thead>
-                                    <tr style="background:#f8fafc; border-bottom:1.5px solid #e2e8f0; color:#475569; font-size:0.6rem; font-weight:950; text-transform:uppercase;">
-                                        <th style="padding:8px; text-align:center;">#</th>
-                                        <th style="padding:8px;">Jugador</th>
-                                        <th style="padding:8px; text-align:center;">PJ</th>
-                                        <th style="padding:8px; text-align:center;">V</th>
-                                        <th style="padding:8px; text-align:center;">D</th>
-                                        <th style="padding:8px; text-align:center;">JF</th>
-                                        <th style="padding:8px; text-align:center;">JC</th>
-                                        <th style="padding:8px; text-align:center;">Diff</th>
-                                        <th style="padding:8px; text-align:center;">Pts</th>
-                                        <th style="padding:8px; text-align:center;">%W</th>
+                                    <tr>
+                                        <th class="col-pos">#</th>
+                                        <th class="col-player">Jugador</th>
+                                        <th class="col-pj" title="Partidos Jugados">PJ</th>
+                                        <th class="col-v" title="Partidos Ganados">V</th>
+                                        <th class="col-sec col-d" title="Partidos Perdidos">D</th>
+                                        <th class="col-jf" title="${scoreColTitle}">${scoreColLabel}</th>
+                                        <th class="col-sec col-jc" title="Juegos en Contra">JC</th>
+                                        <th class="col-diff" title="Diferencia de Juegos">Diff</th>
+                                        <th class="col-pct" title="Porcentaje de Victorias">%W</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     ${rows.map(r => {
                                         const isMe = (myUid && r.uid === myUid) || (myNameNorm && this._normStr(r.name) === myNameNorm);
                                         const wr = r.played > 0 ? Math.round(((r.won || 0) / r.played) * 100) : 0;
+                                        const hasCourt = isPozoEntreno && r.lastMatchCourt && r.lastMatchCourt < 90;
+                                        const courtMetaHtml = hasCourt
+                                            ? `<div class="sp-acta-player-meta">
+                                                   <span class="sp-acta-court-pill ${r.lastMatchCourt === 1 ? 'is-p1' : ''}">
+                                                       ${r.lastMatchCourt === 1 ? '👑 P1' : `P${r.lastMatchCourt}`} · ${r.lastMatchWon ? '✓' : '✗'}
+                                                   </span>
+                                                   ${(r.court1Count > 0 && r.lastMatchCourt !== 1) ? `<span class="sp-acta-p1count">${r.court1Count}×P1</span>` : ''}
+                                               </div>`
+                                            : '';
                                         return `
-                                            <tr style="border-bottom:1px solid #f1f5f9; ${isMe ? 'background:#fefce8;' : ''}">
-                                                <td style="padding:8px; text-align:center; font-weight:950;">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</td>
-                                                <td style="padding:8px; font-weight:900; color:#0f172a;">${this.escHtml(r.name)} ${isMe ? '⭐' : ''}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:800;">${r.played || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:950; color:#16a34a;">${r.won || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:800; color:#dc2626;">${r.lost || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:800;">${r.points || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:800; color:#64748b;">${r.gamesLost || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:900; color:${(r.diff || 0) >= 0 ? '#16a34a' : '#dc2626'};">${(r.diff || 0) >= 0 ? '+' : ''}${r.diff || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:950; color:#0f172a;">${r.points || 0}</td>
-                                                <td style="padding:8px; text-align:center; font-weight:800;">${wr}%</td>
+                                            <tr class="${isMe ? 'is-me' : ''}">
+                                                <td class="col-pos">${r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank}</td>
+                                                <td class="col-player">
+                                                    <div class="sp-acta-player-name">${this.escHtml(r.name)}${isMe ? ' ⭐' : ''}</div>
+                                                    ${courtMetaHtml}
+                                                </td>
+                                                <td class="col-pj">${r.played || 0}</td>
+                                                <td class="col-v">${r.won || 0}</td>
+                                                <td class="col-sec col-d">${r.lost || 0}</td>
+                                                <td class="col-jf">${r.points || 0}</td>
+                                                <td class="col-sec col-jc">${r.gamesLost || 0}</td>
+                                                <td class="col-diff ${(r.diff || 0) >= 0 ? 'is-pos' : 'is-neg'}">${(r.diff || 0) >= 0 ? '+' : ''}${r.diff || 0}</td>
+                                                <td class="col-pct">${wr}%</td>
                                             </tr>
                                         `;
                                     }).join('')}
@@ -2094,30 +2144,509 @@
             }
 
             modal.innerHTML = `
-                <div style="background:#ffffff; border-radius:22px; max-width:740px; width:100%; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 25px 50px rgba(0,0,0,0.55); font-family:'Outfit',sans-serif;">
+                <style>
+                    #sp-archive-acta-modal.sp-acta-overlay {
+                        position: fixed;
+                        inset: 0;
+                        background: rgba(15, 23, 42, 0.82);
+                        backdrop-filter: blur(8px);
+                        -webkit-backdrop-filter: blur(8px);
+                        z-index: 14000;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        padding: 12px;
+                        box-sizing: border-box;
+                    }
+                    #sp-archive-acta-modal *, #sp-archive-acta-modal *::before, #sp-archive-acta-modal *::after {
+                        box-sizing: border-box;
+                    }
+                    #sp-archive-acta-modal .sp-acta-card {
+                        background: #ffffff;
+                        border-radius: 22px;
+                        max-width: 760px;
+                        width: 100%;
+                        max-height: 90vh;
+                        max-height: 90dvh;
+                        display: flex;
+                        flex-direction: column;
+                        overflow: hidden;
+                        box-shadow: 0 25px 50px rgba(0, 0, 0, 0.55);
+                        font-family: 'Outfit', sans-serif;
+                    }
+                    #sp-archive-acta-modal .sp-acta-header {
+                        background: ${theme.gradient};
+                        padding: 16px 18px;
+                        color: #ffffff;
+                        border-bottom: 2px solid ${theme.accent};
+                        flex-shrink: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-header-top {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px;
+                        margin-bottom: 8px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-nav-group {
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-nav-btn {
+                        background: rgba(255, 255, 255, 0.14);
+                        border: 1px solid rgba(255, 255, 255, 0.25);
+                        color: #ffffff;
+                        padding: 5px 10px;
+                        border-radius: 8px;
+                        font-size: 0.68rem;
+                        font-weight: 900;
+                        cursor: pointer;
+                    }
+                    #sp-archive-acta-modal .sp-acta-nav-btn:disabled {
+                        cursor: not-allowed;
+                        opacity: 0.35;
+                    }
+                    #sp-archive-acta-modal .sp-acta-close-btn {
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 50%;
+                        border: none;
+                        background: rgba(255, 255, 255, 0.18);
+                        color: #ffffff;
+                        font-size: 0.9rem;
+                        font-weight: 900;
+                        cursor: pointer;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        flex-shrink: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-title {
+                        margin: 0;
+                        font-size: 1.15rem;
+                        font-weight: 950;
+                        color: #ffffff;
+                        text-transform: uppercase;
+                        line-height: 1.18;
+                        word-break: break-word;
+                    }
+                    #sp-archive-acta-modal .sp-acta-meta {
+                        font-size: 0.72rem;
+                        color: #cbd5e1;
+                        font-weight: 700;
+                        margin-top: 4px;
+                        display: flex;
+                        gap: 10px;
+                        flex-wrap: wrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-tabs {
+                        display: grid;
+                        grid-template-columns: repeat(3, minmax(0, 1fr));
+                        gap: 6px;
+                        padding: 10px 14px;
+                        background: #f1f5f9;
+                        border-bottom: 1px solid #e2e8f0;
+                        flex-shrink: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-tab-btn {
+                        border: none;
+                        border-radius: 9px;
+                        padding: 8px 6px;
+                        font-family: 'Outfit', sans-serif;
+                        font-size: 0.68rem;
+                        font-weight: 950;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        text-align: center;
+                        line-height: 1.15;
+                        min-width: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-body {
+                        padding: 14px 16px;
+                        overflow-y: auto;
+                        overflow-x: hidden;
+                        -webkit-overflow-scrolling: touch;
+                        flex: 1;
+                        background: #ffffff;
+                    }
+                    #sp-archive-acta-modal .sp-acta-standings-bar {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        margin-bottom: 8px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-search-input {
+                        flex: 1;
+                        min-width: 0;
+                        width: 100%;
+                        padding: 8px 12px;
+                        border-radius: 10px;
+                        border: 1.5px solid #e2e8f0;
+                        background: #f8fafc;
+                        color: #0f172a;
+                        font-family: 'Outfit', sans-serif;
+                        font-size: 0.76rem;
+                        font-weight: 700;
+                    }
+                    #sp-archive-acta-modal .sp-acta-mode-switch {
+                        display: none;
+                        background: #f1f5f9;
+                        border: 1px solid #cbd5e1;
+                        border-radius: 9px;
+                        padding: 2px;
+                        gap: 2px;
+                        flex-shrink: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-mode-btn {
+                        border: none;
+                        background: transparent;
+                        color: #475569;
+                        font-family: 'Outfit', sans-serif;
+                        font-size: 0.6rem;
+                        font-weight: 900;
+                        padding: 5px 7px;
+                        border-radius: 7px;
+                        cursor: pointer;
+                    }
+                    #sp-archive-acta-modal .sp-acta-mode-btn.active {
+                        background: #0f172a;
+                        color: #ffffff;
+                    }
+                    #sp-archive-acta-modal .sp-acta-tiebreak-note {
+                        background: #f8fafc;
+                        border: 1px solid #e2e8f0;
+                        border-left: 3px solid ${theme.accent};
+                        border-radius: 8px;
+                        padding: 6px 9px;
+                        font-size: 0.66rem;
+                        font-weight: 700;
+                        color: #334155;
+                        line-height: 1.3;
+                        margin-bottom: 8px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-scroll-hint {
+                        display: none;
+                        font-size: 0.64rem;
+                        font-weight: 800;
+                        color: #0284c7;
+                        margin-bottom: 5px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table-wrap {
+                        width: 100%;
+                        overflow-x: auto;
+                        -webkit-overflow-scrolling: touch;
+                        border: 1px solid #e2e8f0;
+                        border-radius: 12px;
+                        background: #ffffff;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        border-spacing: 0;
+                        font-size: 0.74rem;
+                        text-align: left;
+                        margin: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table thead th {
+                        position: sticky;
+                        top: 0;
+                        z-index: 3;
+                        background: #f8fafc;
+                        border-bottom: 1.5px solid #e2e8f0;
+                        color: #475569;
+                        font-size: 0.61rem;
+                        font-weight: 950;
+                        text-transform: uppercase;
+                        letter-spacing: 0.2px;
+                        padding: 8px 6px;
+                        white-space: nowrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table tbody td {
+                        padding: 8px 6px;
+                        border-bottom: 1px solid #f1f5f9;
+                        color: #0f172a;
+                        font-size: 0.74rem;
+                        vertical-align: middle;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table tbody tr:last-child td {
+                        border-bottom: none;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table tbody tr.is-me td {
+                        background: #fefce8;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table .col-pos {
+                        text-align: center;
+                        font-weight: 950;
+                        width: 36px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table .col-player {
+                        text-align: left;
+                        min-width: 150px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table .col-pj,
+                    #sp-archive-acta-modal .sp-acta-table .col-v,
+                    #sp-archive-acta-modal .sp-acta-table .col-d,
+                    #sp-archive-acta-modal .sp-acta-table .col-jf,
+                    #sp-archive-acta-modal .sp-acta-table .col-jc,
+                    #sp-archive-acta-modal .sp-acta-table .col-diff,
+                    #sp-archive-acta-modal .sp-acta-table .col-pct {
+                        text-align: center;
+                        font-weight: 800;
+                        white-space: nowrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-v {
+                        font-weight: 950;
+                        color: #16a34a;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-d {
+                        color: #dc2626;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-jf {
+                        font-weight: 900;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-jc {
+                        color: #64748b;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-diff {
+                        font-weight: 900;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-diff.is-pos {
+                        color: #16a34a;
+                    }
+                    #sp-archive-acta-modal .sp-acta-table td.col-diff.is-neg {
+                        color: #dc2626;
+                    }
+                    #sp-archive-acta-modal .sp-acta-player-name {
+                        font-weight: 900;
+                        color: #0f172a;
+                        line-height: 1.2;
+                    }
+                    #sp-archive-acta-modal .sp-acta-player-meta {
+                        display: flex;
+                        align-items: center;
+                        gap: 4px;
+                        flex-wrap: wrap;
+                        margin-top: 2px;
+                    }
+                    #sp-archive-acta-modal .sp-acta-court-pill {
+                        display: inline-flex;
+                        align-items: center;
+                        padding: 1px 5px;
+                        border-radius: 5px;
+                        font-size: 0.56rem;
+                        font-weight: 900;
+                        background: #f1f5f9;
+                        color: #475569;
+                        border: 1px solid #e2e8f0;
+                        white-space: nowrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-court-pill.is-p1 {
+                        background: #fef08a;
+                        color: #854d0e;
+                        border-color: #facc15;
+                    }
+                    #sp-archive-acta-modal .sp-acta-p1count {
+                        font-size: 0.55rem;
+                        font-weight: 800;
+                        color: #64748b;
+                        white-space: nowrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-footer {
+                        padding: 11px 14px;
+                        background: #f8fafc;
+                        border-top: 1px solid #e2e8f0;
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px;
+                        flex-wrap: wrap;
+                        flex-shrink: 0;
+                    }
+                    #sp-archive-acta-modal .sp-acta-export-group {
+                        display: flex;
+                        gap: 7px;
+                        flex-wrap: wrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-export-btn {
+                        padding: 8px 11px;
+                        border-radius: 10px;
+                        font-size: 0.68rem;
+                        font-weight: 900;
+                        cursor: pointer;
+                        font-family: 'Outfit', sans-serif;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 4px;
+                        white-space: nowrap;
+                    }
+                    #sp-archive-acta-modal .sp-acta-tower-btn {
+                        background: ${theme.btnGradient};
+                        color: ${theme.btnText};
+                        border: none;
+                        padding: 9px 14px;
+                        border-radius: 10px;
+                        font-size: 0.7rem;
+                        font-weight: 950;
+                        cursor: pointer;
+                        font-family: 'Outfit', sans-serif;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 5px;
+                    }
+
+                    @media (max-width: 640px) {
+                        #sp-archive-acta-modal.sp-acta-overlay {
+                            padding: 6px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-card {
+                            max-height: 92vh;
+                            max-height: 92dvh;
+                            border-radius: 18px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-header {
+                            padding: 11px 13px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-header-top {
+                            margin-bottom: 6px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-title {
+                            font-size: 0.96rem;
+                        }
+                        #sp-archive-acta-modal .sp-acta-meta {
+                            font-size: 0.67rem;
+                            gap: 6px 10px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-tabs {
+                            padding: 8px 10px;
+                            gap: 5px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-tab-btn {
+                            font-size: 0.62rem;
+                            padding: 7px 4px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-body {
+                            padding: 10px 10px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-mode-switch {
+                            display: inline-flex;
+                        }
+                        #sp-archive-acta-modal .sp-acta-scroll-hint {
+                            display: block;
+                        }
+                        #sp-archive-acta-modal .sp-acta-tiebreak-note {
+                            font-size: 0.61rem;
+                            padding: 5px 8px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) {
+                            table-layout: fixed;
+                            width: 100%;
+                            min-width: 0;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-sec {
+                            display: none;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) thead th,
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) tbody td {
+                            padding: 7px 2px;
+                            font-size: 0.69rem;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) thead th {
+                            font-size: 0.57rem;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-pos {
+                            width: 26px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-player {
+                            width: auto;
+                            min-width: 0;
+                            padding: 7px 4px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .sp-acta-player-name {
+                            font-size: 0.69rem;
+                            white-space: normal;
+                            word-break: break-word;
+                            line-height: 1.18;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-pj {
+                            width: 24px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-v {
+                            width: 24px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-jf {
+                            width: 28px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-diff {
+                            width: 34px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table:not(.sp-acta-full) .col-pct {
+                            width: 36px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table.sp-acta-full {
+                            table-layout: auto;
+                            min-width: 470px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table.sp-acta-full thead th,
+                        #sp-archive-acta-modal .sp-acta-table.sp-acta-full tbody td {
+                            padding: 7px 5px;
+                            font-size: 0.7rem;
+                        }
+                        #sp-archive-acta-modal .sp-acta-table.sp-acta-full .col-player {
+                            min-width: 135px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-footer {
+                            padding: 9px 10px;
+                            flex-direction: column;
+                            align-items: stretch;
+                            gap: 7px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-export-group {
+                            display: grid;
+                            grid-template-columns: repeat(4, minmax(0, 1fr));
+                            gap: 5px;
+                            width: 100%;
+                        }
+                        #sp-archive-acta-modal .sp-acta-export-btn {
+                            padding: 7px 3px;
+                            font-size: 0.62rem;
+                            border-radius: 9px;
+                        }
+                        #sp-archive-acta-modal .sp-acta-tower-btn {
+                            width: 100%;
+                            padding: 9px 12px;
+                            font-size: 0.7rem;
+                        }
+                    }
+                </style>
+                <div class="sp-acta-card">
                     <!-- Modal Header -->
-                    <div style="background:${theme.gradient}; padding:16px 18px; color:#ffffff; border-bottom:2px solid ${theme.accent};">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-                            <div style="display:flex; align-items:center; gap:6px;">
+                    <div class="sp-acta-header">
+                        <div class="sp-acta-header-top">
+                            <div class="sp-acta-nav-group">
                                 <button type="button" ${hasPrev ? '' : 'disabled'}
-                                        onclick="window.FinishedArchiveView.navigateActaModal(-1)"
-                                        style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); color:#ffffff; padding:4px 9px; border-radius:8px; font-size:0.66rem; font-weight:900; cursor:${hasPrev ? 'pointer' : 'not-allowed'}; opacity:${hasPrev ? '1' : '0.35'};">
+                                        class="sp-acta-nav-btn"
+                                        onclick="window.FinishedArchiveView.navigateActaModal(-1)">
                                     ← Anterior
                                 </button>
                                 <button type="button" ${hasNext ? '' : 'disabled'}
-                                        onclick="window.FinishedArchiveView.navigateActaModal(1)"
-                                        style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); color:#ffffff; padding:4px 9px; border-radius:8px; font-size:0.66rem; font-weight:900; cursor:${hasNext ? 'pointer' : 'not-allowed'}; opacity:${hasNext ? '1' : '0.35'};">
+                                        class="sp-acta-nav-btn"
+                                        onclick="window.FinishedArchiveView.navigateActaModal(1)">
                                     Siguiente →
                                 </button>
                             </div>
                             <button type="button"
+                                    class="sp-acta-close-btn"
                                     onclick="window.FinishedArchiveView.closeActaModal()"
-                                    aria-label="Cerrar acta"
-                                    style="width:30px; height:30px; border-radius:50%; border:none; background:rgba(255,255,255,0.15); color:#ffffff; font-size:0.9rem; font-weight:900; cursor:pointer;">✕</button>
+                                    aria-label="Cerrar acta">✕</button>
                         </div>
 
-                        <h3 style="margin:0; font-size:1.15rem; font-weight:950; color:#ffffff; text-transform:uppercase;">${this.escHtml(s.displayName)}</h3>
-                        <div style="font-size:0.72rem; color:#cbd5e1; font-weight:700; margin-top:4px; display:flex; gap:10px; flex-wrap:wrap;">
+                        <h3 class="sp-acta-title">${this.escHtml(s.displayName)}</h3>
+                        <div class="sp-acta-meta">
                             <span>📅 ${this.escHtml(s.normDate)} · ${this.escHtml(s.timeLabel)}</span>
                             <span>📍 ${this.escHtml(s.sede)}</span>
                             <span>🎾 ${s.scoredMatchesCount} partidos · ${s.playerCount} jugadores</span>
@@ -2125,7 +2654,7 @@
                     </div>
 
                     <!-- Modal Tabs -->
-                    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; padding:10px 14px; background:#f1f5f9; border-bottom:1px solid #e2e8f0;">
+                    <div class="sp-acta-tabs">
                         ${[
                             { id: 'standings', label: '🏆 CLASIFICACIÓN' },
                             { id: 'matches', label: `🎾 PARTIDOS (${s.matchesCount})` },
@@ -2134,8 +2663,9 @@
                             const active = this.modalState.tab === tb.id;
                             return `
                                 <button type="button"
+                                        class="sp-acta-tab-btn"
                                         onclick="window.FinishedArchiveView.setModalTab('${tb.id}')"
-                                        style="border:none; border-radius:9px; padding:8px 6px; font-family:'Outfit',sans-serif; font-size:0.68rem; font-weight:950; cursor:pointer; ${active ? `background:${theme.btnGradient}; color:${theme.btnText};` : 'background:#ffffff; color:#475569;'}">
+                                        style="${active ? `background:${theme.btnGradient}; color:${theme.btnText};` : 'background:#ffffff; color:#475569;'}">
                                     ${tb.label}
                                 </button>
                             `;
@@ -2143,37 +2673,41 @@
                     </div>
 
                     <!-- Modal Scroll Body -->
-                    <div style="padding:14px 16px; overflow-y:auto; flex:1; background:#ffffff;">
+                    <div class="sp-acta-body">
                         ${tabBodyHtml}
                     </div>
 
                     <!-- Modal Footer -->
-                    <div style="padding:11px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                        <div style="display:flex; gap:7px; flex-wrap:wrap;">
+                    <div class="sp-acta-footer">
+                        <div class="sp-acta-export-group">
                             <button type="button"
+                                    class="sp-acta-export-btn"
                                     onclick="window.FinishedArchiveView.copySessionSummary('${this.escJs(s.id)}', '${theme.type}')"
-                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#0f172a; padding:8px 11px; border-radius:10px; font-size:0.68rem; font-weight:900; cursor:pointer;">
-                                📋 COPIAR
+                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#0f172a;">
+                                📋 Copiar
                             </button>
                             <button type="button"
+                                    class="sp-acta-export-btn"
                                     onclick="window.FinishedArchiveView.exportSessionPDF('${this.escJs(s.id)}', '${theme.type}')"
-                                    style="background:#fff1f2; border:1.5px solid #fb7185; color:#be123c; padding:8px 11px; border-radius:10px; font-size:0.68rem; font-weight:950; cursor:pointer;">
-                                📄 PDF ACTA
+                                    style="background:#fff1f2; border:1.5px solid #fb7185; color:#be123c;">
+                                📄 PDF
                             </button>
                             <button type="button"
+                                    class="sp-acta-export-btn"
                                     onclick="window.FinishedArchiveView.exportSessionExcel('${this.escJs(s.id)}', '${theme.type}')"
-                                    style="background:#dcfce7; border:1.5px solid #4ade80; color:#15803d; padding:8px 11px; border-radius:10px; font-size:0.68rem; font-weight:950; cursor:pointer;">
-                                📊 EXCEL ACTA
+                                    style="background:#dcfce7; border:1.5px solid #4ade80; color:#15803d;">
+                                📊 Excel
                             </button>
                             <button type="button"
+                                    class="sp-acta-export-btn"
                                     onclick="window.FinishedArchiveView.exportSessionCSV('${this.escJs(s.id)}', '${theme.type}')"
-                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#475569; padding:8px 10px; border-radius:10px; font-size:0.66rem; font-weight:900; cursor:pointer;">
+                                    style="background:#ffffff; border:1.5px solid #cbd5e1; color:#475569;">
                                 CSV
                             </button>
                         </div>
                         <button type="button"
-                                onclick="window.FinishedArchiveView.closeActaModal(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', 'resumen')"
-                                style="background:${theme.btnGradient}; color:${theme.btnText}; border:none; padding:9px 14px; border-radius:10px; font-size:0.7rem; font-weight:950; cursor:pointer;">
+                                class="sp-acta-tower-btn"
+                                onclick="window.FinishedArchiveView.closeActaModal(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', 'resumen')">
                             🏟️ ABRIR TORRE COMPLETA
                         </button>
                     </div>

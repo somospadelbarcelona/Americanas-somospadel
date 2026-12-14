@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.12.14-entrenos-sedes-unificadas-v3';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.14-archive-modal-mobile-v4';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [
