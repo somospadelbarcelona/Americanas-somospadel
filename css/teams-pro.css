@@ -4125,3 +4125,1304 @@
     .mt-kpi-val { font-size: 1.05rem; }
     .mt-action-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================================
+   TEMAS AUTOMÁTICOS MULTI-TEMPORADA & CENTRO DE MANDO PRO (v2027)
+   ========================================================================= */
+
+/* 1. Temas adaptativos del Hero y Hub según fase de temporada */
+.tp-club-sub {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.86);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tp-club-hero.season-theme-live {
+    background: linear-gradient(135deg, #064e3b 0%, #0284c7 55%, #0f172a 100%);
+    box-shadow: 0 14px 32px rgba(2, 132, 199, 0.28);
+}
+
+.tp-club-hero.season-theme-preseason {
+    background: linear-gradient(135deg, #1e1b4b 0%, #3730a3 52%, #0284c7 100%);
+    box-shadow: 0 14px 32px rgba(55, 48, 163, 0.28);
+}
+.tp-club-hero.season-theme-preseason .tp-league-pill { color: #38bdf8; }
+.tp-club-hero.season-theme-preseason .tp-league-dot {
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+}
+
+.tp-club-hero.season-theme-archived {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 58%, #451a03 100%);
+    border-color: rgba(251, 191, 36, 0.36);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.34);
+}
+.tp-club-hero.season-theme-archived::after {
+    background: radial-gradient(circle, rgba(251, 191, 36, 0.32) 0%, transparent 70%);
+}
+.tp-club-hero.season-theme-archived .tp-league-pill { color: #fbbf24; }
+.tp-club-hero.season-theme-archived .tp-league-dot {
+    background: #fbbf24;
+    box-shadow: 0 0 10px #fbbf24;
+}
+
+.tp-archived-btn {
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.15s ease;
+}
+.tp-archived-btn:active { transform: scale(0.96); }
+
+/* 2. Rail Selector de Temporadas (tarjetas compactas) */
+.tp-season-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-family: inherit;
+    cursor: pointer;
+    flex-shrink: 0;
+    min-width: 128px;
+    transition: all 0.18s ease;
+}
+.tp-season-card.active {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.24);
+}
+.tp-sc-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+}
+.tp-sc-year {
+    font-size: 0.92rem;
+    font-weight: 950;
+    letter-spacing: -0.3px;
+}
+.tp-sc-meta {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.65rem;
+    font-weight: 750;
+    opacity: 0.82;
+    padding-left: 13px;
+}
+.tp-season-card.active .tp-season-tag {
+    background: #0f172a;
+    color: #ccff00;
+}
+.tp-season-card.active.phase-archived .tp-season-tag {
+    background: #fef3c7;
+    color: #b45309;
+}
+.tp-season-card.active.phase-preseason .tp-season-tag {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+/* Barra de progreso de la temporada */
+.tp-season-progress {
+    margin-top: 10px;
+    position: relative;
+    z-index: 1;
+    background: rgba(15, 23, 42, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 12px;
+    padding: 8px 11px;
+}
+.tp-sp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.7rem;
+    font-weight: 750;
+    color: rgba(255, 255, 255, 0.92);
+    margin-bottom: 5px;
+}
+.tp-sp-pct {
+    font-weight: 950;
+    color: #ccff00;
+}
+.tp-club-hero.season-theme-archived .tp-sp-pct { color: #fbbf24; }
+.tp-club-hero.season-theme-preseason .tp-sp-pct { color: #38bdf8; }
+.tp-sp-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+}
+.tp-sp-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #10b981, #ccff00);
+    transition: width 0.35s ease;
+}
+.tp-club-hero.season-theme-archived .tp-sp-fill {
+    background: linear-gradient(90deg, #f59e0b, #fde047);
+}
+.tp-club-hero.season-theme-preseason .tp-sp-fill {
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+}
+
+/* Banner archivado con salto directo */
+.tp-archived-banner {
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+.tp-arch-jump {
+    background: #0f172a;
+    color: #ccff00;
+    border: none;
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 900;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* 3. Centro de Mando Personal del Jugador */
+.tp-cmd-center {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 22px;
+    padding: 14px;
+    margin-bottom: 14px;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.tp-hub.season-theme-live .tp-cmd-center { border-color: #86efac; }
+.tp-hub.season-theme-preseason .tp-cmd-center { border-color: #7dd3fc; }
+.tp-hub.season-theme-archived .tp-cmd-center { border-color: #fcd34d; }
+
+.tp-cmd-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.tp-cmd-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+}
+.tp-cmd-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #0f172a;
+    color: #ccff00;
+    font-weight: 950;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.tp-cmd-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.tp-cmd-kicker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 0.64rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: #0284c7;
+    letter-spacing: 0.4px;
+}
+.tp-cmd-hist-pill {
+    background: #fef3c7;
+    color: #b45309;
+    border: 1px solid #fde68a;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.58rem;
+}
+.tp-cmd-username {
+    font-size: 0.96rem;
+    font-weight: 950;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tp-cmd-fav-swap {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tp-cmd-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tp-cmd-tabs::-webkit-scrollbar { display: none; }
+.tp-cmd-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 11px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.tp-cmd-tab-btn.active {
+    background: #0f172a;
+    color: #ccff00;
+    border-color: #0f172a;
+}
+.tp-cmd-tab-cat {
+    font-size: 0.62rem;
+    opacity: 0.78;
+}
+
+.tp-cmd-team-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.tp-cmd-team-name {
+    font-size: 1.05rem;
+    font-weight: 950;
+    color: #0f172a;
+    line-height: 1.2;
+}
+.tp-cmd-team-meta {
+    font-size: 0.74rem;
+    color: #475569;
+    font-weight: 750;
+    margin-top: 2px;
+}
+
+.tp-cmd-pulse-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.tp-cmd-pulse-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.tp-cmd-pulse-box.tone-top {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+.tp-cmd-pulse-box.tone-low {
+    background: #fff7ed;
+    border-color: #fed7aa;
+}
+.tp-cmd-plbl {
+    font-size: 0.6rem;
+    font-weight: 900;
+    color: #64748b;
+    text-transform: uppercase;
+}
+.tp-cmd-pval {
+    font-size: 0.84rem;
+    font-weight: 950;
+    color: #0f172a;
+    line-height: 1.2;
+}
+.tp-cmd-psub {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+.tp-cmd-next-card {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 10px;
+}
+.tp-cmd-next-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.tp-cmd-next-opp {
+    font-size: 1rem;
+    font-weight: 950;
+    color: #ffffff;
+    margin-bottom: 4px;
+}
+.tp-cmd-next-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+}
+.tp-cmd-next-meta i {
+    color: #ccff00;
+    width: 16px;
+}
+.tp-cmd-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+.tp-qact-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    border-radius: 10px;
+    padding: 7px 4px;
+    font-family: inherit;
+    font-size: 0.65rem;
+    font-weight: 850;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+.tp-qact-btn i {
+    font-size: 0.88rem;
+    color: #ccff00;
+}
+
+.tp-cmd-archived-box {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 15px;
+    padding: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.tp-cmd-arch-title {
+    font-size: 0.86rem;
+    font-weight: 950;
+    color: #92400e;
+}
+.tp-cmd-arch-sub {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #78350f;
+    margin-top: 2px;
+}
+.tp-cmd-arch-actions {
+    display: flex;
+    gap: 8px;
+}
+.tp-cmd-arch-actions > button { flex: 1; }
+
+.tp-cmd-empty {
+    background: #ffffff;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 20px;
+    padding: 13px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.tp-cmd-empty-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #e0f2fe;
+    color: #0284c7;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+}
+.tp-cmd-empty-title {
+    font-size: 0.9rem;
+    font-weight: 950;
+    color: #0f172a;
+}
+.tp-cmd-empty-sub {
+    font-size: 0.74rem;
+    font-weight: 650;
+    color: #64748b;
+    margin-top: 2px;
+}
+.tp-cmd-empty-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* 4. Countdown Badges & Matchday Mini Buttons */
+.tp-md-countdown {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.6rem;
+    font-weight: 950;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    width: fit-content;
+}
+.tp-md-countdown.tone-hot { background: #fee2e2; color: #b91c1c; }
+.tp-md-countdown.tone-soon { background: #fef3c7; color: #b45309; }
+.tp-md-countdown.tone-week { background: #dcfce7; color: #15803d; }
+.tp-md-countdown.tone-future { background: #e0f2fe; color: #0369a1; }
+
+.tp-md-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+}
+.tp-md-mini-btn {
+    flex: 1;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0f172a;
+    border-radius: 9px;
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: 0.67rem;
+    font-weight: 850;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+.tp-md-mini-btn.scout {
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ccff00;
+}
+.tp-md-mini-btn.wa {
+    flex: 0 0 34px;
+    background: #25d366;
+    border-color: #25d366;
+    color: #ffffff;
+}
+
+/* 5. Salón de la Fama & Récords (Temporadas Archivadas) */
+.tp-hof-wrap {
+    margin-bottom: 14px;
+}
+.tp-hof-podium {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.tp-hof-pod-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 10px 8px;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+}
+.tp-hof-pod-card.pod-1 {
+    background: linear-gradient(160deg, #fffbeb 0%, #ffffff 100%);
+    border-color: #f59e0b;
+}
+.tp-hof-medal { font-size: 1.25rem; line-height: 1; margin-bottom: 4px; }
+.tp-hof-team {
+    font-size: 0.78rem;
+    font-weight: 950;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tp-hof-pos {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #b45309;
+    margin-top: 2px;
+}
+.tp-hof-wr {
+    font-size: 0.62rem;
+    font-weight: 700;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.tp-hof-records {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.tp-hof-rec-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+    padding: 10px 11px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.tp-hof-rec-tag {
+    font-size: 0.58rem;
+    font-weight: 950;
+    color: #b45309;
+    letter-spacing: 0.4px;
+}
+.tp-hof-rec-val {
+    font-size: 0.84rem;
+    font-weight: 950;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tp-hof-rec-sub {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+/* 6. Segmented 4 botones & Tarjeta Equipo mejorada */
+.tp-segmented-4 {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tp-segmented-4::-webkit-scrollbar { display: none; }
+.tp-segmented-4 .tp-seg-btn {
+    font-size: 0.7rem;
+    padding: 8px 7px;
+    white-space: nowrap;
+}
+
+.tp-new-pill {
+    background: #e0f2fe;
+    color: #0369a1;
+    font-size: 0.56rem;
+    font-weight: 950;
+    padding: 2px 6px;
+    border-radius: 6px;
+    text-transform: uppercase;
+}
+.tp-card-progress-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px;
+    margin: 7px 0 8px;
+}
+.tp-card-prog-track {
+    flex: 1;
+    height: 5px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+.tp-card-prog-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0284c7, #10b981);
+}
+.tp-card-split {
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: #64748b;
+    white-space: nowrap;
+}
+.tp-card-scout-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #0284c7;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* 7. Hub de Jornadas */
+.tp-matchdays-hub {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    padding: 14px;
+}
+.tp-mdhub-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.tp-mdhub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.tp-mdhub-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 11px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+}
+.tp-mdhub-card.is-mine {
+    background: #f0fdf4;
+    border-color: #86efac;
+}
+.tp-mdhub-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.tp-mdhub-j {
+    background: #0f172a;
+    color: #ccff00;
+    font-size: 0.64rem;
+    font-weight: 950;
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+.tp-mdhub-team {
+    font-size: 0.7rem;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 6px;
+}
+.tp-mine-tag {
+    background: #0f172a;
+    color: #ccff00;
+    font-size: 0.54rem;
+    font-weight: 950;
+    padding: 1px 6px;
+    border-radius: 5px;
+    flex-shrink: 0;
+}
+.tp-mdhub-opp {
+    font-size: 0.94rem;
+    font-weight: 950;
+    color: #0f172a;
+}
+.tp-mdhub-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #475569;
+}
+.tp-mdhub-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+/* 8. Podio Ranking Jugadores & Comparativa Multi-Temporada */
+.tp-podium-players {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+    align-items: end;
+}
+.tp-ppod-card {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 10px 6px;
+    text-align: center;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+.tp-ppod-card.rk-1 {
+    background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+    border-color: #f59e0b;
+    padding-top: 14px;
+    box-shadow: 0 8px 20px rgba(245, 158, 11, 0.16);
+}
+.tp-ppod-crown { font-size: 1.2rem; line-height: 1; }
+.tp-ppod-ava {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #0f172a;
+    color: #ccff00;
+    font-weight: 950;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tp-ppod-name {
+    font-size: 0.74rem;
+    font-weight: 900;
+    color: #0f172a;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.tp-ppod-team {
+    font-size: 0.62rem;
+    font-weight: 750;
+    color: #64748b;
+}
+.tp-ppod-pts {
+    font-size: 0.72rem;
+    font-weight: 950;
+    color: #059669;
+    background: #ecfdf5;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.tp-player-card.is-me-row {
+    background: #f0fdf4;
+    border-color: #10b981;
+}
+.tp-prev-pts-pill {
+    font-size: 0.6rem;
+    font-weight: 850;
+    color: #64748b;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 1px 6px;
+    border-radius: 6px;
+}
+
+.tp-compare-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 14px;
+    margin-bottom: 10px;
+}
+.tp-compare-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.84rem;
+    font-weight: 950;
+    color: #0f172a;
+    margin-bottom: 10px;
+}
+.tp-compare-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+.tp-compare-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.tp-compare-item span {
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: #64748b;
+    text-transform: uppercase;
+}
+.tp-compare-item strong {
+    font-size: 0.96rem;
+    font-weight: 950;
+    color: #0f172a;
+}
+.tp-compare-item em {
+    font-style: normal;
+    font-size: 0.7rem;
+    font-weight: 750;
+    color: #64748b;
+}
+
+.tp-promo-math.tone-top { background: #f0fdf4; border-color: #86efac; }
+.tp-promo-math.tone-low { background: #fff7ed; border-color: #fed7aa; }
+
+/* 9. Mini Selector de Temporadas en MI EQUIPO */
+.mt-season-mini-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 8px 11px;
+    margin-bottom: 10px;
+}
+.mt-sm-lbl {
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: #475569;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.mt-sm-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.mt-sm-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.mt-sm-pill.active {
+    background: #0f172a;
+    color: #ccff00;
+    border-color: #0f172a;
+}
+.mt-sm-tag {
+    font-size: 0.56rem;
+    opacity: 0.82;
+    text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+    .tp-hub {
+        max-width: 1060px;
+        margin: 0 auto;
+        padding: 18px 20px 100px;
+    }
+    .tp-hof-records {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    .tp-compare-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* =========================================================================
+   ACCESOS RÁPIDOS A DATOS & MODAL DE IMPRESIÓN / EXPORTACIÓN PDF A4
+   ========================================================================= */
+
+.tp-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.tp-pdf-hero-btn {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+.tp-pdf-hero-btn:active { transform: scale(0.95); }
+.tp-pdf-hero-btn i { color: #fca5a5; }
+
+.tp-btn-pdf-soft {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+    flex-shrink: 0;
+}
+
+.tp-card-quick-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px dashed #e2e8f0;
+}
+.tp-cqn-btn {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    border-radius: 9px;
+    padding: 6px 4px;
+    font-family: inherit;
+    font-size: 0.65rem;
+    font-weight: 850;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+.tp-cqn-btn i { font-size: 0.68rem; color: #0284c7; }
+.tp-cqn-btn:hover { background: #eff6ff; border-color: #93c5fd; color: #0f172a; }
+.tp-cqn-btn.is-pdf {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+}
+.tp-cqn-btn.is-pdf i { color: #dc2626; }
+
+.tp-sheet-footer {
+    display: flex;
+    gap: 8px;
+}
+.tp-foot-btn.pdf {
+    background: #0f172a;
+    color: #ccff00;
+    border: 1px solid #0f172a;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
+
+/* Modal PDF Preview */
+.tp-pdf-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483500;
+    background: rgba(15, 23, 42, 0.84);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.tp-pdf-modal {
+    width: 100%;
+    max-width: 920px;
+    max-height: 92vh;
+    background: #ffffff;
+    border-radius: 22px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
+}
+.tp-pdf-head {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.tp-pdf-eyebrow {
+    font-size: 0.62rem;
+    font-weight: 950;
+    color: #ccff00;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+}
+.tp-pdf-title {
+    margin: 2px 0 0;
+    font-size: 1.08rem;
+    font-weight: 950;
+    color: #ffffff;
+}
+.tp-pdf-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.tp-pdf-controls {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.tp-pdf-scope-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.tp-pdf-scope-btn {
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    border-radius: 11px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.tp-pdf-scope-btn.active {
+    background: #0f172a;
+    color: #ccff00;
+    border-color: #0f172a;
+}
+.tp-pdf-select {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 11px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 800;
+    outline: none;
+}
+.tp-pdf-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+.tp-pdf-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+}
+.tp-pdf-check input {
+    accent-color: #0f172a;
+    width: 14px;
+    height: 14px;
+}
+
+.tp-pdf-preview-scroll {
+    flex: 1 1 auto;
+    min-height: 220px;
+    overflow: auto;
+    background: #cbd5e1;
+    padding: 14px;
+}
+.tp-pdf-sheet-preview {
+    max-width: 780px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    color: #0f172a;
+    font-size: 11px;
+    line-height: 1.38;
+}
+.tp-pdf-sheet-preview .pdf-team-page + .pdf-team-page {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 3px dashed #cbd5e1;
+}
+.tp-pdf-sheet-preview .pdf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+    margin-bottom: 12px;
+    border-bottom: 3px solid #ccff00;
+    flex-wrap: wrap;
+}
+.tp-pdf-sheet-preview .pdf-brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.tp-pdf-sheet-preview .pdf-logo { width: 42px; height: 42px; border-radius: 10px; background: #fff; padding: 4px; object-fit: contain; flex-shrink: 0; }
+.tp-pdf-sheet-preview .pdf-club-kicker { font-size: 9px; font-weight: 900; letter-spacing: 0.6px; color: #ccff00; text-transform: uppercase; margin-bottom: 2px; }
+.tp-pdf-sheet-preview .pdf-team-h1 { margin: 0 0 3px; font-size: 16px; font-weight: 900; color: #ffffff; line-height: 1.15; }
+.tp-pdf-sheet-preview .pdf-team-meta,
+.tp-pdf-sheet-preview .pdf-team-caps { display: flex; flex-wrap: wrap; gap: 5px; font-size: 10px; color: #cbd5e1; font-weight: 600; }
+.tp-pdf-sheet-preview .pdf-team-caps strong { color: #ffffff; }
+.tp-pdf-sheet-preview .pdf-brand-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.tp-pdf-sheet-preview .pdf-season-pill { background: rgba(204,255,0,0.16); color: #ccff00; border: 1px solid rgba(204,255,0,0.45); border-radius: 999px; padding: 2px 9px; font-size: 9px; font-weight: 900; text-transform: uppercase; }
+.tp-pdf-sheet-preview .pdf-rank-box { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 9px; padding: 4px 10px; text-align: center; }
+.tp-pdf-sheet-preview .pdf-rank-box .lbl { display: block; font-size: 7.5px; color: #cbd5e1; font-weight: 800; }
+.tp-pdf-sheet-preview .pdf-rank-box strong { display: block; font-size: 14px; font-weight: 950; color: #ccff00; line-height: 1.05; }
+.tp-pdf-sheet-preview .pdf-rank-box .pts { font-size: 8.5px; font-weight: 800; color: #ffffff; }
+.tp-pdf-sheet-preview .pdf-date { font-size: 8.5px; color: #94a3b8; font-weight: 700; }
+.tp-pdf-sheet-preview .pdf-section { margin-bottom: 11px; overflow-x: auto; }
+.tp-pdf-sheet-preview .pdf-sec-title { font-size: 9.5px; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; color: #0284c7; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 3px; margin-bottom: 7px; }
+.tp-pdf-sheet-preview .pdf-kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 7px; }
+@media (min-width: 640px) {
+    .tp-pdf-sheet-preview .pdf-kpi-row { grid-template-columns: repeat(6, 1fr); }
+}
+.tp-pdf-sheet-preview .pdf-kpi { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 5px; text-align: center; }
+.tp-pdf-sheet-preview .pdf-kpi span { display: block; font-size: 8px; font-weight: 800; color: #64748b; text-transform: uppercase; }
+.tp-pdf-sheet-preview .pdf-kpi strong { display: block; font-size: 13px; font-weight: 950; color: #0f172a; margin-top: 2px; }
+.tp-pdf-sheet-preview .pdf-kpi strong.c-green { color: #059669; }
+.tp-pdf-sheet-preview .pdf-promo-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #0284c7; border-radius: 8px; padding: 6px 10px; font-size: 10px; }
+.tp-pdf-sheet-preview .pdf-promo-box.tone-top { background: #f0fdf4; border-left-color: #10b981; }
+.tp-pdf-sheet-preview .pdf-promo-box.tone-low { background: #fff7ed; border-left-color: #f59e0b; }
+.tp-pdf-sheet-preview .pdf-table { width: 100%; border-collapse: collapse; font-size: 10px; min-width: 420px; }
+.tp-pdf-sheet-preview .pdf-table th { background: #0f172a; color: #ffffff; font-weight: 800; font-size: 8.5px; text-transform: uppercase; padding: 5px 6px; text-align: center; border: 1px solid #0f172a; }
+.tp-pdf-sheet-preview .pdf-table td { padding: 4.5px 6px; border-bottom: 1px solid #e2e8f0; text-align: center; color: #0f172a; }
+.tp-pdf-sheet-preview .pdf-table .col-left { text-align: left; }
+.tp-pdf-sheet-preview .pdf-table tr.row-me { background: #ecfdf5; font-weight: 800; }
+.tp-pdf-sheet-preview .pdf-table tr.zone-top td:first-child { border-left: 3px solid #10b981; }
+.tp-pdf-sheet-preview .pdf-table tr.zone-low td:first-child { border-left: 3px solid #ef4444; }
+.tp-pdf-sheet-preview .pdf-res-pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 8.5px; font-weight: 900; white-space: nowrap; }
+.tp-pdf-sheet-preview .pdf-res-pill.st-win { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.tp-pdf-sheet-preview .pdf-res-pill.st-loss { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+.tp-pdf-sheet-preview .pdf-res-pill.st-pend { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+.tp-pdf-sheet-preview .pdf-roster-grid { display: grid; grid-template-columns: 1fr; gap: 4px 10px; }
+@media (min-width: 600px) {
+    .tp-pdf-sheet-preview .pdf-roster-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.tp-pdf-sheet-preview .pdf-roster-item { display: flex; align-items: center; gap: 6px; padding: 4px 7px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; font-size: 9.5px; }
+.tp-pdf-sheet-preview .pdf-r-rank { font-weight: 900; color: #64748b; width: 22px; flex-shrink: 0; }
+.tp-pdf-sheet-preview .pdf-r-name { font-weight: 800; color: #0f172a; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-pdf-sheet-preview .pdf-r-tags { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.tp-pdf-sheet-preview .pdf-r-tags em { font-style: normal; font-size: 7.5px; font-weight: 900; padding: 1px 4px; border-radius: 4px; }
+.tp-pdf-sheet-preview .tag-cap { background: #0f172a; color: #ccff00; }
+.tp-pdf-sheet-preview .tag-sub { background: #e0f2fe; color: #0369a1; }
+.tp-pdf-sheet-preview .tag-mvp { background: #fef08a; color: #854d0e; }
+.tp-pdf-sheet-preview .tag-mov { background: #dcfce7; color: #15803d; }
+.tp-pdf-sheet-preview .pdf-r-pts { font-weight: 950; color: #059669; flex-shrink: 0; }
+.tp-pdf-sheet-preview .pdf-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 7px; }
+.tp-pdf-sheet-preview .pdf-bd-card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px; text-align: center; background: #f8fafc; }
+.tp-pdf-sheet-preview .pdf-bd-card.w30 { background: #ecfdf5; border-color: #86efac; }
+.tp-pdf-sheet-preview .pdf-bd-card.w21 { background: #f0fdf4; border-color: #bbf7d0; }
+.tp-pdf-sheet-preview .pdf-bd-card.l12 { background: #fffbeb; border-color: #fde68a; }
+.tp-pdf-sheet-preview .pdf-bd-card.l03 { background: #fef2f2; border-color: #fecaca; }
+.tp-pdf-sheet-preview .pdf-bd-card strong { display: block; font-size: 13px; font-weight: 950; }
+.tp-pdf-sheet-preview .pdf-bd-card span { font-size: 8.5px; font-weight: 800; color: #475569; }
+.tp-pdf-sheet-preview .pdf-split-bars { display: grid; grid-template-columns: 1fr; gap: 6px; }
+@media (min-width: 600px) {
+    .tp-pdf-sheet-preview .pdf-split-bars { grid-template-columns: 1fr 1fr; gap: 10px; }
+}
+.tp-pdf-sheet-preview .pdf-split-row { display: flex; align-items: center; gap: 6px; font-size: 9.5px; font-weight: 700; }
+.tp-pdf-sheet-preview .pdf-bar-track { flex: 1; height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.tp-pdf-sheet-preview .pdf-bar-fill { height: 100%; border-radius: 999px; }
+.tp-pdf-sheet-preview .pdf-bar-fill.home { background: #10b981; }
+.tp-pdf-sheet-preview .pdf-bar-fill.away { background: #0284c7; }
+.tp-pdf-sheet-preview .pdf-footer { display: flex; justify-content: space-between; font-size: 8.5px; color: #64748b; font-weight: 700; border-top: 1px solid #e2e8f0; padding-top: 5px; margin-top: 8px; }
+
+.tp-pdf-actions {
+    padding: 11px 14px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.tp-pdf-btn-cancel {
+    background: #f1f5f9;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 11px 16px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 850;
+    cursor: pointer;
+}
+.tp-pdf-btn-print {
+    flex: 1;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ccff00;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 16px;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 950;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+}

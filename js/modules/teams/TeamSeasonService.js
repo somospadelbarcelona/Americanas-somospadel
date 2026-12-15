@@ -182,6 +182,25 @@
             .trim();
     }
 
+    function canonicalPlayerName(name) {
+        return normalizeName(name)
+            .replace(/\balejandro\b/g, 'alex')
+            .replace(/\bmiquel\b/g, 'miguel')
+            .replace(/\bcristina\b/g, 'cris')
+            .replace(/\bantonio\b/g, 'toni')
+            .replace(/\bguasch\b/g, 'guash');
+    }
+
+    function playerNamesMatch(a, b) {
+        const ua = canonicalPlayerName(a);
+        const ub = canonicalPlayerName(b);
+        if (!ua || !ub || ua.length < 3 || ub.length < 3) return false;
+        if (ua === ub || ua.includes(ub) || ub.includes(ua)) return true;
+        const pa = ua.split(' ').filter(Boolean);
+        const pb = ub.split(' ').filter(Boolean);
+        return pa.length >= 2 && pb.length >= 2 && pa[0] === pb[0] && pa.includes(pb[1]);
+    }
+
     function cloneDeep(obj) {
         try {
             return JSON.parse(JSON.stringify(obj));
@@ -193,9 +212,6 @@
     class TeamSeasonService {
         constructor() {
             this.config = CONFIG;
-            this.seasons = [cloneDeep(DEFAULT_2026_SEASON)];
-            this.activeSeasonId = CONFIG.DEFAULT_LEGACY_SEASON_ID;
-            this.selectedSeasonId = this._readStoredSelectedSeason() || CONFIG.DEFAULT_LEGACY_SEASON_ID;
             this.teamsBySeasonCache = {};
             this._initialized = false;
 
@@ -203,6 +219,30 @@
             if (typeof window !== 'undefined' && Array.isArray(window.ClubTeamsData) && window.ClubTeamsData.length > 0 && !window._InitialClubTeamsData2026) {
                 window._InitialClubTeamsData2026 = cloneDeep(window.ClubTeamsData);
             }
+
+            // Hidratación instantánea (0ms) de las temporadas locales para el primer pintado
+            const nowRef = new Date();
+            const base2026 = cloneDeep(DEFAULT_2026_SEASON);
+            const snap2026 = this._ensureInitial2026Snapshot();
+            if (snap2026.length > 0) base2026.summary = this.computeSummary(snap2026);
+            const demo2027 = cloneDeep(DEMO_2027_SEASON);
+            demo2027.summary = this.computeSummary(DEMO_2027_TEAMS);
+
+            this.seasons = [demo2027, base2026].map(s => {
+                const phase = this.resolveSeasonPhase(s, nowRef);
+                return {
+                    ...s,
+                    resolvedPhase: phase,
+                    countdownDays: phase === 'preseason' ? this.getCountdownDays(s, nowRef) : 0
+                };
+            }).sort((a, b) => (Number(b.order || b.id) || 0) - (Number(a.order || a.id) || 0));
+
+            const autoDefaultId = this.resolveAutoDefaultSeason(this.seasons, nowRef);
+            this.activeSeasonId = autoDefaultId;
+            const stored = this._readStoredSelectedSeason();
+            this.selectedSeasonId = (stored && this.seasons.some(s => String(s.id) === String(stored)))
+                ? String(stored)
+                : autoDefaultId;
         }
 
         _getDb() {
@@ -250,6 +290,214 @@
                 }
             }
             return [];
+        }
+
+        _parseSeasonBounds(season) {
+            const sid = String(season?.id || '');
+            const yearMatch = sid.match(/\d{4}/);
+            const yearNum = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+            const startStr = season?.startDate || `${yearNum}-01-01`;
+            const endStr = season?.endDate || `${yearNum}-11-30`;
+            const start = new Date(`${startStr}T00:00:00`);
+            const end = new Date(`${endStr}T23:59:59`);
+            return {
+                yearNum,
+                start: isNaN(start.getTime()) ? new Date(yearNum, 0, 1) : start,
+                end: isNaN(end.getTime()) ? new Date(yearNum, 10, 30, 23, 59, 59) : end
+            };
+        }
+
+        /**
+         * Resuelve automáticamente la fase de una temporada ('live' | 'preseason' | 'archived')
+         * combinando su estado explícito y sus fechas reales.
+         */
+        resolveSeasonPhase(season, refDate = new Date()) {
+            if (!season) return 'archived';
+            const status = String(season.status || '').toLowerCase().trim();
+            if (status === 'archived') return 'archived';
+            if (status === 'active') return 'live';
+
+            const now = refDate instanceof Date ? refDate : new Date(refDate);
+            const { start, end } = this._parseSeasonBounds(season);
+
+            if (now >= start && now <= end) return 'live';
+            if (now < start) return 'preseason';
+            if (status === 'draft') return 'preseason';
+            return 'archived';
+        }
+
+        /**
+         * Calcula días restantes hasta el inicio de la temporada (si está en pretemporada).
+         */
+        getCountdownDays(season, refDate = new Date()) {
+            const now = refDate instanceof Date ? refDate : new Date(refDate);
+            const { start } = this._parseSeasonBounds(season);
+            const diffMs = start.getTime() - now.getTime();
+            if (diffMs <= 0) return 0;
+            return Math.ceil(diffMs / 86400000);
+        }
+
+        /**
+         * Devuelve el tema visual y etiquetas automáticas de una temporada.
+         */
+        getSeasonTheme(season, refDate = new Date()) {
+            const phase = this.resolveSeasonPhase(season, refDate);
+            const countdownDays = phase === 'preseason' ? this.getCountdownDays(season, refDate) : 0;
+            const yearNum = this._parseSeasonBounds(season).yearNum;
+
+            if (phase === 'live') {
+                return {
+                    phase: 'live',
+                    themeClass: 'season-theme-live',
+                    badgeLabel: 'TEMPORADA EN CURSO',
+                    statusPill: 'En curso',
+                    subtitle: 'Competición activa · Convocatorias y tabla en directo',
+                    accentColor: '#ccff00',
+                    countdownDays: 0,
+                    yearNum
+                };
+            }
+            if (phase === 'preseason') {
+                return {
+                    phase: 'preseason',
+                    themeClass: 'season-theme-preseason',
+                    badgeLabel: countdownDays > 0
+                        ? `PRÓXIMA TEMPORADA · EN ${countdownDays} DÍAS`
+                        : 'PRETEMPORADA',
+                    statusPill: 'Próxima',
+                    subtitle: 'Plantillas y preparación · Listos para el debut',
+                    accentColor: '#38bdf8',
+                    countdownDays,
+                    yearNum
+                };
+            }
+            return {
+                phase: 'archived',
+                themeClass: 'season-theme-archived',
+                badgeLabel: 'HISTÓRICO OFICIAL SELLADO',
+                statusPill: 'Histórico',
+                subtitle: 'Archivo permanente · Récords, clasificación y plantillas',
+                accentColor: '#fbbf24',
+                countdownDays: 0,
+                yearNum
+            };
+        }
+
+        /**
+         * Devuelve el contexto completo de una temporada por ID.
+         */
+        getSeasonContext(seasonId = null, refDate = new Date()) {
+            const sid = String(seasonId || this.selectedSeasonId || this.activeSeasonId || CONFIG.DEFAULT_LEGACY_SEASON_ID);
+            const season = this.getSeasonByIdSync(sid);
+            const theme = this.getSeasonTheme(season, refDate);
+            return {
+                seasonId: sid,
+                season,
+                phase: theme.phase,
+                badgeLabel: theme.badgeLabel,
+                statusPill: theme.statusPill,
+                subtitle: theme.subtitle,
+                themeClass: theme.themeClass,
+                accentColor: theme.accentColor,
+                countdownDays: theme.countdownDays,
+                isReadOnly: theme.phase === 'archived',
+                isFuture: theme.phase === 'preseason',
+                isLive: theme.phase === 'live',
+                periodLabel: season.period || `${theme.yearNum}`,
+                yearNum: theme.yearNum
+            };
+        }
+
+        /**
+         * Selecciona automáticamente la temporada por defecto al entrar si no hay selección manual.
+         */
+        resolveAutoDefaultSeason(seasons, refDate = new Date()) {
+            const list = Array.isArray(seasons) ? seasons : [];
+            if (list.length === 0) return CONFIG.DEFAULT_LEGACY_SEASON_ID;
+
+            const explicitActive = list.find(s => String(s.status || '').toLowerCase() === 'active');
+            if (explicitActive) return String(explicitActive.id);
+
+            const dateLive = list.find(s => this.resolveSeasonPhase(s, refDate) === 'live');
+            if (dateLive) return String(dateLive.id);
+
+            const nonArchivedDefault = list.find(s => s.isDefault && this.resolveSeasonPhase(s, refDate) !== 'archived');
+            if (nonArchivedDefault) return String(nonArchivedDefault.id);
+
+            const preseasonWithTeams = list.find(s =>
+                this.resolveSeasonPhase(s, refDate) === 'preseason' &&
+                ((s.summary && Number(s.summary.teamsCount) > 0) || String(s.id) === '2027')
+            );
+            if (preseasonWithTeams) return String(preseasonWithTeams.id);
+
+            const archived = list.find(s => this.resolveSeasonPhase(s, refDate) === 'archived');
+            return String((archived || list[0]).id);
+        }
+
+        getSeasonTeamsSync(seasonId = null) {
+            const sid = String(seasonId || this.getSelectedSeasonId() || CONFIG.DEFAULT_LEGACY_SEASON_ID);
+            if (Array.isArray(this.teamsBySeasonCache[sid]) && this.teamsBySeasonCache[sid].length > 0) {
+                return cloneDeep(this.teamsBySeasonCache[sid]);
+            }
+            if (sid === '2026') return this._ensureInitial2026Snapshot();
+            if (sid === '2027') return cloneDeep(DEMO_2027_TEAMS);
+            return [];
+        }
+
+        getSeasonFavKey(seasonId) {
+            const sid = String(seasonId || this.getSelectedSeasonId() || CONFIG.DEFAULT_LEGACY_SEASON_ID);
+            return `favTeam_somospadel_s${sid}`;
+        }
+
+        /**
+         * Construye el perfil multi-temporada de un jugador recorriendo todas las temporadas cargadas.
+         */
+        getPlayerMultiSeasonProfile(playerName) {
+            const raw = String(playerName || '').trim();
+            if (!raw || raw.length < 3) return [];
+
+            const profile = [];
+            const sortedSeasons = [...this.seasons].sort((a, b) => (Number(b.order || b.id) || 0) - (Number(a.order || a.id) || 0));
+
+            sortedSeasons.forEach(season => {
+                const sid = String(season.id);
+                let teams = this.teamsBySeasonCache[sid];
+                if (!Array.isArray(teams) || teams.length === 0) {
+                    if (sid === '2026') teams = this._ensureInitial2026Snapshot();
+                    else if (sid === '2027') teams = cloneDeep(DEMO_2027_TEAMS);
+                    else teams = [];
+                }
+
+                const matchedTeams = [];
+                teams.forEach(t => {
+                    const roster = Array.isArray(t.roster) ? t.roster : [];
+                    const found = roster.find(p => playerNamesMatch(raw, typeof p === 'string' ? p : p.name));
+                    const isCap = playerNamesMatch(raw, t.captain || '') || playerNamesMatch(raw, t.subcaptain || '');
+                    if (found || isCap) {
+                        matchedTeams.push({
+                            id: t.id,
+                            name: t.name,
+                            shortName: String(t.name || '').replace(/SOMOS\s+P[AÁ]DEL\s*(BCN)?/i, '').trim() || t.name,
+                            pts: found && typeof found === 'object' ? (Number(found.pts) || 0) : 0,
+                            rank: parseInt(t.ranking || t.pos, 10) || 0,
+                            category: t.category || '',
+                            seasonStatus: found && typeof found === 'object' ? (found.seasonStatus || '') : '',
+                            isCaptain: isCap
+                        });
+                    }
+                });
+
+                if (matchedTeams.length > 0) {
+                    profile.push({
+                        seasonId: sid,
+                        label: season.label || `Temporada ${sid}`,
+                        phase: this.resolveSeasonPhase(season),
+                        teams: matchedTeams
+                    });
+                }
+            });
+
+            return profile;
         }
 
         /**
@@ -375,19 +623,31 @@
                 return base;
             });
 
-            // Orden descendente (2027, 2026, ...)
+            // Orden descendente (2027, 2026, ...) y adjuntar fase/countdown automáticos
+            const nowRef = new Date();
+            loaded = loaded.map(s => {
+                const phase = this.resolveSeasonPhase(s, nowRef);
+                return {
+                    ...s,
+                    resolvedPhase: phase,
+                    countdownDays: phase === 'preseason' ? this.getCountdownDays(s, nowRef) : 0
+                };
+            });
             loaded.sort((a, b) => (Number(b.order || b.id) || 0) - (Number(a.order || a.id) || 0));
 
             this.seasons = loaded;
             this._initialized = true;
 
-            const active = loaded.find(s => s.isDefault) || loaded.find(s => s.status === 'active') || loaded[0];
-            this.activeSeasonId = active ? String(active.id) : CONFIG.DEFAULT_LEGACY_SEASON_ID;
+            const autoDefaultId = this.resolveAutoDefaultSeason(loaded, nowRef);
+            this.activeSeasonId = autoDefaultId;
 
-            // Si el seleccionado en sesión no existe en la lista, usar la temporada activa
-            if (!loaded.some(s => String(s.id) === String(this.selectedSeasonId))) {
-                this.selectedSeasonId = this.activeSeasonId;
+            // Si no hay selección manual previa en sesión, o la guardada ya no existe, usar la auto-detectada
+            const stored = this._readStoredSelectedSeason();
+            if (!stored || !loaded.some(s => String(s.id) === String(stored))) {
+                this.selectedSeasonId = autoDefaultId;
                 this._writeStoredSelectedSeason(this.selectedSeasonId);
+            } else {
+                this.selectedSeasonId = String(stored);
             }
 
             try {
@@ -416,7 +676,7 @@
 
         isSeasonArchived(seasonId) {
             const s = this.getSeasonByIdSync(seasonId);
-            return s && s.status === 'archived';
+            return this.resolveSeasonPhase(s) === 'archived';
         }
 
         setSelectedSeasonId(seasonId, emitEvent = true) {

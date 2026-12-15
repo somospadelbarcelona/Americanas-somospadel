@@ -7,15 +7,22 @@
         constructor() {
             this.container = null;
             this.activeCategory = 'Todos';
-            this.activeHubMode = 'teams'; // 'teams' | 'players'
+            this.activeHubMode = 'teams'; // 'teams' | 'matchdays' | 'players' | 'movements'
+            this.matchdaysFilter = 'upcoming'; // 'upcoming' | 'completed' | 'home' | 'away' | 'mine'
             this.searchQuery = '';
             this.searchOpen = false;
             this.lastTeams = [];
             this.chartsData = {};
             this.activeMyTeamIndex = 0;
+            this.myHeroTabIdx = 0;
             this.myTeamSubTab = 'hoy'; // 'hoy' | 'clasif' | 'plantilla' | 'calendario' | 'datos'
             this.myTeamCalFilter = 'all'; // 'all' | 'pending' | 'completed'
             this.myTeamRosterQuery = '';
+            this.currentSeasonId = null;
+            this.currentSeasonContext = null;
+            this.previousSeasonId = null;
+            this.previousSeasonTeams = [];
+            this.seasonMovements = null;
 
             // Estado de la Ficha Full-Screen
             this.activeSheetTeamId = null;
@@ -30,6 +37,366 @@
         // ==================================================
         // 🧠 HELPERS DE DATOS Y ESTADÍSTICAS (BUGS CORREGIDOS)
         // ==================================================
+
+        // ==================================================
+        // 🧠 MOTOR MULTI-TEMPORADA, RÉCORDS Y UTILIDADES PRO
+        // ==================================================
+
+        _escHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        _normStr(s) {
+            return String(s || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        _canonicalName(s) {
+            return this._normStr(s)
+                .replace(/\balejandro\b/g, 'alex')
+                .replace(/\bmiquel\b/g, 'miguel')
+                .replace(/\bcristina\b/g, 'cris')
+                .replace(/\bantonio\b/g, 'toni')
+                .replace(/\bguasch\b/g, 'guash');
+        }
+
+        _namesMatch(a, b) {
+            const ua = this._canonicalName(a);
+            const ub = this._canonicalName(b);
+            if (!ua || !ub || ua.length < 3 || ub.length < 3) return false;
+            if (ua === ub || ua.includes(ub) || ub.includes(ua)) return true;
+            const pa = ua.split(' ').filter(Boolean);
+            const pb = ub.split(' ').filter(Boolean);
+            return pa.length >= 2 && pb.length >= 2 && pa[0] === pb[0] && pa.includes(pb[1]);
+        }
+
+        getSelectedSeasonContext() {
+            const svc = window.TeamSeasonService;
+            const sid = String(this.currentSeasonId || (svc ? svc.getSelectedSeasonId() : '2026'));
+            if (svc && typeof svc.getSeasonContext === 'function') {
+                return svc.getSeasonContext(sid);
+            }
+            const yearMatch = sid.match(/\d{4}/);
+            const yearNum = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+            return {
+                seasonId: sid,
+                season: { id: sid, label: `Temporada ${sid}`, shortLabel: sid, leagueName: 'Lliga GuinotPrunera', status: sid === '2026' ? 'archived' : 'active' },
+                phase: sid === '2026' ? 'archived' : 'live',
+                badgeLabel: sid === '2026' ? 'HISTÓRICO OFICIAL SELLADO' : 'TEMPORADA EN CURSO',
+                statusPill: sid === '2026' ? 'Histórico' : 'En curso',
+                subtitle: 'Lliga GuinotPrunera',
+                themeClass: sid === '2026' ? 'season-theme-archived' : 'season-theme-live',
+                accentColor: sid === '2026' ? '#fbbf24' : '#ccff00',
+                countdownDays: 0,
+                isReadOnly: sid === '2026',
+                isFuture: false,
+                isLive: sid !== '2026',
+                periodLabel: String(yearNum),
+                yearNum
+            };
+        }
+
+        getFavoriteTeamId(seasonId = null) {
+            const sid = String(seasonId || this.currentSeasonId || (window.TeamSeasonService ? window.TeamSeasonService.getSelectedSeasonId() : '2026'));
+            const scoped = localStorage.getItem(`favTeam_somospadel_s${sid}`);
+            if (scoped) return scoped;
+            const legacy = localStorage.getItem('favTeam_somospadel');
+            if (legacy && (this.lastTeams || []).some(t => t.id === legacy)) return legacy;
+            return null;
+        }
+
+        getCurrentAuthUser() {
+            let authUser = null;
+            try {
+                if (window.Store && typeof window.Store.getState === 'function') authUser = window.Store.getState('currentUser');
+                if (!authUser && window.currentUser) authUser = window.currentUser;
+                if (!authUser) {
+                    const raw = localStorage.getItem('currentUser');
+                    if (raw) authUser = JSON.parse(raw);
+                }
+            } catch (e) {}
+            return authUser;
+        }
+
+        findPlayerInTeamRoster(team, rawName) {
+            if (!team || !rawName) return { found: false, player: null, index: -1, pts: 0, totalPlayers: 0, maxPts: 0 };
+            const roster = Array.isArray(team.roster) ? team.roster : [];
+            const sorted = [...roster].sort((a, b) => (parseFloat(b.pts) || 0) - (parseFloat(a.pts) || 0));
+            const idx = sorted.findIndex(p => this._namesMatch(rawName, typeof p === 'string' ? p : p.name));
+            const maxPts = sorted.length > 0 ? (parseFloat(sorted[0].pts) || 0) : 0;
+            if (idx === -1) {
+                return { found: false, player: null, index: -1, pts: 0, totalPlayers: sorted.length, maxPts };
+            }
+            const pl = sorted[idx];
+            return {
+                found: true,
+                player: pl,
+                index: idx + 1,
+                pts: Math.round(parseFloat(pl.pts) || 0),
+                totalPlayers: sorted.length,
+                maxPts: Math.round(maxPts)
+            };
+        }
+
+        parseMatchDateInfo(match, seasonYear = null) {
+            if (!match || !match.date) return null;
+            const raw = String(match.date).toLowerCase().trim();
+            if (!raw || raw === 'tbd' || raw.includes('definir')) return null;
+
+            const monthMap = {
+                ene: 0, gen: 0, jan: 0,
+                feb: 1,
+                mar: 2,
+                abr: 3, apr: 3,
+                may: 4, mai: 4,
+                jun: 5,
+                jul: 6,
+                ago: 7, aug: 7,
+                sep: 8, set: 8,
+                oct: 9,
+                nov: 10,
+                dic: 11, des: 11, dec: 11
+            };
+            const dayMatch = raw.match(/\b(\d{1,2})\b/);
+            if (!dayMatch) return null;
+            const day = parseInt(dayMatch[1], 10);
+            let monthIdx = -1;
+            const tokens = raw.split(/[\s\/\-]+/);
+            for (const tk of tokens) {
+                const key = tk.slice(0, 3);
+                if (Object.prototype.hasOwnProperty.call(monthMap, key)) {
+                    monthIdx = monthMap[key];
+                    break;
+                }
+            }
+            if (monthIdx === -1) return null;
+
+            const yr = parseInt(seasonYear, 10) || this.getSelectedSeasonContext().yearNum || new Date().getFullYear();
+            let hour = 12, min = 0;
+            const timeMatch = String(match.time || '').match(/(\d{1,2}):(\d{2})/);
+            if (timeMatch) {
+                hour = parseInt(timeMatch[1], 10);
+                min = parseInt(timeMatch[2], 10);
+            }
+            const dateObj = new Date(yr, monthIdx, day, hour, min, 0);
+            if (isNaN(dateObj.getTime())) return null;
+            return dateObj;
+        }
+
+        getCountdownBadge(match, seasonYear = null) {
+            const dt = this.parseMatchDateInfo(match, seasonYear);
+            if (!dt) return { text: `Jornada ${match?.j || '?'}`, tone: 'neutral', days: null };
+            const now = new Date();
+            const startNow = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const startMatch = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+            const diffDays = Math.round((startMatch.getTime() - startNow.getTime()) / 86400000);
+
+            if (diffDays === 0) return { text: '🔥 ¡HOY!', tone: 'hot', days: 0 };
+            if (diffDays === 1) return { text: '⚡ MAÑANA', tone: 'soon', days: 1 };
+            if (diffDays > 1 && diffDays <= 7) return { text: `⏳ En ${diffDays} días`, tone: 'week', days: diffDays };
+            if (diffDays > 7) return { text: `📅 En ${diffDays} días`, tone: 'future', days: diffDays };
+            return { text: `Jornada ${match?.j || '?'}`, tone: 'neutral', days: diffDays };
+        }
+
+        computeSeasonRecords(teams) {
+            const list = Array.isArray(teams) ? teams : [];
+            const enriched = list.map(t => {
+                const m = this.computeTeamMetrics(t);
+                const sortedSched = [...(t.schedule || [])].sort((a, b) => (parseInt(a.j, 10) || 0) - (parseInt(b.j, 10) || 0));
+                let curStreak = 0, maxStreak = 0;
+                sortedSched.forEach(mt => {
+                    const res = this.getMatchResult(mt);
+                    if (!res.valid) return;
+                    if (res.isWin) {
+                        curStreak++;
+                        if (curStreak > maxStreak) maxStreak = curStreak;
+                    } else {
+                        curStreak = 0;
+                    }
+                });
+                return { team: t, metrics: m, maxStreak };
+            });
+
+            const podiumTeams = [...enriched].sort((a, b) => {
+                const ra = a.metrics.rank || 99;
+                const rb = b.metrics.rank || 99;
+                if (ra !== rb) return ra - rb;
+                if ((b.team.points || 0) !== (a.team.points || 0)) return (b.team.points || 0) - (a.team.points || 0);
+                return b.metrics.winRate - a.metrics.winRate;
+            }).slice(0, 3);
+
+            const playerMap = new Map();
+            list.forEach(t => {
+                (t.roster || []).forEach(p => {
+                    const name = String(typeof p === 'string' ? p : p.name || '').trim();
+                    if (!name) return;
+                    const key = this._normStr(name);
+                    const pts = parseFloat(typeof p === 'object' ? p.pts : 0) || 0;
+                    if (!playerMap.has(key)) {
+                        playerMap.set(key, { name, pts, teamName: this.getShortTeamName(t.name), teamId: t.id });
+                    } else {
+                        const prev = playerMap.get(key);
+                        if (pts > prev.pts) {
+                            prev.pts = pts;
+                            prev.teamName = this.getShortTeamName(t.name);
+                            prev.teamId = t.id;
+                        }
+                    }
+                });
+            });
+            const topPlayers = Array.from(playerMap.values()).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name, 'es'));
+
+            const bestStreak = [...enriched].sort((a, b) => b.maxStreak - a.maxStreak || b.metrics.winRate - a.metrics.winRate)[0] || null;
+            const mostDominant = [...enriched].filter(x => x.metrics.totalPlayed > 0).sort((a, b) => b.metrics.winRate - a.metrics.winRate || b.metrics.breakdown.w30 - a.metrics.breakdown.w30)[0] || null;
+            const bestHome = [...enriched].filter(x => x.metrics.homePlayed > 0).sort((a, b) => b.metrics.homeWinRate - a.metrics.homeWinRate || b.metrics.homeWins - a.metrics.homeWins)[0] || null;
+            const bestAway = [...enriched].filter(x => x.metrics.awayPlayed > 0).sort((a, b) => b.metrics.awayWinRate - a.metrics.awayWinRate || b.metrics.awayWins - a.metrics.awayWins)[0] || null;
+
+            return {
+                podiumTeams,
+                mvpPlayer: topPlayers[0] || null,
+                top3Players: topPlayers.slice(0, 3),
+                bestStreak,
+                mostDominant,
+                bestHome,
+                bestAway
+            };
+        }
+
+        computePromotionMath(team, m) {
+            const standings = Array.isArray(team.groupStandings) ? team.groupStandings : [];
+            const pts = Number(team.points) || 0;
+            const ptsInPlay = (m.remainingMatches || 0) * 3;
+            const secondPts = standings.length > 1 ? (parseInt(standings[1].pts, 10) || 0) : pts;
+            const leaderPts = m.leaderPts || pts;
+            const totalRounds = m.totalPlayed + m.remainingMatches;
+            const progressPct = totalRounds > 0 ? Math.round((m.totalPlayed / totalRounds) * 100) : 0;
+
+            let headline = '';
+            let detail = '';
+            let tone = 'mid';
+
+            if (m.remainingMatches === 0) {
+                if (m.rank === 1) {
+                    headline = '🏆 ¡Campeones de grupo!';
+                    detail = `Cerrado con ${pts} pts (${m.totalWins}V-${m.totalLosses}D · ${m.winRate}%).`;
+                    tone = 'top';
+                } else if (m.rank === 2) {
+                    headline = '🥈 Subcampeones · Zona Ascenso';
+                    detail = `Finalizado a ${Math.abs(pts - leaderPts)} pts del líder con ${pts} pts.`;
+                    tone = 'top';
+                } else {
+                    headline = `🏁 Posición final #${m.rank || '-'}`;
+                    detail = `Balance cerrado de ${m.totalWins} victorias y ${m.totalLosses} derrotas.`;
+                    tone = m.zone === 'low' ? 'low' : 'mid';
+                }
+            } else if (m.rank === 1) {
+                const gap = Math.max(0, pts - secondPts);
+                headline = gap > 0 ? `👑 Líder con +${gap} pts de colchón` : '👑 Colíder del grupo';
+                detail = `Quedan ${ptsInPlay} pts en juego (${m.remainingMatches} jorn.).`;
+                tone = 'top';
+            } else if (m.rank === 2) {
+                const gapToTop = Math.max(0, leaderPts - pts);
+                headline = `🚀 En Zona Ascenso · a ${gapToTop} pts del #1`;
+                detail = `Quedan ${ptsInPlay} pts en juego para asaltar el liderato.`;
+                tone = 'top';
+            } else {
+                const gapToTop2 = Math.max(0, secondPts - pts);
+                const reachable = pts + ptsInPlay >= secondPts;
+                headline = reachable
+                    ? `🎯 A ${gapToTop2} pts del Top 2 (Ascenso)`
+                    : `💪 Objetivo cerrar Top en ${m.remainingMatches} jorn.`;
+                detail = `En juego: ${ptsInPlay} pts máximos (${m.remainingMatches} partidos).`;
+                tone = reachable ? 'mid' : 'low';
+            }
+
+            return { headline, detail, tone, ptsInPlay, progressPct, totalRounds };
+        }
+
+        async openQuickMatchWeather(venue) {
+            const cleanVenue = this.getMatchVenue({ venue });
+            let summaryHtml = '<div style="font-weight:700;color:#475569;">Consultando previsión de pista...</div>';
+            try {
+                if (window.WeatherService && typeof window.WeatherService.getDashboardWeather === 'function') {
+                    const list = await window.WeatherService.getDashboardWeather();
+                    const w = Array.isArray(list) && list.length > 0 ? list[0] : null;
+                    if (w && w.current) {
+                        const temp = Math.round(w.current.temperature_2m ?? w.current.temp ?? 18);
+                        const wind = Math.round(w.current.wind_speed_10m ?? w.current.wind ?? 8);
+                        const rain = w.current.precipitation_probability ?? w.current.rainProb ?? 0;
+                        summaryHtml = `
+                            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;">
+                                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;text-align:center;">
+                                    <div style="font-size:1.2rem;font-weight:950;color:#0f172a;">${temp}°C</div>
+                                    <div style="font-size:0.65rem;color:#64748b;font-weight:800;">Temp.</div>
+                                </div>
+                                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;text-align:center;">
+                                    <div style="font-size:1.2rem;font-weight:950;color:#0284c7;">${wind} km/h</div>
+                                    <div style="font-size:0.65rem;color:#64748b;font-weight:800;">Viento</div>
+                                </div>
+                                <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;text-align:center;">
+                                    <div style="font-size:1.2rem;font-weight:950;color:${rain > 35 ? '#dc2626' : '#059669'};">${rain}%</div>
+                                    <div style="font-size:0.65rem;color:#64748b;font-weight:800;">Lluvia</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+            } catch (e) {}
+
+            if (window.PremiumModal && typeof window.PremiumModal.alert === 'function') {
+                window.PremiumModal.alert({
+                    title: '🌤️ PREVISIÓN METEO PISTA',
+                    message: `<div style="text-align:left;"><div style="font-weight:900;color:#0f172a;margin-bottom:4px;">📍 ${this._escHtml(cleanVenue)}</div><div style="font-size:0.78rem;color:#64748b;">Condiciones actuales en el área metropolitana de Barcelona para preparar el partido.</div>${summaryHtml}</div>`
+                });
+            } else {
+                this.openMapsForVenue(cleanVenue);
+            }
+        }
+
+        openFavoritePickerModal() {
+            const teams = this.lastTeams || window.ClubTeamsData || [];
+            if (!teams.length) return;
+            const ctx = this.getSelectedSeasonContext();
+            const currentFav = this.getFavoriteTeamId(ctx.seasonId) || '';
+
+            const html = `
+                <div style="text-align:left;padding:4px;">
+                    <p style="font-size:0.82rem;color:#475569;margin:0 0 12px;line-height:1.45;">
+                        Elige tu equipo en <strong>${this._escHtml(ctx.season.label)}</strong> para tener arriba tu próximo partido, tabla, convocatoria y scouting en 1 toque:
+                    </p>
+                    <select id="tp-fav-picker-select" style="width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid #cbd5e1;font-weight:800;font-size:0.84rem;color:#0f172a;">
+                        ${teams.map(t => `<option value="${t.id}" ${t.id === currentFav ? 'selected' : ''}>${this._escHtml(t.name)} (${this._escHtml(t.category)})</option>`).join('')}
+                    </select>
+                </div>
+            `;
+
+            if (window.PremiumModal && typeof window.PremiumModal.confirm === 'function') {
+                window.PremiumModal.confirm({
+                    title: '🎯 ELEGIR MI EQUIPO',
+                    message: html,
+                    confirmText: 'GUARDAR',
+                    cancelText: 'CANCELAR',
+                    onConfirm: () => {
+                        const sel = document.getElementById('tp-fav-picker-select')?.value;
+                        if (sel) {
+                            const scopedKey = `favTeam_somospadel_s${ctx.seasonId}`;
+                            localStorage.setItem(scopedKey, sel);
+                            localStorage.setItem('favTeam_somospadel', sel);
+                            this.render(this.lastTeams);
+                        }
+                    }
+                });
+            }
+        }
 
         getMatchVenue(match) {
             if (!match) return 'Club por definir';
@@ -238,18 +605,15 @@
                     return window.TeamConvocatoriaProUI.isCaptainOf(t);
                 }
                 if (userNorm.length < 3) return false;
-                const capNorm = norm(t.captain || '');
-                const subNorm = norm(t.subcaptain || '');
-                const matchName = (target) => target && (target === userNorm || (parts.length >= 2 && target.includes(parts[0]) && target.includes(parts[1])));
-                return matchName(capNorm) || matchName(subNorm);
+                return this._namesMatch(rawName, t.captain || '') || this._namesMatch(rawName, t.subcaptain || '');
             };
 
             // 1. Detectar por todos los rosters de la temporada actual
             if (userNorm.length >= 3) {
                 teams.forEach(t => {
                     const inRoster = (t.roster || []).some(p => {
-                        const pn = norm(typeof p === 'string' ? p : p.name);
-                        return pn === userNorm || (parts.length >= 2 && pn.includes(parts[0]) && pn.includes(parts[1]));
+                        const pName = typeof p === 'string' ? p : (p.name || '');
+                        return this._namesMatch(rawName, pName);
                     });
                     if (inRoster || isCaptainOf(t)) {
                         addMatch(t, 'roster', isCaptainOf(t));
@@ -279,7 +643,7 @@
             }
 
             // 3. Fallback a equipo favorito si no se detectó ninguno por roster/perfil
-            const favId = localStorage.getItem('favTeam_somospadel');
+            const favId = this.getFavoriteTeamId(selectedSeasonId);
             if (results.length === 0 && favId) {
                 const favTeam = teams.find(t => t.id === favId);
                 if (favTeam) addMatch(favTeam, 'fav', isCaptainOf(favTeam));
@@ -298,10 +662,14 @@
         // ==================================================
 
         toggleFavorite(teamId) {
-            const currentFav = localStorage.getItem('favTeam_somospadel');
+            const ctx = this.getSelectedSeasonContext();
+            const scopedKey = `favTeam_somospadel_s${ctx.seasonId}`;
+            const currentFav = this.getFavoriteTeamId(ctx.seasonId);
             if (currentFav === teamId) {
+                localStorage.removeItem(scopedKey);
                 localStorage.removeItem('favTeam_somospadel');
             } else {
+                localStorage.setItem(scopedKey, teamId);
                 localStorage.setItem('favTeam_somospadel', teamId);
             }
             if (window.navigator.vibrate) window.navigator.vibrate(20);
@@ -418,21 +786,31 @@
             this.container = document.getElementById('content-area');
             if (!this.container) return;
 
+            const seasonSvc = window.TeamSeasonService;
+            const seasonsList = seasonSvc ? seasonSvc.getSeasonsSync() : [{ id: '2026', label: 'Temporada 2026', shortLabel: '2026', period: 'Ene 2026 – Nov 2026', leagueName: 'Lliga GuinotPrunera', status: 'archived' }];
+            const selectedSeasonId = String(this.currentSeasonId || (seasonSvc ? seasonSvc.getSelectedSeasonId() : '2026'));
+            const ctx = this.getSelectedSeasonContext();
+            const currentSeason = ctx.season || seasonsList.find(s => String(s.id) === selectedSeasonId) || seasonsList[0];
+            const isArchivedSeason = ctx.isReadOnly;
+            const seasonYearLabel = (currentSeason && (currentSeason.shortLabel || currentSeason.id)) || selectedSeasonId;
+            const leagueLabel = (currentSeason && currentSeason.leagueName) || 'Lliga GuinotPrunera';
+
             // Filtrar por categoría
             let filteredTeams = this.activeCategory === 'Todos'
                 ? [...allTeams]
                 : allTeams.filter(t => t.category === this.activeCategory);
 
-            const favId = localStorage.getItem('favTeam_somospadel');
+            const favId = this.getFavoriteTeamId(selectedSeasonId);
             filteredTeams.sort((a, b) => {
                 if (a.id === favId) return -1;
                 if (b.id === favId) return 1;
                 return (parseInt(a.ranking || a.pos, 10) || 99) - (parseInt(b.ranking || b.pos, 10) || 99);
             });
 
-            // KPIs globales reales del club
+            // KPIs globales reales del club + progreso temporada
             const totalTeamsCount = allTeams.length;
             let clubPlayed = 0;
+            let clubTotalScheduled = 0;
             let clubWins = 0;
             let top2Count = 0;
             let totalPointsCount = 0;
@@ -441,6 +819,7 @@
             allTeams.forEach(t => {
                 const m = this.computeTeamMetrics(t);
                 clubPlayed += m.totalPlayed;
+                clubTotalScheduled += (m.totalPlayed + m.remainingMatches);
                 clubWins += m.totalWins;
                 totalPointsCount += (t.points || 0);
                 if (m.rank > 0 && m.rank <= 2) top2Count++;
@@ -450,6 +829,9 @@
             });
 
             const clubWinRate = clubPlayed > 0 ? Math.round((clubWins / clubPlayed) * 100) : 0;
+            const seasonProgressPct = clubTotalScheduled > 0
+                ? Math.min(100, Math.round((clubPlayed / clubTotalScheduled) * 100))
+                : (isArchivedSeason ? 100 : 0);
 
             // Conteos categorías
             const countTodos = allTeams.length;
@@ -465,53 +847,62 @@
             ];
 
             const heroTeams = this.detectUserHeroTeams(allTeams);
-            const seasonSvc = window.TeamSeasonService;
-            const seasonsList = seasonSvc ? seasonSvc.getSeasonsSync() : [{ id: '2026', label: 'Temporada 2026', shortLabel: '2026', period: 'Ene 2026 – Nov 2026', leagueName: 'Lliga GuinotPrunera', status: 'archived' }];
-            const selectedSeasonId = this.currentSeasonId || (seasonSvc ? seasonSvc.getSelectedSeasonId() : '2026');
-            const currentSeason = seasonsList.find(s => String(s.id) === String(selectedSeasonId)) || seasonsList[0];
-            const isArchivedSeason = currentSeason && currentSeason.status === 'archived';
-            const seasonYearLabel = (currentSeason && (currentSeason.shortLabel || currentSeason.id)) || '2026';
-            const leagueLabel = (currentSeason && currentSeason.leagueName) || 'Lliga GuinotPrunera';
+            const nonArchivedTarget = seasonsList.find(s => String(s.id) !== selectedSeasonId && (!seasonSvc || seasonSvc.resolveSeasonPhase(s) !== 'archived'));
 
             this.container.innerHTML = `
-                <div class="tp-hub animate-fade-in">
+                <div class="tp-hub ${ctx.themeClass} animate-fade-in">
 
-                    <!-- 🏆 CLUB HERO & KPIs DE LIGA -->
-                    <div class="tp-club-hero">
+                    <!-- 🏆 CLUB HERO ADAPTATIVO POR TEMPORADA -->
+                    <div class="tp-club-hero ${ctx.themeClass}">
                         <div class="tp-club-hero-top">
                             <div class="tp-club-brand">
                                 <img src="img/logo_somospadel.png" alt="SomosPádel" class="tp-club-logo"
                                      onerror="this.onerror=null; this.src='img/official_ball_logo.png';">
                                 <div style="min-width:0;">
                                     <div class="tp-league-pill">
-                                        <span class="tp-league-dot" style="${isArchivedSeason ? 'background:#f59e0b;box-shadow:0 0 8px #f59e0b;' : ''}"></span>
-                                        <span>${leagueLabel} • ${seasonYearLabel}</span>
+                                        <span class="tp-league-dot"></span>
+                                        <span>${this._escHtml(ctx.badgeLabel)}</span>
                                     </div>
                                     <h1 class="tp-club-title">Equipos del Club</h1>
+                                    <div class="tp-club-sub">${this._escHtml(leagueLabel)} • ${this._escHtml(ctx.periodLabel)}</div>
                                 </div>
                             </div>
-                            ${!isArchivedSeason ? `
-                                <button type="button" class="tp-jornada-cta" onclick="window.TeamView.openNextMatchesSummaryModal()">
-                                    <i class="fas fa-bolt"></i> Jornada
+                            <div class="tp-hero-actions">
+                                ${!isArchivedSeason ? `
+                                    <button type="button" class="tp-jornada-cta" onclick="window.TeamView.openNextMatchesSummaryModal()">
+                                        <i class="fas fa-bolt"></i> Jornada
+                                    </button>
+                                ` : `
+                                    <button type="button" class="tp-archived-pill tp-archived-btn" onclick="window.TeamView.setHubMode('movements')">
+                                        <i class="fas fa-scale-balanced"></i> Comparar
+                                    </button>
+                                `}
+                                <button type="button" class="tp-pdf-hero-btn" onclick="window.TeamPdfReportService && window.TeamPdfReportService.openClubReport()" title="Imprimir o guardar dossier del club en PDF">
+                                    <i class="fas fa-file-pdf"></i> PDF
                                 </button>
-                            ` : `
-                                <span class="tp-archived-pill"><i class="fas fa-box-archive"></i> Histórico</span>
-                            `}
+                            </div>
                         </div>
 
-                        <!-- 📅 SELECTOR MULTI-TEMPORADA -->
-                        <div class="tp-season-bar">
+                        <!-- 📅 RAIL MULTI-TEMPORADA AUTOMÁTICO -->
+                        <div class="tp-season-bar" role="tablist" aria-label="Selector de temporadas">
                             ${seasonsList.map(s => {
-                                const activeSel = String(s.id) === String(selectedSeasonId);
-                                const isArch = s.status === 'archived';
-                                const isDraft = s.status === 'draft';
+                                const sid = String(s.id);
+                                const activeSel = sid === selectedSeasonId;
+                                const sTheme = seasonSvc ? seasonSvc.getSeasonTheme(s) : { phase: s.status === 'archived' ? 'archived' : 'live', statusPill: s.status === 'archived' ? 'Histórico' : 'En curso', yearNum: sid };
+                                const sCount = (s.summary && s.summary.teamsCount) || (activeSel ? totalTeamsCount : 0);
                                 return `
                                     <button type="button"
-                                            class="tp-season-pill ${activeSel ? 'active' : ''}"
-                                            onclick="window.TeamController && window.TeamController.switchSeason('${s.id}')">
-                                        <span class="tp-season-dot ${isArch ? 'archived' : (isDraft ? 'draft' : 'live')}"></span>
-                                        <span>${s.label || ('Temporada ' + s.id)}</span>
-                                        <span class="tp-season-tag">${isArch ? 'Finalizada' : (isDraft ? 'Borrador' : 'En curso')}</span>
+                                            class="tp-season-card ${activeSel ? 'active' : ''} phase-${sTheme.phase}"
+                                            onclick="window.TeamController && window.TeamController.switchSeason('${sid}')">
+                                        <div class="tp-sc-top">
+                                            <span class="tp-season-dot ${sTheme.phase === 'archived' ? 'archived' : (sTheme.phase === 'preseason' ? 'draft' : 'live')}"></span>
+                                            <span class="tp-sc-year">${this._escHtml(s.shortLabel || sid)}</span>
+                                            <span class="tp-season-tag">${this._escHtml(sTheme.statusPill)}</span>
+                                        </div>
+                                        <div class="tp-sc-meta">
+                                            <span>${sCount > 0 ? `${sCount} equipos` : 'Preparando'}</span>
+                                            ${sTheme.phase === 'preseason' && sTheme.countdownDays > 0 ? `<span>• -${sTheme.countdownDays}d</span>` : ''}
+                                        </div>
                                     </button>
                                 `;
                             }).join('')}
@@ -535,58 +926,101 @@
                                 <div class="tp-kpi-lbl">Pts Club</div>
                             </div>
                         </div>
+
+                        <!-- 📊 PROGRESO AUTOMÁTICO DE LA TEMPORADA -->
+                        <div class="tp-season-progress">
+                            <div class="tp-sp-row">
+                                <span>
+                                    ${ctx.phase === 'preseason' && ctx.countdownDays > 0
+                                        ? `🚀 Inicio de temporada en <strong>${ctx.countdownDays} días</strong>`
+                                        : (isArchivedSeason
+                                            ? `🏁 Temporada completada (${clubPlayed} eliminatorias oficiales)`
+                                            : `⚡ Progreso de liga: <strong>${clubPlayed}</strong> de ${clubTotalScheduled || clubPlayed} eliminatorias`)}
+                                </span>
+                                <span class="tp-sp-pct">${seasonProgressPct}%</span>
+                            </div>
+                            <div class="tp-sp-track"><div class="tp-sp-fill" style="width:${seasonProgressPct}%;"></div></div>
+                        </div>
                     </div>
 
                     ${isArchivedSeason ? `
                         <div class="tp-archived-banner">
-                            <i class="fas fa-clock-rotate-left"></i>
-                            <span>Archivo histórico oficial de <strong>${currentSeason.label}</strong>${currentSeason.period ? ` (${currentSeason.period})` : ''} — Temporada finalizada.</span>
+                            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+                                <i class="fas fa-award"></i>
+                                <span>Archivo histórico oficial de <strong>${this._escHtml(currentSeason.label)}</strong>${currentSeason.period ? ` (${this._escHtml(currentSeason.period)})` : ''}.</span>
+                            </div>
+                            ${nonArchivedTarget ? `
+                                <button type="button" class="tp-arch-jump" onclick="window.TeamController && window.TeamController.switchSeason('${nonArchivedTarget.id}')">
+                                    Ir a ${this._escHtml(nonArchivedTarget.shortLabel || nonArchivedTarget.id)} →
+                                </button>
+                            ` : ''}
                         </div>
                     ` : ''}
 
-                    ${heroTeams.length > 0 ? this.renderUserHeroTeamsSection(heroTeams, isArchivedSeason) : ''}
+                    <!-- 🎯 CENTRO DE MANDO PERSONAL DEL JUGADOR -->
+                    ${this.renderUserCommandCenter(heroTeams, allTeams, ctx, nonArchivedTarget)}
 
-                    ${upcomingMatches.length > 0 ? `
-                    <!-- 🔥 CARRUSEL HORIZONTAL PRÓXIMA JORNADA -->
-                    <div class="tp-section-head">
-                        <span class="tp-section-title"><i class="fas fa-fire" style="color:#f97316;"></i> Próximos Partidos (${upcomingMatches.length})</span>
-                        <button type="button" class="tp-section-link" onclick="window.TeamView.openNextMatchesSummaryModal()">Ver Cartel HD →</button>
-                    </div>
-                    <div class="tp-matchday-strip">
-                        ${upcomingMatches.map(({ team, match }) => {
-                            const isHome = match.isHome !== false;
-                            const venue = this.getMatchVenue(match);
-                            return `
-                                <div class="tp-md-card ${isHome ? 'home' : 'away'}" onclick="window.TeamView.openTeamSheet('${team.id}', 'resumen')">
-                                    <div class="tp-md-top">
-                                        <span class="tp-md-team">${this.getShortTeamName(team.name)} • J${match.j}</span>
-                                        <span class="tp-loc-pill ${isHome ? 'home' : 'away'}">${isHome ? '🏠 Casa' : '✈️ Fuera'}</span>
+                    <!-- 🔥 BLOQUE DESTACADO AUTOMÁTICO SEGÚN FASE (RADAR MATCHDAY vs SALÓN DE LA FAMA) -->
+                    ${isArchivedSeason
+                        ? this.renderSeasonHallOfFame(allTeams, ctx)
+                        : (upcomingMatches.length > 0 ? `
+                        <div class="tp-section-head">
+                            <span class="tp-section-title"><i class="fas fa-fire" style="color:#f97316;"></i> Próximos Partidos (${upcomingMatches.length})</span>
+                            <div style="display:flex;gap:10px;align-items:center;">
+                                <button type="button" class="tp-section-link" onclick="window.TeamView.setHubMode('matchdays')">Ver Jornadas →</button>
+                                <button type="button" class="tp-section-link" onclick="window.TeamView.openNextMatchesSummaryModal()">Cartel HD</button>
+                            </div>
+                        </div>
+                        <div class="tp-matchday-strip">
+                            ${upcomingMatches.map(({ team, match }) => {
+                                const isHome = match.isHome !== false;
+                                const venue = this.getMatchVenue(match);
+                                const safeVenue = venue.replace(/'/g, "\\'");
+                                const safeOpp = String(match.opponent || '').replace(/'/g, "\\'");
+                                const cd = this.getCountdownBadge(match, ctx.yearNum);
+                                return `
+                                    <div class="tp-md-card ${isHome ? 'home' : 'away'}" onclick="window.TeamView.openTeamSheet('${team.id}', 'resumen')">
+                                        <div class="tp-md-top">
+                                            <span class="tp-md-team">${this._escHtml(this.getShortTeamName(team.name))} • J${match.j}</span>
+                                            <span class="tp-loc-pill ${isHome ? 'home' : 'away'}">${isHome ? '🏠 Casa' : '✈️ Fuera'}</span>
+                                        </div>
+                                        <div class="tp-md-countdown tone-${cd.tone}">${cd.text}</div>
+                                        <div class="tp-md-opp">vs ${this._escHtml(match.opponent)}</div>
+                                        <div class="tp-md-meta">
+                                            <span><i class="far fa-calendar"></i> ${this._escHtml(match.date || 'TBD')} • ${this._escHtml(match.time || '')}</span>
+                                        </div>
+                                        <div class="tp-md-meta" style="color:#475569;">
+                                            <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><i class="fas fa-map-marker-alt" style="color:${isHome ? '#10b981' : '#3b82f6'};"></i> ${this._escHtml(venue)}</span>
+                                        </div>
+                                        <div class="tp-md-actions">
+                                            <button type="button" class="tp-md-mini-btn" onclick="event.stopPropagation(); window.TeamView.openMapsForVenue('${safeVenue}')">
+                                                <i class="fas fa-location-dot"></i> Mapa
+                                            </button>
+                                            <button type="button" class="tp-md-mini-btn scout" onclick="event.stopPropagation(); window.TeamController && window.TeamController.showRivalScouting('${team.id}', '${safeOpp}')">
+                                                <i class="fas fa-binoculars"></i> Scouting
+                                            </button>
+                                        </div>
                                     </div>
-                                    <div class="tp-md-opp">vs ${match.opponent}</div>
-                                    <div class="tp-md-meta">
-                                        <span><i class="far fa-calendar"></i> ${match.date || 'TBD'} • ${match.time || ''}</span>
-                                    </div>
-                                    <div class="tp-md-meta" style="color:#475569;">
-                                        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><i class="fas fa-map-marker-alt" style="color:${isHome ? '#10b981' : '#3b82f6'};"></i> ${venue}</span>
-                                    </div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                    ` : ''}
+                                `;
+                            }).join('')}
+                        </div>
+                        ` : '')}
 
-                    <!-- 🎛️ BARRA STICKY COMPACTA: MODO + CATEGORÍAS + LUPA -->
+                    <!-- 🎛️ BARRA STICKY COMPACTA: 4 MODOS + CATEGORÍAS + LUPA -->
                     <div class="tp-controls-sticky">
                         <div class="tp-mode-row">
-                            <div class="tp-segmented">
+                            <div class="tp-segmented tp-segmented-4">
                                 <button type="button" class="tp-seg-btn ${this.activeHubMode === 'teams' ? 'active' : ''}" onclick="window.TeamView.setHubMode('teams')">
                                     <i class="fas fa-shield-alt"></i> Equipos (${filteredTeams.length})
                                 </button>
+                                <button type="button" class="tp-seg-btn ${this.activeHubMode === 'matchdays' ? 'active' : ''}" onclick="window.TeamView.setHubMode('matchdays')">
+                                    <i class="fas fa-calendar-day"></i> Jornadas
+                                </button>
                                 <button type="button" class="tp-seg-btn ${this.activeHubMode === 'players' ? 'active' : ''}" onclick="window.TeamView.setHubMode('players')">
-                                    <i class="fas fa-medal"></i> Top Jugadores
+                                    <i class="fas fa-medal"></i> Ranking
                                 </button>
                                 <button type="button" class="tp-seg-btn ${this.activeHubMode === 'movements' ? 'active' : ''}" onclick="window.TeamView.setHubMode('movements')">
-                                    <i class="fas fa-users-line"></i> Plantillas
+                                    <i class="fas fa-right-left"></i> Temporadas
                                 </button>
                             </div>
                             <button type="button" id="tp-search-toggle-btn" class="tp-search-toggle ${this.searchOpen || this.searchQuery ? 'active' : ''}" onclick="window.TeamView.toggleSearchBar()" aria-label="Buscar">
@@ -599,9 +1033,9 @@
                             <input type="text"
                                    id="team-search-input"
                                    class="tp-search-input"
-                                   value="${this.searchQuery || ''}"
+                                   value="${this._escHtml(this.searchQuery || '')}"
                                    oninput="window.TeamView.handleSearch(this.value)"
-                                   placeholder="${this.activeHubMode === 'players' ? 'Buscar jugador de liga...' : 'Buscar equipo o jugador (ej: 3MA, Alex, Rosell)...'}">
+                                   placeholder="${this.activeHubMode === 'players' ? 'Buscar jugador de liga...' : (this.activeHubMode === 'matchdays' ? 'Buscar rival, club o equipo...' : 'Buscar equipo o jugador (ej: 3MA, Alex, Rosell)...')}">
                             <button id="clear-search-btn"
                                     type="button"
                                     onclick="window.TeamView.clearSearch()"
@@ -624,19 +1058,21 @@
                     <!-- 👥 RESULTADOS RÁPIDOS DE JUGADORES EN BÚSQUEDA -->
                     <div id="team-search-results-panel" style="display:none;margin-bottom:12px;"></div>
 
-                    <!-- 🚀 CONTENIDO PRINCIPAL: EQUIPOS, TOP JUGADORES O REGISTRO DE PLANTILLAS -->
+                    <!-- 🚀 CONTENIDO PRINCIPAL -->
                     ${this.activeHubMode === 'teams' ? `
                         <div id="teams-list-grid" class="tp-teams-grid">
-                            ${filteredTeams.map(team => this.renderTeamCard(team)).join('')}
+                            ${filteredTeams.map(team => this.renderTeamCard(team, ctx)).join('')}
                         </div>
-                    ` : (this.activeHubMode === 'movements'
-                        ? this.renderSeasonMovementsHub(allTeams, currentSeason)
-                        : this.renderClubPlayersLeaderboard(filteredTeams))}
+                    ` : (this.activeHubMode === 'matchdays'
+                        ? this.renderMatchdaysHub(filteredTeams, ctx, heroTeams)
+                        : (this.activeHubMode === 'movements'
+                            ? this.renderSeasonMovementsHub(allTeams, currentSeason)
+                            : this.renderClubPlayersLeaderboard(filteredTeams, ctx)))}
 
                     <div id="no-results-message" style="display:none;padding:42px 20px;text-align:center;background:#ffffff;border-radius:20px;border:1px dashed #cbd5e1;margin-top:10px;">
                         <i class="fas fa-search-minus" style="font-size:2rem;color:#cbd5e1;margin-bottom:10px;"></i>
                         <p style="color:#0f172a;font-weight:900;font-size:0.95rem;margin:0 0 4px;">Sin resultados</p>
-                        <p style="color:#64748b;font-weight:700;font-size:0.78rem;margin:0;">Prueba con otro equipo o nombre de jugador.</p>
+                        <p style="color:#64748b;font-weight:700;font-size:0.78rem;margin:0;">Prueba con otro equipo, rival o nombre de jugador.</p>
                     </div>
                 </div>
             `;
@@ -656,59 +1092,407 @@
             if (window.Router && typeof window.Router.attachCommunitySubmenu === 'function') {
                 window.Router.attachCommunitySubmenu('teams');
             }
+            try {
+                const teamsSubnavBadge = document.querySelector('#subnav-app-bar button[data-tab-id="teams"] .subnav-micro-badge');
+                if (teamsSubnavBadge) {
+                    teamsSubnavBadge.textContent = `${totalTeamsCount} EQ · ${seasonYearLabel}`;
+                }
+            } catch (e) {}
         }
 
-        renderUserHeroTeamsSection(heroTeams, isArchivedSeason = false) {
-            if (!Array.isArray(heroTeams) || heroTeams.length === 0) return '';
-            if (heroTeams.length === 1) {
-                const h = heroTeams[0];
-                return this.renderHeroFavoriteBanner(h.team, h.reason, isArchivedSeason, h.isCaptain, 1, 1);
-            }
-            return `
-                <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
-                    <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px;">
-                        <span style="font-size:0.72rem;font-weight:950;color:#047857;text-transform:uppercase;letter-spacing:0.6px;">
-                            <i class="fas fa-users"></i> Tus Equipos Detectados (${heroTeams.length})
-                        </span>
+        switchMyHeroTab(idx) {
+            this.myHeroTabIdx = idx;
+            document.querySelectorAll('.tp-cmd-tab-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i === idx);
+            });
+            document.querySelectorAll('.tp-cmd-pane').forEach((pane, i) => {
+                pane.style.display = i === idx ? 'block' : 'none';
+            });
+            if (window.PlayerView?.haptic) window.PlayerView.haptic(10);
+        }
+
+        renderUserCommandCenter(heroTeams, allTeams, ctx, nonArchivedTarget = null) {
+            const authUser = this.getCurrentAuthUser();
+            const rawName = String(authUser?.name || authUser?.displayName || '').trim();
+            const userPhoto = authUser?.photoURL || authUser?.photo || authUser?.avatar || '';
+            const svc = window.TeamSeasonService;
+            const multiProfile = (svc && rawName && typeof svc.getPlayerMultiSeasonProfile === 'function')
+                ? svc.getPlayerMultiSeasonProfile(rawName)
+                : [];
+            const prevSeasonEntry = this.previousSeasonId
+                ? multiProfile.find(entry => String(entry.seasonId) === String(this.previousSeasonId))
+                : null;
+            const prevPtsMax = prevSeasonEntry
+                ? Math.max(0, ...prevSeasonEntry.teams.map(x => Number(x.pts) || 0))
+                : 0;
+
+            if (!Array.isArray(heroTeams) || heroTeams.length === 0) {
+                return `
+                    <div class="tp-cmd-empty">
+                        <div class="tp-cmd-empty-icon"><i class="fas fa-crosshairs"></i></div>
+                        <div style="flex:1;min-width:0;">
+                            <div class="tp-cmd-empty-title">Personaliza tu Centro de Mando (${this._escHtml(ctx.yearNum)})</div>
+                            <div class="tp-cmd-empty-sub">Fija tu equipo para ver al instante tu próximo partido, mapa, scouting y convocatoria.</div>
+                        </div>
+                        <div class="tp-cmd-empty-actions">
+                            <button type="button" class="tp-btn-rsvp" onclick="window.TeamView.openFavoritePickerModal()">
+                                <i class="fas fa-star"></i> Elegir Equipo
+                            </button>
+                            <button type="button" class="tp-btn-outline" onclick="window.TeamView.setHubMode('matchdays')">
+                                Jornadas
+                            </button>
+                        </div>
                     </div>
-                    ${heroTeams.map((h, idx) => this.renderHeroFavoriteBanner(h.team, h.reason, isArchivedSeason, h.isCaptain, idx + 1, heroTeams.length)).join('')}
+                `;
+            }
+
+            if (this.myHeroTabIdx >= heroTeams.length) this.myHeroTabIdx = 0;
+
+            return `
+                <div class="tp-cmd-center">
+                    <div class="tp-cmd-top">
+                        <div class="tp-cmd-user">
+                            <div class="tp-cmd-avatar">
+                                ${userPhoto
+                                    ? `<img src="${this._escHtml(userPhoto)}" alt="${this._escHtml(rawName || 'Jugador')}" onerror="this.remove();">`
+                                    : this._escHtml((rawName || 'S').charAt(0).toUpperCase())}
+                            </div>
+                            <div style="min-width:0;">
+                                <div class="tp-cmd-kicker">
+                                    <span><i class="fas fa-bolt"></i> Mi Centro de Mando</span>
+                                    ${prevSeasonEntry ? `<span class="tp-cmd-hist-pill">Temp. ${this._escHtml(prevSeasonEntry.seasonId)}: ${prevPtsMax} pts</span>` : ''}
+                                </div>
+                                <div class="tp-cmd-username">${this._escHtml(rawName || 'Jugador SomosPádel')}</div>
+                            </div>
+                        </div>
+                        <button type="button" class="tp-cmd-fav-swap" onclick="window.TeamView.openFavoritePickerModal()" title="Cambiar equipo fijado">
+                            <i class="fas fa-sliders"></i>
+                        </button>
+                    </div>
+
+                    ${heroTeams.length > 1 ? `
+                        <div class="tp-cmd-tabs">
+                            ${heroTeams.map((h, idx) => `
+                                <button type="button"
+                                        class="tp-cmd-tab-btn ${idx === this.myHeroTabIdx ? 'active' : ''}"
+                                        onclick="window.TeamView.switchMyHeroTab(${idx})">
+                                    <span>${this._escHtml(this.getShortTeamName(h.team.name))}</span>
+                                    <span class="tp-cmd-tab-cat">${this._escHtml(h.team.category)}</span>
+                                    ${h.isCaptain ? '<i class="fas fa-crown" style="color:#f59e0b;font-size:0.65rem;"></i>' : ''}
+                                </button>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    ${heroTeams.map((h, idx) => {
+                        const team = h.team;
+                        const m = this.computeTeamMetrics(team);
+                        const catStyle = this.getCategoryStyle(team.category);
+                        const rosterInfo = this.findPlayerInTeamRoster(team, rawName);
+                        const promo = this.computePromotionMath(team, m);
+                        const next = m.pendingMatch;
+                        const nextVenue = next ? this.getMatchVenue(next) : '';
+                        const safeVenue = nextVenue.replace(/'/g, "\\'");
+                        const safeOpp = next ? String(next.opponent || '').replace(/'/g, "\\'") : '';
+                        const countdown = next ? this.getCountdownBadge(next, ctx.yearNum) : null;
+                        const gapToMvp = Math.max(0, rosterInfo.maxPts - rosterInfo.pts);
+
+                        return `
+                            <div class="tp-cmd-pane" style="display:${idx === this.myHeroTabIdx ? 'block' : 'none'};">
+                                <div class="tp-cmd-team-head">
+                                    <div style="min-width:0;flex:1;">
+                                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                                            <span class="tp-myteam-badge">
+                                                <i class="fas ${h.reason === 'fav' ? 'fa-star' : 'fa-user-check'}"></i>
+                                                ${h.reason === 'fav' ? 'Equipo Fijado' : 'Tu Equipo Oficial'}
+                                            </span>
+                                            <span style="background:${catStyle.bg};color:${catStyle.text};font-size:0.6rem;font-weight:900;padding:2px 7px;border-radius:6px;text-transform:uppercase;">${catStyle.label}</span>
+                                            ${h.isCaptain ? '<span style="background:#0f172a;color:#ccff00;font-size:0.6rem;font-weight:950;padding:2px 7px;border-radius:6px;text-transform:uppercase;"><i class="fas fa-crown"></i> Capitán</span>' : ''}
+                                        </div>
+                                        <div class="tp-cmd-team-name">${this._escHtml(team.name)}</div>
+                                        <div class="tp-cmd-team-meta">
+                                            Pos <strong>#${m.rank || '-'}</strong> • ${team.points || 0} pts • ${m.totalWins}V-${m.totalLosses}D (${m.winRate}%)
+                                        </div>
+                                    </div>
+                                    <div class="tp-streak-dots">
+                                        ${m.streak.length > 0
+                                            ? m.streak.map(r => `<span class="tp-dot ${r === 'W' ? 'w' : 'l'}">${r === 'W' ? 'V' : 'D'}</span>`).join('')
+                                            : '<span class="tp-dot empty">-</span>'}
+                                    </div>
+                                </div>
+
+                                <!-- Pulso Personal + Objetivo Equipo -->
+                                <div class="tp-cmd-pulse-grid">
+                                    <div class="tp-cmd-pulse-box">
+                                        <span class="tp-cmd-plbl">Tu Posición Roster</span>
+                                        <strong class="tp-cmd-pval">${rosterInfo.found ? `#${rosterInfo.index} de ${rosterInfo.totalPlayers}` : 'Plantilla'}</strong>
+                                        <span class="tp-cmd-psub">${rosterInfo.found ? `${rosterInfo.pts} pts${gapToMvp === 0 && rosterInfo.pts > 0 ? ' · ¡MVP!' : ` · a ${gapToMvp} del #1`}` : `${(team.roster || []).length} jugadores`}</span>
+                                    </div>
+                                    <div class="tp-cmd-pulse-box tone-${promo.tone}">
+                                        <span class="tp-cmd-plbl">Pulso Clasificación</span>
+                                        <strong class="tp-cmd-pval">${this._escHtml(promo.headline)}</strong>
+                                        <span class="tp-cmd-psub">${this._escHtml(promo.detail)}</span>
+                                    </div>
+                                </div>
+
+                                ${!ctx.isReadOnly ? `
+                                    ${next ? `
+                                        <div class="tp-cmd-next-card">
+                                            <div class="tp-cmd-next-top">
+                                                <span class="tp-md-countdown tone-${countdown.tone}">${countdown.text}</span>
+                                                <span class="tp-loc-pill ${next.isHome !== false ? 'home' : 'away'}">${next.isHome !== false ? '🏠 En Casa' : '✈️ Fuera'}</span>
+                                            </div>
+                                            <div class="tp-cmd-next-opp">J${next.j} vs ${this._escHtml(next.opponent)}</div>
+                                            <div class="tp-cmd-next-meta">
+                                                <span><i class="far fa-calendar"></i> ${this._escHtml(next.date || 'Por definir')} • ${this._escHtml(next.time || 'TBD')}</span>
+                                                <span><i class="fas fa-map-marker-alt"></i> ${this._escHtml(nextVenue)}</span>
+                                            </div>
+                                            <div class="tp-cmd-quick-actions">
+                                                <button type="button" class="tp-qact-btn" onclick="window.TeamView.openMapsForVenue('${safeVenue}')">
+                                                    <i class="fas fa-map-marked-alt"></i><span>Mapa</span>
+                                                </button>
+                                                <button type="button" class="tp-qact-btn" onclick="window.TeamController && window.TeamController.showRivalScouting('${team.id}', '${safeOpp}')">
+                                                    <i class="fas fa-binoculars"></i><span>Scouting</span>
+                                                </button>
+                                                <button type="button" class="tp-qact-btn" onclick="window.TeamView.openQuickMatchWeather('${safeVenue}')">
+                                                    <i class="fas fa-cloud-sun"></i><span>Clima</span>
+                                                </button>
+                                                <button type="button" class="tp-qact-btn" onclick="window.TeamView.openShareCardModal('match', '${team.id}')">
+                                                    <i class="fas fa-camera"></i><span>Story HD</span>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ` : ''}
+                                    <div id="tp-convo-pro-${team.id}" class="tp-convo-pro-slot"></div>
+                                ` : `
+                                    <div class="tp-cmd-archived-box">
+                                        <div>
+                                            <div class="tp-cmd-arch-title">🏆 Tu Balance Oficial ${this._escHtml(ctx.yearNum)}</div>
+                                            <div class="tp-cmd-arch-sub">Posición final <strong>#${m.rank || '-'}</strong> • ${m.totalWins}V-${m.totalLosses}D (${team.points || 0} pts)${rosterInfo.found ? ` • Tu aporte: <strong>${rosterInfo.pts} pts</strong>` : ''}</div>
+                                        </div>
+                                        <div class="tp-cmd-arch-actions">
+                                            <button type="button" class="tp-btn-outline" onclick="window.TeamView.openShareCardModal('player', '${team.id}')">
+                                                <i class="fas fa-id-card"></i> Recuerdo HD
+                                            </button>
+                                            ${nonArchivedTarget ? `
+                                                <button type="button" class="tp-btn-rsvp" onclick="window.TeamController && window.TeamController.switchSeason('${nonArchivedTarget.id}')">
+                                                    <i class="fas fa-rocket"></i> Temp. ${this._escHtml(nonArchivedTarget.shortLabel || nonArchivedTarget.id)}
+                                                </button>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+                                `}
+
+                                <div class="tp-myteam-actions">
+                                    <button type="button" class="tp-btn-outline" style="flex:1;" onclick="window.TeamView.openTeamSheet('${team.id}', 'resumen')">
+                                        Abrir Ficha Completa →
+                                    </button>
+                                    <button type="button" class="tp-btn-outline" onclick="window.TeamView.openTeamSheet('${team.id}', 'class')" title="Ver Clasificación">
+                                        <i class="fas fa-trophy" style="color:#eab308;"></i> Tabla
+                                    </button>
+                                    <button type="button" class="tp-btn-outline tp-btn-pdf-soft" onclick="window.TeamPdfReportService && window.TeamPdfReportService.openTeamReport('${team.id}')" title="Imprimir o guardar ficha en PDF">
+                                        <i class="fas fa-file-pdf"></i> PDF
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
                 </div>
             `;
         }
 
-        renderHeroFavoriteBanner(team, reason, isArchivedSeason = false, isCaptain = false, index = 1, total = 1) {
-            const m = this.computeTeamMetrics(team);
-            const nextJ = m.pendingMatch ? m.pendingMatch.j : '1';
-            const catStyle = this.getCategoryStyle(team.category);
+        renderUserHeroTeamsSection(heroTeams, isArchivedSeason = false) {
+            return this.renderUserCommandCenter(heroTeams, this.lastTeams || [], this.getSelectedSeasonContext());
+        }
+
+        renderSeasonHallOfFame(allTeams, ctx) {
+            if (!Array.isArray(allTeams) || allTeams.length === 0) return '';
+            const rec = this.computeSeasonRecords(allTeams);
+            const medals = ['🥇', '🥈', '🥉'];
+
             return `
-                <div class="tp-myteam-banner" style="${total > 1 ? 'margin-bottom:0;' : ''}">
-                    <div class="tp-myteam-top">
-                        <div style="min-width:0;">
-                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                                <span class="tp-myteam-badge">
-                                    <i class="fas ${reason === 'fav' ? 'fa-star' : 'fa-user-check'}"></i>
-                                    ${reason === 'fav' ? 'Tu Equipo Favorito' : (total > 1 ? `Equipo ${index} de ${total}` : 'Tu Equipo Detectado')}
-                                </span>
-                                <span style="background:${catStyle.bg};color:${catStyle.text};font-size:0.6rem;font-weight:900;padding:2px 7px;border-radius:6px;text-transform:uppercase;">${catStyle.label}</span>
-                                ${isCaptain ? `<span style="background:#0f172a;color:#ccff00;font-size:0.6rem;font-weight:950;padding:2px 7px;border-radius:6px;text-transform:uppercase;"><i class="fas fa-crown"></i> Capitán</span>` : ''}
-                            </div>
-                            <div style="font-size:1.05rem;font-weight:950;color:#0f172a;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                ${team.name}
-                            </div>
-                            <div style="font-size:0.72rem;color:#475569;font-weight:750;">
-                                Pos #${m.rank || '-'} • ${team.points || 0} pts • ${m.totalWins}V-${m.totalLosses}D (${m.winRate}%)
-                            </div>
-                        </div>
-                        <div class="tp-streak-dots">
-                            ${m.streak.map(r => `<span class="tp-dot ${r === 'W' ? 'w' : 'l'}">${r === 'W' ? 'V' : 'D'}</span>`).join('')}
-                        </div>
+                <div class="tp-hof-wrap">
+                    <div class="tp-section-head">
+                        <span class="tp-section-title"><i class="fas fa-crown" style="color:#f59e0b;"></i> Salón de la Fama • ${this._escHtml(ctx.season.label)}</span>
+                        <button type="button" class="tp-section-link" onclick="window.TeamView.setHubMode('players')">Ver MVP Ranking →</button>
                     </div>
-                    ${!isArchivedSeason ? `<div id="tp-convo-pro-${team.id}" class="tp-convo-pro-slot"></div>` : ''}
-                    <div class="tp-myteam-actions">
-                        <button type="button" class="tp-btn-outline" style="flex:1;" onclick="window.TeamView.openTeamSheet('${team.id}', 'resumen')">
-                            Ver Ficha del Equipo →
+
+                    ${rec.podiumTeams.length > 0 ? `
+                        <div class="tp-hof-podium">
+                            ${rec.podiumTeams.map((item, idx) => `
+                                <div class="tp-hof-pod-card pod-${idx + 1}" onclick="window.TeamView.openTeamSheet('${item.team.id}', 'resumen')">
+                                    <div class="tp-hof-medal">${medals[idx] || '🏅'}</div>
+                                    <div class="tp-hof-team">${this._escHtml(this.getShortTeamName(item.team.name))}</div>
+                                    <div class="tp-hof-pos">Pos #${item.metrics.rank || '-'} · ${item.team.points || 0} pts</div>
+                                    <div class="tp-hof-wr">${item.metrics.totalWins}V-${item.metrics.totalLosses}D (${item.metrics.winRate}%)</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    <div class="tp-hof-records">
+                        ${rec.mvpPlayer ? `
+                            <div class="tp-hof-rec-card" onclick="window.TeamView.focusPlayer('${rec.mvpPlayer.teamId}', '${rec.mvpPlayer.name.replace(/'/g, "\\'")}')">
+                                <span class="tp-hof-rec-tag">🌟 MVP DEL CLUB</span>
+                                <strong class="tp-hof-rec-val">${this._escHtml(rec.mvpPlayer.name)}</strong>
+                                <span class="tp-hof-rec-sub">${Math.round(rec.mvpPlayer.pts)} pts · ${this._escHtml(rec.mvpPlayer.teamName)}</span>
+                            </div>
+                        ` : ''}
+                        ${rec.bestStreak ? `
+                            <div class="tp-hof-rec-card" onclick="window.TeamView.openTeamSheet('${rec.bestStreak.team.id}', 'stats')">
+                                <span class="tp-hof-rec-tag">🔥 MEJOR RACHA</span>
+                                <strong class="tp-hof-rec-val">${this._escHtml(this.getShortTeamName(rec.bestStreak.team.name))}</strong>
+                                <span class="tp-hof-rec-sub">${rec.bestStreak.maxStreak} victorias seguidas</span>
+                            </div>
+                        ` : ''}
+                        ${rec.bestHome ? `
+                            <div class="tp-hof-rec-card" onclick="window.TeamView.openTeamSheet('${rec.bestHome.team.id}', 'stats')">
+                                <span class="tp-hof-rec-tag">🏰 FORTÍN EN CASA</span>
+                                <strong class="tp-hof-rec-val">${this._escHtml(this.getShortTeamName(rec.bestHome.team.name))}</strong>
+                                <span class="tp-hof-rec-sub">${rec.bestHome.metrics.homeWinRate}% victorias (${rec.bestHome.metrics.homeWins}/${rec.bestHome.metrics.homePlayed})</span>
+                            </div>
+                        ` : ''}
+                        ${rec.bestAway ? `
+                            <div class="tp-hof-rec-card" onclick="window.TeamView.openTeamSheet('${rec.bestAway.team.id}', 'stats')">
+                                <span class="tp-hof-rec-tag">✈️ MEJOR VISITANTE</span>
+                                <strong class="tp-hof-rec-val">${this._escHtml(this.getShortTeamName(rec.bestAway.team.name))}</strong>
+                                <span class="tp-hof-rec-sub">${rec.bestAway.metrics.awayWinRate}% victorias (${rec.bestAway.metrics.awayWins}/${rec.bestAway.metrics.awayPlayed})</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        setMatchdaysFilter(filter) {
+            this.matchdaysFilter = filter;
+            if (window.PlayerView?.haptic) window.PlayerView.haptic(10);
+            this.render(this.lastTeams);
+        }
+
+        renderMatchdaysHub(teams, ctx, heroTeams = []) {
+            const myIds = new Set((heroTeams || []).map(h => h.team.id));
+            const allEntries = [];
+            (teams || []).forEach(t => {
+                (t.schedule || []).forEach(m => {
+                    if (!m || String(m.opponent || '').toUpperCase().includes('BYE')) return;
+                    allEntries.push({
+                        team: t,
+                        match: m,
+                        jNum: parseInt(m.j, 10) || 0,
+                        isMine: myIds.has(t.id),
+                        isCompleted: m.status === 'completed',
+                        isHome: m.isHome !== false
+                    });
+                });
+            });
+
+            let filter = this.matchdaysFilter || 'upcoming';
+            if (ctx.isReadOnly && filter === 'upcoming') {
+                filter = 'completed';
+            }
+
+            const q = this._normStr(this.searchQuery || '');
+            const list = allEntries.filter(e => {
+                if (filter === 'upcoming' && e.isCompleted) return false;
+                if (filter === 'completed' && !e.isCompleted) return false;
+                if (filter === 'home' && !e.isHome) return false;
+                if (filter === 'away' && e.isHome) return false;
+                if (filter === 'mine' && !e.isMine) return false;
+                if (q) {
+                    const hay = this._normStr(`${e.team.name} ${e.match.opponent} ${this.getMatchVenue(e.match)} J${e.jNum}`);
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            list.sort((a, b) => {
+                if (filter === 'completed') return b.jNum - a.jNum || (a.isMine === b.isMine ? 0 : (a.isMine ? -1 : 1));
+                return a.jNum - b.jNum || (a.isMine === b.isMine ? 0 : (a.isMine ? -1 : 1));
+            });
+
+            const upcomingCount = allEntries.filter(e => !e.isCompleted).length;
+            const completedCount = allEntries.filter(e => e.isCompleted).length;
+            const filterChips = [
+                ...(ctx.isReadOnly ? [] : [{ k: 'upcoming', l: `Próximos (${upcomingCount})` }]),
+                { k: 'completed', l: `Jugados (${completedCount})` },
+                { k: 'home', l: '🏠 En Casa' },
+                { k: 'away', l: '✈️ Fuera' },
+                ...(myIds.size > 0 ? [{ k: 'mine', l: '⭐ Mis Equipos' }] : [])
+            ];
+
+            return `
+                <div class="tp-matchdays-hub" id="tp-matchdays-hub">
+                    <div class="tp-mdhub-head">
+                        <div>
+                            <div style="font-size:0.68rem;font-weight:900;color:#0284c7;text-transform:uppercase;letter-spacing:0.6px;">
+                                CALENDARIO GLOBAL • ${this._escHtml(ctx.season.label)}
+                            </div>
+                            <div style="font-size:1rem;font-weight:950;color:#0f172a;margin-top:2px;">
+                                Centro de Jornadas del Club (${list.length})
+                            </div>
+                        </div>
+                        <button type="button" class="tp-section-link" onclick="window.TeamView.openNextMatchesSummaryModal()">
+                            <i class="fas fa-image"></i> Cartel HD
                         </button>
                     </div>
+
+                    <div class="tp-cat-strip" style="margin-bottom:10px;">
+                        ${filterChips.map(c => `
+                            <button type="button" class="tp-cat-chip ${filter === c.k ? 'active' : ''}" onclick="window.TeamView.setMatchdaysFilter('${c.k}')">
+                                ${c.l}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    ${list.length === 0 ? `
+                        <div style="padding:32px 16px;text-align:center;background:#fff;border-radius:18px;border:1px dashed #cbd5e1;color:#64748b;font-weight:750;font-size:0.84rem;">
+                            No hay partidos en este filtro.
+                        </div>
+                    ` : `
+                        <div class="tp-mdhub-list">
+                            ${list.map(e => {
+                                const m = e.match;
+                                const res = this.getMatchResult(m);
+                                const venue = this.getMatchVenue(m);
+                                const safeVenue = venue.replace(/'/g, "\\'");
+                                const safeOpp = String(m.opponent || '').replace(/'/g, "\\'");
+                                const cd = !e.isCompleted ? this.getCountdownBadge(m, ctx.yearNum) : null;
+                                const catStyle = this.getCategoryStyle(e.team.category);
+                                return `
+                                    <div class="tp-mdhub-card ${e.isMine ? 'is-mine' : ''}" data-search-match="${this._escHtml(this._normStr(e.team.name + ' ' + m.opponent + ' ' + venue))}" onclick="window.TeamView.openTeamSheet('${e.team.id}', 'sched')">
+                                        <div class="tp-mdhub-top">
+                                            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                                <span class="tp-mdhub-j">J${m.j}</span>
+                                                <span class="tp-mdhub-team" style="color:${catStyle.text};background:${catStyle.bg};">${this._escHtml(this.getShortTeamName(e.team.name))}</span>
+                                                <span class="tp-loc-pill ${e.isHome ? 'home' : 'away'}">${e.isHome ? '🏠 Casa' : '✈️ Fuera'}</span>
+                                                ${e.isMine ? '<span class="tp-mine-tag">TU EQUIPO</span>' : ''}
+                                            </div>
+                                            ${res.valid
+                                                ? `<span class="tp-match-score ${res.isWin ? 'win' : 'loss'}">${res.isWin ? 'V' : 'D'} ${res.displayScore}</span>`
+                                                : `<span class="tp-md-countdown tone-${cd.tone}">${cd.text}</span>`}
+                                        </div>
+                                        <div class="tp-mdhub-opp">vs ${this._escHtml(m.opponent)}</div>
+                                        <div class="tp-mdhub-meta">
+                                            <span><i class="far fa-calendar"></i> ${this._escHtml(m.date || 'Por definir')} ${m.time ? '• ' + this._escHtml(m.time) : ''}</span>
+                                            <span><i class="fas fa-map-marker-alt"></i> ${this._escHtml(venue)}</span>
+                                        </div>
+                                        <div class="tp-mdhub-actions">
+                                            <button type="button" class="tp-md-mini-btn" onclick="event.stopPropagation(); window.TeamView.openMapsForVenue('${safeVenue}')">
+                                                <i class="fas fa-location-dot"></i> Cómo llegar
+                                            </button>
+                                            <button type="button" class="tp-md-mini-btn scout" onclick="event.stopPropagation(); window.TeamController && window.TeamController.showRivalScouting('${e.team.id}', '${safeOpp}')">
+                                                <i class="fas fa-binoculars"></i> Scouting
+                                            </button>
+                                            <button type="button" class="tp-md-mini-btn wa" onclick="event.stopPropagation(); window.TeamView.shareSingleMatchWhatsApp('${e.team.id}', '${m.j}')">
+                                                <i class="fab fa-whatsapp"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
                 </div>
             `;
         }
@@ -718,16 +1502,20 @@
             const m = this.seasonMovements || (svc ? svc.computeSeasonMovements(allTeams, []) : { hasPrevious: false, global: { totalCurrent: 0, stayedCount: 0, joinedCount: 0, switchedCount: 0, leftCount: 0, retentionRate: 100 }, players: [] });
             const g = m.global || {};
             const filter = this.movementStatusFilter || 'all';
-            const q = (this.searchQuery || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+            const q = this._normStr(this.searchQuery || '');
 
             const list = (m.players || []).filter(p => {
                 if (filter !== 'all' && p.status !== filter) return false;
                 if (q) {
-                    const hay = `${p.name} ${(p.currentTeams || []).join(' ')} ${(p.previousTeams || []).join(' ')}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                    const hay = this._normStr(`${p.name} ${(p.currentTeams || []).join(' ')} ${(p.previousTeams || []).join(' ')}`);
                     if (!hay.includes(q)) return false;
                 }
                 return true;
             });
+
+            const currSummary = svc ? svc.computeSummary(allTeams) : { teamsCount: allTeams.length, winRate: 0, clubPoints: 0, playersCount: g.totalCurrent || 0 };
+            const prevTeams = Array.isArray(this.previousSeasonTeams) ? this.previousSeasonTeams : [];
+            const prevSummary = (svc && prevTeams.length > 0) ? svc.computeSummary(prevTeams) : null;
 
             const badgeInfo = {
                 renovado: { label: 'Renovado', cls: 'st-renovado' },
@@ -748,15 +1536,42 @@
                 : [{ k: 'all', l: `Participantes (${m.players.length})` }];
 
             return `
-                <div class="tp-mov-hub">
+                <div class="tp-mov-hub" id="tp-mov-hub">
+                    ${prevSummary ? `
+                        <div class="tp-compare-card">
+                            <div class="tp-compare-head">
+                                <span><i class="fas fa-scale-balanced" style="color:#0284c7;"></i> Comparativa Multi-Temporada</span>
+                                <span class="tp-ret-pill">${this._escHtml(currentSeason ? currentSeason.shortLabel : '')} vs ${this._escHtml(this.previousSeasonId || '')}</span>
+                            </div>
+                            <div class="tp-compare-grid">
+                                <div class="tp-compare-item">
+                                    <span>Equipos</span>
+                                    <strong>${currSummary.teamsCount} <em>vs ${prevSummary.teamsCount}</em></strong>
+                                </div>
+                                <div class="tp-compare-item">
+                                    <span>Jugadores</span>
+                                    <strong>${currSummary.playersCount} <em>vs ${prevSummary.playersCount}</em></strong>
+                                </div>
+                                <div class="tp-compare-item">
+                                    <span>% Victorias</span>
+                                    <strong>${currSummary.winRate}% <em>vs ${prevSummary.winRate}%</em></strong>
+                                </div>
+                                <div class="tp-compare-item">
+                                    <span>Puntos Club</span>
+                                    <strong>${currSummary.clubPoints} <em>vs ${prevSummary.clubPoints}</em></strong>
+                                </div>
+                            </div>
+                        </div>
+                    ` : ''}
+
                     <div class="tp-mov-summary">
                         <div class="tp-mov-head">
                             <div>
                                 <div style="font-size:0.68rem;font-weight:900;color:#059669;text-transform:uppercase;letter-spacing:0.6px;">
-                                    REGISTRO OFICIAL • ${currentSeason ? currentSeason.label : 'TEMPORADA'}
+                                    REGISTRO OFICIAL • ${this._escHtml(currentSeason ? currentSeason.label : 'TEMPORADA')}
                                 </div>
                                 <div style="font-size:1rem;font-weight:950;color:#0f172a;margin-top:2px;">
-                                    Jugadores Participantes ${m.hasPrevious && this.previousSeasonId ? `(vs Temp. ${this.previousSeasonId})` : ''}
+                                    Plantillas y Movimientos ${m.hasPrevious && this.previousSeasonId ? `(vs Temp. ${this._escHtml(this.previousSeasonId)})` : ''}
                                 </div>
                             </div>
                             ${m.hasPrevious ? `<span class="tp-ret-pill">${g.retentionRate || 0}% retención</span>` : ''}
@@ -789,13 +1604,13 @@
                             const currTxt = (p.currentTeams || []).map(n => this.getShortTeamName(n)).join(', ');
                             const prevTxt = (p.previousTeams || []).map(n => this.getShortTeamName(n)).join(', ');
                             return `
-                                <div class="tp-player-card" style="cursor:default;">
-                                    <div class="tp-avatar" style="background:#0f172a;color:#ccff00;">${(p.name || 'J').charAt(0).toUpperCase()}</div>
+                                <div class="tp-player-card tp-mov-row" data-search-mov="${this._escHtml(this._normStr(p.name + ' ' + currTxt + ' ' + prevTxt))}" style="cursor:default;">
+                                    <div class="tp-avatar" style="background:#0f172a;color:#ccff00;">${this._escHtml((p.name || 'J').charAt(0).toUpperCase())}</div>
                                     <div style="flex:1;min-width:0;">
-                                        <div style="font-size:0.88rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</div>
+                                        <div style="font-size:0.88rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this._escHtml(p.name)}</div>
                                         <div style="font-size:0.72rem;color:#64748b;font-weight:700;margin-top:2px;">
-                                            ${currTxt ? `<span>Equipo: <strong style="color:#0f172a;">${currTxt}</strong></span>` : ''}
-                                            ${prevTxt && p.status !== 'renovado' ? `<span>${currTxt ? ' • ' : ''}Antes: <strong>${prevTxt}</strong></span>` : ''}
+                                            ${currTxt ? `<span>Equipo: <strong style="color:#0f172a;">${this._escHtml(currTxt)}</strong></span>` : ''}
+                                            ${prevTxt && p.status !== 'renovado' ? `<span>${currTxt ? ' • ' : ''}Antes: <strong>${this._escHtml(prevTxt)}</strong></span>` : ''}
                                         </div>
                                     </div>
                                     <span class="tp-mov-badge ${bi.cls}">${bi.label}</span>
@@ -807,18 +1622,27 @@
             `;
         }
 
-        renderTeamCard(team) {
-            const favId = localStorage.getItem('favTeam_somospadel');
+        renderTeamCard(team, ctx = null) {
+            const seasonCtx = ctx || this.getSelectedSeasonContext();
+            const favId = this.getFavoriteTeamId(seasonCtx.seasonId);
             const isFav = team.id === favId;
             const m = this.computeTeamMetrics(team);
             const catStyle = this.getCategoryStyle(team.category);
             const cleanCap = window.getTeamCaptain ? window.getTeamCaptain(team) : (team.captain || 'Por definir');
             const shortName = this.getShortTeamName(team.name);
             const posClass = m.rank === 1 ? 'pos-1' : (m.rank === 2 ? 'pos-2' : (m.rank === 3 ? 'pos-3' : ''));
+            const totalRounds = m.totalPlayed + m.remainingMatches;
+            const progressPct = totalRounds > 0 ? Math.round((m.totalPlayed / totalRounds) * 100) : (seasonCtx.isReadOnly ? 100 : 0);
+            const teamMov = (this.seasonMovements && this.seasonMovements.hasPrevious && this.seasonMovements.byTeam)
+                ? this.seasonMovements.byTeam[team.id]
+                : null;
+            const newCount = teamMov ? ((teamMov.joined?.length || 0) + (teamMov.switchedIn?.length || 0)) : 0;
 
-            let nextText = `Temporada: ${m.totalWins}V - ${m.totalLosses}D`;
+            let nextText = `Final: ${m.totalWins}V - ${m.totalLosses}D (${m.winRate}%)`;
+            let safeOpp = '';
             if (m.pendingMatch) {
                 nextText = `${m.pendingMatch.isHome !== false ? '🏠' : '✈️'} J${m.pendingMatch.j} vs ${m.pendingMatch.opponent}`;
+                safeOpp = String(m.pendingMatch.opponent || '').replace(/'/g, "\\'");
             }
 
             return `
@@ -836,11 +1660,12 @@
 
                         <div class="tp-card-info">
                             <div class="tp-card-title-row">
-                                <h3 class="tp-card-name">${shortName}</h3>
+                                <h3 class="tp-card-name">${this._escHtml(shortName)}</h3>
                                 <span class="tp-cat-tag" style="background:${catStyle.bg};color:${catStyle.text};">${catStyle.label}</span>
+                                ${newCount > 0 ? `<span class="tp-new-pill">+${newCount} altas</span>` : ''}
                             </div>
                             <div class="tp-card-sub">
-                                ${(team.division || '').replace(/\n/g, ' ')} • <i class="fas fa-crown" style="color:#f59e0b;font-size:0.65rem;"></i> ${cleanCap}
+                                ${this._escHtml((team.division || '').replace(/\n/g, ' '))} • <i class="fas fa-crown" style="color:#f59e0b;font-size:0.65rem;"></i> ${this._escHtml(cleanCap)}
                             </div>
                         </div>
 
@@ -850,6 +1675,11 @@
                         </div>
                     </div>
 
+                    <div class="tp-card-progress-row">
+                        <div class="tp-card-prog-track"><div class="tp-card-prog-fill" style="width:${progressPct}%;"></div></div>
+                        <span class="tp-card-split">🏠 ${m.homeWinRate}% · ✈️ ${m.awayWinRate}% · ${(team.roster || []).length} jug.</span>
+                    </div>
+
                     <div class="tp-card-foot">
                         <div class="tp-streak-dots" title="Últimos 5 partidos">
                             ${m.streak.length > 0
@@ -857,7 +1687,17 @@
                                 : '<span class="tp-dot empty">-</span>'}
                         </div>
 
-                        <div class="tp-next-mini">${nextText}</div>
+                        <div class="tp-next-mini">${this._escHtml(nextText)}</div>
+
+                        ${safeOpp ? `
+                            <button type="button"
+                                    class="tp-card-scout-btn"
+                                    onclick="event.stopPropagation(); window.TeamController && window.TeamController.showRivalScouting('${team.id}', '${safeOpp}')"
+                                    title="Scouting próximo rival"
+                                    aria-label="Scouting">
+                                <i class="fas fa-binoculars"></i>
+                            </button>
+                        ` : ''}
 
                         <button type="button"
                                 class="tp-fav-btn ${isFav ? 'active' : ''}"
@@ -866,23 +1706,59 @@
                             <i class="fas fa-star"></i>
                         </button>
                     </div>
+
+                    <div class="tp-card-quick-nav" onclick="event.stopPropagation();">
+                        <button type="button" class="tp-cqn-btn" onclick="event.stopPropagation(); window.TeamView.openTeamSheet('${team.id}', 'class')">
+                            <i class="fas fa-trophy"></i> Tabla
+                        </button>
+                        <button type="button" class="tp-cqn-btn" onclick="event.stopPropagation(); window.TeamView.openTeamSheet('${team.id}', 'sched')">
+                            <i class="fas fa-calendar-alt"></i> Resultados
+                        </button>
+                        <button type="button" class="tp-cqn-btn" onclick="event.stopPropagation(); window.TeamView.openTeamSheet('${team.id}', 'rost')">
+                            <i class="fas fa-users"></i> Plantilla
+                        </button>
+                        <button type="button" class="tp-cqn-btn is-pdf" onclick="event.stopPropagation(); window.TeamPdfReportService && window.TeamPdfReportService.openTeamReport('${team.id}')">
+                            <i class="fas fa-file-pdf"></i> PDF
+                        </button>
+                    </div>
                 </div>
             `;
         }
 
-        renderClubPlayersLeaderboard(teams) {
+        renderClubPlayersLeaderboard(teams, ctx = null) {
+            const authUser = this.getCurrentAuthUser();
+            const rawAuthName = String(authUser?.name || authUser?.displayName || '').trim();
+            const prevPtsByNorm = {};
+            (this.previousSeasonTeams || []).forEach(pt => {
+                (pt.roster || []).forEach(pp => {
+                    const nm = this._normStr(typeof pp === 'string' ? pp : pp.name);
+                    const pts = parseFloat(typeof pp === 'object' ? pp.pts : 0) || 0;
+                    if (nm) prevPtsByNorm[nm] = Math.max(prevPtsByNorm[nm] || 0, pts);
+                });
+            });
+
+            const movByNorm = {};
+            if (this.seasonMovements && Array.isArray(this.seasonMovements.players)) {
+                this.seasonMovements.players.forEach(mp => {
+                    movByNorm[this._normStr(mp.name)] = mp.status;
+                });
+            }
+
             const playerMap = new Map();
             teams.forEach(t => {
                 const shortT = this.getShortTeamName(t.name);
                 (t.roster || []).forEach(p => {
-                    const name = String(p.name || '').trim();
+                    const name = String(typeof p === 'string' ? p : p.name || '').trim();
                     if (!name) return;
-                    const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-                    const pts = parseFloat(p.pts) || 0;
+                    const key = this._normStr(name);
+                    const pts = parseFloat(typeof p === 'object' ? p.pts : 0) || 0;
                     if (!playerMap.has(key)) {
                         playerMap.set(key, {
                             name,
                             pts,
+                            prevPts: prevPtsByNorm[key] || 0,
+                            movStatus: movByNorm[key] || '',
+                            isMe: rawAuthName ? this._namesMatch(rawAuthName, name) : false,
                             teams: [{ id: t.id, shortName: shortT, category: t.category }]
                         });
                     } else {
@@ -897,8 +1773,29 @@
 
             const list = Array.from(playerMap.values()).sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name, 'es'));
             const bgColors = ['#0284c7', '#7c3aed', '#db2777', '#d97706', '#059669', '#4f46e5'];
+            const top3 = list.slice(0, 3);
+            const podiumOrder = top3.length >= 3 ? [top3[1], top3[0], top3[2]] : top3;
+            const podiumRanks = top3.length >= 3 ? [2, 1, 3] : top3.map((_, i) => i + 1);
 
             return `
+                ${top3.length > 0 && top3[0].pts > 0 ? `
+                    <div class="tp-podium-players">
+                        ${podiumOrder.map((p, idx) => {
+                            const rk = podiumRanks[idx];
+                            const safeName = p.name.replace(/'/g, "\\'");
+                            return `
+                                <div class="tp-ppod-card rk-${rk}" onclick="window.TeamView.focusPlayer('${p.teams[0].id}', '${safeName}')">
+                                    <div class="tp-ppod-crown">${rk === 1 ? '🥇' : (rk === 2 ? '🥈' : '🥉')}</div>
+                                    <div class="tp-ppod-ava">${this._escHtml(p.name.charAt(0).toUpperCase())}</div>
+                                    <div class="tp-ppod-name">${this._escHtml(p.name.split(' ').slice(0, 2).join(' '))}</div>
+                                    <div class="tp-ppod-team">${this._escHtml(p.teams[0].shortName)}</div>
+                                    <div class="tp-ppod-pts">${Math.round(p.pts)} pts</div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                ` : ''}
+
                 <div id="tp-players-leaderboard" class="tp-players-list">
                     ${list.map((p, idx) => {
                         const rank = idx + 1;
@@ -907,16 +1804,26 @@
                         const bg = bgColors[p.name.length % bgColors.length];
                         const primaryTeamId = p.teams[0].id;
                         const safeName = p.name.replace(/'/g, "\\'");
+                        const movBadge = p.movStatus === 'fichaje'
+                            ? '<span class="tp-mov-badge st-fichaje" style="font-size:0.54rem;padding:1px 5px;">NUEVO</span>'
+                            : (p.movStatus === 'cambio_equipo'
+                                ? '<span class="tp-mov-badge st-cambio" style="font-size:0.54rem;padding:1px 5px;">CAMBIO</span>'
+                                : '');
                         return `
-                            <div class="tp-player-card tp-leaderboard-row"
-                                 data-search-name="${p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')}"
+                            <div class="tp-player-card tp-leaderboard-row ${p.isMe ? 'is-me-row' : ''}"
+                                 data-search-name="${this._escHtml(this._normStr(p.name))}"
                                  onclick="window.TeamView.focusPlayer('${primaryTeamId}', '${safeName}')">
                                 <div class="tp-player-rank ${rCls}">#${rank}</div>
-                                <div class="tp-avatar" style="background:${bg};">${initial}</div>
+                                <div class="tp-avatar" style="background:${bg};">${this._escHtml(initial)}</div>
                                 <div style="flex:1;min-width:0;">
-                                    <div style="font-size:0.9rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</div>
+                                    <div style="font-size:0.9rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;">
+                                        <span style="overflow:hidden;text-overflow:ellipsis;">${this._escHtml(p.name)}</span>
+                                        ${p.isMe ? '<span class="tp-mine-tag">TÚ</span>' : ''}
+                                        ${movBadge}
+                                    </div>
                                     <div class="tp-player-badges">
-                                        ${p.teams.map(tm => `<span class="tp-team-pill">${tm.shortName}</span>`).join('')}
+                                        ${p.teams.map(tm => `<span class="tp-team-pill">${this._escHtml(tm.shortName)}</span>`).join('')}
+                                        ${p.prevPts > 0 && this.previousSeasonId ? `<span class="tp-prev-pts-pill">${this._escHtml(this.previousSeasonId)}: ${Math.round(p.prevPts)} pts</span>` : ''}
                                     </div>
                                 </div>
                                 <div class="tp-pts-pill">${Math.round(p.pts)} pts</div>
@@ -992,7 +1899,8 @@
             if (!team) return;
 
             const m = this.computeTeamMetrics(team);
-            const favId = localStorage.getItem('favTeam_somospadel');
+            const ctx = this.getSelectedSeasonContext();
+            const favId = this.getFavoriteTeamId(ctx.seasonId);
             const isFav = team.id === favId;
             const shortName = this.getShortTeamName(team.name);
             const cleanCap = window.getTeamCaptain ? window.getTeamCaptain(team) : (team.captain || 'Por definir');
@@ -1055,6 +1963,9 @@
                         </div>
 
                         <div style="display:flex;gap:6px;">
+                            <button type="button" class="tp-icon-btn" onclick="window.TeamPdfReportService && window.TeamPdfReportService.openTeamReport('${team.id}')" aria-label="Imprimir o guardar PDF" title="Imprimir / Guardar PDF">
+                                <i class="fas fa-print"></i>
+                            </button>
                             <button type="button" class="tp-icon-btn" onclick="window.TeamView.openShareCardModal('team', '${team.id}')" aria-label="Compartir Story HD" title="Compartir Story HD">
                                 <i class="fas fa-share-alt"></i>
                             </button>
@@ -1069,8 +1980,11 @@
 
                     <div class="tp-sheet-title-block">
                         <div style="min-width:0;">
-                            <h2 class="tp-sheet-team-name">${team.name}</h2>
-                            <div class="tp-sheet-sub">${(team.division || '').replace(/\n/g, ' ')} • ${team.group || team.category} • 👑 ${cleanCap}</div>
+                            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                                <span style="font-size:0.6rem;font-weight:950;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.12);color:${ctx.accentColor};text-transform:uppercase;letter-spacing:0.6px;">Temp. ${this._escHtml(ctx.yearNum)} · ${this._escHtml(ctx.statusPill)}</span>
+                            </div>
+                            <h2 class="tp-sheet-team-name">${this._escHtml(team.name)}</h2>
+                            <div class="tp-sheet-sub">${this._escHtml((team.division || '').replace(/\n/g, ' '))} • ${this._escHtml(team.group || team.category)} • 👑 ${this._escHtml(cleanCap)}</div>
                         </div>
                         <div class="tp-sheet-pos-pill">
                             <div style="font-size:1.1rem;font-weight:950;line-height:1;">#${m.rank || '-'}</div>
@@ -1092,8 +2006,11 @@
                 </div>
 
                 <div class="tp-sheet-footer">
-                    <button type="button" class="tp-foot-btn whatsapp" style="flex:1;width:100%;" onclick="window.TeamView.openShareModal('${team.id}', '${shareTabParam}')" aria-label="Compartir por WhatsApp">
-                        <i class="fab fa-whatsapp" style="font-size:1.15rem;"></i> Compartir por WhatsApp
+                    <button type="button" class="tp-foot-btn pdf" onclick="window.TeamPdfReportService && window.TeamPdfReportService.openTeamReport('${team.id}')" aria-label="Imprimir o guardar PDF">
+                        <i class="fas fa-file-pdf" style="font-size:1.05rem;"></i> PDF / Imprimir
+                    </button>
+                    <button type="button" class="tp-foot-btn whatsapp" style="flex:1;" onclick="window.TeamView.openShareModal('${team.id}', '${shareTabParam}')" aria-label="Compartir por WhatsApp">
+                        <i class="fab fa-whatsapp" style="font-size:1.15rem;"></i> WhatsApp
                     </button>
                 </div>
             `;
@@ -1131,6 +2048,7 @@
             const next = m.pendingMatch;
             const nextVenue = next ? this.getMatchVenue(next) : '';
             const safeVenue = nextVenue.replace(/'/g, "\\'");
+            const promo = this.computePromotionMath(team, m);
 
             return `
                 <!-- KPIs rápidos del equipo -->
@@ -1159,6 +2077,16 @@
                     </div>
                 </div>
 
+                <!-- Calculadora de Objetivos / Ascenso -->
+                <div class="tp-panel-card tp-promo-math tone-${promo.tone}">
+                    <div class="tp-panel-title" style="margin-bottom:6px;">
+                        <span><i class="fas fa-calculator"></i> Calculadora de Objetivo</span>
+                        <span>${promo.progressPct}% jugado</span>
+                    </div>
+                    <div style="font-size:0.92rem;font-weight:950;color:#0f172a;margin-bottom:3px;">${this._escHtml(promo.headline)}</div>
+                    <div style="font-size:0.75rem;color:#475569;font-weight:750;">${this._escHtml(promo.detail)}</div>
+                </div>
+
                 <!-- Próximo partido o Estado de temporada -->
                 ${next ? `
                 <div class="tp-panel-card" style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#ffffff;border:none;">
@@ -1166,14 +2094,17 @@
                         <span>🎾 Próximo Partido • Jornada ${next.j}</span>
                         <span class="tp-loc-pill ${next.isHome !== false ? 'home' : 'away'}">${next.isHome !== false ? '🏠 Casa' : '✈️ Fuera'}</span>
                     </div>
-                    <div style="font-size:1.12rem;font-weight:950;margin-bottom:8px;">vs ${next.opponent}</div>
+                    <div style="font-size:1.12rem;font-weight:950;margin-bottom:8px;">vs ${this._escHtml(next.opponent)}</div>
                     <div style="font-size:0.78rem;color:#cbd5e1;font-weight:700;display:flex;flex-direction:column;gap:4px;margin-bottom:12px;">
-                        <div><i class="far fa-calendar-alt" style="color:#ccff00;width:18px;"></i> ${next.date || 'Por definir'} • ${next.time || 'TBD'}</div>
-                        <div><i class="fas fa-map-marker-alt" style="color:#ccff00;width:18px;"></i> ${nextVenue}</div>
+                        <div><i class="far fa-calendar-alt" style="color:#ccff00;width:18px;"></i> ${this._escHtml(next.date || 'Por definir')} • ${this._escHtml(next.time || 'TBD')}</div>
+                        <div><i class="fas fa-map-marker-alt" style="color:#ccff00;width:18px;"></i> ${this._escHtml(nextVenue)}</div>
                     </div>
                     <div style="display:flex;gap:8px;">
                         <button type="button" class="tp-btn-outline" style="flex:1;background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);" onclick="window.TeamView.openMapsForVenue('${safeVenue}')">
                             <i class="fas fa-directions"></i> Mapa
+                        </button>
+                        <button type="button" class="tp-btn-outline" style="background:rgba(255,255,255,0.1);color:#38bdf8;border-color:rgba(56,189,248,0.35);" onclick="window.TeamView.openQuickMatchWeather('${safeVenue}')" title="Previsión meteo">
+                            <i class="fas fa-cloud-sun"></i> Clima
                         </button>
                         <button type="button" class="tp-btn-outline" style="background:rgba(255,255,255,0.1);color:#ccff00;border-color:rgba(204,255,0,0.35);" onclick="window.TeamController.showRivalScouting('${team.id}', '${String(next.opponent || '').replace(/'/g, "\\'")}')">
                             <i class="fas fa-binoculars"></i>
@@ -1353,6 +2284,10 @@
             const roster = [...(team.roster || [])].sort((a, b) => (parseFloat(b.pts) || 0) - (parseFloat(a.pts) || 0));
             const maxPts = roster.length > 0 ? Math.max(...roster.map(p => parseFloat(p.pts) || 0)) : 0;
             const cleanCapLower = cleanCap.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const cleanSub = window.getTeamSubcaptain ? window.getTeamSubcaptain(team) : (team.subcaptain || '');
+            const cleanSubLower = this._normStr(cleanSub);
+            const authUser = this.getCurrentAuthUser();
+            const rawAuthName = String(authUser?.name || authUser?.displayName || '').trim();
             const bgColors = ['#0284c7', '#7c3aed', '#db2777', '#d97706', '#059669', '#4f46e5'];
             const teamMov = (this.seasonMovements && this.seasonMovements.hasPrevious && this.seasonMovements.byTeam)
                 ? this.seasonMovements.byTeam[team.id]
@@ -1363,10 +2298,19 @@
             const stayedSet = new Set((teamMov?.stayed || []).map(x => norm(x.name)));
             const departures = [...(teamMov?.left || []), ...(teamMov?.switchedOut || [])];
 
+            const prevPtsByNorm = {};
+            (this.previousSeasonTeams || []).forEach(pt => {
+                (pt.roster || []).forEach(pp => {
+                    const nm = norm(typeof pp === 'string' ? pp : pp.name);
+                    const pts = parseFloat(typeof pp === 'object' ? pp.pts : 0) || 0;
+                    if (nm) prevPtsByNorm[nm] = Math.max(prevPtsByNorm[nm] || 0, pts);
+                });
+            });
+
             return `
                 <div style="position:relative;margin-bottom:12px;">
                     <i class="fas fa-search" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:0.8rem;"></i>
-                    <input type="text" class="tp-search-input" value="${this.rosterSearchQuery}" oninput="window.TeamView.filterSheetRoster(this.value)" placeholder="Filtrar jugador de ${this.getShortTeamName(team.name)}...">
+                    <input type="text" class="tp-search-input" value="${this._escHtml(this.rosterSearchQuery)}" oninput="window.TeamView.filterSheetRoster(this.value)" placeholder="Filtrar jugador de ${this._escHtml(this.getShortTeamName(team.name))}...">
                 </div>
 
                 <div id="tp-sheet-roster-list" style="display:flex;flex-direction:column;gap:8px;">
@@ -1375,8 +2319,11 @@
                         const pPts = Math.round(parseFloat(p.pts) || 0);
                         const pct = maxPts > 0 ? Math.round((pPts / maxPts) * 100) : 0;
                         const pNorm = norm(pName);
-                        const isCap = cleanCapLower.length > 3 && pNorm.includes(cleanCapLower);
+                        const isCap = cleanCapLower.length > 3 && this._namesMatch(pName, cleanCap);
+                        const isSub = !isCap && cleanSubLower.length > 3 && !cleanSubLower.includes('definir') && !cleanSubLower.includes('pendiente') && this._namesMatch(pName, cleanSub);
+                        const isMe = rawAuthName ? this._namesMatch(rawAuthName, pName) : false;
                         const isMVP = maxPts > 0 && pPts === Math.round(maxPts);
+                        const prevPts = prevPtsByNorm[pNorm] || 0;
                         const bg = bgColors[pName.length % bgColors.length];
                         const movTag = teamMov
                             ? (joinedSet.has(pNorm) ? '<span class="tp-mov-badge st-fichaje" style="font-size:0.55rem;padding:1px 6px;">NUEVO</span>'
@@ -1385,15 +2332,20 @@
                             : '';
 
                         return `
-                            <div class="tp-player-card player-roster-row" data-player-name="${pName}" style="cursor:default;">
+                            <div class="tp-player-card player-roster-row ${isMe ? 'is-me-row' : ''}" data-player-name="${this._escHtml(pName)}" style="cursor:default;">
                                 <div class="tp-player-rank ${idx === 0 ? 'top1' : ''}">#${idx + 1}</div>
-                                <div class="tp-avatar" style="background:${bg};">${pName.charAt(0).toUpperCase()}</div>
+                                <div class="tp-avatar" style="background:${bg};">${this._escHtml(pName.charAt(0).toUpperCase())}</div>
                                 <div style="flex:1;min-width:0;">
-                                    <div style="font-size:0.9rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${pName}</div>
+                                    <div style="font-size:0.9rem;font-weight:900;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;">
+                                        <span style="overflow:hidden;text-overflow:ellipsis;">${this._escHtml(pName)}</span>
+                                        ${isMe ? '<span class="tp-mine-tag">TÚ</span>' : ''}
+                                    </div>
                                     <div style="display:flex;align-items:center;gap:5px;margin-top:3px;flex-wrap:wrap;">
                                         ${isCap ? '<span style="background:#0f172a;color:#ccff00;font-size:0.56rem;font-weight:950;padding:1px 6px;border-radius:5px;">CAPITÁN</span>' : ''}
+                                        ${isSub ? '<span style="background:#e0f2fe;color:#0369a1;font-size:0.56rem;font-weight:950;padding:1px 6px;border-radius:5px;">SUBCAP</span>' : ''}
                                         ${isMVP ? '<span style="background:#eab308;color:#fff;font-size:0.56rem;font-weight:950;padding:1px 6px;border-radius:5px;">MVP</span>' : ''}
                                         ${movTag}
+                                        ${prevPts > 0 && this.previousSeasonId ? `<span class="tp-prev-pts-pill">${this._escHtml(this.previousSeasonId)}: ${Math.round(prevPts)}</span>` : ''}
                                         <div style="flex:1;height:5px;background:#e2e8f0;border-radius:4px;overflow:hidden;max-width:90px;">
                                             <div style="width:${pct}%;height:100%;background:#10b981;"></div>
                                         </div>
@@ -1423,7 +2375,36 @@
         }
 
         renderSheetStats(team, m) {
+            const prevTeam = (this.previousSeasonTeams || []).find(pt => pt.id === team.id);
+            const prevMetrics = prevTeam ? this.computeTeamMetrics(prevTeam) : null;
+
             return `
+                ${prevTeam && prevMetrics ? `
+                <div class="tp-panel-card tp-compare-card" style="margin-bottom:12px;">
+                    <div class="tp-panel-title">
+                        <span><i class="fas fa-clock-rotate-left" style="color:#0284c7;"></i> Este equipo vs Temp. ${this._escHtml(this.previousSeasonId || '')}</span>
+                    </div>
+                    <div class="tp-compare-grid">
+                        <div class="tp-compare-item">
+                            <span>Posición</span>
+                            <strong>#${m.rank || '-'} <em>vs #${prevMetrics.rank || '-'}</em></strong>
+                        </div>
+                        <div class="tp-compare-item">
+                            <span>Puntos</span>
+                            <strong>${team.points || 0} <em>vs ${prevTeam.points || 0}</em></strong>
+                        </div>
+                        <div class="tp-compare-item">
+                            <span>Win Rate</span>
+                            <strong>${m.winRate}% <em>vs ${prevMetrics.winRate}%</em></strong>
+                        </div>
+                        <div class="tp-compare-item">
+                            <span>Plantilla</span>
+                            <strong>${(team.roster || []).length} <em>vs ${(prevTeam.roster || []).length}</em></strong>
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
+
                 <!-- Evolución de puntos -->
                 <div class="tp-panel-card">
                     <div class="tp-panel-title">
@@ -1571,6 +2552,36 @@
                 return;
             }
 
+            // Modo Jornadas
+            if (this.activeHubMode === 'matchdays') {
+                if (resultsPanel) resultsPanel.style.display = 'none';
+                const rows = document.querySelectorAll('.tp-mdhub-card');
+                let visible = 0;
+                rows.forEach(row => {
+                    const hay = row.getAttribute('data-search-match') || '';
+                    const show = !query || hay.includes(query);
+                    row.style.display = show ? 'flex' : 'none';
+                    if (show) visible++;
+                });
+                if (noResultsMsg) noResultsMsg.style.display = visible === 0 ? 'block' : 'none';
+                return;
+            }
+
+            // Modo Temporadas / Movimientos
+            if (this.activeHubMode === 'movements') {
+                if (resultsPanel) resultsPanel.style.display = 'none';
+                const rows = document.querySelectorAll('.tp-mov-row');
+                let visible = 0;
+                rows.forEach(row => {
+                    const hay = row.getAttribute('data-search-mov') || '';
+                    const show = !query || hay.includes(query);
+                    row.style.display = show ? 'flex' : 'none';
+                    if (show) visible++;
+                });
+                if (noResultsMsg) noResultsMsg.style.display = visible === 0 ? 'block' : 'none';
+                return;
+            }
+
             // Modo Equipos
             const allTeams = this.lastTeams || [];
             const cards = document.querySelectorAll('#teams-list-grid .team-card');
@@ -1655,10 +2666,11 @@
                 ? engine.collectEntries(list, mode || this._posterMode || 'upcoming')
                 : { effectiveMode: 'upcoming', entries: [] };
 
+            const ctx = this.getSelectedSeasonContext();
             const isResults = collected.effectiveMode === 'results';
             let text = isResults
-                ? `🏆 *RESULTADOS DE LIGA — SOMOS PÁDEL BARCELONA*\n🎾 _Lliga GuinotPrunera 2026_\n\n`
-                : `🔥 *CARTELERA OFICIAL — SOMOS PÁDEL BARCELONA*\n🎾 _Lliga GuinotPrunera 2026_\n\n`;
+                ? `🏆 *RESULTADOS DE LIGA — SOMOS PÁDEL BARCELONA*\n🎾 _${ctx.season.leagueName || 'Lliga GuinotPrunera'} ${ctx.yearNum}_\n\n`
+                : `🔥 *CARTELERA OFICIAL — SOMOS PÁDEL BARCELONA*\n🎾 _${ctx.season.leagueName || 'Lliga GuinotPrunera'} ${ctx.yearNum}_\n\n`;
 
             collected.entries.forEach(({ team, match }) => {
                 const shortT = this.getShortTeamName(team.name);
@@ -3226,19 +4238,24 @@
             const rawName = (currentUser.name || currentUser.displayName || currentUser.fullName || '').trim();
             const cleanName = rawName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-            // 2. Equipos guardados explícitamente en el dispositivo
+            const ctx = this.getSelectedSeasonContext();
+            const seasonTeamsKey = `myTeams_somospadel_s${ctx.seasonId}`;
+
+            // 2. Equipos guardados explícitamente en el dispositivo (aislados por temporada con fallback legado válido)
             let savedTeamIds = [];
             try {
-                const rawSaved = localStorage.getItem('myTeams_somospadel');
+                const rawSaved = localStorage.getItem(seasonTeamsKey) || localStorage.getItem('myTeams_somospadel');
                 if (rawSaved) {
                     const parsed = JSON.parse(rawSaved);
                     if (Array.isArray(parsed)) savedTeamIds = parsed;
                 }
             } catch(e) {}
-            const favTeamId = localStorage.getItem('favTeam_somospadel');
+            const favTeamId = this.getFavoriteTeamId(ctx.seasonId);
             if (favTeamId && !savedTeamIds.includes(favTeamId)) {
                 savedTeamIds.push(favTeamId);
             }
+            const validIds = new Set(allTeams.map(t => t.id));
+            savedTeamIds = savedTeamIds.filter(id => validIds.has(id));
 
             // 3. Buscar coincidencias en rosters o capitanías de los equipos del club
             let userTeams = [];
@@ -3252,8 +4269,8 @@
 
                 if (cleanName && team.roster && Array.isArray(team.roster)) {
                     for (const player of team.roster) {
-                        const pName = (typeof player === 'string' ? player : (player.name || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-                        if (pName && (pName === cleanName || pName.includes(cleanName) || cleanName.includes(pName))) {
+                        const rosterMatchFound = this._namesMatch(rawName, typeof player === 'string' ? player : (player.name || ''));
+                        if (rosterMatchFound) {
                             isMember = true;
                             rosterMatch = player;
                             break;
@@ -3298,15 +4315,44 @@
             this.renderMyTeamDetail(userTeams, activeTeam, rawName);
         }
 
+        renderMyTeamSeasonMiniBar() {
+            const svc = window.TeamSeasonService;
+            const seasonsList = svc ? svc.getSeasonsSync() : [];
+            if (!seasonsList || seasonsList.length <= 1) return '';
+            const ctx = this.getSelectedSeasonContext();
+            return `
+                <div class="mt-season-mini-bar">
+                    <span class="mt-sm-lbl"><i class="fas fa-calendar-alt"></i> Temporada</span>
+                    <div class="mt-sm-pills">
+                        ${seasonsList.map(s => {
+                            const sid = String(s.id);
+                            const isAct = sid === String(ctx.seasonId);
+                            const sTheme = svc ? svc.getSeasonTheme(s) : { statusPill: '' };
+                            return `
+                                <button type="button"
+                                        class="mt-sm-pill ${isAct ? 'active' : ''}"
+                                        onclick="window.TeamController && window.TeamController.switchSeason('${sid}')">
+                                    <span>${this._escHtml(s.shortLabel || sid)}</span>
+                                    <span class="mt-sm-tag">${this._escHtml(sTheme.statusPill)}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
         renderMyTeamOnboarding(allTeams, rawName) {
+            const ctx = this.getSelectedSeasonContext();
             this.container.innerHTML = `
                 <div class="mt-hub animate-fade-in">
+                    ${this.renderMyTeamSeasonMiniBar()}
                     <div class="mt-onboard-card">
                         <div style="width:72px;height:72px;margin:0 auto 14px;background:linear-gradient(135deg,#f7fee7,#ecfccb);border:2.5px solid #84cc16;border-radius:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(132,204,22,0.18);">
                             <i class="fas fa-shield-alt" style="font-size:1.9rem;color:#4d7c0f;"></i>
                         </div>
                         <div class="mt-badge-soft lime" style="display:inline-flex;align-items:center;gap:5px;margin-bottom:10px;">
-                            <i class="fas fa-star"></i> MI EQUIPO OFICIAL
+                            <i class="fas fa-star"></i> MI EQUIPO OFICIAL • ${this._escHtml(ctx.yearNum)}
                         </div>
                         <h2 style="color:#0f172a;font-weight:950;font-size:1.6rem;margin:0 0 8px;letter-spacing:-0.4px;">
                             ¡Hola, ${rawName || 'Jugador/a'}! 👋
@@ -3799,6 +4845,10 @@
                                 <span class="mt-tool-icon" style="background:#f3e8ff;color:#7c3aed;"><i class="fas fa-photo-video"></i></span>
                                 Cartelera Club
                             </button>
+                            <button type="button" class="mt-tool-btn" style="grid-column:span 2;flex-direction:row;padding:12px;" onclick="window.TeamPdfReportService && window.TeamPdfReportService.openTeamReport('${activeTeam.id}')">
+                                <span class="mt-tool-icon" style="background:#fef2f2;color:#dc2626;"><i class="fas fa-file-pdf"></i></span>
+                                <span>Imprimir / Exportar Informe PDF Completo (A4)</span>
+                            </button>
                         </div>
                     </div>
                 `;
@@ -3806,6 +4856,8 @@
 
             this.container.innerHTML = `
                 <div class="mt-hub animate-fade-in">
+
+                    ${this.renderMyTeamSeasonMiniBar()}
 
                     <!-- 🛡️ BARRA SUPERIOR: SELECTOR DE EQUIPOS + CONFIGURAR -->
                     <div class="mt-topbar">
@@ -4005,12 +5057,15 @@
         }
 
         saveAndSetMyTeams(primaryId, secondaryId) {
+            const ctx = this.getSelectedSeasonContext();
             const selected = [primaryId];
             if (secondaryId && secondaryId !== 'none' && secondaryId !== primaryId) {
                 selected.push(secondaryId);
             }
+            localStorage.setItem(`myTeams_somospadel_s${ctx.seasonId}`, JSON.stringify(selected));
             localStorage.setItem('myTeams_somospadel', JSON.stringify(selected));
             if (primaryId) {
+                localStorage.setItem(`favTeam_somospadel_s${ctx.seasonId}`, primaryId);
                 localStorage.setItem('favTeam_somospadel', primaryId);
             }
             this.activeMyTeamIndex = 0;
@@ -4023,13 +5078,14 @@
 
         openChangeMyTeamsModal() {
             const allTeams = this.lastTeams && this.lastTeams.length > 0 ? this.lastTeams : (window.ClubTeamsData || []);
-            
+            const ctx = this.getSelectedSeasonContext();
+
             let savedTeamIds = [];
             try {
-                const raw = localStorage.getItem('myTeams_somospadel');
+                const raw = localStorage.getItem(`myTeams_somospadel_s${ctx.seasonId}`) || localStorage.getItem('myTeams_somospadel');
                 if (raw) savedTeamIds = JSON.parse(raw);
             } catch(e) {}
-            const currentFav = savedTeamIds[0] || localStorage.getItem('favTeam_somospadel') || (allTeams[0] ? allTeams[0].id : '');
+            const currentFav = savedTeamIds[0] || this.getFavoriteTeamId(ctx.seasonId) || (allTeams[0] ? allTeams[0].id : '');
             const currentSec = savedTeamIds[1] || 'none';
 
             const modalHtml = `

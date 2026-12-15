@@ -96,13 +96,24 @@
         }
         
         if (monthIndex !== -1) {
-            const dateObj = new Date(2026, monthIndex, day);
+            const seasonStr = String(
+                (typeof window !== 'undefined' && window.TeamSeasonService && window.TeamSeasonService.getSelectedSeasonId()) ||
+                new Date().getFullYear()
+            );
+            const yearMatch = seasonStr.match(/\d{4}/);
+            const targetYear = yearMatch ? parseInt(yearMatch[0], 10) : new Date().getFullYear();
+            const dateObj = new Date(targetYear, monthIndex, day);
             const daysOfWeek = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
             const dayOfWeek = daysOfWeek[dateObj.getDay()];
-            return `${dayOfWeek} ${day} de ${monthName} de 2026`;
+            return `${dayOfWeek} ${day} de ${monthName} de ${targetYear}`;
         }
-        
-        return `${day} de ${monthName} de 2026`;
+
+        const fallbackYearMatch = String(
+            (typeof window !== 'undefined' && window.TeamSeasonService && window.TeamSeasonService.getSelectedSeasonId()) ||
+            new Date().getFullYear()
+        ).match(/\d{4}/);
+        const fallbackYear = fallbackYearMatch ? fallbackYearMatch[0] : new Date().getFullYear();
+        return `${day} de ${monthName} de ${fallbackYear}`;
     };
 
     const getConvocatoriaTime = (timeStr) => {
@@ -182,20 +193,45 @@
             this.currentConvoData = null;
             this.currentSelectedRsvpStatus = null;
             this.activeRsvpModalData = null;
-            this.currentSeasonId = '2026';
+            this.currentSeasonId = (typeof window !== 'undefined' && window.TeamSeasonService)
+                ? window.TeamSeasonService.getSelectedSeasonId()
+                : String(new Date().getFullYear());
             this.previousSeasonTeams = [];
             this.seasonMovements = null;
+            this._seasonSwitchToken = 0;
         }
 
         async init() {
             console.log("👥 [TeamController] Initializing...");
 
-            if (window.ClubTeamsData && window.ClubTeamsData.length > 0) {
-                if (!window._InitialClubTeamsData2026) {
-                    window._InitialClubTeamsData2026 = JSON.parse(JSON.stringify(window.ClubTeamsData));
-                }
-                console.log(`` + E.check + ` [TeamController] Instantly loading ${window.ClubTeamsData.length} teams from Local Data.`);
+            if (window.ClubTeamsData && window.ClubTeamsData.length > 0 && !window._InitialClubTeamsData2026) {
+                window._InitialClubTeamsData2026 = JSON.parse(JSON.stringify(window.ClubTeamsData));
                 this.localBackup = JSON.parse(JSON.stringify(window._InitialClubTeamsData2026));
+            }
+
+            if (window.TeamSeasonService && typeof window.TeamSeasonService.getSeasonTeamsSync === 'function') {
+                const syncSid = window.TeamSeasonService.getSelectedSeasonId();
+                const syncTeams = window.TeamSeasonService.getSeasonTeamsSync(syncSid);
+                const prevSid = window.TeamSeasonService.getPreviousSeasonId(syncSid);
+                const prevSyncTeams = prevSid ? window.TeamSeasonService.getSeasonTeamsSync(prevSid) : [];
+                if (syncTeams.length > 0) {
+                    this.currentSeasonId = syncSid;
+                    this.previousSeasonTeams = prevSyncTeams;
+                    this.seasonMovements = window.TeamSeasonService.computeSeasonMovements(syncTeams, prevSyncTeams);
+                    this.teams = syncTeams;
+                    window.ClubTeamsData = syncTeams;
+                    if (window.TeamView) {
+                        window.TeamView.currentSeasonId = syncSid;
+                        window.TeamView.currentSeasonContext = window.TeamSeasonService.getSeasonContext(syncSid);
+                        window.TeamView.previousSeasonId = prevSid;
+                        window.TeamView.previousSeasonTeams = prevSyncTeams;
+                        window.TeamView.seasonMovements = this.seasonMovements;
+                    }
+                    this.render();
+                }
+            } else if (window.ClubTeamsData && window.ClubTeamsData.length > 0) {
+                console.log(`` + E.check + ` [TeamController] Instantly loading ${window.ClubTeamsData.length} teams from Local Data.`);
+                this.localBackup = JSON.parse(JSON.stringify(window._InitialClubTeamsData2026 || window.ClubTeamsData));
                 this.teams = window.ClubTeamsData;
                 this.render();
             }
@@ -220,7 +256,12 @@
             // Cargar catálogo multi-temporada y suscribirse a la temporada seleccionada
             if (window.TeamSeasonService) {
                 try {
+                    const tokenBefore = this._seasonSwitchToken;
                     await window.TeamSeasonService.getSeasons(true);
+                    if (this._seasonSwitchToken !== tokenBefore) {
+                        // El usuario cambió de temporada manualmente mientras cargaba
+                        return;
+                    }
                     const targetSeasonId = window.TeamSeasonService.getSelectedSeasonId();
                     await this.switchSeason(targetSeasonId, false);
                     return;
@@ -290,6 +331,7 @@
             const svc = window.TeamSeasonService;
             if (!svc) return;
 
+            const myToken = ++this._seasonSwitchToken;
             const sid = svc.setSelectedSeasonId(seasonId, emitEvent);
             this.currentSeasonId = sid;
 
@@ -298,11 +340,39 @@
                 this.unsubscribe = null;
             }
 
-            // Cargar equipos de temporada anterior para calcular renovados / fichajes / bajas
             const prevId = svc.getPreviousSeasonId(sid);
-            this.previousSeasonTeams = prevId ? await svc.getSeasonTeams(prevId) : [];
+
+            // Pintado instantáneo (0ms) con caché/datos locales mientras Firestore responde
+            if (typeof svc.getSeasonTeamsSync === 'function') {
+                const instantTeams = svc.getSeasonTeamsSync(sid);
+                const instantPrev = prevId ? svc.getSeasonTeamsSync(prevId) : [];
+                if (instantTeams.length > 0 || sid !== '2026') {
+                    this.previousSeasonTeams = instantPrev;
+                    this.teams = instantTeams;
+                    window.ClubTeamsData = instantTeams;
+                    this.seasonMovements = svc.computeSeasonMovements(instantTeams, instantPrev);
+                    if (window.TeamView) {
+                        window.TeamView.currentSeasonId = sid;
+                        window.TeamView.currentSeasonContext = typeof svc.getSeasonContext === 'function'
+                            ? svc.getSeasonContext(sid)
+                            : null;
+                        window.TeamView.seasonMovements = this.seasonMovements;
+                        window.TeamView.previousSeasonId = prevId;
+                        window.TeamView.previousSeasonTeams = instantPrev;
+                    }
+                    const activeRouteNow = window.Router && window.Router.currentRoute;
+                    if (activeRouteNow === 'my_team') this.renderMyTeam();
+                    else this.render();
+                }
+            }
+
+            // Cargar equipos de temporada anterior para calcular renovados / fichajes / bajas
+            const loadedPrev = prevId ? await svc.getSeasonTeams(prevId) : [];
+            if (this._seasonSwitchToken !== myToken) return;
+            this.previousSeasonTeams = loadedPrev;
 
             this.unsubscribe = svc.subscribeSeasonTeams(sid, (seasonTeams) => {
+                if (this._seasonSwitchToken !== myToken) return;
                 const enriched = (seasonTeams || []).map(t => {
                     const copy = { ...t };
                     if ((!copy.captain || String(copy.captain).includes('Pendiente') || String(copy.captain).includes('definir')) && window.getTeamCaptain) {
@@ -320,11 +390,28 @@
 
                 if (window.TeamView) {
                     window.TeamView.currentSeasonId = sid;
+                    window.TeamView.currentSeasonContext = typeof svc.getSeasonContext === 'function'
+                        ? svc.getSeasonContext(sid)
+                        : null;
                     window.TeamView.seasonMovements = this.seasonMovements;
                     window.TeamView.previousSeasonId = prevId;
+                    window.TeamView.previousSeasonTeams = this.previousSeasonTeams;
                 }
 
-                this.render();
+                // Actualizar badge dinámico del subnav si está visible en el DOM
+                try {
+                    const teamsSubnavBadge = document.querySelector('#subnav-app-bar button[data-tab-id="teams"] .subnav-micro-badge');
+                    if (teamsSubnavBadge) {
+                        teamsSubnavBadge.textContent = `${enriched.length} EQ · ${sid}`;
+                    }
+                } catch (e) {}
+
+                const activeRoute = window.Router && window.Router.currentRoute;
+                if (activeRoute === 'my_team') {
+                    this.renderMyTeam();
+                } else {
+                    this.render();
+                }
             });
         }
 
@@ -905,7 +992,18 @@
             }
         }
 
-        renderMyTeam() {
+        async renderMyTeam() {
+            if (window.TeamSeasonService && !window.TeamSeasonService._initialized) {
+                try {
+                    await window.TeamSeasonService.getSeasons(true);
+                    const targetSeasonId = window.TeamSeasonService.getSelectedSeasonId();
+                    await this.switchSeason(targetSeasonId, false);
+                    return;
+                } catch (err) {
+                    console.warn('⚠️ [TeamController] renderMyTeam fallback:', err);
+                }
+            }
+
             if (this.teams && this.teams.length > 0) {
                 if (window.TeamView) {
                     window.TeamView.renderMyTeam(this.teams);
