@@ -322,7 +322,7 @@
                     width: 100%;
                     height: 100%;
                     object-fit: cover;
-                    object-position: center 22%;
+                    object-position: center 12%;
                     display: block;
                 }
                 .sp-fut-stat-row {
@@ -1345,36 +1345,49 @@
                                 box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35); transition: all 0.2s;
                             ">
                                 <i class="fas fa-comment-dots" style="font-size: 1rem; color: #7dd3fc;"></i>
-                                <span>💬 ENVIAR MENSAJE PRIVADO</span>
+                                <span>ENVIAR MENSAJE PRIVADO</span>
                             </button>
                             ` : ''}
 
-                            <button type="button" id="fut-share-story-btn" onclick="window.PadelFutCard.generateAndShareStory()" style="
-                                background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
-                                border: none; color: #ffffff;
-                                padding: 13px; border-radius: 14px; font-weight: 950; font-size: 0.8rem;
-                                text-transform: uppercase; letter-spacing: 0.5px; cursor: pointer;
-                                display: flex; align-items: center; justify-content: center; gap: 8px;
-                                box-shadow: 0 6px 18px rgba(220,39,67,0.32);
-                            ">
-                                <i class="fab fa-instagram" style="font-size: 1.1rem;"></i>
-                                <span>SUBIR A INSTAGRAM STORY (9:16)</span>
-                            </button>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                <button type="button" id="fut-share-wa-btn" onclick="window.PadelFutCard.shareCardWhatsApp()" style="
+                                    background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+                                    border: none; color: #ffffff;
+                                    padding: 12px 8px; border-radius: 14px; font-weight: 950; font-size: 0.74rem;
+                                    text-transform: uppercase; letter-spacing: 0.35px; cursor: pointer;
+                                    display: flex; align-items: center; justify-content: center; gap: 6px;
+                                    box-shadow: 0 6px 16px rgba(37, 211, 102, 0.28);
+                                ">
+                                    <i class="fab fa-whatsapp" style="font-size: 1.05rem;"></i>
+                                    <span>WhatsApp (Img)</span>
+                                </button>
+                                <button type="button" id="fut-share-story-btn" onclick="window.PadelFutCard.generateAndShareStory()" style="
+                                    background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+                                    border: none; color: #ffffff;
+                                    padding: 12px 8px; border-radius: 14px; font-weight: 950; font-size: 0.74rem;
+                                    text-transform: uppercase; letter-spacing: 0.35px; cursor: pointer;
+                                    display: flex; align-items: center; justify-content: center; gap: 6px;
+                                    box-shadow: 0 6px 16px rgba(220,39,67,0.28);
+                                ">
+                                    <i class="fab fa-instagram" style="font-size: 1.05rem;"></i>
+                                    <span>Story IG (9:16)</span>
+                                </button>
+                            </div>
 
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                <button type="button" onclick="window.PadelFutCard.downloadStoryPNG()" style="
+                                <button type="button" onclick="window.PadelFutCard.downloadStoryPNG('card')" style="
                                     background: #f8fafc; border: 1.5px solid #cbd5e1;
-                                    color: #0f172a; padding: 10px 8px; border-radius: 13px; font-weight: 900; font-size: 0.71rem;
+                                    color: #0f172a; padding: 10px 8px; border-radius: 13px; font-weight: 900; font-size: 0.69rem;
                                     text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
                                 ">
-                                    <i class="fas fa-download"></i> Guardar PNG
+                                    <i class="fas fa-download"></i> Guardar Carta 4:5
                                 </button>
-                                <button type="button" onclick="window.PadelFutCard.shareCardWhatsApp()" style="
-                                    background: #f0fdf4; border: 1.5px solid #86efac;
-                                    color: #166534; padding: 10px 8px; border-radius: 13px; font-weight: 900; font-size: 0.71rem;
+                                <button type="button" onclick="window.PadelFutCard.downloadStoryPNG('story')" style="
+                                    background: #f8fafc; border: 1.5px solid #cbd5e1;
+                                    color: #0f172a; padding: 10px 8px; border-radius: 13px; font-weight: 900; font-size: 0.69rem;
                                     text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
                                 ">
-                                    <i class="fab fa-whatsapp" style="color: #16a34a; font-size: 0.9rem;"></i> WhatsApp
+                                    <i class="fas fa-mobile-screen"></i> Guardar Story 9:16
                                 </button>
                             </div>
 
@@ -1650,9 +1663,19 @@
         },
 
         /**
+         * Determina si la carta pertenece al jugador actualmente conectado
+         */
+        _isOwnCard(data) {
+            const currentUser = this._resolveCurrentUser();
+            const myUid = currentUser ? (currentUser.id || currentUser.uid || '') : '';
+            const cardUid = data?.userId || '';
+            return Boolean(!cardUid || (myUid && String(cardUid) === String(myUid)));
+        },
+
+        /**
          * Dibuja una imagen con recorte proporcional tipo object-fit: cover (sesgo hacia rostro arriba)
          */
-        _drawCoverImage(ctx, img, x, y, w, h, focusY = 0.28) {
+        _drawCoverImage(ctx, img, x, y, w, h, focusY = 0.14) {
             const iw = img.naturalWidth || img.width || w;
             const ih = img.naturalHeight || img.height || h;
             const scale = Math.max(w / iw, h / ih);
@@ -1763,15 +1786,378 @@
         },
 
         /**
-         * Renderiza la Story en un Canvas nativo 9:16 (1080x1920) con Trading Card Pro
+         * Dibuja la FC 27 Pro Trading Card dentro de un Canvas 2D con recorte estricto de foto y pie alineado
+         */
+        async _drawTradingCardOnCanvas(ctx, data, cx, cy, cw, ch, cr) {
+            const t = data.theme || CARD_THEMES.gold;
+            const s = cw / 750;
+            const borderStops = t.canvasStops || ['#FEF08A', '#D97706', '#FDE047'];
+
+            const roundRect = (x, y, width, height, r) => {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.lineTo(x + width - r, y);
+                ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+                ctx.lineTo(x + width, y + height - r);
+                ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+                ctx.lineTo(x + r, y + height);
+                ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+                ctx.lineTo(x, y + r);
+                ctx.quadraticCurveTo(x, y, x + r, y);
+                ctx.closePath();
+            };
+
+            ctx.save();
+            const borderGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+            borderGrad.addColorStop(0, borderStops[0]);
+            borderGrad.addColorStop(0.5, borderStops[1]);
+            borderGrad.addColorStop(1, borderStops[2]);
+
+            ctx.shadowColor = t.glowShadow;
+            ctx.shadowBlur = 46 * s;
+            roundRect(cx, cy, cw, ch, cr);
+            const cardInnerGrad = ctx.createLinearGradient(cx, cy, cx, cy + ch);
+            cardInnerGrad.addColorStop(0, t.bodyGradTop);
+            cardInnerGrad.addColorStop(0.56, t.bodyGradMid);
+            cardInnerGrad.addColorStop(1, t.bodyGradBot);
+            ctx.fillStyle = cardInnerGrad;
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = borderGrad;
+            ctx.lineWidth = Math.max(4, 8 * s);
+            ctx.stroke();
+
+            // Clip interior de la Trading Card
+            ctx.save();
+            roundRect(cx + 3 * s, cy + 3 * s, cw - 6 * s, ch - 6 * s, Math.max(8, cr - 3 * s));
+            ctx.clip();
+
+            // 1. ZONA HERO SUPERIOR estrictamente recortada a heroH (cero sangrado hacia stats!)
+            const heroH = Math.round(ch * 0.535);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx, cy, cw, heroH);
+            ctx.clip();
+
+            const spotGrad = ctx.createRadialGradient(
+                cx + cw * 0.58, cy + heroH * 0.42, 20 * s,
+                cx + cw * 0.58, cy + heroH * 0.42, cw * 0.52
+            );
+            spotGrad.addColorStop(0, t.photoGlow);
+            spotGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = spotGrad;
+            ctx.fillRect(cx, cy, cw, heroH);
+
+            if (data.hasCustomPhoto) {
+                try {
+                    const img = await this._loadImage(data.photoUrl);
+                    this._drawCoverImage(ctx, img, cx, cy, cw, heroH, 0.12);
+                } catch (_) {
+                    this._drawCanvasPadelSilhouette(ctx, t, cx + 170 * s, cy + 70 * s, 430 * s, 460 * s);
+                }
+            } else {
+                this._drawCanvasPadelSilhouette(ctx, t, cx + 170 * s, cy + 70 * s, 430 * s, 460 * s);
+            }
+
+            // Viñeta lateral izquierda para el rail clásico FIFA 27
+            const leftScrim = ctx.createLinearGradient(cx, 0, cx + cw * 0.74, 0);
+            leftScrim.addColorStop(0, 'rgba(6,9,18,0.88)');
+            leftScrim.addColorStop(0.34, 'rgba(6,9,18,0.52)');
+            leftScrim.addColorStop(0.72, 'rgba(6,9,18,0.08)');
+            leftScrim.addColorStop(1, 'transparent');
+            ctx.fillStyle = leftScrim;
+            ctx.fillRect(cx, cy, cw, heroH);
+
+            // Fundido vertical inferior opaco exactamente en cy + heroH
+            const scrimGrad = ctx.createLinearGradient(0, cy, 0, cy + heroH);
+            scrimGrad.addColorStop(0, 'rgba(6,9,18,0.26)');
+            scrimGrad.addColorStop(0.28, 'transparent');
+            scrimGrad.addColorStop(0.74, 'rgba(6,9,18,0.78)');
+            scrimGrad.addColorStop(1, t.bodyGradMid);
+            ctx.fillStyle = scrimGrad;
+            ctx.fillRect(cx, cy, cw, heroH);
+            ctx.restore(); // fin clip heroH
+
+            // 2. ZONA INFERIOR SÓLIDA (garantiza fondo oscuro limpio tras nombre y stats)
+            const lowerY = cy + heroH - 2;
+            const lowerH = ch - heroH + 2;
+            const lowerGrad = ctx.createLinearGradient(0, lowerY, 0, cy + ch);
+            lowerGrad.addColorStop(0, t.bodyGradMid);
+            lowerGrad.addColorStop(1, t.bodyGradBot);
+            ctx.fillStyle = lowerGrad;
+            ctx.fillRect(cx, lowerY, cw, lowerH);
+
+            // Trama geométrica sutil en la mitad inferior
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(cx, lowerY, cw, lowerH);
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.lineWidth = Math.max(1, 1.5 * s);
+            const step = 44 * s;
+            for (let gx = -lowerH; gx < cw + lowerH; gx += step) {
+                ctx.beginPath();
+                ctx.moveTo(cx + gx, lowerY);
+                ctx.lineTo(cx + gx + lowerH * 0.6, cy + ch);
+                ctx.moveTo(cx + gx + lowerH * 0.6, lowerY);
+                ctx.lineTo(cx + gx, cy + ch);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Marco biselado interior sutil
+            ctx.save();
+            roundRect(cx + 14 * s, cy + 14 * s, cw - 28 * s, ch - 28 * s, Math.max(12, cr - 12 * s));
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = Math.max(1.5, 2 * s);
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. RAIL IZQUIERDO CLÁSICO FIFA 27 (OVR metálico + POS + Logo + PlayStyle+)
+            const railX = cx + 112 * s;
+            ctx.save();
+            ctx.textAlign = 'center';
+            const ovrGrad = ctx.createLinearGradient(0, cy + 36 * s, 0, cy + 160 * s);
+            ovrGrad.addColorStop(0, '#FFFFFF');
+            ovrGrad.addColorStop(0.58, t.accent);
+            ovrGrad.addColorStop(1, t.accentDeep || t.accent);
+            ctx.fillStyle = ovrGrad;
+            ctx.font = `950 ${Math.round(116 * s)}px "Outfit", sans-serif`;
+            ctx.shadowColor = 'rgba(0,0,0,0.75)';
+            ctx.shadowBlur = 18 * s;
+            ctx.fillText(String(data.ovr), railX, cy + 144 * s);
+
+            ctx.shadowBlur = 8 * s;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `950 ${Math.round(38 * s)}px "Outfit", sans-serif`;
+            ctx.fillText(data.position, railX, cy + 194 * s);
+
+            ctx.shadowBlur = 0;
+            const railDiv = ctx.createLinearGradient(railX - 42 * s, 0, railX + 42 * s, 0);
+            railDiv.addColorStop(0, 'transparent');
+            railDiv.addColorStop(0.5, t.accent);
+            railDiv.addColorStop(1, 'transparent');
+            ctx.strokeStyle = railDiv;
+            ctx.lineWidth = Math.max(2, 4 * s);
+            ctx.beginPath();
+            ctx.moveTo(railX - 42 * s, cy + 214 * s);
+            ctx.lineTo(railX + 42 * s, cy + 214 * s);
+            ctx.stroke();
+
+            let clubImg = null;
+            try {
+                clubImg = await this._loadImage(CLUB_LOGO_PNG);
+                this._drawContainImage(ctx, clubImg, railX - 30 * s, cy + 232 * s, 60 * s, 60 * s);
+            } catch (_) {}
+
+            roundRect(railX - 74 * s, cy + 310 * s, 148 * s, 40 * s, 14 * s);
+            ctx.fillStyle = 'rgba(6, 9, 18, 0.72)';
+            ctx.fill();
+            ctx.strokeStyle = t.dividerColor;
+            ctx.lineWidth = Math.max(1.5, 2 * s);
+            ctx.stroke();
+
+            ctx.fillStyle = t.accent;
+            ctx.font = `950 ${Math.round(20 * s)}px "Outfit", sans-serif`;
+            ctx.fillText(`${data.playStyle.icon} ${data.playStyle.code}`, railX, cy + 337 * s);
+            ctx.restore();
+
+            // 4. STACK SUPERIOR DERECHO: TIER + RACHA
+            ctx.save();
+            const badgeW = 248 * s;
+            const badgeH = 52 * s;
+            const badgeX = cx + cw - badgeW - 32 * s;
+            const badgeY = cy + 32 * s;
+            roundRect(badgeX, badgeY, badgeW, badgeH, 26 * s);
+            ctx.fillStyle = 'rgba(6, 9, 18, 0.76)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = Math.max(1.5, 2 * s);
+            ctx.stroke();
+
+            ctx.fillStyle = t.accent;
+            ctx.beginPath();
+            ctx.arc(badgeX + 26 * s, badgeY + badgeH / 2, 6.5 * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `950 ${Math.round(20 * s)}px "Outfit", sans-serif`;
+            ctx.fillText(`${t.tierBadge} · 27`, badgeX + 44 * s, badgeY + badgeH / 2 + 1 * s);
+
+            if (data.streakText && data.streakText !== '—') {
+                const stW = 104 * s;
+                const stH = 36 * s;
+                const stX = cx + cw - stW - 32 * s;
+                const stY = badgeY + badgeH + 10 * s;
+                roundRect(stX, stY, stW, stH, 18 * s);
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(16, 185, 129, 0.50)';
+                ctx.lineWidth = Math.max(1.5, 2 * s);
+                ctx.stroke();
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#6ee7b7';
+                ctx.font = `900 ${Math.round(18 * s)}px "Outfit", sans-serif`;
+                ctx.fillText(String(data.streakText), stX + stW / 2, stY + stH / 2 + 1 * s);
+            }
+            ctx.restore();
+
+            // 5. LÍNEA HORIZON + NOMBRE + SUBLÍNEA
+            ctx.save();
+            const divGrad = ctx.createLinearGradient(cx + 45 * s, 0, cx + cw - 45 * s, 0);
+            divGrad.addColorStop(0, 'transparent');
+            divGrad.addColorStop(0.5, t.accent);
+            divGrad.addColorStop(1, 'transparent');
+            ctx.strokeStyle = divGrad;
+            ctx.lineWidth = Math.max(2, 3 * s);
+            ctx.beginPath();
+            ctx.moveTo(cx + 45 * s, cy + 530 * s);
+            ctx.lineTo(cx + cw - 45 * s, cy + 530 * s);
+            ctx.stroke();
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#FFFFFF';
+            let namePx = Math.round(56 * s);
+            ctx.font = `950 ${namePx}px "Outfit", sans-serif`;
+            while (ctx.measureText(data.name).width > cw - 90 * s && namePx > Math.round(30 * s)) {
+                namePx -= 2;
+                ctx.font = `950 ${namePx}px "Outfit", sans-serif`;
+            }
+            ctx.fillText(data.name, cx + cw / 2, cy + 592 * s);
+
+            ctx.fillStyle = '#CBD5E1';
+            ctx.font = `850 ${Math.round(24 * s)}px "Outfit", sans-serif`;
+            ctx.fillText(data.cardSubline || `${t.tierBadge} · LVL ${data.level} · 0 PJ`, cx + cw / 2, cy + 634 * s);
+            ctx.restore();
+
+            // 6. PANEL 3x2 CON ESPINA METÁLICA CENTRAL Y BARRAS DE ENERGÍA
+            const leftStats = [
+                { k: 'NIV', v: data.attributes.NIV },
+                { k: 'VIC', v: data.attributes.VIC },
+                { k: 'ATA', v: data.attributes.ATA }
+            ];
+            const rightStats = [
+                { k: 'SOL', v: data.attributes.SOL },
+                { k: 'FOR', v: data.attributes.FOR },
+                { k: 'EXP', v: data.attributes.EXP }
+            ];
+            ctx.save();
+            const panelX = cx + 40 * s;
+            const panelY = cy + 662 * s;
+            const panelW = cw - 80 * s;
+            const panelH = 294 * s;
+            roundRect(panelX, panelY, panelW, panelH, 34 * s);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = Math.max(1.5, 2 * s);
+            ctx.stroke();
+
+            const spineGrad = ctx.createLinearGradient(0, panelY + 24 * s, 0, panelY + panelH - 24 * s);
+            spineGrad.addColorStop(0, 'transparent');
+            spineGrad.addColorStop(0.5, t.accent);
+            spineGrad.addColorStop(1, 'transparent');
+            ctx.strokeStyle = spineGrad;
+            ctx.lineWidth = Math.max(1.5, 2.5 * s);
+            ctx.beginPath();
+            ctx.moveTo(cx + cw / 2, panelY + 24 * s);
+            ctx.lineTo(cx + cw / 2, panelY + panelH - 24 * s);
+            ctx.stroke();
+
+            const drawCanvasStatRow = (rx, ry, rw, item) => {
+                const isMissing = item.v === null || item.v === undefined;
+                const isTop = !isMissing && item.k === data.topAttrKey;
+                if (isTop) {
+                    roundRect(rx - 12 * s, ry - 44 * s, rw + 24 * s, 78 * s, 18 * s);
+                    ctx.fillStyle = t.accentSoft;
+                    ctx.fill();
+                }
+
+                ctx.save();
+                if (isMissing) ctx.globalAlpha = 0.38;
+                ctx.textAlign = 'left';
+                ctx.fillStyle = isTop ? t.accent : '#FFFFFF';
+                ctx.font = `950 ${Math.round(52 * s)}px "Outfit", sans-serif`;
+                ctx.fillText(isMissing ? '—' : String(item.v), rx, ry);
+                ctx.restore();
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = isTop ? t.accent : '#94A3B8';
+                ctx.font = `900 ${Math.round(28 * s)}px "Outfit", sans-serif`;
+                ctx.fillText(`${item.k}${isTop ? ' ★' : ''}`, rx + rw, ry - 4 * s);
+
+                const barY = ry + 12 * s;
+                const barH = Math.max(5, Math.round(7 * s));
+                ctx.fillStyle = 'rgba(255,255,255,0.10)';
+                roundRect(rx, barY, rw, barH, 4 * s);
+                ctx.fill();
+
+                if (!isMissing) {
+                    const fillW = Math.round(rw * Math.max(0.12, Math.min(1, item.v / 100)));
+                    ctx.fillStyle = isTop || item.v >= 80 ? t.accent : 'rgba(255,255,255,0.68)';
+                    roundRect(rx, barY, fillW, barH, 4 * s);
+                    ctx.fill();
+                }
+            };
+
+            const colInnerW = (panelW / 2) - 70 * s;
+            const col1X = panelX + 34 * s;
+            const col2X = cx + cw / 2 + 36 * s;
+            const rowBaseY = panelY + 66 * s;
+            const rowGapY = 92 * s;
+
+            leftStats.forEach((st, idx) => drawCanvasStatRow(col1X, rowBaseY + idx * rowGapY, colInnerW, st));
+            rightStats.forEach((st, idx) => drawCanvasStatRow(col2X, rowBaseY + idx * rowGapY, colInnerW, st));
+            ctx.restore();
+
+            // 7. PIE FIRMA CENTRADO SIN SOLAPES CON LA PELOTITA
+            ctx.save();
+            const midX = cx + cw / 2;
+            const footBaselineY = cy + ch - 31 * s;
+            const ballSize = 30 * s;
+
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = `900 ${Math.round(21 * s)}px "Outfit", sans-serif`;
+            ctx.fillText('SOMOSPADEL BCN', midX - 28 * s, footBaselineY);
+
+            if (clubImg) {
+                this._drawContainImage(ctx, clubImg, midX - ballSize / 2, footBaselineY - ballSize / 2, ballSize, ballSize);
+            }
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = t.accent;
+            ctx.font = `900 ${Math.round(21 * s)}px "Outfit", sans-serif`;
+            ctx.fillText('FC 27 PRO', midX + 28 * s, footBaselineY);
+            ctx.restore();
+
+            ctx.restore(); // end inner clip
+            ctx.restore(); // end card shadow
+        },
+
+        /**
+         * Renderiza la Carta HD en Canvas nativo en formato 'story' (1080x1920) o 'card' (1080x1350 para WhatsApp/Feed)
+         * @param {Object} data
+         * @param {'story'|'card'} format
          * @returns {Promise<HTMLCanvasElement>}
          */
-        async renderStoryCanvas(data = this.currentData) {
+        async renderCardCanvas(data = this.currentData, format = 'story') {
             data = data || this.currentData || this.calculateCardData();
             const t = data.theme || CARD_THEMES.gold;
+            const isCardFormat = format === 'card';
+            const isOwn = this._isOwnCard(data);
+
+            const W = 1080;
+            const H = isCardFormat ? 1350 : 1920;
             const canvas = document.createElement('canvas');
-            canvas.width = 1080;
-            canvas.height = 1920;
+            canvas.width = W;
+            canvas.height = H;
             const ctx = canvas.getContext('2d');
 
             const roundRect = (x, y, width, height, r) => {
@@ -1789,426 +2175,242 @@
             };
 
             // 1. Fondo Stadium Night
-            const bgGrad = ctx.createRadialGradient(540, 760, 80, 540, 960, 1200);
+            const bgGrad = ctx.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H * 0.5, H * 0.65);
             bgGrad.addColorStop(0, t.bodyGradMid);
             bgGrad.addColorStop(0.55, '#070a12');
             bgGrad.addColorStop(1, '#030407');
             ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, 0, 1080, 1920);
+            ctx.fillRect(0, 0, W, H);
 
             // 2. Líneas de pista de pádel sutiles
             ctx.save();
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
             ctx.lineWidth = 4;
-            ctx.strokeRect(90, 170, 900, 1580);
+            const padCourt = isCardFormat ? 70 : 90;
+            const topCourt = isCardFormat ? 85 : 170;
+            ctx.strokeRect(padCourt, topCourt, W - padCourt * 2, H - topCourt * 2);
             ctx.beginPath();
-            ctx.moveTo(90, 960);
-            ctx.lineTo(990, 960);
-            ctx.moveTo(540, 460);
-            ctx.lineTo(540, 1460);
+            ctx.moveTo(padCourt, H / 2);
+            ctx.lineTo(W - padCourt, H / 2);
+            ctx.moveTo(W / 2, topCourt + 180);
+            ctx.lineTo(W / 2, H - topCourt - 180);
             ctx.stroke();
             ctx.restore();
 
             // 3. Glow radial acorde al tier
-            const glow = ctx.createRadialGradient(540, 920, 40, 540, 920, 580);
+            const glow = ctx.createRadialGradient(W / 2, H * 0.5, 40, W / 2, H * 0.5, 580);
             glow.addColorStop(0, t.glowShadow || t.photoGlow);
             glow.addColorStop(0.6, 'rgba(0,0,0,0.08)');
             glow.addColorStop(1, 'transparent');
             ctx.fillStyle = glow;
-            ctx.fillRect(0, 260, 1080, 1300);
+            ctx.fillRect(0, 100, W, H - 200);
 
-            // 4. Header de la Story
-            ctx.save();
-            ctx.textAlign = 'center';
-            ctx.fillStyle = t.bannerAccent || t.accent;
-            ctx.font = '900 34px "Outfit", sans-serif';
-            ctx.fillText('SOMOSPADEL BCN · EDICIÓN OFICIAL', 540, 180);
-
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = '950 64px "Outfit", sans-serif';
-            ctx.fillText('MI CARTA OFICIAL', 540, 262);
-
-            const dateStr = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
-            ctx.fillStyle = '#94A3B8';
-            ctx.font = '800 26px "Outfit", sans-serif';
-            ctx.fillText(dateStr, 540, 314);
-            ctx.restore();
-
-            // 5. TRADING CARD PRO EN CANVAS
-            const cx = 165, cy = 375, cw = 750, ch = 1040, cr = 52;
-            const borderStops = t.canvasStops || ['#FEF08A', '#D97706', '#FDE047'];
-
-            ctx.save();
-            const borderGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-            borderGrad.addColorStop(0, borderStops[0]);
-            borderGrad.addColorStop(0.5, borderStops[1]);
-            borderGrad.addColorStop(1, borderStops[2]);
-
-            ctx.shadowColor = t.glowShadow;
-            ctx.shadowBlur = 46;
-            roundRect(cx, cy, cw, ch, cr);
-            const cardInnerGrad = ctx.createLinearGradient(cx, cy, cx, cy + ch);
-            cardInnerGrad.addColorStop(0, t.bodyGradTop);
-            cardInnerGrad.addColorStop(0.58, t.bodyGradMid);
-            cardInnerGrad.addColorStop(1, t.bodyGradBot);
-            ctx.fillStyle = cardInnerGrad;
-            ctx.fill();
-
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = borderGrad;
-            ctx.lineWidth = 8;
-            ctx.stroke();
-
-            // Clip interior de la Trading Card
-            ctx.save();
-            roundRect(cx + 3, cy + 3, cw - 6, ch - 6, cr - 3);
-            ctx.clip();
-
-            // Zona Hero superior (555px)
-            const heroH = 555;
-            const spotGrad = ctx.createRadialGradient(cx + cw * 0.58, cy + heroH * 0.42, 20, cx + cw * 0.58, cy + heroH * 0.42, cw * 0.52);
-            spotGrad.addColorStop(0, t.photoGlow);
-            spotGrad.addColorStop(1, 'transparent');
-            ctx.fillStyle = spotGrad;
-            ctx.fillRect(cx, cy, cw, heroH);
-
-            if (data.hasCustomPhoto) {
-                try {
-                    const img = await this._loadImage(data.photoUrl);
-                    this._drawCoverImage(ctx, img, cx, cy, cw, heroH, 0.22);
-                } catch (_) {
-                    this._drawCanvasPadelSilhouette(ctx, t, cx + 170, cy + 70, 430, 460);
-                }
-            } else {
-                this._drawCanvasPadelSilhouette(ctx, t, cx + 170, cy + 70, 430, 460);
-            }
-
-            // Viñeta lateral izquierda para rail clásico FIFA 27 sin caja
-            const leftScrim = ctx.createLinearGradient(cx, 0, cx + cw * 0.74, 0);
-            leftScrim.addColorStop(0, 'rgba(6,9,18,0.88)');
-            leftScrim.addColorStop(0.34, 'rgba(6,9,18,0.52)');
-            leftScrim.addColorStop(0.72, 'rgba(6,9,18,0.08)');
-            leftScrim.addColorStop(1, 'transparent');
-            ctx.fillStyle = leftScrim;
-            ctx.fillRect(cx, cy, cw, heroH);
-
-            // Scrim horizontal inferior
-            const scrimGrad = ctx.createLinearGradient(0, cy, 0, cy + heroH);
-            scrimGrad.addColorStop(0, 'rgba(6,9,18,0.26)');
-            scrimGrad.addColorStop(0.28, 'transparent');
-            scrimGrad.addColorStop(0.74, 'rgba(6,9,18,0.74)');
-            scrimGrad.addColorStop(1, t.bodyGradMid);
-            ctx.fillStyle = scrimGrad;
-            ctx.fillRect(cx, cy, cw, heroH);
-
-            // Rail izquierdo clásico FIFA 27 (OVR metálico + POS + Logo + PlayStyle+)
-            const railX = cx + 112;
-            ctx.save();
-            ctx.textAlign = 'center';
-            const ovrGrad = ctx.createLinearGradient(0, cy + 36, 0, cy + 160);
-            ovrGrad.addColorStop(0, '#FFFFFF');
-            ovrGrad.addColorStop(0.58, t.accent);
-            ovrGrad.addColorStop(1, t.accentDeep || t.accent);
-            ctx.fillStyle = ovrGrad;
-            ctx.font = '950 116px "Outfit", sans-serif';
-            ctx.shadowColor = 'rgba(0,0,0,0.75)';
-            ctx.shadowBlur = 18;
-            ctx.fillText(String(data.ovr), railX, cy + 144);
-
-            ctx.shadowBlur = 8;
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = '950 38px "Outfit", sans-serif';
-            ctx.fillText(data.position, railX, cy + 194);
-
-            ctx.shadowBlur = 0;
-            const railDiv = ctx.createLinearGradient(railX - 42, 0, railX + 42, 0);
-            railDiv.addColorStop(0, 'transparent');
-            railDiv.addColorStop(0.5, t.accent);
-            railDiv.addColorStop(1, 'transparent');
-            ctx.strokeStyle = railDiv;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.moveTo(railX - 42, cy + 214);
-            ctx.lineTo(railX + 42, cy + 214);
-            ctx.stroke();
-
-            let clubImg = null;
-            try {
-                clubImg = await this._loadImage(CLUB_LOGO_PNG);
-                this._drawContainImage(ctx, clubImg, railX - 30, cy + 232, 60, 60);
-            } catch (_) {}
-
-            roundRect(railX - 74, cy + 310, 148, 40, 14);
-            ctx.fillStyle = 'rgba(6, 9, 18, 0.72)';
-            ctx.fill();
-            ctx.strokeStyle = t.dividerColor;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.fillStyle = t.accent;
-            ctx.font = '950 20px "Outfit", sans-serif';
-            ctx.fillText(`${data.playStyle.icon} ${data.playStyle.code}`, railX, cy + 337);
-            ctx.restore();
-
-            // Badge flotante top-right: Tier · 27
-            ctx.save();
-            roundRect(cx + cw - 294, cy + 32, 262, 54, 27);
-            ctx.fillStyle = 'rgba(6, 9, 18, 0.72)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.fillStyle = t.accent;
-            ctx.beginPath();
-            ctx.arc(cx + cw - 266, cy + 59, 7, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = '950 21px "Outfit", sans-serif';
-            ctx.fillText(`${t.tierBadge} · 27`, cx + cw - 246, cy + 67);
-            ctx.restore();
-
-            // Línea horizon + Nombre + sublínea
-            ctx.save();
-            const divGrad = ctx.createLinearGradient(cx + 45, 0, cx + cw - 45, 0);
-            divGrad.addColorStop(0, 'transparent');
-            divGrad.addColorStop(0.5, t.accent);
-            divGrad.addColorStop(1, 'transparent');
-            ctx.strokeStyle = divGrad;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(cx + 45, cy + 530);
-            ctx.lineTo(cx + cw - 45, cy + 530);
-            ctx.stroke();
-
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#FFFFFF';
-            let namePx = 56;
-            ctx.font = `950 ${namePx}px "Outfit", sans-serif`;
-            while (ctx.measureText(data.name).width > cw - 90 && namePx > 32) {
-                namePx -= 2;
-                ctx.font = `950 ${namePx}px "Outfit", sans-serif`;
-            }
-            ctx.fillText(data.name, cx + (cw / 2), cy + 592);
-
-            ctx.fillStyle = '#CBD5E1';
-            ctx.font = '850 24px "Outfit", sans-serif';
-            ctx.fillText(data.cardSubline || `${t.tierBadge} · LVL ${data.level} · 0 PJ`, cx + (cw / 2), cy + 634);
-            ctx.restore();
-
-            // PANEL 3x2 CON ESPINA METÁLICA CENTRAL Y BARRAS DE ENERGÍA
-            const leftStats = [
-                { k: 'NIV', v: data.attributes.NIV },
-                { k: 'VIC', v: data.attributes.VIC },
-                { k: 'ATA', v: data.attributes.ATA }
-            ];
-            const rightStats = [
-                { k: 'SOL', v: data.attributes.SOL },
-                { k: 'FOR', v: data.attributes.FOR },
-                { k: 'EXP', v: data.attributes.EXP }
-            ];
-            ctx.save();
-            const panelX = cx + 40, panelY = cy + 662, panelW = cw - 80, panelH = 294;
-            roundRect(panelX, panelY, panelW, panelH, 34);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            const spineGrad = ctx.createLinearGradient(0, panelY + 24, 0, panelY + panelH - 24);
-            spineGrad.addColorStop(0, 'transparent');
-            spineGrad.addColorStop(0.5, t.accent);
-            spineGrad.addColorStop(1, 'transparent');
-            ctx.strokeStyle = spineGrad;
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(cx + cw / 2, panelY + 24);
-            ctx.lineTo(cx + cw / 2, panelY + panelH - 24);
-            ctx.stroke();
-
-            const drawCanvasStatRow = (rx, ry, rw, item) => {
-                const isMissing = item.v === null || item.v === undefined;
-                const isTop = !isMissing && item.k === data.topAttrKey;
-                if (isTop) {
-                    roundRect(rx - 12, ry - 44, rw + 24, 78, 18);
-                    ctx.fillStyle = t.accentSoft;
-                    ctx.fill();
-                }
-
+            if (isCardFormat) {
+                // 4A. Header compacto 4:5 (WhatsApp / IG Feed)
                 ctx.save();
-                if (isMissing) ctx.globalAlpha = 0.38;
-                ctx.textAlign = 'left';
-                ctx.fillStyle = isTop ? t.accent : '#FFFFFF';
-                ctx.font = '950 52px "Outfit", sans-serif';
-                ctx.fillText(isMissing ? '—' : String(item.v), rx, ry);
+                ctx.textAlign = 'center';
+                ctx.fillStyle = t.bannerAccent || t.accent;
+                ctx.font = '950 28px "Outfit", sans-serif';
+                ctx.fillText(isOwn ? 'SOMOSPADEL BCN · MI CARTA OFICIAL' : 'SOMOSPADEL BCN · CARTA OFICIAL', W / 2, 66);
                 ctx.restore();
 
-                ctx.textAlign = 'right';
-                ctx.fillStyle = isTop ? t.accent : '#94A3B8';
-                ctx.font = '900 28px "Outfit", sans-serif';
-                ctx.fillText(`${item.k}${isTop ? ' ★' : ''}`, rx + rw, ry - 4);
+                await this._drawTradingCardOnCanvas(ctx, data, 130, 104, 820, 1142, 56);
 
-                const barY = ry + 12;
-                ctx.fillStyle = 'rgba(255,255,255,0.10)';
-                roundRect(rx, barY, rw, 7, 4);
-                ctx.fill();
+                // Firma inferior 4:5
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#CBD5E1';
+                ctx.font = '850 25px "Outfit", sans-serif';
+                ctx.fillText('📸 @somospadelbarcelona_  ·  #SomosPadelBCN', W / 2, 1306);
+                ctx.restore();
+            } else {
+                // 4B. Header Story 9:16 (Instagram Stories)
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.fillStyle = t.bannerAccent || t.accent;
+                ctx.font = '900 34px "Outfit", sans-serif';
+                ctx.fillText('SOMOSPADEL BCN · EDICIÓN OFICIAL', W / 2, 185);
 
-                if (!isMissing) {
-                    const fillW = Math.round(rw * Math.max(0.12, Math.min(1, item.v / 100)));
-                    ctx.fillStyle = isTop || item.v >= 80 ? t.accent : 'rgba(255,255,255,0.68)';
-                    roundRect(rx, barY, fillW, 7, 4);
-                    ctx.fill();
-                }
-            };
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '950 64px "Outfit", sans-serif';
+                ctx.fillText(isOwn ? 'MI CARTA OFICIAL' : 'CARTA OFICIAL', W / 2, 267);
 
-            const colInnerW = (panelW / 2) - 70;
-            const col1X = panelX + 34;
-            const col2X = cx + cw / 2 + 36;
-            const rowBaseY = panelY + 66;
-            const rowGapY = 92;
+                const dateStr = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+                ctx.fillStyle = '#94A3B8';
+                ctx.font = '800 26px "Outfit", sans-serif';
+                ctx.fillText(dateStr, W / 2, 319);
+                ctx.restore();
 
-            leftStats.forEach((st, idx) => drawCanvasStatRow(col1X, rowBaseY + idx * rowGapY, colInnerW, st));
-            rightStats.forEach((st, idx) => drawCanvasStatRow(col2X, rowBaseY + idx * rowGapY, colInnerW, st));
-            ctx.restore();
+                await this._drawTradingCardOnCanvas(ctx, data, 165, 385, 750, 1040, 52);
 
-            // Pie firma centrado dentro de la tarjeta
-            ctx.save();
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#94A3B8';
-            ctx.font = '900 21px "Outfit", sans-serif';
-            ctx.fillText('SOMOSPADEL BCN', cx + cw / 2 - 110, cy + 1004);
+                // 6. Sello inferior Story 9:16
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.fillStyle = t.bannerAccent || t.accent;
+                ctx.font = '900 34px "Outfit", sans-serif';
+                ctx.fillText('SOMOSPADEL APP • CARTA VERIFICADA', W / 2, 1550);
 
-            if (clubImg) {
-                this._drawContainImage(ctx, clubImg, cx + cw / 2 - 16, cy + 978, 32, 32);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '800 28px "Outfit", sans-serif';
+                ctx.fillText(isOwn ? 'Comparte tu media en #SomosPadelBCN' : 'Escanea y reta en #SomosPadelBCN', W / 2, 1605);
+
+                ctx.strokeStyle = t.bannerAccent || t.accent;
+                ctx.lineWidth = 3;
+                roundRect(270, 1650, 540, 78, 39);
+                ctx.stroke();
+
+                ctx.fillStyle = t.bannerAccent || t.accent;
+                ctx.font = '950 30px "Outfit", sans-serif';
+                ctx.fillText('📸 @somospadelbarcelona_', W / 2, 1699);
+                ctx.restore();
             }
-
-            ctx.fillStyle = t.accent;
-            ctx.font = '900 21px "Outfit", sans-serif';
-            ctx.fillText('FC 27 PRO', cx + cw / 2 + 95, cy + 1004);
-            ctx.restore();
-
-            ctx.restore(); // end inner clip
-            ctx.restore(); // end card shadow
-
-            // 6. Sello inferior de la Story
-            ctx.save();
-            ctx.textAlign = 'center';
-            ctx.fillStyle = t.bannerAccent || t.accent;
-            ctx.font = '900 34px "Outfit", sans-serif';
-            ctx.fillText('SOMOSPADEL APP • CARTA VERIFICADA', 540, 1545);
-
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = '800 28px "Outfit", sans-serif';
-            ctx.fillText('Comparte tu media en #SomosPadelBCN', 540, 1600);
-
-            ctx.strokeStyle = t.bannerAccent || t.accent;
-            ctx.lineWidth = 3;
-            roundRect(320, 1645, 440, 78, 26);
-            ctx.stroke();
-
-            ctx.fillStyle = t.bannerAccent || t.accent;
-            ctx.font = '950 30px "Outfit", sans-serif';
-            ctx.fillText('📸 @somospadelbarcelona_', 540, 1695);
-            ctx.restore();
 
             return canvas;
         },
 
-        _loadImage(src) {
-            return new Promise((resolve, reject) => {
+        /**
+         * Alias retrocompatible para Story 9:16 (1080x1920)
+         * @returns {Promise<HTMLCanvasElement>}
+         */
+        async renderStoryCanvas(data = this.currentData) {
+            return this.renderCardCanvas(data, 'story');
+        },
+
+        async _loadImage(src) {
+            const url = String(src || '').trim();
+            if (!url) throw new Error('Empty image src');
+            const isLocal = url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('img/') || url.startsWith('/img/');
+
+            const loadEl = (targetUrl, useCrossOrigin) => new Promise((resolve, reject) => {
                 const img = new Image();
-                if (!String(src).startsWith('data:') && !String(src).startsWith('img/')) {
-                    img.crossOrigin = 'anonymous';
-                }
+                if (useCrossOrigin) img.crossOrigin = 'anonymous';
                 img.onload = () => resolve(img);
                 img.onerror = (err) => reject(err);
-                img.src = src;
+                img.src = targetUrl;
             });
+
+            if (isLocal) {
+                return loadEl(url, false);
+            }
+
+            try {
+                return await loadEl(url, true);
+            } catch (_) {
+                const res = await fetch(url, { mode: 'cors' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const blob = await res.blob();
+                const objUrl = URL.createObjectURL(blob);
+                try {
+                    const img = await loadEl(objUrl, false);
+                    return img;
+                } finally {
+                    setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+                }
+            }
         },
 
         /**
-         * Comparte el resumen de la Carta FUT por WhatsApp
+         * Construye los textos personalizados según si es carta propia o de otro jugador
          */
-        shareCardWhatsApp() {
-            try { window.PlayerView?.haptic?.(20); } catch (_) {}
-            const data = this.currentData || this.calculateCardData();
+        _buildShareCopy(data, channel = 'whatsapp') {
+            const isOwn = this._isOwnCard(data);
             const fmt = (k) => (data.attributes[k] !== null && data.attributes[k] !== undefined) ? data.attributes[k] : '—';
-            const msg = [
-                `🎴 *MI CARTA FUT SOMOSPADEL BCN*`,
+
+            if (channel === 'instagram') {
+                return isOwn
+                    ? `Mi Carta Oficial en @somospadelbarcelona_ 🎾 #SomosPadelBCN`
+                    : `Carta Oficial de ${data.displayName} (OVR ${data.ovr}) en @somospadelbarcelona_ 🎾 #SomosPadelBCN`;
+            }
+
+            const headline = isOwn ? `🎴 *MI CARTA OFICIAL SOMOSPADEL BCN*` : `🎴 *CARTA OFICIAL · SOMOSPADEL BCN*`;
+            const cta = isOwn
+                ? `📲 Entra en SomosPadel App y cotillea mi carta o reta mi pareja:`
+                : `📲 Entra en SomosPadel App y mira su carta oficial:`;
+
+            return [
+                headline,
                 ``,
                 `👤 *${data.name}* (${data.position})`,
                 `⚡ *OVR ${data.ovr}* · 🏆 ${data.cardTier} · Nivel ${data.level}`,
                 `📊 NIV ${fmt('NIV')} | VIC ${fmt('VIC')} | ATA ${fmt('ATA')} | SOL ${fmt('SOL')} | FOR ${fmt('FOR')} | EXP ${fmt('EXP')}`,
                 `🔥 Perfil: ${data.playStyle.icon} ${data.playStyle.label}`,
                 ``,
-                `📲 Entra en SomosPadel App y cotillea mi carta o reta mi pareja:`,
+                cta,
                 `https://somospadelbarcelona.es/`
             ].join('\n');
-            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
         },
 
         /**
-         * Comparte la Story en Instagram
+         * Exporta la carta HD como PNG y la comparte con imagen por WhatsApp, Instagram o descarga directa
          */
-        async generateAndShareStory() {
-            if (window.PlayerView?.haptic) window.PlayerView.haptic(25);
-            const btn = document.getElementById('fut-share-story-btn');
+        async _shareCanvasImage({ format = 'card', channel = 'whatsapp', btnId = null } = {}) {
+            try { window.PlayerView?.haptic?.(25); } catch (_) {}
+            const data = this.currentData || this.calculateCardData();
+            const btn = btnId ? document.getElementById(btnId) : null;
             const originalText = btn ? btn.innerHTML : '';
             if (btn) {
-                btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Generando Story HD...';
+                btn.innerHTML = `<i class="fas fa-circle-notch fa-spin"></i> ${format === 'story' ? 'Generando Story...' : 'Generando Carta...'}`;
                 btn.disabled = true;
             }
 
-            const shareMention = 'Mi Carta Oficial en @somospadelbarcelona_ 🎾 #SomosPadelBCN';
+            const shareText = this._buildShareCopy(data, channel);
+            const shareTitle = this._isOwnCard(data)
+                ? '¡Mi Carta Oficial en SomosPadel BCN! 🎾'
+                : `Carta Oficial de ${data.displayName} · SomosPadel BCN 🎾`;
+
             try {
                 if (navigator.clipboard && navigator.clipboard.writeText) {
-                    await navigator.clipboard.writeText(shareMention);
+                    await navigator.clipboard.writeText(shareText);
                 }
-            } catch (e) {}
+            } catch (_) {}
 
             try {
-                const canvas = await this.renderStoryCanvas();
-                canvas.toBlob(async (blob) => {
-                    if (!blob) {
-                        this.downloadStoryPNG();
-                        if (btn) { btn.innerHTML = originalText; btn.disabled = false; }
-                        return;
-                    }
-                    const playerName = (this.currentData?.name || 'jugador').replace(/\s+/g, '_');
-                    const file = new File([blob], `carta_fut_${playerName}_${Date.now()}.png`, { type: 'image/png' });
+                const canvas = await this.renderCardCanvas(data, format);
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) {
+                    throw new Error('No se pudo generar el PNG');
+                }
 
-                    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-                        try {
-                            await navigator.share({
-                                title: '¡Mi Carta Oficial en SomosPadel BCN! 🎾',
-                                text: shareMention,
-                                files: [file]
-                            });
-                        } catch (shareErr) {
-                            console.log('Share cancelado:', shareErr);
-                        }
-                    } else {
-                        this._triggerDownload(blob);
-                        if (confirm('✅ ¡Tu Carta FUT HD se ha descargado a tu galería!\n\n¿Quieres abrir Instagram ahora para subirla a tu Historia? (La mención @somospadelbarcelona_ ya está copiada al portapapeles)')) {
+                const slug = (data.name || 'jugador').toLowerCase().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+                const filename = `carta_fc27_${slug}_${format}_${Date.now()}.png`;
+                const file = new File([blob], filename, { type: 'image/png' });
+
+                if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({
+                            title: shareTitle,
+                            text: shareText,
+                            files: [file]
+                        });
+                    } catch (shareErr) {
+                        console.log('Share cancelado:', shareErr);
+                    }
+                } else {
+                    this._triggerDownload(blob, filename);
+                    if (channel === 'whatsapp') {
+                        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+                    } else if (channel === 'instagram') {
+                        if (confirm('✅ ¡Carta HD descargada a tu dispositivo!\n\n¿Quieres abrir Instagram ahora para subirla a tu Historia? (El texto ya está copiado al portapapeles)')) {
                             if (window.SocialChannelsService) {
                                 window.SocialChannelsService.openInstagram();
                             } else {
-                                window.open('https://www.instagram.com/somospadelbarcelona_/?hl=es', '_blank');
+                                window.open('https://www.instagram.com/somospadelbarcelona_/?hl=es', '_blank', 'noopener,noreferrer');
                             }
                         }
                     }
+                }
 
-                    if (btn) {
-                        btn.innerHTML = '✅ ¡Listo!';
-                        setTimeout(() => { btn.innerHTML = originalText; btn.disabled = false; }, 2000);
-                    }
-                }, 'image/png');
+                if (btn) {
+                    btn.innerHTML = '✅ ¡Listo!';
+                    setTimeout(() => { btn.innerHTML = originalText; btn.disabled = false; }, 1800);
+                }
             } catch (err) {
-                console.error('Error sharing story:', err);
-                this.downloadStoryPNG();
+                console.error('Error compartiendo carta HD:', err);
+                if (channel === 'whatsapp') {
+                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+                } else {
+                    this.downloadStoryPNG(format);
+                }
                 if (btn) {
                     btn.innerHTML = originalText;
                     btn.disabled = false;
@@ -2217,13 +2419,31 @@
         },
 
         /**
-         * Descarga directa en formato PNG
+         * Comparte la Carta 4:5 HD por WhatsApp (imagen + texto)
          */
-        async downloadStoryPNG() {
+        async shareCardWhatsApp() {
+            return this._shareCanvasImage({ format: 'card', channel: 'whatsapp', btnId: 'fut-share-wa-btn' });
+        },
+
+        /**
+         * Comparte la Story 9:16 HD en Instagram
+         */
+        async generateAndShareStory() {
+            return this._shareCanvasImage({ format: 'story', channel: 'instagram', btnId: 'fut-share-story-btn' });
+        },
+
+        /**
+         * Descarga directa en formato PNG ('card' 4:5 o 'story' 9:16)
+         */
+        async downloadStoryPNG(format = 'card') {
             try {
-                const canvas = await this.renderStoryCanvas();
+                const data = this.currentData || this.calculateCardData();
+                const resolvedFormat = format === 'story' ? 'story' : 'card';
+                const canvas = await this.renderCardCanvas(data, resolvedFormat);
+                const slug = (data.name || 'jugador').toLowerCase().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+                const filename = `carta_fc27_${slug}_${resolvedFormat}_${Date.now()}.png`;
                 canvas.toBlob((blob) => {
-                    if (blob) this._triggerDownload(blob);
+                    if (blob) this._triggerDownload(blob, filename);
                 }, 'image/png');
             } catch (err) {
                 console.error('Error generating download:', err);
@@ -2231,9 +2451,9 @@
             }
         },
 
-        _triggerDownload(blob) {
+        _triggerDownload(blob, filename = `carta_somospadel_${Date.now()}.png`) {
             const link = document.createElement('a');
-            link.download = `story_somospadel_${Date.now()}.png`;
+            link.download = filename;
             link.href = URL.createObjectURL(blob);
             link.click();
             setTimeout(() => URL.revokeObjectURL(link.href), 3000);
