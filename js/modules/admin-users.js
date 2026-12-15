@@ -874,6 +874,17 @@ window.AdminViews.users = async function () {
      * Returns the highest level found in teams, prioritizing gender-specific teams.
      * Returns null if no team level found (so we don't overwrite if not applicable).
      */
+    /**
+     * Helper: ¿El jugador ya tiene partidos registrados?
+     * Si los tiene, su nivel es el ELO calculado por partidos y NO debe sobrescribirse
+     * con el nivel por defecto del equipo.
+     */
+    window._playerHasMatchHistory = (user) => {
+        if (!user) return false;
+        const n = parseInt(user.total_matches || user.matches_played || ((user.wins || 0) + (user.losses || 0)) || 0, 10);
+        return n > 0 || !!user.lastLevelUpdate || !!user.last_recalc;
+    };
+
     window._calculateLevelFromTeams = (user, teams) => {
         const teamLevels = AppConstants.TEAM_LEVELS;
         if (!teams || teams.length === 0) return null;
@@ -939,8 +950,8 @@ window.AdminViews.users = async function () {
             if (!currentTeams.includes(teamToAdd)) {
                 currentTeams.push(teamToAdd);
 
-                // AUTO-CALC LEVEL
-                const newLevel = window._calculateLevelFromTeams(user, currentTeams);
+                // AUTO-CALC LEVEL (solo jugadores sin partidos: el ELO real no se pisa)
+                const newLevel = window._playerHasMatchHistory(user) ? null : window._calculateLevelFromTeams(user, currentTeams);
 
                 const updatePayload = { team_somospadel: currentTeams };
                 if (newLevel !== null) {
@@ -987,7 +998,7 @@ window.AdminViews.users = async function () {
             // AUTO-CALC LEVEL (Recalc after remove)
             // If no teams left, we DO NOT reset level to 0/3.5, we keep last known?
             // Or we check remaining.
-            const newLevel = window._calculateLevelFromTeams(user, currentTeams);
+            const newLevel = window._playerHasMatchHistory(user) ? null : window._calculateLevelFromTeams(user, currentTeams);
 
             const updatePayload = { team_somospadel: currentTeams };
             if (newLevel !== null) {
@@ -1998,10 +2009,18 @@ window.AdminViews.users = async function () {
             // If they didn't change it, but added a team, we might want to auto-scale.
             const hasManualChange = Math.abs(submittedLevel - originalLevel) > 0.001;
 
-            if (autoLevel !== null && !hasManualChange) {
+            // 🛡️ BLINDAJE NIVEL ELO: el nivel por equipo SOLO se aplica a jugadores nuevos
+            // o sin partidos. Si ya tiene historial, su nivel real lo marcan sus partidos
+            // (ganados/perdidos) y NUNCA se pisa con el nivel del equipo (ej. 4º = 3.00).
+            const playerHasHistory = !!(id && originalUser && window._playerHasMatchHistory(originalUser));
+
+            if (autoLevel !== null && !hasManualChange && !playerHasHistory) {
                 // Only overwrite if there was no manual attempt to change it
                 submittedLevel = autoLevel;
             }
+            // Si es una edición de un jugador con historial y el admin NO tocó el nivel,
+            // no se enviará 'level' ni 'self_rate_level' en el update (se conserva el ELO).
+            const keepEloLevel = playerHasHistory && !hasManualChange;
 
             const rawName = (formData.get('name') || '').trim();
             let rawPhone = (formData.get('phone') || '').toString().trim().replace(/\D/g, '');
@@ -2053,6 +2072,21 @@ window.AdminViews.users = async function () {
                 play_preference: sidePrefToAppPref(savedSidePref),
                 play_style: formData.get('play_style') || 'ESTRATEGIA'
             };
+
+            if (keepEloLevel) {
+                delete userData.level;
+                delete userData.self_rate_level;
+                delete userData.matches_played; // lo gestiona el motor de partidos
+            } else if (id && originalUser && hasManualChange && originalUser.initial_level !== undefined && originalUser.initial_level !== null) {
+                // Ajuste manual del admin: desplazamos el nivel base para que un futuro
+                // recálculo global respete la corrección.
+                const baseLvl = parseFloat(originalUser.initial_level);
+                if (!isNaN(baseLvl)) {
+                    userData.initial_level = Math.round((baseLvl + (submittedLevel - originalLevel)) * 100) / 100;
+                }
+            } else if (!id) {
+                userData.initial_level = submittedLevel;
+            }
 
             const pwd = formData.get('password');
             if (pwd && pwd.trim() !== '') {

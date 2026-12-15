@@ -343,7 +343,8 @@ window.HealthTools = {
                 const currentLevel = data.level || data.self_rate_level || 3.5;
                 
                 batch.update(doc.ref, {
-                    self_rate_level: parseFloat(currentLevel)
+                    self_rate_level: parseFloat(currentLevel),
+                    initial_level: parseFloat(currentLevel) // nivel base usado por el recálculo global
                 });
                 
                 count++;

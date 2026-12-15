@@ -99,10 +99,14 @@
             let teamB = match.team_b_ids || [];
 
             if (teamA.length === 0 && match.player1) {
-                teamA = [match.player1.id || match.player1, match.player2.id || match.player2];
+                teamA = [match.player1.id || match.player1, match.player2?.id || match.player2];
             }
             if (teamB.length === 0 && match.player3) {
-                teamB = [match.player3.id || match.player3, match.player4.id || match.player4];
+                teamB = [match.player3.id || match.player3, match.player4?.id || match.player4];
+            }
+            if (Array.isArray(match.players) && match.players.length >= 4) {
+                if (teamA.length === 0) teamA = [match.players[0], match.players[1]];
+                if (teamB.length === 0) teamB = [match.players[2], match.players[3]];
             }
 
             const clean = (arr) => arr
@@ -231,10 +235,12 @@
                     }
 
                     // 1. Actualizar perfil de jugador
+                    // ⚠️ NO se toca 'self_rate_level': es el nivel BASE (de partida) que usa el
+                    // recálculo global. Si se sobrescribiera con el nivel actual, cada recálculo
+                    // contaría los partidos dos veces (o resetearía al nivel del equipo).
                     const pRef = window.db.collection('players').doc(uid);
-                    batch.update(pRef, {
+                    const playerUpdate = {
                         level: newLevel,
-                        self_rate_level: newLevel,
                         last_level_change: delta,
                         lastLevelUpdate: dateStr,
                         wins: wins,
@@ -242,7 +248,12 @@
                         total_matches: totalMatches,
                         streak: streak,
                         last_active: window.firebase ? window.firebase.firestore.FieldValue.serverTimestamp() : dateStr
-                    });
+                    };
+                    if ((p.initial_level === undefined || p.initial_level === null) && matchCount === 0) {
+                        // Primer partido: congelamos su nivel de partida
+                        playerUpdate.initial_level = oldLevel;
+                    }
+                    batch.update(pRef, playerUpdate);
 
                     // 2. Registrar en level_history
                     const hRef = window.db.collection('level_history').doc();
@@ -271,7 +282,6 @@
                             window.Store.setState('currentUser', {
                                 ...cur,
                                 level: newLevel,
-                                self_rate_level: newLevel,
                                 wins: wins,
                                 losses: losses,
                                 total_matches: totalMatches,
@@ -355,7 +365,6 @@
 
                         batch.update(window.db.collection('players').doc(uid), {
                             level: rolledLvl,
-                            self_rate_level: rolledLvl,
                             wins: wins,
                             losses: losses,
                             total_matches: total,
@@ -427,14 +436,20 @@
 
                 playersSnap.forEach(doc => {
                     const data = doc.data();
-                    let baseLvl = parseFloat(data.self_rate_level || data.initial_level || data.level || this.DEFAULT_LEVEL);
-                    if (isNaN(baseLvl) || baseLvl < this.MIN_LEVEL) baseLvl = 3.00;
+                    // Prioridad del nivel BASE (de partida):
+                    //   1) initial_level (congelado, fiable)
+                    //   2) primer oldLevel en level_history (se resuelve más abajo)
+                    //   3) self_rate_level / level (legacy)
+                    const hasInitial = data.initial_level !== undefined && data.initial_level !== null && !isNaN(parseFloat(data.initial_level));
+                    let baseLvl = parseFloat(hasInitial ? data.initial_level : (data.self_rate_level || data.level || this.DEFAULT_LEVEL));
+                    if (isNaN(baseLvl) || baseLvl < this.MIN_LEVEL) baseLvl = this.DEFAULT_LEVEL;
                     if (baseLvl > this.MAX_LEVEL) baseLvl = this.MAX_LEVEL;
                     baseLvl = Math.round(baseLvl * 100) / 100;
 
                     playersMap[doc.id] = {
                         id: doc.id,
                         name: data.name || 'Jugador',
+                        hasInitial: hasInitial,
                         baseLevel: baseLvl,
                         currentLevel: baseLvl,
                         wins: 0,
@@ -464,7 +479,8 @@
                 const allMatches = [];
                 const extractValidMatch = (doc, mType) => {
                     const data = doc.data();
-                    const isFin = data.status === 'finished' || (data.result && (data.result.set1 || data.score));
+                    const { scoreA, scoreB } = this._extractScores(data);
+                    const isFin = data.status === 'finished' || data.finished === true || (scoreA + scoreB > 0) || (data.result && (data.result.set1 || data.score));
                     if (!isFin) return;
                     allMatches.push({
                         ...data,
@@ -498,6 +514,37 @@
                 // 3. LIMPIEZA DE LEVEL_HISTORY EXISTENTE (EN LOTES DE 450)
                 report('Limpieza', 3, 4, 'Vaciando historial antiguo para regeneración limpia...');
                 const historySnap = await window.db.collection('level_history').get();
+
+                // 3.b RECONSTRUCCIÓN DEL NIVEL BASE desde el historial (antes de borrarlo):
+                // el 'oldLevel' del primer registro cronológico de cada jugador es su nivel
+                // de partida real. Evita que el nivel actual se use como base (doble conteo)
+                // o que un nivel de equipo (ej. 3.00) resetee a quien ya tenía historial.
+                const histTime = (h) => {
+                    const v = h.timestamp || h.date;
+                    if (!v) return Number.MAX_SAFE_INTEGER;
+                    if (v.toDate) return v.toDate().getTime();
+                    const t = new Date(v).getTime();
+                    return isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+                };
+                const earliestByUser = {};
+                historySnap.docs.forEach(d => {
+                    const h = d.data();
+                    if (!h || !h.userId) return;
+                    const old = parseFloat(h.oldLevel);
+                    if (isNaN(old)) return;
+                    const t = histTime(h);
+                    const prev = earliestByUser[h.userId];
+                    if (!prev || t < prev.t) earliestByUser[h.userId] = { t, old };
+                });
+                Object.values(playersMap).forEach(p => {
+                    if (p.hasInitial) return;
+                    const e = earliestByUser[p.id];
+                    if (e) {
+                        let b = Math.max(this.MIN_LEVEL, Math.min(this.MAX_LEVEL, e.old));
+                        p.baseLevel = Math.round(b * 100) / 100;
+                        p.currentLevel = p.baseLevel;
+                    }
+                });
                 let delBatch = window.db.batch();
                 let delCount = 0;
 
@@ -621,6 +668,7 @@
 
                     saveBatch.update(pRef, {
                         level: p.currentLevel,
+                        initial_level: p.baseLevel,
                         wins: p.wins,
                         losses: p.losses,
                         streak: p.streak,
