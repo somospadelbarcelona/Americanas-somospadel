@@ -305,7 +305,7 @@
     <link rel="stylesheet" href="css/mobile-header-fix.css?v=2026.6.0">
     <link rel="stylesheet" href="css/responsive-global.css?v=2026.7.0_AAA">
     <link rel="stylesheet" href="css/sp-chat-modal.css?v=2026.6.0">
-    <link rel="stylesheet" href="css/tienda.css?v=20261212_STORE_V7">
+    <link rel="stylesheet" href="css/tienda.css?v=20261215_SUBNAV_PRO_V1">
     <link rel="stylesheet" href="css/teams-pro.css?v=20261215_PDF_V1">
     <link rel="stylesheet" href="css/seasonal-overlay.css?v=20261206_V7">
     <link rel="stylesheet" href="css/side-drawer-pro.css?v=3.1.0_LIGHT">
@@ -1164,42 +1164,66 @@
                 }
             </style>
 
-            <!-- SUBNAV APP BAR (SISTEMA OFICIAL DE SUBPESTAÑAS FIJAS: AMERICANAS Y COMUNIDAD - CYBER PADEL BANNER) -->
+            <!-- SUBNAV APP BAR (SISTEMA UNIFICADO OBSIDIAN PRO EDITORIAL) -->
             <style>
                 .subnav-app-bar {
+                    --sn-accent: #CCFF00;
+                    --sn-accent-rgb: 204, 255, 0;
+                    --sn-active-ink: #070d18;
                     width: 100%;
                     position: relative;
-                    /* Fondo deportivo de élite: gradiente obsidian / cyber-padel de alto impacto */
-                    background: linear-gradient(135deg, #070d18 0%, #0d172a 50%, #091120 100%) !important;
-                    border-top: 1px solid rgba(255, 255, 255, 0.08);
-                    border-bottom: 2px solid transparent;
-                    border-image: linear-gradient(90deg, rgba(204, 255, 0, 0.1), rgba(204, 255, 0, 0.8) 35%, rgba(0, 240, 255, 0.6) 70%, rgba(204, 255, 0, 0.1)) 1;
-                    box-shadow: 0 8px 30px -4px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+                    background: linear-gradient(180deg, rgba(8, 13, 25, 0.98) 0%, rgba(15, 23, 42, 0.96) 100%) !important;
+                    backdrop-filter: blur(14px);
+                    -webkit-backdrop-filter: blur(14px);
+                    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+                    border-bottom: 2px solid rgba(var(--sn-accent-rgb), 0.72) !important;
+                    border-image: none !important;
+                    box-shadow: 0 8px 24px -6px rgba(2, 6, 23, 0.65), 0 2px 12px rgba(var(--sn-accent-rgb), 0.12) !important;
                     box-sizing: border-box;
                     z-index: 10002;
                     overflow: hidden;
                     display: none;
-                    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+                    transition: border-color 0.25s ease, box-shadow 0.25s ease;
                 }
 
-                /* Efecto Mesh Aurora Dinámico de Pádel */
                 .subnav-app-bar::before {
                     content: '';
                     position: absolute;
-                    top: -50%;
-                    left: 10%;
-                    width: 80%;
-                    height: 200%;
-                    background: radial-gradient(ellipse at center, rgba(204, 255, 0, 0.12) 0%, rgba(14, 165, 233, 0.07) 45%, transparent 70%);
+                    inset: 0;
+                    background: radial-gradient(60% 120% at 50% 0%, rgba(var(--sn-accent-rgb), 0.14) 0%, transparent 72%) !important;
                     pointer-events: none;
                     z-index: 0;
-                    animation: subnavAuroraPulse 9s ease-in-out infinite alternate;
                 }
 
-                @keyframes subnavAuroraPulse {
-                    0% { transform: translateX(-12%) scale(0.92); opacity: 0.6; }
-                    50% { transform: translateX(8%) scale(1.08); opacity: 0.95; }
-                    100% { transform: translateX(20%) scale(0.96); opacity: 0.7; }
+                .subnav-app-bar.subnav-theme-americanas {
+                    --sn-accent: #CCFF00;
+                    --sn-accent-rgb: 204, 255, 0;
+                    --sn-active-ink: #070d18;
+                }
+                .subnav-app-bar.subnav-theme-entrenos {
+                    --sn-accent: #fb7185;
+                    --sn-accent-rgb: 251, 113, 133;
+                    --sn-active-ink: #0f172a;
+                }
+                .subnav-app-bar.subnav-theme-community {
+                    --sn-accent: #38bdf8;
+                    --sn-accent-rgb: 56, 189, 248;
+                    --sn-active-ink: #070d18;
+                }
+                .subnav-app-bar.subnav-theme-ranking {
+                    --sn-accent: #fbbf24;
+                    --sn-accent-rgb: 251, 191, 36;
+                    --sn-active-ink: #070d18;
+                }
+                .subnav-app-bar.subnav-theme-profile {
+                    --sn-accent: #00d2ff;
+                    --sn-accent-rgb: 0, 210, 255;
+                    --sn-active-ink: #070d18;
+                }
+                .subnav-app-bar.subnav-theme-tienda {
+                    --sn-accent: #2dd4bf;
+                    --sn-accent-rgb: 45, 212, 191;
+                    --sn-active-ink: #042f2e;
                 }
 
                 .subnav-outer-flex {
@@ -1207,59 +1231,64 @@
                     align-items: center;
                     max-width: 1240px;
                     margin: 0 auto;
-                    padding: 7px 10px;
-                    gap: 8px;
+                    padding: 5px 10px;
+                    gap: 6px;
                     box-sizing: border-box;
                     position: relative;
                     z-index: 1;
                 }
 
-                /* Flechas de navegación Neón / Glassmorphism */
+                /* Flechas: ocultas en móvil (swipe táctil limpio), solo visibles en escritorio si hay overflow */
                 .subnav-nav-arrow {
-                    background: rgba(13, 23, 42, 0.85);
-                    border: 1.5px solid rgba(204, 255, 0, 0.35);
-                    color: #CCFF00;
-                    width: 32px;
-                    height: 38px;
-                    display: flex;
+                    display: none;
+                    background: rgba(15, 23, 42, 0.9) !important;
+                    border: 1px solid rgba(var(--sn-accent-rgb), 0.4) !important;
+                    color: var(--sn-accent) !important;
+                    width: 28px;
+                    height: 32px;
                     align-items: center;
                     justify-content: center;
                     cursor: pointer;
-                    border-radius: 12px;
+                    border-radius: 10px;
                     flex-shrink: 0;
-                    backdrop-filter: blur(8px);
-                    -webkit-backdrop-filter: blur(8px);
-                    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+                    transition: all 0.18s ease;
                     padding: 0;
                     z-index: 4;
-                    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.12);
                 }
-                .subnav-nav-arrow:hover {
-                    background: #CCFF00;
-                    border-color: #CCFF00;
-                    color: #07101e;
-                    transform: scale(1.1);
-                    box-shadow: 0 0 18px rgba(204, 255, 0, 0.65);
-                }
-                .subnav-nav-arrow:active {
-                    transform: scale(0.92);
+                @media (min-width: 768px) {
+                    .subnav-nav-arrow.is-visible {
+                        display: inline-flex;
+                    }
+                    .subnav-nav-arrow:hover {
+                        background: var(--sn-accent) !important;
+                        color: var(--sn-active-ink) !important;
+                        border-color: var(--sn-accent) !important;
+                    }
                 }
 
-                /* Contenedores de scroll horizontal */
+                /* Contenedor horizontal unificado */
                 .events-submenu-pro-bar,
                 .community-submenu-pro-bar,
                 .tienda-submenu-pro-bar {
                     display: flex;
                     align-items: center;
-                    gap: 8px;
+                    gap: 6px;
                     overflow-x: auto;
                     -webkit-overflow-scrolling: touch;
                     scroll-behavior: smooth;
                     touch-action: pan-x;
-                    padding: 4px 4px;
+                    padding: 3px 2px;
                     scrollbar-width: none;
                     box-sizing: border-box;
                     flex: 1;
+                    min-width: 0;
+                }
+                @media (min-width: 900px) {
+                    .events-submenu-pro-bar,
+                    .community-submenu-pro-bar,
+                    .tienda-submenu-pro-bar {
+                        justify-content: center;
+                    }
                 }
                 .events-submenu-pro-bar::-webkit-scrollbar,
                 .community-submenu-pro-bar::-webkit-scrollbar,
@@ -1270,972 +1299,136 @@
                     height: 0 !important;
                 }
 
-                /* Botones / Pills de submenú pro */
+                /* Píldoras compactas Obsidian Pro */
                 .esm-pro-btn {
                     flex-shrink: 0;
                     display: inline-flex;
                     align-items: center;
-                    gap: 7px;
-                    padding: 8px 16px;
+                    gap: 6px;
+                    padding: 6px 11px;
                     border-radius: 999px !important;
-                    font-size: 0.72rem;
-                    font-weight: 850;
-                    letter-spacing: 0.35px;
+                    font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+                    font-size: 0.69rem;
+                    font-weight: 800;
+                    letter-spacing: 0.3px;
                     white-space: nowrap;
                     cursor: pointer;
                     user-select: none;
                     -webkit-user-select: none;
                     position: relative;
-                    overflow: hidden;
-                    backdrop-filter: blur(8px);
-                    -webkit-backdrop-filter: blur(8px);
-                    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+                    transition: all 0.18s ease;
+                }
+                @media (min-width: 768px) {
+                    .esm-pro-btn {
+                        padding: 7px 14px;
+                        font-size: 0.72rem;
+                    }
                 }
 
-                /* Efecto Shimmer Dinámico al pasar el cursor */
-                .esm-pro-btn::after {
-                    content: '';
-                    position: absolute;
-                    top: -50%;
-                    left: -120%;
-                    width: 60%;
-                    height: 200%;
-                    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
-                    transform: rotate(25deg);
-                    pointer-events: none;
-                }
-                .esm-pro-btn:hover::after {
-                    left: 140%;
-                    transition: left 0.7s ease-in-out;
-                }
-
-                /* Estado Inactivo - Glass Cyber Slate */
                 .esm-pro-btn.inactive {
                     background: rgba(255, 255, 255, 0.06) !important;
                     color: #cbd5e1 !important;
-                    border: 1.2px solid rgba(255, 255, 255, 0.12) !important;
-                    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+                    border: 1px solid rgba(255, 255, 255, 0.13) !important;
+                    box-shadow: none !important;
+                    text-shadow: none !important;
                 }
                 .esm-pro-btn.inactive i {
-                    color: #94a3b8;
-                    transition: color 0.2s ease;
+                    color: var(--sn-accent) !important;
+                    opacity: 0.9;
+                    filter: none !important;
+                    transition: transform 0.18s ease, opacity 0.18s ease;
                 }
                 .esm-pro-btn.inactive:hover {
-                    background: rgba(255, 255, 255, 0.13) !important;
+                    background: rgba(255, 255, 255, 0.12) !important;
                     color: #ffffff !important;
-                    border-color: rgba(204, 255, 0, 0.45) !important;
-                    transform: translateY(-2px) scale(1.03);
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 12px rgba(204, 255, 0, 0.2);
+                    border-color: rgba(var(--sn-accent-rgb), 0.55) !important;
+                    transform: translateY(-1px) !important;
                 }
-                .esm-pro-btn.inactive:hover i {
-                    color: #CCFF00;
-                }
-                .esm-pro-btn:active {
-                    transform: scale(0.95);
+                .esm-pro-btn.inactive:active {
+                    transform: scale(0.96) !important;
                 }
 
-                /* Estado Activo - SomosPadel Volt Neón */
                 .esm-pro-btn.active {
-                    background: linear-gradient(135deg, #CCFF00 0%, #b8e600 100%) !important;
-                    color: #060d17 !important;
+                    background: var(--sn-accent) !important;
+                    color: var(--sn-active-ink) !important;
                     font-weight: 950 !important;
-                    border: 1.5px solid #e5ff54 !important;
-                    box-shadow: 0 0 18px rgba(204, 255, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35) !important;
-                    transform: scale(1.04);
+                    border: 1px solid var(--sn-accent) !important;
+                    box-shadow: 0 4px 14px rgba(var(--sn-accent-rgb), 0.36) !important;
+                    transform: none !important;
+                    text-shadow: none !important;
                 }
                 .esm-pro-btn.active i {
-                    color: #060d17 !important;
+                    color: var(--sn-active-ink) !important;
+                    filter: none !important;
+                    transform: none !important;
                 }
 
-                /* Micro Badges y Live Dots para el Banner */
+                /* Acciones de utilidad compactas (Puntos / Normas) al final */
+                .esm-pro-btn.subnav-btn-util {
+                    background: rgba(15, 23, 42, 0.75) !important;
+                    color: #e2e8f0 !important;
+                    border: 1px dashed rgba(var(--sn-accent-rgb), 0.45) !important;
+                    padding: 6px 10px;
+                }
+                .esm-pro-btn.subnav-btn-util i {
+                    color: var(--sn-accent) !important;
+                }
+
+                /* Micro Badges sobrios (solo datos útiles reales) */
                 .subnav-live-dot {
-                    width: 7px;
-                    height: 7px;
+                    width: 6px;
+                    height: 6px;
                     border-radius: 50%;
                     background: #10b981;
                     display: inline-block;
                     flex-shrink: 0;
-                    animation: subnavDotPulse 1.4s ease-in-out infinite;
+                    animation: subnavDotPulse 1.6s ease-in-out infinite;
                 }
                 @keyframes subnavDotPulse {
-                    0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-                    50% { transform: scale(1.3); opacity: 0.8; box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+                    0%, 100% { transform: scale(1); opacity: 1; }
+                    50% { transform: scale(1.25); opacity: 0.75; }
                 }
 
                 .subnav-micro-badge {
-                    font-size: 0.55rem;
-                    font-weight: 950;
+                    font-size: 0.54rem;
+                    font-weight: 900;
                     padding: 2px 6px;
                     border-radius: 999px;
-                    letter-spacing: 0.5px;
+                    letter-spacing: 0.4px;
                     line-height: 1;
                     display: inline-flex;
                     align-items: center;
                     gap: 3px;
                     text-transform: uppercase;
                 }
-                .subnav-micro-badge.badge-live {
-                    background: #ef4444;
-                    color: #ffffff;
-                    box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+                .esm-pro-btn.active .subnav-micro-badge {
+                    background: rgba(7, 13, 24, 0.16) !important;
+                    color: var(--sn-active-ink) !important;
+                    border: 1px solid rgba(7, 13, 24, 0.22) !important;
+                    box-shadow: none !important;
                 }
-                .subnav-micro-badge.badge-neon {
-                    background: rgba(204, 255, 0, 0.2);
-                    color: #CCFF00;
-                    border: 1px solid rgba(204, 255, 0, 0.5);
+                .esm-pro-btn.inactive .subnav-micro-badge {
+                    background: rgba(var(--sn-accent-rgb), 0.14) !important;
+                    color: var(--sn-accent) !important;
+                    border: 1px solid rgba(var(--sn-accent-rgb), 0.35) !important;
+                    box-shadow: none !important;
                 }
-                .subnav-micro-badge.badge-dark {
-                    background: rgba(0, 0, 0, 0.3);
-                    color: #060d17;
-                    border: 1px solid rgba(0, 0, 0, 0.2);
+                .esm-pro-btn.inactive .subnav-micro-badge.badge-live,
+                .esm-pro-btn.inactive .subnav-micro-badge.badge-teal-fire {
+                    background: rgba(239, 68, 68, 0.22) !important;
+                    color: #fca5a5 !important;
+                    border-color: rgba(239, 68, 68, 0.5) !important;
                 }
-                .subnav-micro-badge.badge-success {
-                    background: #10b981;
-                    color: #ffffff;
+                .esm-pro-btn.inactive .subnav-micro-badge.badge-success,
+                .esm-pro-btn.inactive .subnav-micro-badge.badge-teal-cart {
+                    background: rgba(16, 185, 129, 0.22) !important;
+                    color: #6ee7b7 !important;
+                    border-color: rgba(16, 185, 129, 0.45) !important;
                 }
 
-                .header-tabs-inner {
-                    display: none !important;
-                }
+                .header-tabs-inner,
                 .nav-tabs-handle {
                     display: none !important;
-                }
-
-                /* ==========================================================================
-                   SUBMENÚ AMERICANAS PRO (Volt Cyber Energy de Alta Definición)
-                   ========================================================================== */
-                .subnav-app-bar.subnav-theme-americanas {
-                    background: linear-gradient(135deg, #a3e600 0%, #CCFF00 28%, #d4ff1a 62%, #95c700 100%) !important;
-                    border-top: 1.5px solid rgba(255, 255, 255, 0.55) !important;
-                    border-bottom: 2.5px solid rgba(15, 23, 42, 0.4) !important;
-                    border-image: none !important;
-                    box-shadow: 0 8px 25px rgba(204, 255, 0, 0.45), 0 3px 10px rgba(0, 0, 0, 0.25) !important;
-                    position: relative !important;
-                }
-
-                .subnav-app-bar.subnav-theme-americanas::before {
-                    background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.15) 45%, transparent 75%) !important;
-                    opacity: 0.85 !important;
-                }
-
-                /* Flechas de navegación en tema Americanas - Obsidian Glass Pro */
-                .subnav-app-bar.subnav-theme-americanas .subnav-nav-arrow {
-                    background: linear-gradient(145deg, #070d18 0%, rgba(15, 23, 42, 0.98) 100%) !important;
-                    border: 1.5px solid rgba(204, 255, 0, 0.5) !important;
-                    color: #CCFF00 !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(204, 255, 0, 0.25) !important;
-                    backdrop-filter: blur(10px) !important;
-                    -webkit-backdrop-filter: blur(10px) !important;
-                    transition: all 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .subnav-nav-arrow:hover {
-                    background: #070d18 !important;
-                    border-color: #CCFF00 !important;
-                    color: #CCFF00 !important;
-                    box-shadow: 0 0 20px rgba(204, 255, 0, 0.95), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
-                    transform: scale(1.14) !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .subnav-nav-arrow:active {
-                    transform: scale(0.92) !important;
-                }
-
-                /* Botón Inactivo en tema Americanas - Pure Obsidian Cyber Glass con máximo contraste */
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.inactive {
-                    background: linear-gradient(145deg, rgba(7, 13, 24, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px #070d18 !important;
-                    backdrop-filter: blur(14px) !important;
-                    -webkit-backdrop-filter: blur(14px) !important;
-                    font-weight: 850 !important;
-                    letter-spacing: 0.35px !important;
-                    text-shadow: 0 1px 2px #070d18 !important;
-                    transition: all 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-
-                /* Iluminación cromática temática en los iconos de Americanas */
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.inactive i {
-                    transition: transform 0.22s ease, color 0.22s ease, filter 0.22s ease;
-                }
-                .subnav-app-bar.subnav-theme-americanas button[data-tab-id="events"].inactive i {
-                    color: #CCFF00 !important;
-                    filter: drop-shadow(0 0 7px rgba(204, 255, 0, 0.75));
-                }
-                .subnav-app-bar.subnav-theme-americanas button[data-tab-id="fidelity_americanas"].inactive i {
-                    color: #fbbf24 !important;
-                    filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.85));
-                }
-                .subnav-app-bar.subnav-theme-americanas button[data-tab-id="finished_americanas"].inactive i {
-                    color: #94a3b8 !important;
-                    filter: drop-shadow(0 0 6px rgba(148, 163, 184, 0.6));
-                }
-                .subnav-app-bar.subnav-theme-americanas button[data-tab-id="agenda_americanas"].inactive i {
-                    color: #38bdf8 !important;
-                    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-americanas button[data-tab-id="help_americanas"].inactive i {
-                    color: #c084fc !important;
-                    filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-americanas button[data-tab-id="meteo"].inactive i {
-                    color: #fbbf24 !important;
-                    filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
-                }
-
-                /* Hover & Touch Interactivo WOW en Americanas */
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.inactive:hover {
-                    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 1) 100%) !important;
-                    color: #ffffff !important;
-                    border-color: rgba(255, 255, 255, 0.7) !important;
-                    transform: translateY(-2.5px) scale(1.05) !important;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(204, 255, 0, 0.35) !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.inactive:hover i {
-                    transform: scale(1.18);
-                }
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.inactive:active {
-                    transform: scale(0.96) !important;
-                }
-
-                /* Botón Activo en tema Americanas - Deep Obsidian Cyber Neon con Máximo Impacto WOW */
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.active {
-                    background: linear-gradient(145deg, #070d18 0%, #0f172a 100%) !important;
-                    color: #CCFF00 !important;
-                    font-weight: 950 !important;
-                    border: 2px solid #CCFF00 !important;
-                    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 20px rgba(204, 255, 0, 0.75), inset 0 1px 1px rgba(204, 255, 0, 0.4) !important;
-                    transform: translateY(-1px) scale(1.06) !important;
-                    text-shadow: 0 0 10px rgba(204, 255, 0, 0.6) !important;
-                    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.active i {
-                    color: #CCFF00 !important;
-                    transform: scale(1.15) !important;
-                    filter: drop-shadow(0 0 10px rgba(204, 255, 0, 0.9)) !important;
-                }
-
-                /* Badges dentro de los botones en tema Americanas */
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.active .subnav-micro-badge {
-                    background: #CCFF00 !important;
-                    color: #070d18 !important;
-                    border: 1px solid rgba(204, 255, 0, 0.8) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 10px rgba(204, 255, 0, 0.8) !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.inactive .subnav-micro-badge {
-                    background: rgba(255, 255, 255, 0.18) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.42) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 8px rgba(255, 255, 255, 0.2) !important;
-                }
-
-                /* Botón de acceso directo PUNTOS RANKING en el submenú Americanas */
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.subnav-btn-ranking-points {
-                    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(8, 14, 26, 0.96) 100%) !important;
-                    border: 1.5px solid rgba(204, 255, 0, 0.45) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.subnav-btn-ranking-points i,
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.subnav-btn-ranking-points span {
-                    color: #CCFF00 !important;
-                }
-                .subnav-app-bar.subnav-theme-americanas .esm-pro-btn.subnav-btn-ranking-points:hover {
-                    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 1) 100%) !important;
-                    border-color: #CCFF00 !important;
-                    transform: translateY(-2px) scale(1.04) !important;
-                    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(204, 255, 0, 0.4) !important;
-                }
-
-                /* ==========================================================================
-                   SUBMENÚ ENTRENOS PRO (Hot Pink Cyber Energy de Alta Definición)
-                   ========================================================================== */
-                .subnav-app-bar.subnav-theme-entrenos {
-                    background: linear-gradient(135deg, #e11d48 0%, #ff007f 28%, #ff2d87 62%, #be123c 100%) !important;
-                    border-top: 1.5px solid rgba(255, 255, 255, 0.45) !important;
-                    border-bottom: 2.5px solid rgba(15, 23, 42, 0.45) !important;
-                    border-image: none !important;
-                    box-shadow: 0 8px 25px rgba(255, 0, 127, 0.48), 0 3px 10px rgba(0, 0, 0, 0.3) !important;
-                    position: relative !important;
-                }
-
-                .subnav-app-bar.subnav-theme-entrenos::before {
-                    background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 45%, transparent 75%) !important;
-                    opacity: 0.85 !important;
-                }
-
-                /* Flechas de navegación en tema Entrenos - Obsidian Glass Pro */
-                .subnav-app-bar.subnav-theme-entrenos .subnav-nav-arrow {
-                    background: linear-gradient(145deg, rgba(15, 23, 42, 0.94) 0%, rgba(5, 9, 18, 0.98) 100%) !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.32) !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-                    backdrop-filter: blur(10px) !important;
-                    -webkit-backdrop-filter: blur(10px) !important;
-                    transition: all 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .subnav-nav-arrow:hover {
-                    background: #ffffff !important;
-                    border-color: #ffffff !important;
-                    color: #9f1239 !important;
-                    box-shadow: 0 0 20px rgba(255, 255, 255, 0.95), 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-                    transform: scale(1.14) !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .subnav-nav-arrow:active {
-                    transform: scale(0.92) !important;
-                }
-
-                /* Botón Inactivo en tema Entrenos - Pure Obsidian Cyber Glass con máximo contraste */
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.inactive {
-                    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(8, 14, 26, 0.96) 100%) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.4) !important;
-                    backdrop-filter: blur(14px) !important;
-                    -webkit-backdrop-filter: blur(14px) !important;
-                    font-weight: 850 !important;
-                    letter-spacing: 0.35px !important;
-                    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
-                    transition: all 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-
-                /* Iluminación cromática temática en los iconos de Entrenos */
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.inactive i {
-                    transition: transform 0.22s ease, color 0.22s ease, filter 0.22s ease;
-                }
-                .subnav-app-bar.subnav-theme-entrenos button[data-tab-id="entrenos"].inactive i {
-                    color: #fb7185 !important;
-                    filter: drop-shadow(0 0 7px rgba(251, 113, 133, 0.75));
-                }
-                .subnav-app-bar.subnav-theme-entrenos button[data-tab-id="finished"].inactive i {
-                    color: #94a3b8 !important;
-                    filter: drop-shadow(0 0 6px rgba(148, 163, 184, 0.6));
-                }
-                .subnav-app-bar.subnav-theme-entrenos button[data-tab-id="agenda"].inactive i {
-                    color: #38bdf8 !important;
-                    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-entrenos button[data-tab-id="help"].inactive i {
-                    color: #c084fc !important;
-                    filter: drop-shadow(0 0 6px rgba(192, 132, 252, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-entrenos button[data-tab-id="meteo"].inactive i {
-                    color: #fbbf24 !important;
-                    filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
-                }
-
-                /* Hover & Touch Interactivo WOW en Entrenos */
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.inactive:hover {
-                    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 1) 100%) !important;
-                    color: #ffffff !important;
-                    border-color: rgba(255, 255, 255, 0.7) !important;
-                    transform: translateY(-2.5px) scale(1.05) !important;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 0, 127, 0.35) !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.inactive:hover i {
-                    transform: scale(1.18);
-                }
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.inactive:active {
-                    transform: scale(0.96) !important;
-                }
-
-                /* Botón Activo en tema Entrenos - Diamond Neon White con Máximo Impacto WOW */
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.active {
-                    background: linear-gradient(145deg, #ffffff 0%, #fff1f2 60%, #ffe4e6 100%) !important;
-                    color: #9f1239 !important;
-                    font-weight: 950 !important;
-                    border: 2px solid #ffffff !important;
-                    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4), 0 0 24px rgba(255, 255, 255, 0.95), inset 0 2px 2px #ffffff !important;
-                    transform: translateY(-1px) scale(1.06) !important;
-                    text-shadow: none !important;
-                    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.active i {
-                    color: #be123c !important;
-                    transform: scale(1.15) !important;
-                    filter: drop-shadow(0 0 8px rgba(190, 18, 60, 0.6)) !important;
-                }
-
-                /* Badges dentro de los botones en tema Entrenos */
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.active .subnav-micro-badge {
-                    background: #be123c !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(190, 18, 60, 0.4) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 2px 8px rgba(190, 18, 60, 0.45) !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.inactive .subnav-micro-badge {
-                    background: rgba(255, 255, 255, 0.18) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.42) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 8px rgba(255, 255, 255, 0.2) !important;
-                }
-
-                /* Botón de acceso directo PUNTOS RANKING en el submenú de Entrenos */
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.subnav-btn-ranking-points {
-                    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(8, 14, 26, 0.96) 100%) !important;
-                    border: 1.5px solid rgba(255, 0, 127, 0.45) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.subnav-btn-ranking-points i,
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.subnav-btn-ranking-points span {
-                    color: #ff007f !important;
-                }
-                .subnav-app-bar.subnav-theme-entrenos .esm-pro-btn.subnav-btn-ranking-points:hover {
-                    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 1) 100%) !important;
-                    border-color: #ff007f !important;
-                    transform: translateY(-2px) scale(1.04) !important;
-                    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 0, 127, 0.4) !important;
-                }
-
-                /* ==========================================================================
-                   SUBMENÚ RANKING (Fondo Marrón Dorado / Ámbar Bronce acorde al icono nav inferior)
-                   MISMO TAMAÑO, LARGO, ANCHO Y ESTRUCTURA QUE AMERICANAS Y ENTRENOS
-                   ========================================================================== */
-                .subnav-app-bar.subnav-theme-ranking {
-                    background: #92400e !important;
-                    background: linear-gradient(135deg, #b45309 0%, #92400e 35%, #78350f 70%, #582405 100%) !important;
-                    border-top: 1px solid rgba(255, 215, 0, 0.3) !important;
-                    border-bottom: 2px solid rgba(0, 0, 0, 0.35) !important;
-                    border-image: none !important;
-                    box-shadow: 0 6px 20px rgba(180, 83, 9, 0.42), 0 3px 8px rgba(0, 0, 0, 0.22) !important;
-                }
-
-                .subnav-app-bar.subnav-theme-ranking::before {
-                    background: radial-gradient(ellipse at center, rgba(255, 215, 0, 0.35) 0%, transparent 70%) !important;
-                    opacity: 0.65 !important;
-                }
-
-                /* Flechas de navegación en tema Ranking - Deep Obsidian con icono Dorado/Ámbar */
-                .subnav-app-bar.subnav-theme-ranking .subnav-nav-arrow {
-                    background: #070d18 !important;
-                    border: 1.5px solid rgba(255, 215, 0, 0.4) !important;
-                    color: #ffd700 !important;
-                    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.12) !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .subnav-nav-arrow:hover {
-                    background: #000000 !important;
-                    border-color: #ffd700 !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 0 14px rgba(255, 215, 0, 0.5) !important;
-                    transform: scale(1.08) !important;
-                }
-
-                /* Botón Inactivo en tema Ranking - Tinted Glass con texto blanco ultralegible y detalles dorados */
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.inactive {
-                    background: rgba(7, 13, 24, 0.22) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.32) !important;
-                    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14) !important;
-                    font-weight: 850 !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.inactive i {
-                    color: #ffd700 !important;
-                    transition: color 0.2s ease;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.inactive:hover {
-                    background: rgba(7, 13, 24, 0.38) !important;
-                    color: #ffffff !important;
-                    border-color: rgba(255, 215, 0, 0.6) !important;
-                    transform: translateY(-2px) scale(1.03) !important;
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.inactive:hover i {
-                    color: #ffffff !important;
-                }
-
-                /* Botón Activo en tema Ranking - Deep Obsidian con Neón Dorado/Oro (#ffd700) */
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.active {
-                    background: #070d18 !important;
-                    background: linear-gradient(135deg, #0e172a 0%, #070d18 100%) !important;
-                    color: #ffd700 !important;
-                    font-weight: 950 !important;
-                    border: 1.5px solid #ffd700 !important;
-                    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 215, 0, 0.35) !important;
-                    transform: scale(1.04) !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.active i {
-                    color: #ffd700 !important;
-                }
-
-                /* Badges dentro de los botones en tema Ranking */
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.active .subnav-micro-badge {
-                    background: #ffd700 !important;
-                    color: #070d18 !important;
-                    border: 1px solid rgba(0, 0, 0, 0.25) !important;
-                    font-weight: 950 !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.inactive .subnav-micro-badge {
-                    background: rgba(7, 13, 24, 0.35) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 215, 0, 0.35) !important;
-                    font-weight: 950 !important;
-                }
-
-                /* Botón de acceso directo PUNTOS RANKING en el submenú de Ranking */
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.subnav-btn-ranking-points {
-                    background: #070d18 !important;
-                    border: 1.5px solid #ffd700 !important;
-                    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3) !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.subnav-btn-ranking-points i,
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.subnav-btn-ranking-points span {
-                    color: #ffd700 !important;
-                }
-                .subnav-app-bar.subnav-theme-ranking .esm-pro-btn.subnav-btn-ranking-points:hover {
-                    background: #000000 !important;
-                    transform: translateY(-2px) scale(1.03) !important;
-                    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), 0 0 12px rgba(255, 215, 0, 0.3) !important;
-                }
-
-                /* ==========================================================================
-                   SUBMENÚ PERFIL / RANKING INVERTIDO (Fondo Celeste Neón / Cyan #00d2ff acorde a nav #nav-profile)
-                   MISMO TAMAÑO, LARGO, ANCHO Y ESTRUCTURA QUE AMERICANAS Y ENTRENOS
-                   ========================================================================== */
-                .subnav-app-bar.subnav-theme-profile {
-                    background: #00d2ff !important;
-                    background: linear-gradient(135deg, #0284c7 0%, #00b4d8 28%, #00d2ff 65%, #0284c7 100%) !important;
-                    border-top: 1.5px solid rgba(255, 255, 255, 0.5) !important;
-                    border-bottom: 2.5px solid rgba(15, 23, 42, 0.45) !important;
-                    border-image: none !important;
-                    box-shadow: 0 8px 25px rgba(0, 210, 255, 0.45), 0 3px 10px rgba(0, 0, 0, 0.28) !important;
-                    position: relative !important;
-                }
-
-                .subnav-app-bar.subnav-theme-profile::before {
-                    background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.15) 45%, transparent 75%) !important;
-                    opacity: 0.85 !important;
-                }
-
-                /* Flechas de navegación en tema Perfil - Obsidian Glass Pro */
-                .subnav-app-bar.subnav-theme-profile .subnav-nav-arrow {
-                    background: linear-gradient(145deg, #070d18 0%, rgba(15, 23, 42, 0.98) 100%) !important;
-                    border: 1.5px solid rgba(0, 210, 255, 0.5) !important;
-                    color: #00d2ff !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(0, 210, 255, 0.25) !important;
-                    backdrop-filter: blur(10px) !important;
-                    -webkit-backdrop-filter: blur(10px) !important;
-                    transition: all 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .subnav-nav-arrow:hover {
-                    background: #070d18 !important;
-                    border-color: #00d2ff !important;
-                    color: #00d2ff !important;
-                    box-shadow: 0 0 20px rgba(0, 210, 255, 0.95), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
-                    transform: scale(1.14) !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .subnav-nav-arrow:active {
-                    transform: scale(0.92) !important;
-                }
-
-                /* Botón Inactivo en tema Perfil - Pure Obsidian Cyber Glass con máximo contraste */
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.inactive {
-                    background: linear-gradient(145deg, rgba(7, 13, 24, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px #070d18 !important;
-                    backdrop-filter: blur(14px) !important;
-                    -webkit-backdrop-filter: blur(14px) !important;
-                    font-weight: 850 !important;
-                    letter-spacing: 0.35px !important;
-                    text-shadow: 0 1px 2px #070d18 !important;
-                    transition: all 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-
-                /* Iluminación cromática temática en los iconos de Perfil */
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.inactive i {
-                    transition: transform 0.22s ease, color 0.22s ease, filter 0.22s ease;
-                }
-                .subnav-app-bar.subnav-theme-profile button[data-tab-id="mi_posicion"].inactive i {
-                    color: #00d2ff !important;
-                    filter: drop-shadow(0 0 7px rgba(0, 210, 255, 0.8));
-                }
-                .subnav-app-bar.subnav-theme-profile button[data-tab-id="ai_performance"].inactive i {
-                    color: #c084fc !important;
-                    filter: drop-shadow(0 0 7px rgba(192, 132, 252, 0.8));
-                }
-                .subnav-app-bar.subnav-theme-profile button[data-tab-id="attributes"].inactive i {
-                    color: #facc15 !important;
-                    filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.8));
-                }
-
-                /* Hover & Touch Interactivo WOW en Perfil */
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.inactive:hover {
-                    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 1) 100%) !important;
-                    color: #ffffff !important;
-                    border-color: rgba(255, 255, 255, 0.7) !important;
-                    transform: translateY(-2.5px) scale(1.05) !important;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(0, 210, 255, 0.35) !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.inactive:hover i {
-                    transform: scale(1.18);
-                }
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.inactive:active {
-                    transform: scale(0.96) !important;
-                }
-
-                /* Botón Activo en tema Perfil - Deep Obsidian Cyber Neon con Máximo Impacto WOW */
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.active {
-                    background: #070d18 !important;
-                    background: linear-gradient(145deg, #070d18 0%, #0f172a 100%) !important;
-                    color: #00d2ff !important;
-                    font-weight: 950 !important;
-                    border: 2px solid #00d2ff !important;
-                    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 20px rgba(0, 210, 255, 0.75), inset 0 1px 1px rgba(0, 210, 255, 0.4) !important;
-                    transform: translateY(-1px) scale(1.06) !important;
-                    text-shadow: 0 0 10px rgba(0, 210, 255, 0.6) !important;
-                    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.active i {
-                    color: #00d2ff !important;
-                    transform: scale(1.15) !important;
-                    filter: drop-shadow(0 0 10px rgba(0, 210, 255, 0.9)) !important;
-                }
-
-                /* Badges dentro de los botones en tema Perfil */
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.active .subnav-micro-badge {
-                    background: #00d2ff !important;
-                    color: #070d18 !important;
-                    border: 1px solid rgba(0, 210, 255, 0.8) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 10px rgba(0, 210, 255, 0.8) !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.inactive .subnav-micro-badge {
-                    background: rgba(255, 255, 255, 0.18) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.42) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 8px rgba(255, 255, 255, 0.2) !important;
-                }
-
-                /* Botón de acceso directo PUNTOS RANKING en el submenú de Perfil */
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.subnav-btn-ranking-points {
-                    background: #070d18 !important;
-                    border: 1.5px solid rgba(0, 210, 255, 0.5) !important;
-                    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3) !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.subnav-btn-ranking-points i,
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.subnav-btn-ranking-points span {
-                    color: #00d2ff !important;
-                }
-                .subnav-app-bar.subnav-theme-profile .esm-pro-btn.subnav-btn-ranking-points:hover {
-                    background: #000000 !important;
-                    transform: translateY(-2px) scale(1.03) !important;
-                    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), 0 0 12px rgba(0, 210, 255, 0.35) !important;
-                }
-
-                /* Pestaña Entrenos en la barra comunitaria cuando está activa */
-                .community-submenu-pro-bar button[data-tab-id="entrenos"].active {
-                    background: linear-gradient(135deg, #ff007f 0%, #d9006c 100%) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid #ff4d9e !important;
-                    box-shadow: 0 0 18px rgba(255, 0, 127, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35) !important;
-                }
-                .community-submenu-pro-bar button[data-tab-id="entrenos"].active i {
-                    color: #ffffff !important;
-                }
-
-                /* ==========================================================================
-                   SUBMENÚ COMUNIDAD PRO (Sunset Cyber Mesh de Alta Definición)
-                   ========================================================================== */
-                .subnav-app-bar.subnav-theme-community {
-                    background: linear-gradient(135deg, #ff3d00 0%, #ff5e00 28%, #ff7700 62%, #ea580c 100%) !important;
-                    border-top: 1.5px solid rgba(255, 255, 255, 0.42) !important;
-                    border-bottom: 2.5px solid rgba(15, 23, 42, 0.45) !important;
-                    border-image: none !important;
-                    box-shadow: 0 8px 25px rgba(255, 94, 0, 0.48), 0 3px 10px rgba(0, 0, 0, 0.3) !important;
-                    position: relative !important;
-                }
-
-                .subnav-app-bar.subnav-theme-community::before {
-                    background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.12) 45%, transparent 75%) !important;
-                    opacity: 0.85 !important;
-                }
-
-                /* Flechas de navegación en tema Comunidad - Obsidian Glass Pro con Chevron Blanco */
-                .subnav-app-bar.subnav-theme-community .subnav-nav-arrow {
-                    background: linear-gradient(145deg, rgba(15, 23, 42, 0.94) 0%, rgba(5, 9, 18, 0.98) 100%) !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.32) !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
-                    backdrop-filter: blur(10px) !important;
-                    -webkit-backdrop-filter: blur(10px) !important;
-                    transition: all 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .subnav-nav-arrow:hover {
-                    background: #ffffff !important;
-                    border-color: #ffffff !important;
-                    color: #ea580c !important;
-                    box-shadow: 0 0 20px rgba(255, 255, 255, 0.95), 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-                    transform: scale(1.14) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .subnav-nav-arrow:active {
-                    transform: scale(0.92) !important;
-                }
-
-                /* Botón Inactivo en tema Comunidad - Pure Obsidian Cyber Glass con máximo contraste */
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.inactive {
-                    background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(8, 14, 26, 0.96) 100%) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.4) !important;
-                    backdrop-filter: blur(14px) !important;
-                    -webkit-backdrop-filter: blur(14px) !important;
-                    font-weight: 850 !important;
-                    letter-spacing: 0.35px !important;
-                    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
-                    transition: all 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-
-                /* Iluminación cromática temática en los iconos de Comunidad */
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.inactive i {
-                    transition: transform 0.22s ease, color 0.22s ease, filter 0.22s ease;
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="home"].inactive i {
-                    color: #fed7aa !important;
-                    filter: drop-shadow(0 0 6px rgba(253, 186, 116, 0.6));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="chat"].inactive i {
-                    color: #38bdf8 !important;
-                    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="entrenos"].inactive i {
-                    color: #fb7185 !important;
-                    filter: drop-shadow(0 0 6px rgba(251, 113, 133, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="teams"].inactive i {
-                    color: #60a5fa !important;
-                    filter: drop-shadow(0 0 6px rgba(96, 165, 250, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="my_team"].inactive i {
-                    color: #CCFF00 !important;
-                    filter: drop-shadow(0 0 7px rgba(204, 255, 0, 0.75));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="inscriptions"].inactive i {
-                    color: #34d399 !important;
-                    filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="agenda"].inactive i {
-                    color: #fbbf24 !important;
-                    filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.7));
-                }
-                .subnav-app-bar.subnav-theme-community button[data-tab-id="records"].inactive i {
-                    color: #f59e0b !important;
-                    filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.75));
-                }
-
-                /* Hover & Touch Interactivo WOW en Comunidad */
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.inactive:hover {
-                    background: linear-gradient(145deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 1) 100%) !important;
-                    color: #ffffff !important;
-                    border-color: rgba(255, 255, 255, 0.7) !important;
-                    transform: translateY(-2.5px) scale(1.05) !important;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 255, 255, 0.3) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.inactive:hover i {
-                    transform: scale(1.18);
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.inactive:active {
-                    transform: scale(0.96) !important;
-                }
-
-                /* Botón Activo en tema Comunidad - Diamond Neon White con Máximo Impacto WOW */
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.active {
-                    background: linear-gradient(145deg, #ffffff 0%, #fff7ed 60%, #ffedd5 100%) !important;
-                    color: #c2410c !important;
-                    font-weight: 950 !important;
-                    border: 2px solid #ffffff !important;
-                    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4), 0 0 24px rgba(255, 255, 255, 0.9), inset 0 2px 2px #ffffff !important;
-                    transform: translateY(-1px) scale(1.06) !important;
-                    text-shadow: none !important;
-                    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.active i {
-                    color: #ea580c !important;
-                    transform: scale(1.15) !important;
-                    filter: drop-shadow(0 0 8px rgba(234, 88, 12, 0.6)) !important;
-                }
-
-                /* Badges dentro de los botones en tema Comunidad */
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.active .subnav-micro-badge {
-                    background: #ea580c !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(234, 88, 12, 0.4) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 2px 8px rgba(234, 88, 12, 0.45) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn.inactive .subnav-micro-badge {
-                    background: rgba(255, 255, 255, 0.18) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.42) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 8px rgba(255, 255, 255, 0.2) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn .subnav-micro-badge.badge-neon {
-                    background: linear-gradient(135deg, rgba(236, 72, 153, 0.35) 0%, rgba(219, 39, 119, 0.45) 100%) !important;
-                    color: #fbcfe8 !important;
-                    border-color: rgba(244, 114, 182, 0.6) !important;
-                    box-shadow: 0 0 10px rgba(236, 72, 153, 0.45) !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn .subnav-micro-badge.badge-live {
-                    background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.35) !important;
-                    box-shadow: 0 0 12px rgba(239, 68, 68, 0.75) !important;
-                    font-weight: 950 !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn .subnav-micro-badge.badge-success {
-                    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.35) !important;
-                    box-shadow: 0 0 12px rgba(16, 185, 129, 0.75) !important;
-                    font-weight: 950 !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn .subnav-micro-badge.badge-clinics {
-                    background: linear-gradient(135deg, #ff007f 0%, #d9006c 100%) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.4) !important;
-                    box-shadow: 0 0 12px rgba(255, 0, 127, 0.7) !important;
-                    font-weight: 950 !important;
-                }
-                .subnav-app-bar.subnav-theme-community .esm-pro-btn .subnav-micro-badge.badge-top {
-                    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.4) !important;
-                    box-shadow: 0 0 12px rgba(245, 158, 11, 0.7) !important;
-                    font-weight: 950 !important;
-                }
-
-                /* ==========================================================================
-                   SUBMENÚ TIENDA PRO (Teal / Verde Azulado de Alta Definición Luxury)
-                   MISMO TAMAÑO, LARGO, ANCHO Y ESTRUCTURA CON FLECHAS Y PÍLDORAS
-                   ========================================================================== */
-                .subnav-app-bar.subnav-theme-tienda {
-                    background: linear-gradient(135deg, #0d9488 0%, #0f766e 28%, #115e59 62%, #042f2e 100%) !important;
-                    border-top: 1.5px solid rgba(255, 255, 255, 0.45) !important;
-                    border-bottom: 2.5px solid rgba(4, 47, 46, 0.75) !important;
-                    border-image: none !important;
-                    box-shadow: 0 8px 25px rgba(13, 148, 136, 0.45), 0 3px 10px rgba(0, 0, 0, 0.3) !important;
-                    position: relative !important;
-                }
-
-                .subnav-app-bar.subnav-theme-tienda::before {
-                    background: radial-gradient(ellipse at 50% 0%, rgba(94, 234, 212, 0.45) 0%, rgba(20, 184, 166, 0.15) 45%, transparent 75%) !important;
-                    opacity: 0.85 !important;
-                }
-
-                /* Flechas de navegación en tema Tienda */
-                .subnav-app-bar.subnav-theme-tienda .subnav-nav-arrow {
-                    background: linear-gradient(145deg, #042f2e 0%, #0f766e 100%) !important;
-                    border: 1.5px solid #2dd4bf !important;
-                    color: #2dd4bf !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(45, 212, 191, 0.35) !important;
-                    backdrop-filter: blur(10px) !important;
-                    -webkit-backdrop-filter: blur(10px) !important;
-                    transition: all 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .subnav-nav-arrow:hover {
-                    background: #042f2e !important;
-                    border-color: #5eead4 !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 0 20px rgba(45, 212, 191, 0.95), 0 4px 12px rgba(0, 0, 0, 0.5) !important;
-                    transform: scale(1.14) !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .subnav-nav-arrow:active {
-                    transform: scale(0.92) !important;
-                }
-
-                /* Botón Inactivo en tema Tienda - Dark Teal Cyber Glass */
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.inactive {
-                    background: linear-gradient(145deg, rgba(4, 47, 46, 0.92) 0%, rgba(15, 118, 110, 0.95) 100%) !important;
-                    color: #ffffff !important;
-                    border: 1.5px solid rgba(45, 212, 191, 0.35) !important;
-                    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.2) !important;
-                    backdrop-filter: blur(14px) !important;
-                    -webkit-backdrop-filter: blur(14px) !important;
-                    font-weight: 850 !important;
-                    letter-spacing: 0.35px !important;
-                    text-shadow: 0 1px 2px #042f2e !important;
-                    transition: all 0.26s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-
-                /* Iluminación cromática temática en los iconos de Tienda */
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.inactive i {
-                    color: #5eead4 !important;
-                    transition: transform 0.22s ease, color 0.22s ease, filter 0.22s ease;
-                    filter: drop-shadow(0 0 6px rgba(94, 234, 212, 0.6));
-                }
-                .subnav-app-bar.subnav-theme-tienda button[data-tab-id="ofertas"].inactive i {
-                    color: #facc15 !important;
-                    filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.8));
-                }
-                .subnav-app-bar.subnav-theme-tienda button[data-tab-id="cesta"].inactive i {
-                    color: #a7f3d0 !important;
-                    filter: drop-shadow(0 0 7px rgba(167, 243, 208, 0.8));
-                }
-
-                /* Hover & Touch Interactivo WOW en Tienda */
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.inactive:hover {
-                    background: linear-gradient(145deg, rgba(13, 148, 136, 0.98) 0%, rgba(15, 118, 110, 1) 100%) !important;
-                    color: #ffffff !important;
-                    border-color: #5eead4 !important;
-                    transform: translateY(-2.5px) scale(1.05) !important;
-                    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(45, 212, 191, 0.5) !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.inactive:hover i {
-                    transform: scale(1.18);
-                    color: #ffffff !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.inactive:active {
-                    transform: scale(0.96) !important;
-                }
-
-                /* Botón Activo en tema Tienda - Aguamarina Neón Luminoso */
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.active {
-                    background: linear-gradient(135deg, #2dd4bf 0%, #14b8a6 100%) !important;
-                    color: #042f2e !important;
-                    font-weight: 950 !important;
-                    border: 2px solid #ffffff !important;
-                    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4), 0 0 22px rgba(45, 212, 191, 0.9), inset 0 2px 2px #ffffff !important;
-                    transform: translateY(-1px) scale(1.06) !important;
-                    text-shadow: none !important;
-                    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.active i {
-                    color: #042f2e !important;
-                    transform: scale(1.15) !important;
-                    filter: drop-shadow(0 0 6px rgba(4, 47, 46, 0.35)) !important;
-                }
-
-                /* Badges dentro de los botones en tema Tienda */
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.active .subnav-micro-badge {
-                    background: #042f2e !important;
-                    color: #2dd4bf !important;
-                    border: 1px solid rgba(4, 47, 46, 0.5) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 2px 8px rgba(4, 47, 46, 0.35) !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn.inactive .subnav-micro-badge {
-                    background: rgba(45, 212, 191, 0.22) !important;
-                    color: #ccfbf1 !important;
-                    border: 1px solid rgba(45, 212, 191, 0.45) !important;
-                    font-weight: 950 !important;
-                    box-shadow: 0 0 8px rgba(45, 212, 191, 0.25) !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn .subnav-micro-badge.badge-teal-fire {
-                    background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%) !important;
-                    color: #ffffff !important;
-                    border: 1px solid rgba(255, 255, 255, 0.4) !important;
-                    box-shadow: 0 0 10px rgba(245, 158, 11, 0.6) !important;
-                    font-weight: 950 !important;
-                }
-                .subnav-app-bar.subnav-theme-tienda .esm-pro-btn .subnav-micro-badge.badge-teal-cart {
-                    background: linear-gradient(135deg, #CCFF00 0%, #10b981 100%) !important;
-                    color: #042f2e !important;
-                    border: 1px solid rgba(255, 255, 255, 0.4) !important;
-                    box-shadow: 0 0 10px rgba(204, 255, 0, 0.6) !important;
-                    font-weight: 950 !important;
                 }
 
                 /* ==========================================================================
@@ -2315,11 +1508,29 @@
                     _resumeTimer: null,
                     _isUserInteracting: false,
                     _bannerCurrentIndex: 0,
+                    _resizeListenerAttached: false,
+                    _themes: [
+                        'subnav-theme-americanas',
+                        'subnav-theme-entrenos',
+                        'subnav-theme-community',
+                        'subnav-theme-ranking',
+                        'subnav-theme-profile',
+                        'subnav-theme-tienda'
+                    ],
+
+                    _applyTheme: function(bar, themeClass) {
+                        if (!bar) return;
+                        this._themes.forEach(cls => bar.classList.remove(cls));
+                        if (themeClass) bar.classList.add(themeClass);
+                    },
+
+                    _getScrollBar: function() {
+                        return document.querySelector('#subnav-app-bar .events-submenu-pro-bar, #subnav-app-bar .community-submenu-pro-bar, #subnav-app-bar .tienda-submenu-pro-bar');
+                    },
 
                     scroll: function(direction) {
                         if (window.PlayerView?.haptic) window.PlayerView.haptic(12);
-                        this.pauseBanner(5500);
-                        const bar = document.querySelector('#subnav-app-bar .events-submenu-pro-bar, #subnav-app-bar .community-submenu-pro-bar, #subnav-app-bar .tienda-submenu-pro-bar');
+                        const bar = this._getScrollBar();
                         if (bar) {
                             const offset = direction === 'left' ? -240 : 240;
                             bar.scrollBy({ left: offset, behavior: 'smooth' });
@@ -2327,56 +1538,13 @@
                         }
                     },
 
-                    pauseBanner: function(ms = 5000) {
-                        this._isUserInteracting = true;
-                        if (this._resumeTimer) clearTimeout(this._resumeTimer);
-                        this._resumeTimer = setTimeout(() => {
-                            this._isUserInteracting = false;
-                        }, ms);
+                    pauseBanner: function() {
+                        this.stopBannerAutoScroll();
                     },
 
                     startBannerAutoScroll: function() {
+                        // Desactivado en Obsidian Pro: la navegación nunca se mueve sola bajo el dedo del usuario
                         this.stopBannerAutoScroll();
-                        const bar = document.querySelector('#subnav-app-bar .community-submenu-pro-bar');
-                        if (!bar) return;
-
-                        const doStep = () => {
-                            if (this._isUserInteracting) return;
-                            const container = document.querySelector('#subnav-app-bar .community-submenu-pro-bar');
-                            if (!container) return;
-
-                            const btns = Array.from(container.querySelectorAll('button[data-tab-id]'));
-                            if (btns.length <= 1) return;
-
-                            this._bannerCurrentIndex = ((this._bannerCurrentIndex || 0) + 1) % btns.length;
-                            const targetBtn = btns[this._bannerCurrentIndex];
-                            if (targetBtn) {
-                                try {
-                                    targetBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                                } catch (e) {
-                                    container.scrollLeft = targetBtn.offsetLeft - 30;
-                                }
-                            }
-                            this.updateArrows();
-                        };
-
-                        // Primer desplazamiento a los 1.8s y luego cada 3.2s para una experiencia de banner dinámica pero elegante
-                        setTimeout(doStep, 1800);
-                        this._bannerTimer = setInterval(doStep, 3200);
-
-                        // Pausar si el usuario interactúa manualmente
-                        if (!bar._bannerListenersAttached) {
-                            bar._bannerListenersAttached = true;
-                            const pauseHandler = () => {
-                                this.pauseBanner(5000);
-                            };
-
-                            bar.addEventListener('touchstart', pauseHandler, { passive: true });
-                            bar.addEventListener('mousedown', pauseHandler, { passive: true });
-                            bar.addEventListener('wheel', pauseHandler, { passive: true });
-                            bar.addEventListener('pointerdown', pauseHandler, { passive: true });
-                            bar.addEventListener('mouseenter', () => { this.pauseBanner(4000); });
-                        }
                     },
 
                     stopBannerAutoScroll: function() {
@@ -2392,18 +1560,24 @@
                     },
 
                     updateArrows: function() {
-                        const bar = document.querySelector('#subnav-app-bar .events-submenu-pro-bar, #subnav-app-bar .community-submenu-pro-bar, #subnav-app-bar .tienda-submenu-pro-bar');
+                        const bar = this._getScrollBar();
                         const leftBtn = document.getElementById('subnav-arrow-left');
                         const rightBtn = document.getElementById('subnav-arrow-right');
                         if (!bar || !leftBtn || !rightBtn) return;
+
                         const maxScroll = bar.scrollWidth - bar.clientWidth;
-                        if (maxScroll <= 4) {
-                            leftBtn.style.opacity = '0.2';
+                        const hasOverflow = maxScroll > 4;
+                        leftBtn.classList.toggle('is-visible', hasOverflow);
+                        rightBtn.classList.toggle('is-visible', hasOverflow);
+
+                        if (!hasOverflow) {
+                            leftBtn.style.opacity = '0';
                             leftBtn.style.pointerEvents = 'none';
-                            rightBtn.style.opacity = '0.2';
+                            rightBtn.style.opacity = '0';
                             rightBtn.style.pointerEvents = 'none';
                             return;
                         }
+
                         const atStart = bar.scrollLeft <= 6;
                         const atEnd = bar.scrollLeft >= maxScroll - 6;
                         leftBtn.style.opacity = atStart ? '0.25' : '1';
@@ -2413,11 +1587,15 @@
                     },
 
                     initInteractions: function() {
-                        const bar = document.querySelector('#subnav-app-bar .events-submenu-pro-bar, #subnav-app-bar .community-submenu-pro-bar, #subnav-app-bar .tienda-submenu-pro-bar');
+                        if (!this._resizeListenerAttached) {
+                            this._resizeListenerAttached = true;
+                            window.addEventListener('resize', () => this.updateArrows(), { passive: true });
+                        }
+
+                        const bar = this._getScrollBar();
                         if (!bar || bar._hasInteractions) return;
                         bar._hasInteractions = true;
 
-                        // Rueda de ratón
                         bar.addEventListener('wheel', (e) => {
                             if (e.deltaY !== 0) {
                                 e.preventDefault();
@@ -2426,7 +1604,6 @@
                             }
                         }, { passive: false });
 
-                        // Drag con ratón fluido con inercia
                         let isDown = false;
                         let startX = 0;
                         let scrollLeft = 0;
@@ -2449,341 +1626,181 @@
                         });
 
                         bar.addEventListener('scroll', () => this.updateArrows(), { passive: true });
-                        setTimeout(() => this.updateArrows(), 120);
+                        setTimeout(() => this.updateArrows(), 80);
+                    },
+
+                    _getRulesUtilsHtml: function() {
+                        return `
+                            <button type="button" class="esm-pro-btn inactive subnav-btn-util subnav-btn-ranking-points"
+                                onclick="(function(btn){
+                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
+                                    if (window.showPointsPolicyModal) window.showPointsPolicyModal();
+                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                })(this)"
+                                aria-label="Sistema Oficial de Puntos">
+                                <i class="fas fa-balance-scale" style="font-size: 0.78rem;"></i>
+                                <span>PUNTOS</span>
+                            </button>
+                            <button type="button" class="esm-pro-btn inactive subnav-btn-util"
+                                onclick="(function(btn){
+                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
+                                    if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
+                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                })(this)"
+                                aria-label="Normativa Visual de Entrenos">
+                                <i class="fas fa-scroll" style="font-size: 0.78rem;"></i>
+                                <span>NORMAS</span>
+                            </button>
+                        `;
+                    },
+
+                    _renderBar: function({ themeClass, barClass = 'events-submenu-pro-bar', tabs, activeTab, utilHtml = '' }) {
+                        this.stopBannerAutoScroll();
+                        const bar = document.getElementById('subnav-app-bar');
+                        if (!bar) return;
+
+                        this._applyTheme(bar, themeClass);
+                        bar.style.display = 'block';
+
+                        // Actualización in-place sin reconstruir el DOM si ya estamos en la misma sección
+                        const existingInner = bar.querySelector(`.${barClass}[data-sn-theme="${themeClass}"]`);
+                        if (existingInner) {
+                            const existingBtns = existingInner.querySelectorAll('button[data-tab-id]');
+                            if (existingBtns.length === tabs.length) {
+                                tabs.forEach(tab => {
+                                    const btn = existingInner.querySelector(`button[data-tab-id="${tab.id}"]`);
+                                    if (!btn) return;
+                                    const isActive = (tab.id === activeTab);
+                                    btn.setAttribute('data-tab-active', isActive ? 'true' : 'false');
+                                    btn.classList.toggle('active', isActive);
+                                    btn.classList.toggle('inactive', !isActive);
+                                    const badgeEl = btn.querySelector('.subnav-micro-badge');
+                                    if (badgeEl && tab.badge) {
+                                        badgeEl.textContent = tab.badge;
+                                    }
+                                });
+                                const activeBtn = existingInner.querySelector(`button[data-tab-id="${activeTab}"]`);
+                                if (activeBtn) {
+                                    try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                }
+                                syncHeaderHeight();
+                                this.updateArrows();
+                                return;
+                            }
+                        }
+
+                        bar.innerHTML = `
+                            <div class="subnav-outer-flex">
+                                <button id="subnav-arrow-left" type="button" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
+                                    <i class="fas fa-chevron-left" style="font-size: 0.72rem;"></i>
+                                </button>
+                                <div class="${barClass}" data-sn-theme="${themeClass}">
+                                    ${tabs.map(tab => {
+                                        const isActive = activeTab === tab.id;
+                                        const badgeCls = tab.badgeClass ? ` ${tab.badgeClass}` : '';
+                                        return `
+                                            <button type="button" data-tab-id="${tab.id}" data-tab-active="${isActive ? 'true' : 'false'}"
+                                                class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
+                                                onclick="(function(btn){
+                                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
+                                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
+                                                    ${tab.action}
+                                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                                                })(this)"
+                                                aria-label="${tab.label}">
+                                                ${tab.isLive ? '<span class="subnav-live-dot"></span>' : ''}
+                                                <i class="fas ${tab.icon}" style="font-size: 0.78rem;"></i>
+                                                <span style="text-transform: uppercase;">${tab.label}</span>
+                                                ${tab.badge ? `<span class="subnav-micro-badge${badgeCls}">${tab.badge}</span>` : ''}
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                    ${utilHtml}
+                                </div>
+                                <button id="subnav-arrow-right" type="button" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
+                                    <i class="fas fa-chevron-right" style="font-size: 0.72rem;"></i>
+                                </button>
+                            </div>
+                        `;
+                        syncHeaderHeight();
+                        this.initInteractions();
+
+                        const activeBtn = bar.querySelector(`.${barClass} .esm-pro-btn.active`);
+                        if (activeBtn) {
+                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
+                        }
                     },
 
                     renderAmericanas: function(activeTab = 'events') {
-                        this.stopBannerAutoScroll();
-                        const bar = document.getElementById('subnav-app-bar');
-                        if (!bar) return;
-                        bar.classList.remove('subnav-theme-community');
-                        bar.classList.remove('subnav-theme-entrenos');
-                        bar.classList.remove('subnav-theme-ranking');
-                        bar.classList.remove('subnav-theme-profile');
-                        bar.classList.add('subnav-theme-americanas');
                         const tabs = [
-                            { id: 'events', label: 'AMERICANAS', icon: 'fa-trophy', badge: 'LIVE' },
-                            { id: 'fidelity_americanas', label: 'TOP FIDELIDAD', icon: 'fa-gift', badge: 'TOP 3' },
-                            { id: 'finished_americanas', label: 'FINALIZADAS', icon: 'fa-history' },
-                            { id: 'agenda_americanas', label: 'AGENDA', icon: 'fa-calendar-check' },
-                            { id: 'help_americanas', label: 'INFO', icon: 'fa-info-circle' },
-                            { id: 'meteo', label: 'CLIMA & RADAR', icon: 'fa-cloud-sun' }
+                            { id: 'events', label: 'AMERICANAS', icon: 'fa-trophy', badge: 'LIVE', badgeClass: 'badge-live', isLive: true, action: "if (window.EventsController) window.EventsController.setTab('events');" },
+                            { id: 'fidelity_americanas', label: 'TOP FIDELIDAD', icon: 'fa-gift', badge: 'TOP 3', action: "if (window.EventsController) window.EventsController.setTab('fidelity_americanas');" },
+                            { id: 'finished_americanas', label: 'FINALIZADAS', icon: 'fa-history', action: "if (window.EventsController) window.EventsController.setTab('finished_americanas');" },
+                            { id: 'agenda_americanas', label: 'AGENDA', icon: 'fa-calendar-check', action: "if (window.EventsController) window.EventsController.setTab('agenda_americanas');" },
+                            { id: 'help_americanas', label: 'INFO', icon: 'fa-info-circle', action: "if (window.EventsController) window.EventsController.setTab('help_americanas');" },
+                            { id: 'meteo', label: 'CLIMA & RADAR', icon: 'fa-cloud-sun', action: "if (window.EventsController) window.EventsController.setTab('meteo');" }
                         ];
-
-                        bar.style.display = 'block';
-                        bar.innerHTML = `
-                            <div class="subnav-outer-flex">
-                                <button id="subnav-arrow-left" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
-                                    <i class="fas fa-chevron-left" style="font-size: 0.75rem;"></i>
-                                </button>
-                                <div class="events-submenu-pro-bar">
-                                    ${tabs.map(tab => {
-                                        const isActive = activeTab === tab.id;
-                                        return `
-                                            <button data-tab-id="${tab.id}" data-tab-active="${isActive ? 'true' : 'false'}"
-                                                class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
-                                                onclick="(function(btn){
-                                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                                    if (window.EventsController) window.EventsController.setTab('${tab.id}');
-                                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                                })(this)"
-                                                aria-label="${tab.label}">
-                                                <i class="fas ${tab.icon}" style="font-size: 0.82rem;"></i>
-                                                <span style="text-transform: uppercase;">${tab.label}</span>
-                                                ${tab.badge && isActive ? `<span class="subnav-micro-badge badge-dark">${tab.badge}</span>` : ''}
-                                                ${tab.badge && !isActive ? `<span class="subnav-micro-badge badge-neon">${tab.badge}</span>` : ''}
-                                            </button>
-                                        `;
-                                    }).join('')}
-                                    <button class="esm-pro-btn subnav-btn-ranking-points inactive"
-                                        onclick="(function(btn){
-                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                            if (window.showPointsPolicyModal) window.showPointsPolicyModal();
-                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                        })(this)"
-                                        aria-label="Sistema Oficial de Puntos">
-                                        <i class="fas fa-balance-scale" style="font-size: 0.82rem;"></i>
-                                        <span style="text-transform: uppercase; font-weight: 950;">PUNTOS RANKING</span>
-                                    </button>
-                                    <button class="esm-pro-btn inactive"
-                                        style="border: 1px solid rgba(255, 0, 127, 0.55); color: #fda4af; background: rgba(255, 0, 127, 0.14);"
-                                        onclick="(function(btn){
-                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                            if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
-                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                        })(this)"
-                                        aria-label="Normativa Visual de Entrenos">
-                                        <i class="fas fa-scroll" style="font-size: 0.82rem; color: #fde047;"></i>
-                                        <span style="text-transform: uppercase; font-weight: 950;">NORMATIVA</span>
-                                    </button>
-                                </div>
-                                <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
-                                    <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
-                                </button>
-                            </div>
-                        `;
-                        syncHeaderHeight();
-                        this.initInteractions();
-
-                        // Centrar la pestaña activa inicialmente
-                        const activeBtn = bar.querySelector('.events-submenu-pro-bar .esm-pro-btn.active');
-                        if (activeBtn) {
-                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                        }
+                        this._renderBar({
+                            themeClass: 'subnav-theme-americanas',
+                            barClass: 'events-submenu-pro-bar',
+                            tabs,
+                            activeTab,
+                            utilHtml: this._getRulesUtilsHtml()
+                        });
                     },
 
                     renderEntrenos: function(activeTab = 'entrenos') {
-                        this.stopBannerAutoScroll();
-                        const bar = document.getElementById('subnav-app-bar');
-                        if (!bar) return;
-                        bar.classList.remove('subnav-theme-community');
-                        bar.classList.remove('subnav-theme-americanas');
-                        bar.classList.remove('subnav-theme-ranking');
-                        bar.classList.remove('subnav-theme-profile');
-                        bar.classList.add('subnav-theme-entrenos');
                         const tabs = [
-                            { id: 'entrenos', label: 'ENTRENOS', icon: 'fa-table-tennis' },
-                            { id: 'finished', label: 'FINALIZADAS', icon: 'fa-history' },
-                            { id: 'agenda', label: 'AGENDA', icon: 'fa-calendar-check' },
-                            { id: 'help', label: 'INFO', icon: 'fa-info-circle' },
-                            { id: 'meteo', label: 'CLIMA & RADAR', icon: 'fa-cloud-sun' }
+                            { id: 'entrenos', label: 'ENTRENOS', icon: 'fa-table-tennis', action: "if (window.EventsController) window.EventsController.setTab('entrenos');" },
+                            { id: 'finished', label: 'FINALIZADAS', icon: 'fa-history', action: "if (window.EventsController) window.EventsController.setTab('finished');" },
+                            { id: 'agenda', label: 'AGENDA', icon: 'fa-calendar-check', action: "if (window.EventsController) window.EventsController.setTab('agenda');" },
+                            { id: 'help', label: 'INFO', icon: 'fa-info-circle', action: "if (window.EventsController) window.EventsController.setTab('help');" },
+                            { id: 'meteo', label: 'CLIMA & RADAR', icon: 'fa-cloud-sun', action: "if (window.EventsController) window.EventsController.setTab('meteo');" }
                         ];
-
-                        bar.style.display = 'block';
-                        bar.innerHTML = `
-                            <div class="subnav-outer-flex">
-                                <button id="subnav-arrow-left" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
-                                    <i class="fas fa-chevron-left" style="font-size: 0.75rem;"></i>
-                                </button>
-                                <div class="events-submenu-pro-bar">
-                                    ${tabs.map(tab => {
-                                        const isActive = activeTab === tab.id;
-                                        return `
-                                            <button data-tab-id="${tab.id}" data-tab-active="${isActive ? 'true' : 'false'}"
-                                                class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
-                                                onclick="(function(btn){
-                                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                                    if (window.EventsController) window.EventsController.setTab('${tab.id}');
-                                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                                })(this)"
-                                                aria-label="${tab.label}">
-                                                <i class="fas ${tab.icon}" style="font-size: 0.82rem;"></i>
-                                                <span style="text-transform: uppercase;">${tab.label}</span>
-                                            </button>
-                                        `;
-                                    }).join('')}
-                                    <button class="esm-pro-btn subnav-btn-ranking-points inactive"
-                                        onclick="(function(btn){
-                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                            if (window.showPointsPolicyModal) window.showPointsPolicyModal();
-                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                        })(this)"
-                                        aria-label="Sistema Oficial de Puntos">
-                                        <i class="fas fa-balance-scale" style="font-size: 0.82rem;"></i>
-                                        <span style="text-transform: uppercase; font-weight: 950;">PUNTOS RANKING</span>
-                                    </button>
-                                    <button class="esm-pro-btn inactive"
-                                        style="border: 1px solid rgba(255, 0, 127, 0.55); color: #fda4af; background: rgba(255, 0, 127, 0.14);"
-                                        onclick="(function(btn){
-                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                            if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
-                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                        })(this)"
-                                        aria-label="Normativa Visual de Entrenos">
-                                        <i class="fas fa-scroll" style="font-size: 0.82rem; color: #fde047;"></i>
-                                        <span style="text-transform: uppercase; font-weight: 950;">NORMATIVA</span>
-                                    </button>
-                                </div>
-                                <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
-                                    <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
-                                </button>
-                            </div>
-                        `;
-                        syncHeaderHeight();
-                        this.initInteractions();
-
-                        // Centrar la pestaña activa inicialmente
-                        const activeBtn = bar.querySelector('.events-submenu-pro-bar .esm-pro-btn.active');
-                        if (activeBtn) {
-                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                        }
+                        this._renderBar({
+                            themeClass: 'subnav-theme-entrenos',
+                            barClass: 'events-submenu-pro-bar',
+                            tabs,
+                            activeTab,
+                            utilHtml: this._getRulesUtilsHtml()
+                        });
                     },
 
                     renderRanking: function(activeTab = 'americanas') {
-                        this.stopBannerAutoScroll();
-                        const bar = document.getElementById('subnav-app-bar');
-                        if (!bar) return;
-                        bar.classList.remove('subnav-theme-community');
-                        bar.classList.remove('subnav-theme-americanas');
-                        bar.classList.remove('subnav-theme-entrenos');
-                        bar.classList.remove('subnav-theme-profile');
-                        bar.classList.add('subnav-theme-ranking');
-
                         const tabs = [
-                            { id: 'americanas', label: 'AMERICANAS', icon: 'fa-trophy', badge: 'CIRCUITO' },
-                            { id: 'entrenos', label: 'ENTRENOS', icon: 'fa-table-tennis', badge: 'CLINICS' },
-                            { id: 'top10', label: 'TOP 10 ÉLITE', icon: 'fa-crown', badge: 'PODIO' },
-                            { id: 'my_rank', label: 'MI POSICIÓN', icon: 'fa-id-card', badge: 'FUT' },
-                            { id: 'faceoff', label: '1 VS 1 DUELOS', icon: 'fa-bolt', badge: 'ESPN' },
-                            { id: 'radar', label: 'RADAR CLUB', icon: 'fa-chart-pie', badge: 'MÉTRICAS' },
-                            { id: 'records', label: 'RÉCORDS', icon: 'fa-medal', badge: 'TOP' }
+                            { id: 'americanas', label: 'AMERICANAS', icon: 'fa-trophy', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('americanas');" },
+                            { id: 'entrenos', label: 'ENTRENOS', icon: 'fa-table-tennis', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('entrenos');" },
+                            { id: 'top10', label: 'TOP 10 ÉLITE', icon: 'fa-crown', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('top10');" },
+                            { id: 'my_rank', label: 'MI POSICIÓN', icon: 'fa-id-card', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('my_rank');" },
+                            { id: 'faceoff', label: '1 VS 1 DUELOS', icon: 'fa-bolt', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('faceoff');" },
+                            { id: 'radar', label: 'RADAR CLUB', icon: 'fa-chart-pie', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('radar');" },
+                            { id: 'records', label: 'RÉCORDS', icon: 'fa-medal', action: "if (window.RankingView?.handleSubnavTab) window.RankingView.handleSubnavTab('records');" }
                         ];
-
-                        bar.style.display = 'block';
-                        bar.innerHTML = `
-                            <div class="subnav-outer-flex">
-                                <button id="subnav-arrow-left" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
-                                    <i class="fas fa-chevron-left" style="font-size: 0.75rem;"></i>
-                                </button>
-                                <div class="events-submenu-pro-bar">
-                                    ${tabs.map(tab => {
-                                        const isActive = activeTab === tab.id;
-                                        return `
-                                            <button class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
-                                                onclick="(function(btn){
-                                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                                    if (window.RankingView && typeof window.RankingView.handleSubnavTab === 'function') {
-                                                        window.RankingView.handleSubnavTab('${tab.id}');
-                                                    }
-                                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                                })(this)"
-                                                aria-label="${tab.label}">
-                                                <i class="fas ${tab.icon}" style="font-size: 0.82rem;"></i>
-                                                <span style="text-transform: uppercase;">${tab.label}</span>
-                                                ${tab.badge && isActive ? `<span class="subnav-micro-badge badge-dark">${tab.badge}</span>` : ''}
-                                                ${tab.badge && !isActive ? `<span class="subnav-micro-badge badge-neon" style="background: rgba(255,215,0,0.18); color: #ffd700; border-color: rgba(255,215,0,0.4);">${tab.badge}</span>` : ''}
-                                            </button>
-                                        `;
-                                    }).join('')}
-                                    <button class="esm-pro-btn subnav-btn-ranking-points inactive"
-                                        onclick="(function(btn){
-                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                            if (window.showPointsPolicyModal) window.showPointsPolicyModal();
-                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                        })(this)"
-                                        aria-label="Sistema Oficial de Puntos">
-                                        <i class="fas fa-balance-scale" style="font-size: 0.82rem;"></i>
-                                        <span style="text-transform: uppercase; font-weight: 950;">PUNTOS RANKING</span>
-                                    </button>
-                                    <button class="esm-pro-btn inactive"
-                                        style="border: 1px solid rgba(255, 0, 127, 0.55); color: #fda4af; background: rgba(255, 0, 127, 0.14);"
-                                        onclick="(function(btn){
-                                            if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                            else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                            if (window.showEntrenoRulesModal) window.showEntrenoRulesModal('pozo');
-                                            try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                        })(this)"
-                                        aria-label="Normativa Visual de Entrenos">
-                                        <i class="fas fa-scroll" style="font-size: 0.82rem; color: #fde047;"></i>
-                                        <span style="text-transform: uppercase; font-weight: 950;">NORMATIVA</span>
-                                    </button>
-                                </div>
-                                <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
-                                    <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
-                                </button>
-                            </div>
-                        `;
-                        syncHeaderHeight();
-                        this.initInteractions();
-
-                        // Centrar la pestaña activa inicialmente
-                        const activeBtn = bar.querySelector('.events-submenu-pro-bar .esm-pro-btn.active');
-                        if (activeBtn) {
-                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                        }
+                        this._renderBar({
+                            themeClass: 'subnav-theme-ranking',
+                            barClass: 'events-submenu-pro-bar',
+                            tabs,
+                            activeTab,
+                            utilHtml: this._getRulesUtilsHtml()
+                        });
                     },
 
                     renderProfile: function(activeTab = 'mi_posicion') {
-                        this.stopBannerAutoScroll();
-                        const bar = document.getElementById('subnav-app-bar');
-                        if (!bar) return;
-                        bar.classList.remove('subnav-theme-community');
-                        bar.classList.remove('subnav-theme-americanas');
-                        bar.classList.remove('subnav-theme-entrenos');
-                        bar.classList.remove('subnav-theme-ranking');
-                        bar.classList.add('subnav-theme-profile');
-
                         const tabs = [
-                            { id: 'mi_posicion', label: 'MI POSICIÓN', icon: 'fa-user-check', badge: 'ELO' },
-                            { id: 'ai_performance', label: 'RENDIMIENTO IA', icon: 'fa-chart-line', badge: 'STATS' },
-                            { id: 'fut_card', label: 'FICHA TÉCNICA', icon: 'fa-id-card', badge: 'FUT' },
-                            { id: 'attributes', label: 'FICHA & ATRIBUTOS', icon: 'fa-user-astronaut', badge: 'STATS' },
-                            { id: 'achievements', label: 'LOGROS & MISIONES', icon: 'fa-trophy', badge: 'TOP' }
+                            { id: 'mi_posicion', label: 'MI POSICIÓN', icon: 'fa-user-check', action: "if (window.PlayerView?.handleSubnavTab) window.PlayerView.handleSubnavTab('mi_posicion');" },
+                            { id: 'ai_performance', label: 'RENDIMIENTO IA', icon: 'fa-chart-line', action: "if (window.PlayerView?.handleSubnavTab) window.PlayerView.handleSubnavTab('ai_performance');" },
+                            { id: 'fut_card', label: 'FICHA TÉCNICA', icon: 'fa-id-card', action: "if (window.PlayerView?.handleSubnavTab) window.PlayerView.handleSubnavTab('fut_card');" },
+                            { id: 'attributes', label: 'ATRIBUTOS', icon: 'fa-user-astronaut', action: "if (window.PlayerView?.handleSubnavTab) window.PlayerView.handleSubnavTab('attributes');" },
+                            { id: 'achievements', label: 'LOGROS & MISIONES', icon: 'fa-trophy', action: "if (window.PlayerView?.handleSubnavTab) window.PlayerView.handleSubnavTab('achievements');" }
                         ];
-
-                        bar.style.display = 'block';
-
-                        // Actualización in-place si ya existe la barra de perfil para evitar parpadeos y pérdida de estado
-                        const existingButtons = bar.querySelectorAll('.events-submenu-pro-bar .esm-pro-btn[data-tab-id]');
-                        if (existingButtons && existingButtons.length === tabs.length) {
-                            existingButtons.forEach(btn => {
-                                const tabId = btn.getAttribute('data-tab-id');
-                                const isActive = (tabId === activeTab);
-                                btn.setAttribute('data-tab-active', isActive ? 'true' : 'false');
-                                btn.classList.toggle('active', isActive);
-                                btn.classList.toggle('inactive', !isActive);
-                                const badgeEl = btn.querySelector('.subnav-micro-badge');
-                                if (badgeEl) {
-                                    badgeEl.classList.toggle('badge-dark', isActive);
-                                }
-                            });
-                            const activeBtn = bar.querySelector(`.events-submenu-pro-bar .esm-pro-btn[data-tab-id="${activeTab}"]`);
-                            if (activeBtn) {
-                                try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                            }
-                            syncHeaderHeight();
-                            return;
-                        }
-
-                        bar.innerHTML = `
-                            <div class="subnav-outer-flex">
-                                <button id="subnav-arrow-left" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
-                                    <i class="fas fa-chevron-left" style="font-size: 0.75rem;"></i>
-                                </button>
-                                <div class="events-submenu-pro-bar">
-                                    ${tabs.map(tab => {
-                                        const isActive = activeTab === tab.id;
-                                        return `
-                                            <button data-tab-id="${tab.id}" data-tab-active="${isActive ? 'true' : 'false'}"
-                                                class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
-                                                onclick="(function(btn){
-                                                    if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                                    else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                                    if (window.PlayerView && typeof window.PlayerView.handleSubnavTab === 'function') {
-                                                        window.PlayerView.handleSubnavTab('${tab.id}');
-                                                    }
-                                                    try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                                })(this)"
-                                                aria-label="${tab.label}">
-                                                <i class="fas ${tab.icon}" style="font-size: 0.82rem;"></i>
-                                                <span style="text-transform: uppercase;">${tab.label}</span>
-                                                ${tab.badge && isActive ? `<span class="subnav-micro-badge badge-dark">${tab.badge}</span>` : ''}
-                                                ${tab.badge && !isActive ? `<span class="subnav-micro-badge">${tab.badge}</span>` : ''}
-                                            </button>
-                                        `;
-                                    }).join('')}
-                                </div>
-                                <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
-                                    <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
-                                </button>
-                            </div>
-                        `;
-                        syncHeaderHeight();
-                        this.initInteractions();
-
-                        // Centrar la pestaña activa inicialmente
-                        const activeBtn = bar.querySelector('.events-submenu-pro-bar .esm-pro-btn.active');
-                        if (activeBtn) {
-                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                        }
+                        this._renderBar({
+                            themeClass: 'subnav-theme-profile',
+                            barClass: 'events-submenu-pro-bar',
+                            tabs,
+                            activeTab
+                        });
                     },
 
                     renderCommunity: function(activeTab = 'home') {
@@ -2791,15 +1808,6 @@
                             this.renderEntrenos('entrenos');
                             return;
                         }
-                        this.stopBannerAutoScroll();
-                        const bar = document.getElementById('subnav-app-bar');
-                        if (!bar) return;
-                        bar.classList.remove('subnav-theme-americanas');
-                        bar.classList.remove('subnav-theme-entrenos');
-                        bar.classList.remove('subnav-theme-ranking');
-                        bar.classList.remove('subnav-theme-profile');
-                        bar.classList.add('subnav-theme-community');
-                        const isCampaignActive = window.SeasonCampaignService ? window.SeasonCampaignService.isCampaignActiveSync() : false;
                         let effectiveTab = activeTab;
                         if (['home', 'comunidad', 'community', 'community_home'].includes(effectiveTab)) {
                             effectiveTab = 'teams';
@@ -2808,161 +1816,50 @@
                         const dynamicSeasonId = window.TeamSeasonService ? window.TeamSeasonService.getSelectedSeasonId() : '';
                         const dynamicTeamsBadge = dynamicTeamCount > 0 && dynamicSeasonId
                             ? `${dynamicTeamCount} EQ · ${dynamicSeasonId}`
-                            : (dynamicTeamCount > 0 ? `${dynamicTeamCount} EQUIPOS` : 'EQUIPOS');
-                        const subtabs = [
-                            { id: 'teams', icon: 'fa-shield-alt', label: 'EQUIPOS DEL CLUB', badge: dynamicTeamsBadge, action: "window.PlayerView?.haptic?.(15); window.Router.navigate('equipos');" },
-                            { id: 'my_team', icon: 'fa-user-shield', label: 'MI EQUIPO', badge: 'CONVOCATORIA', action: "window.PlayerView?.haptic?.(15); window.Router.navigate('my_team');" },
-                            { id: 'jornada', icon: 'fa-calendar-check', label: 'SIGUIENTE JORNADA', badge: 'MATCHDAY', action: "window.PlayerView?.haptic?.(15); if (window.TeamView?.openNextMatchesSummaryModal) window.TeamView.openNextMatchesSummaryModal(); else window.Router.navigate('equipos');" },
-                            { id: 'convo', icon: 'fa-clipboard-check', label: 'CONVO', badge: 'RSVP', isSuccessBadge: true, action: "window.PlayerView?.haptic?.(15); window.Router.navigate('convo');" },
-                            { id: 'records', icon: 'fa-trophy', label: 'RÉCORDS & STATS', badge: 'TOP', action: "window.PlayerView?.haptic?.(15); window.Router.navigate('records');" }
+                            : (dynamicTeamCount > 0 ? `${dynamicTeamCount} EQ` : 'CLUB');
+
+                        const tabs = [
+                            { id: 'teams', icon: 'fa-shield-alt', label: 'EQUIPOS', badge: dynamicTeamsBadge, action: "if (window.Router) window.Router.navigate('equipos');" },
+                            { id: 'my_team', icon: 'fa-user-shield', label: 'MI EQUIPO', action: "if (window.Router) window.Router.navigate('my_team');" },
+                            { id: 'jornada', icon: 'fa-calendar-check', label: 'JORNADA', action: "if (window.TeamView?.openNextMatchesSummaryModal) window.TeamView.openNextMatchesSummaryModal(); else if (window.Router) window.Router.navigate('equipos');" },
+                            { id: 'convo', icon: 'fa-clipboard-check', label: 'CONVO', badge: 'RSVP', badgeClass: 'badge-success', action: "if (window.Router) window.Router.navigate('convo');" },
+                            { id: 'records', icon: 'fa-trophy', label: 'RÉCORDS', action: "if (window.Router) window.Router.navigate('records');" }
                         ];
 
-                        bar.style.display = 'block';
-                        bar.innerHTML = `
-                            <div class="subnav-outer-flex">
-                                <button id="subnav-arrow-left" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
-                                    <i class="fas fa-chevron-left" style="font-size: 0.75rem;"></i>
-                                </button>
-                                <div class="community-submenu-pro-bar">
-                                    ${subtabs.map(tab => {
-                                        const isActive = effectiveTab === tab.id;
-                                        return `
-                                            <button data-tab-id="${tab.id}" data-tab-active="${isActive ? 'true' : 'false'}"
-                                                    class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
-                                                    onclick="(function(btn){
-                                                        if (window.SubnavManager) window.SubnavManager.pauseBanner(6000);
-                                                        ${tab.action}
-                                                        try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                                    })(this)" 
-                                                    aria-label="${tab.label}">
-                                                ${tab.isLive ? `<span class="subnav-live-dot"></span>` : ''}
-                                                <i class="fas ${tab.icon}" style="font-size: 0.8rem;"></i>
-                                                <span style="text-transform: uppercase;">${tab.label}</span>
-                                                ${tab.badge ? `
-                                                    <span class="subnav-micro-badge ${isActive ? 'badge-dark' : (tab.isLive ? 'badge-live' : (tab.badge === 'CLINICS' ? 'badge-clinics' : (tab.badge === 'TOP' ? 'badge-top' : (tab.isSuccessBadge ? 'badge-success' : 'badge-neon'))))}">
-                                                        ${tab.badge}
-                                                    </span>
-                                                ` : ''}
-                                            </button>
-                                        `;
-                                    }).join('')}
-                                </div>
-                                <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
-                                    <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
-                                </button>
-                            </div>
-                        `;
-                        syncHeaderHeight();
-                        this.initInteractions();
-
-                        // Centrar la pestaña activa inicialmente
-                        const activeBtn = bar.querySelector('.community-submenu-pro-bar button[data-tab-active="true"]');
-                        if (activeBtn) {
-                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                        }
-
-                        // Iniciar desplazamiento automático suave estilo banner
-                        this.startBannerAutoScroll();
+                        this._renderBar({
+                            themeClass: 'subnav-theme-community',
+                            barClass: 'community-submenu-pro-bar',
+                            tabs,
+                            activeTab: effectiveTab
+                        });
                     },
 
                     renderTienda: function(activeTab = 'todos') {
-                        this.stopBannerAutoScroll();
-                        const bar = document.getElementById('subnav-app-bar');
-                        if (!bar) return;
-                        bar.classList.remove('subnav-theme-americanas');
-                        bar.classList.remove('subnav-theme-entrenos');
-                        bar.classList.remove('subnav-theme-community');
-                        bar.classList.remove('subnav-theme-ranking');
-                        bar.classList.remove('subnav-theme-profile');
-                        bar.classList.add('subnav-theme-tienda');
-
-                        const subtabs = [
-                            { id: 'todos', icon: 'fa-boxes-stacked', label: 'CATÁLOGO', badge: 'TOP', action: "window.TiendaController && window.TiendaController.handleCategory('todos');" },
-                            { id: 'palas', icon: 'fa-table-tennis-paddle-ball', label: 'PALAS', badge: 'PRO', action: "window.TiendaController && window.TiendaController.handleCategory('palas');" },
-                            { id: 'pelotas', icon: 'fa-circle-dot', label: 'PELOTAS', badge: 'OFICIAL', action: "window.TiendaController && window.TiendaController.handleCategory('pelotas');" },
-                            { id: 'paleteros', icon: 'fa-briefcase', label: 'PALETEROS', badge: 'TOUR', action: "window.TiendaController && window.TiendaController.handleCategory('paleteros');" },
-                            { id: 'mochilas', icon: 'fa-bag-shopping', label: 'MOCHILAS', badge: 'URBAN', action: "window.TiendaController && window.TiendaController.handleCategory('mochilas');" },
-                            { id: 'zapatillas', icon: 'fa-shoe-prints', label: 'ZAPATILLAS', badge: 'CLAY', action: "window.TiendaController && window.TiendaController.handleCategory('zapatillas');" },
-                            { id: 'textil', icon: 'fa-shirt', label: 'TEXTIL', badge: '2026', action: "window.TiendaController && window.TiendaController.handleCategory('textil');" },
-                            { id: 'packs', icon: 'fa-box-open', label: 'PACKS AHORRO', badge: 'OFERTA', action: "window.TiendaController && window.TiendaController.handleCategory('packs');" },
-                            { id: 'ofertas', icon: 'fa-fire', label: 'SUPER OFERTAS', badge: '-15%', isFireBadge: true, action: "window.TiendaController && window.TiendaController.handleTag('Oferta');" },
-                            { id: 'cesta', icon: 'fa-cart-shopping', label: 'MI CESTA', badge: 'CARRITO', isCartBadge: true, action: "window.TiendaController && window.TiendaController.openCart();" }
+                        const tabs = [
+                            { id: 'todos', icon: 'fa-boxes-stacked', label: 'CATÁLOGO', action: "if (window.TiendaController) window.TiendaController.handleCategory('todos'); if (window.SubnavManager) window.SubnavManager.renderTienda('todos');" },
+                            { id: 'palas', icon: 'fa-table-tennis-paddle-ball', label: 'PALAS', action: "if (window.TiendaController) window.TiendaController.handleCategory('palas'); if (window.SubnavManager) window.SubnavManager.renderTienda('palas');" },
+                            { id: 'pelotas', icon: 'fa-circle-dot', label: 'PELOTAS', action: "if (window.TiendaController) window.TiendaController.handleCategory('pelotas'); if (window.SubnavManager) window.SubnavManager.renderTienda('pelotas');" },
+                            { id: 'paleteros', icon: 'fa-briefcase', label: 'PALETEROS', action: "if (window.TiendaController) window.TiendaController.handleCategory('paleteros'); if (window.SubnavManager) window.SubnavManager.renderTienda('paleteros');" },
+                            { id: 'mochilas', icon: 'fa-bag-shopping', label: 'MOCHILAS', action: "if (window.TiendaController) window.TiendaController.handleCategory('mochilas'); if (window.SubnavManager) window.SubnavManager.renderTienda('mochilas');" },
+                            { id: 'zapatillas', icon: 'fa-shoe-prints', label: 'ZAPATILLAS', action: "if (window.TiendaController) window.TiendaController.handleCategory('zapatillas'); if (window.SubnavManager) window.SubnavManager.renderTienda('zapatillas');" },
+                            { id: 'textil', icon: 'fa-shirt', label: 'TEXTIL', action: "if (window.TiendaController) window.TiendaController.handleCategory('textil'); if (window.SubnavManager) window.SubnavManager.renderTienda('textil');" },
+                            { id: 'packs', icon: 'fa-box-open', label: 'PACKS AHORRO', action: "if (window.TiendaController) window.TiendaController.handleCategory('packs'); if (window.SubnavManager) window.SubnavManager.renderTienda('packs');" },
+                            { id: 'ofertas', icon: 'fa-fire', label: 'OFERTAS', badge: '-15%', badgeClass: 'badge-teal-fire', action: "if (window.TiendaController) window.TiendaController.handleTag('Oferta'); if (window.SubnavManager) window.SubnavManager.renderTienda('ofertas');" },
+                            { id: 'cesta', icon: 'fa-cart-shopping', label: 'MI CESTA', badge: 'CARRITO', badgeClass: 'badge-teal-cart', action: "if (window.TiendaController) window.TiendaController.openCart(); if (window.SubnavManager) window.SubnavManager.renderTienda('cesta');" }
                         ];
-
-                        bar.style.display = 'block';
-
-                        const existingBar = bar.querySelector('.tienda-submenu-pro-bar');
-                        if (existingBar) {
-                            existingBar.querySelectorAll('button[data-tab-id]').forEach(btn => {
-                                const tabId = btn.getAttribute('data-tab-id');
-                                const isActive = (tabId === activeTab);
-                                btn.setAttribute('data-tab-active', isActive ? 'true' : 'false');
-                                btn.classList.toggle('active', isActive);
-                                btn.classList.toggle('inactive', !isActive);
-                            });
-                            const activeBtn = bar.querySelector(`.tienda-submenu-pro-bar button[data-tab-id="${activeTab}"]`);
-                            if (activeBtn) {
-                                try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                            }
-                            syncHeaderHeight();
-                            return;
-                        }
-
-                        bar.innerHTML = `
-                            <div class="subnav-outer-flex">
-                                <button id="subnav-arrow-left" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('left')" title="Desplazar a la izquierda" aria-label="Desplazar izquierda">
-                                    <i class="fas fa-chevron-left" style="font-size: 0.75rem;"></i>
-                                </button>
-                                <div class="tienda-submenu-pro-bar">
-                                    ${subtabs.map(tab => {
-                                        const isActive = activeTab === tab.id;
-                                        const badgeClass = tab.isFireBadge ? 'badge-teal-fire' : (tab.isCartBadge ? 'badge-teal-cart' : '');
-                                        return `
-                                            <button data-tab-id="${tab.id}" data-tab-active="${isActive ? 'true' : 'false'}"
-                                                    class="esm-pro-btn ${isActive ? 'active' : 'inactive'}"
-                                                    onclick="(function(btn){
-                                                        if (window.PlayerView?.haptic) window.PlayerView.haptic(15);
-                                                        else if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(12);
-                                                        ${tab.action}
-                                                        if (window.SubnavManager) window.SubnavManager.renderTienda('${tab.id}');
-                                                        try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                                                    })(this)" 
-                                                    aria-label="${tab.label}">
-                                                <i class="fas ${tab.icon}" style="font-size: 0.8rem;"></i>
-                                                <span style="text-transform: uppercase;">${tab.label}</span>
-                                                ${tab.badge ? `
-                                                    <span class="subnav-micro-badge ${isActive ? 'badge-dark' : badgeClass}">
-                                                        ${tab.badge}
-                                                    </span>
-                                                ` : ''}
-                                            </button>
-                                        `;
-                                    }).join('')}
-                                </div>
-                                <button id="subnav-arrow-right" class="subnav-nav-arrow" onclick="window.SubnavManager.scroll('right')" title="Desplazar a la derecha" aria-label="Desplazar derecha">
-                                    <i class="fas fa-chevron-right" style="font-size: 0.75rem;"></i>
-                                </button>
-                            </div>
-                        `;
-                        syncHeaderHeight();
-                        this.initInteractions();
-
-                        const activeBtn = bar.querySelector('.tienda-submenu-pro-bar button[data-tab-active="true"]');
-                        if (activeBtn) {
-                            try { activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch(e){}
-                        }
+                        this._renderBar({
+                            themeClass: 'subnav-theme-tienda',
+                            barClass: 'tienda-submenu-pro-bar',
+                            tabs,
+                            activeTab
+                        });
                     },
 
                     hide: function() {
                         this.stopBannerAutoScroll();
                         const bar = document.getElementById('subnav-app-bar');
                         if (bar) {
-                            bar.classList.remove('subnav-theme-americanas');
-                            bar.classList.remove('subnav-theme-entrenos');
-                            bar.classList.remove('subnav-theme-community');
-                            bar.classList.remove('subnav-theme-ranking');
-                            bar.classList.remove('subnav-theme-profile');
-                            bar.classList.remove('subnav-theme-tienda');
+                            this._applyTheme(bar, null);
                             bar.style.display = 'none';
                             bar.innerHTML = '';
                         }
