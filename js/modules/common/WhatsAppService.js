@@ -128,7 +128,7 @@ window.WhatsAppService = {
      * Formato limpio y optimizado para compartir en WhatsApp
      */
     getEventCanonicalUrl(event) {
-        const baseUrl = "https://somospadelbarcelona.github.io/Americanas-somospadel/";
+        const baseUrl = "https://www.somospadel.eu/";
         if (!event) return baseUrl;
         const name = (event.name || '').toUpperCase();
         const isEntreno = event.type === 'entreno' || name.includes('ENTRENO');
@@ -609,7 +609,7 @@ window.WhatsAppService = {
         });
 
         msg += "\n" + E.DOWN + " *MIRA EL RANKING COMPLETO:* \n";
-        msg += E.LINK + " https://somospadelbarcelona.github.io/Americanas-somospadel/#ranking\n";
+        msg += E.LINK + " https://www.somospadel.eu/#ranking\n";
 
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || isIOS;
@@ -670,7 +670,7 @@ window.WhatsAppService = {
         });
 
         msg += E.DOWN + " *MIRA TODOS LOS DETALLES:* \n";
-        msg += E.LINK + " https://somospadelbarcelona.github.io/Americanas-somospadel/#records\n";
+        msg += E.LINK + " https://www.somospadel.eu/#records\n";
 
         const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || isIOS;

@@ -682,7 +682,7 @@
                 `💬 _"${rec.desc}"_`,
                 ``,
                 `¿Crees que puedes superarlo? 🔥`,
-                `🔗 https://somospadelbarcelona.github.io/Americanas-somospadel/#records`
+                `🔗 https://www.somospadel.eu/#records`
             ].join('\n');
 
             const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -930,7 +930,7 @@
                 ctx.textAlign = 'right';
                 ctx.fillStyle = '#f59e0b';
                 ctx.font = '900 18px Arial, sans-serif';
-                ctx.fillText('somospadelbarcelona.github.io/Americanas-somospadel', 1020, fY + 45);
+                ctx.fillText('www.somospadel.eu', 1020, fY + 45);
 
                 const dataUrl = canvas.toDataURL('image/png', 1.0);
 

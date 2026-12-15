@@ -21,7 +21,7 @@
     const CONFIG = {
         COLLECTION: 'teams_convocatorias',
         STORAGE_PREFIX: 'somospadel_convo_',
-        BASE_URL_FALLBACK: 'https://somospadelbarcelona.github.io/Americanas-somospadel/',
+        BASE_URL_FALLBACK: 'https://www.somospadel.eu/',
         DEFAULT_STATUS: 'open',
         STATUS: {
             OPEN: 'open',

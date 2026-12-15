@@ -318,8 +318,8 @@
                 const title = `🎾 Recordatorio SomosPadel: ${ev.name || 'Partido'}`;
                 const options = {
                     body: `Tu ${ev.type === 'entreno' ? 'entreno de equipo' : 'torneo'} es ${ev.date || 'hoy'} a las ${ev.time || 'tu hora'}. ¡Puntualidad en pista!`,
-                    icon: 'https://somospadelbarcelona.github.io/Americanas-somospadel/favicon.ico',
-                    badge: 'https://somospadelbarcelona.github.io/Americanas-somospadel/favicon.ico',
+                    icon: 'https://www.somospadel.eu/favicon.ico',
+                    badge: 'https://www.somospadel.eu/favicon.ico',
                     vibrate: [200, 100, 200]
                 };
                 new Notification(title, options);
