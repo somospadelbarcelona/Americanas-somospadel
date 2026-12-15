@@ -2372,37 +2372,71 @@ window.runUnifiedRecalculation = async (btn) => {
         return;
     }
 
+    if (window._eloRecalcRunning) {
+        console.warn("⚠️ [runUnifiedRecalculation] Ya hay un recálculo maestro en curso.");
+        return;
+    }
+    window._eloRecalcRunning = true;
+
+    const labelEl = btn ? (btn.querySelector('.nav-text') || btn) : null;
     let originalText = "";
-    if (btn) {
-        originalText = btn.textContent;
-        btn.textContent = "⏳ Calculando...";
+    if (btn && labelEl) {
+        originalText = labelEl.textContent;
+        labelEl.textContent = "⏳ Calculando...";
         btn.disabled = true;
         btn.style.borderColor = '#888';
         btn.style.color = '#888';
     }
 
-    // Mostrar pantalla de progreso en el área de contenido
+    const cancelToken = { cancelled: false };
+
+    // Mostrar tarjeta de progreso con alto contraste en el área de contenido
     const content = document.getElementById('content-area');
     const progressId = 'recalc-progress-msg';
     if (content) {
         content.innerHTML = `
-            <div style="height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; color:white; gap:18px;">
-                <div style="font-size:2.5rem; animation: spin 1s linear infinite;">⚡</div>
-                <div style="font-size:1.3rem; font-weight:900; color:#ccff00;">RECÁLCULO MAESTRO EN CURSO</div>
-                <div id="${progressId}" style="color:#94a3b8; font-size:0.85rem; font-weight:700; max-width:380px; text-align:center;">Inicializando motor ELO Pro...</div>
-                <div style="width:280px; height:6px; background:rgba(255,255,255,0.1); border-radius:99px; overflow:hidden;">
-                    <div id="recalc-progress-bar" style="height:100%; background:#ccff00; border-radius:99px; width:0%; transition:width 0.5s ease;"></div>
+            <div style="min-height:60vh; display:flex; justify-content:center; align-items:center; padding:24px;">
+                <div style="background:linear-gradient(145deg, #0f172a, #1e293b); border:1px solid rgba(204,255,0,0.28); border-radius:20px; padding:36px 28px; box-shadow:0 20px 50px rgba(15,23,42,0.22); max-width:480px; width:92%; display:flex; flex-direction:column; align-items:center; color:#f8fafc; gap:14px; text-align:center;">
+                    <div id="recalc-spinner-icon" style="font-size:2.4rem;">⚡</div>
+                    <div style="font-size:1.25rem; font-weight:900; color:#ccff00; letter-spacing:0.4px;">RECÁLCULO MAESTRO EN CURSO</div>
+                    <div style="display:flex; align-items:center; gap:10px; font-size:0.82rem; font-weight:800; color:#e2e8f0;">
+                        <span id="recalc-progress-step" style="background:rgba(204,255,0,0.14); color:#ccff00; padding:3px 10px; border-radius:999px; border:1px solid rgba(204,255,0,0.3);">Preparando</span>
+                        <span id="recalc-progress-pct" style="color:#94a3b8;">0%</span>
+                    </div>
+                    <div id="${progressId}" style="color:#cbd5e1; font-size:0.86rem; font-weight:600; max-width:390px; min-height:22px;">Inicializando motor ELO Pro...</div>
+                    <div style="width:100%; max-width:340px; height:8px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden;">
+                        <div id="recalc-progress-bar" style="height:100%; background:#ccff00; border-radius:99px; width:0%; transition:width 0.35s ease;"></div>
+                    </div>
+                    <div style="color:#94a3b8; font-size:0.75rem; margin-top:2px;">No cierres esta ventana hasta que el proceso finalice.</div>
+                    <div id="recalc-actions-box" style="margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+                        <button id="recalc-cancel-btn" type="button" style="background:rgba(248,113,113,0.14); color:#fca5a5; border:1px solid rgba(248,113,113,0.4); border-radius:10px; padding:8px 16px; font-size:0.78rem; font-weight:800; cursor:pointer;">Cancelar</button>
+                    </div>
                 </div>
-                <div style="color:#475569; font-size:0.72rem; margin-top:4px;">No cierres esta ventana hasta que el proceso finalice.</div>
             </div>`;
+
+        const cancelBtn = document.getElementById('recalc-cancel-btn');
+        if (cancelBtn) {
+            cancelBtn.onclick = () => {
+                cancelToken.cancelled = true;
+                cancelBtn.disabled = true;
+                cancelBtn.textContent = 'Cancelando...';
+                const msgEl = document.getElementById(progressId);
+                if (msgEl) msgEl.textContent = 'Cancelando recálculo de forma segura...';
+            };
+        }
     }
 
     const updateProgress = ({ step, current, total, message }) => {
+        const stepEl = document.getElementById('recalc-progress-step');
+        if (stepEl && step) stepEl.textContent = step;
+        const pct = total > 0 ? Math.min(100, Math.max(0, Math.round((current / total) * 100))) : 0;
+        const pctEl = document.getElementById('recalc-progress-pct');
+        if (pctEl) pctEl.textContent = pct + '%';
         const el = document.getElementById(progressId);
         if (el) el.textContent = message || '';
         const bar = document.getElementById('recalc-progress-bar');
         if (bar && total > 0) {
-            bar.style.width = Math.round((current / total) * 100) + '%';
+            bar.style.width = pct + '%';
         }
     };
 
@@ -2411,7 +2445,8 @@ window.runUnifiedRecalculation = async (btn) => {
 
         const success = await window.LevelService.recalculateAllLevels({
             silent: true, // El diálogo de confirmación y resultado lo gestionamos aquí
-            onProgress: updateProgress
+            onProgress: updateProgress,
+            cancelToken
         });
 
         if (success) {
@@ -2423,20 +2458,38 @@ window.runUnifiedRecalculation = async (btn) => {
                 type: 'success'
             });
             window.location.reload();
+        } else if (cancelToken.cancelled) {
+            await window.PremiumModal.alert({
+                title: "ℹ️ RECÁLCULO CANCELADO",
+                message: "El proceso fue cancelado antes de completarse. Los datos anteriores de jugadores que no alcanzaron la fase de guardado no se vieron afectados.",
+                type: 'info'
+            });
+            window.location.reload();
         } else {
-            throw new Error("El recálculo devolvió un error. Revisa la consola del navegador.");
+            const detail = window.LevelService._lastRecalcError?.message || "El recálculo devolvió un error. Revisa la consola del navegador.";
+            throw new Error(detail);
         }
 
     } catch (e) {
         console.error("❌ [runUnifiedRecalculation] Error:", e);
+        const actionsBox = document.getElementById('recalc-actions-box');
+        const msgEl = document.getElementById(progressId);
+        if (msgEl) msgEl.textContent = "❌ Error: " + (e?.message || e);
+        if (actionsBox) {
+            actionsBox.innerHTML = `
+                <button type="button" onclick="window.runUnifiedRecalculation && window.runUnifiedRecalculation(null)" style="background:#ccff00; color:#0f172a; border:none; border-radius:10px; padding:9px 18px; font-size:0.8rem; font-weight:900; cursor:pointer;">Reintentar</button>
+                <button type="button" onclick="window.location.reload()" style="background:rgba(255,255,255,0.1); color:#e2e8f0; border:1px solid rgba(255,255,255,0.2); border-radius:10px; padding:9px 18px; font-size:0.8rem; font-weight:700; cursor:pointer;">Recargar panel</button>
+            `;
+        }
         window.PremiumModal.alert({
             title: "❌ ERROR EN RECÁLCULO",
-            message: "Error: " + e.message,
+            message: "Error: " + (e?.message || e),
             type: 'error'
         });
     } finally {
-        if (btn) {
-            btn.textContent = originalText;
+        window._eloRecalcRunning = false;
+        if (btn && labelEl) {
+            labelEl.textContent = originalText;
             btn.disabled = false;
             btn.style.borderColor = '';
             btn.style.color = '';

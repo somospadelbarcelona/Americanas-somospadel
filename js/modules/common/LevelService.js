@@ -113,9 +113,13 @@
                 .map(p => (typeof p === 'object' && p ? p.id : p))
                 .filter(id => id && typeof id === 'string' && id !== 'vacante_id' && !id.includes('guest'));
 
+            const uniqueA = Array.from(new Set(clean(teamA)));
+            const setA = new Set(uniqueA);
+            const uniqueB = Array.from(new Set(clean(teamB))).filter(id => !setA.has(id));
+
             return {
-                teamA: clean(teamA),
-                teamB: clean(teamB)
+                teamA: uniqueA,
+                teamB: uniqueB
             };
         }
 
@@ -127,18 +131,241 @@
             let scoreB = 0;
 
             if (match.score_a !== undefined && match.score_b !== undefined) {
-                scoreA = parseInt(match.score_a || 0, 10);
-                scoreB = parseInt(match.score_b || 0, 10);
+                scoreA = parseInt(match.score_a, 10) || 0;
+                scoreB = parseInt(match.score_b, 10) || 0;
             } else if (match.result && match.result.set1) {
-                scoreA = parseInt(match.result.set1.a || 0, 10);
-                scoreB = parseInt(match.result.set1.b || 0, 10);
+                scoreA = parseInt(match.result.set1.a, 10) || 0;
+                scoreB = parseInt(match.result.set1.b, 10) || 0;
             } else if (typeof match.score === 'string' && match.score.includes('-')) {
                 const parts = match.score.split('-');
-                scoreA = parseInt(parts[0] || 0, 10);
-                scoreB = parseInt(parts[1] || 0, 10);
+                scoreA = parseInt(parts[0], 10) || 0;
+                scoreB = parseInt(parts[1], 10) || 0;
             }
 
             return { scoreA, scoreB };
+        }
+
+        _sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        _isFatalFirestoreError(err) {
+            const code = String(err?.code || '').toLowerCase();
+            const msg = String(err?.message || err || '').toLowerCase();
+            return (
+                code.includes('permission-denied') ||
+                code.includes('invalid-argument') ||
+                code.includes('unauthenticated') ||
+                msg.includes('permission-denied') ||
+                msg.includes('missing or insufficient permissions') ||
+                msg.includes('invalid-argument') ||
+                msg.includes('unauthenticated')
+            );
+        }
+
+        _isReinitError(err) {
+            const msg = String(err?.message || err || '').toLowerCase();
+            return (
+                msg.includes('client has already been terminated') ||
+                msg.includes('internal assertion') ||
+                msg.includes('unexpected state') ||
+                msg.includes('assertion failed')
+            );
+        }
+
+        async _safeReadCollection(collectionName, timeoutMs = 25000) {
+            const readOnce = async () => {
+                const currentDb = window.db;
+                if (!currentDb || typeof currentDb.collection !== 'function') {
+                    throw new Error(`Firestore no inicializado al leer '${collectionName}'.`);
+                }
+                const colRef = currentDb.collection(collectionName);
+                if (!colRef || typeof colRef.get !== 'function') {
+                    return { docs: [], forEach: () => {} };
+                }
+                if (typeof window.safeFirestoreGet === 'function') {
+                    return await window.safeFirestoreGet(colRef, undefined, timeoutMs);
+                }
+                let timerId = null;
+                try {
+                    const timeoutPromise = new Promise((_, reject) => {
+                        timerId = setTimeout(
+                            () => reject(new Error(`Timeout leyendo colección '${collectionName}' (${Math.round(timeoutMs / 1000)}s)`)),
+                            timeoutMs
+                        );
+                    });
+                    return await Promise.race([colRef.get(), timeoutPromise]);
+                } finally {
+                    if (timerId) clearTimeout(timerId);
+                }
+            };
+
+            try {
+                return await readOnce();
+            } catch (err) {
+                if (this._isFatalFirestoreError(err)) throw err;
+                console.warn(`⚠️ [CanonicalLevelService] Reintentando lectura de '${collectionName}':`, err?.message || err);
+                try {
+                    await window.db?.enableNetwork?.().catch(() => {});
+                    if (typeof window.reinitializeFirestore === 'function') {
+                        await window.reinitializeFirestore();
+                    }
+                } catch (_) {}
+                return await readOnce();
+            }
+        }
+
+        async _commitBatchWithTimeout(ops, timeoutMs = 25000) {
+            const currentDb = window.db;
+            if (!currentDb || typeof currentDb.batch !== 'function') {
+                throw new Error('Instancia de Firestore no disponible para confirmar lote.');
+            }
+            const batch = currentDb.batch();
+            for (const op of ops) {
+                const ref = currentDb.collection(op.collection).doc(op.docId);
+                if (op.type === 'set') {
+                    batch.set(ref, op.data);
+                } else if (op.type === 'update') {
+                    batch.update(ref, op.data);
+                } else if (op.type === 'delete') {
+                    batch.delete(ref);
+                } else {
+                    throw new Error(`Tipo de operación batch desconocido: ${op.type}`);
+                }
+            }
+
+            let timerId = null;
+            try {
+                const timeoutPromise = new Promise((_, reject) => {
+                    timerId = setTimeout(
+                        () => reject(new Error(`Firestore batch.commit() timed out (${Math.round(timeoutMs / 1000)}s)`)),
+                        timeoutMs
+                    );
+                });
+                await Promise.race([batch.commit(), timeoutPromise]);
+            } finally {
+                if (timerId) clearTimeout(timerId);
+            }
+        }
+
+        async _commitOperationsResilient(operations, opts = {}) {
+            if (!Array.isArray(operations) || operations.length === 0) return;
+
+            const batchSize = opts.batchSize || 150;
+            const fallbackBatchSize = opts.fallbackBatchSize || 25;
+            const timeoutMs = opts.timeoutMs || 25000;
+            const maxRetries = opts.maxRetries || 3;
+            const delayBetweenBatchesMs = opts.delayBetweenBatchesMs !== undefined ? opts.delayBetweenBatchesMs : 60;
+            const retryDelayBaseMs = opts.retryDelayBaseMs !== undefined ? opts.retryDelayBaseMs : 800;
+            const onBatchProgress = typeof opts.onBatchProgress === 'function' ? opts.onBatchProgress : null;
+            const cancelToken = opts.cancelToken || null;
+
+            const totalOps = operations.length;
+            const chunks = [];
+            for (let i = 0; i < totalOps; i += batchSize) {
+                chunks.push(operations.slice(i, i + batchSize));
+            }
+            const totalChunks = chunks.length;
+            let committedOps = 0;
+
+            const commitWithFallbackSubChunks = async (chunk, chunkIndex) => {
+                const subChunks = [];
+                for (let i = 0; i < chunk.length; i += fallbackBatchSize) {
+                    subChunks.push(chunk.slice(i, i + fallbackBatchSize));
+                }
+                for (let s = 0; s < subChunks.length; s++) {
+                    if (cancelToken && cancelToken.cancelled) {
+                        throw new Error('Recálculo cancelado por el usuario.');
+                    }
+                    const sub = subChunks[s];
+                    try {
+                        await this._commitBatchWithTimeout(sub, timeoutMs);
+                    } catch (subErr) {
+                        if (this._isFatalFirestoreError(subErr)) throw subErr;
+                        if (typeof window.reinitializeFirestore === 'function') {
+                            await window.reinitializeFirestore().catch(() => {});
+                        }
+                        await this._sleep(retryDelayBaseMs);
+                        await this._commitBatchWithTimeout(sub, timeoutMs);
+                    }
+                    committedOps += sub.length;
+                    if (onBatchProgress) {
+                        onBatchProgress(committedOps, totalOps, chunkIndex + 1, totalChunks, `Sub-lote ${s + 1}/${subChunks.length} confirmado`);
+                    }
+                    if (delayBetweenBatchesMs > 0) await this._sleep(delayBetweenBatchesMs);
+                }
+            };
+
+            for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+                if (cancelToken && cancelToken.cancelled) {
+                    throw new Error('Recálculo cancelado por el usuario.');
+                }
+                const chunk = chunks[chunkIndex];
+                let chunkDone = false;
+                let lastErr = null;
+
+                for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                    if (cancelToken && cancelToken.cancelled) {
+                        throw new Error('Recálculo cancelado por el usuario.');
+                    }
+                    try {
+                        await this._commitBatchWithTimeout(chunk, timeoutMs);
+                        committedOps += chunk.length;
+                        chunkDone = true;
+                        if (onBatchProgress) {
+                            onBatchProgress(committedOps, totalOps, chunkIndex + 1, totalChunks, null);
+                        }
+                        if (delayBetweenBatchesMs > 0 && chunkIndex < totalChunks - 1) {
+                            await this._sleep(delayBetweenBatchesMs);
+                        }
+                        break;
+                    } catch (err) {
+                        lastErr = err;
+                        if (this._isFatalFirestoreError(err)) {
+                            throw err;
+                        }
+                        console.warn(
+                            `⚠️ [CanonicalLevelService] Error en lote ${chunkIndex + 1}/${totalChunks} (intento ${attempt}/${maxRetries}):`,
+                            err?.message || err
+                        );
+                        if (onBatchProgress) {
+                            onBatchProgress(
+                                committedOps,
+                                totalOps,
+                                chunkIndex + 1,
+                                totalChunks,
+                                `Reintentando lote ${chunkIndex + 1}/${totalChunks} (intento ${attempt}/${maxRetries})...`
+                            );
+                        }
+
+                        try {
+                            await window.db?.enableNetwork?.().catch(() => {});
+                        } catch (_) {}
+
+                        if ((attempt >= 2 || this._isReinitError(err)) && typeof window.reinitializeFirestore === 'function') {
+                            try {
+                                await window.reinitializeFirestore();
+                            } catch (reinitErr) {
+                                console.warn('⚠️ [CanonicalLevelService] Fallo en reinitializeFirestore:', reinitErr?.message || reinitErr);
+                            }
+                        }
+
+                        if (attempt >= 2 && chunk.length > fallbackBatchSize) {
+                            await commitWithFallbackSubChunks(chunk, chunkIndex);
+                            chunkDone = true;
+                            break;
+                        }
+
+                        if (attempt < maxRetries) {
+                            await this._sleep(retryDelayBaseMs * attempt);
+                        }
+                    }
+                }
+
+                if (!chunkDone) {
+                    throw lastErr || new Error(`No se pudo confirmar el lote ${chunkIndex + 1}/${totalChunks}.`);
+                }
+            }
         }
 
         /**
@@ -390,20 +617,30 @@
 
         /**
          * Proceso Maestro de Recálculo Global (recalculateAllLevels):
-         * 1. Carga todos los jugadores y todos los partidos finalizados ('matches' y 'entrenos_matches').
-         * 2. Ordena estrictamente los partidos por fecha cronológica.
-         * 3. Reinicia los niveles de todos los jugadores a su nivel base (self_rate_level o fallback 1.5 - 4.0).
-         * 4. Limpia la colección `level_history`.
-         * 5. Reejecuta la evolución partido a partido, recalculando deltas, rachas y victorias/derrotas.
-         * 6. Guarda en Firestore usando batches de seguridad (< 450 ops).
+         * 1. Carga todos los jugadores, partidos finalizados ('matches' y 'entrenos_matches') e historial previo.
+         * 2. Reconstruye niveles base y calcula el 100% de la evolución cronológica en memoria.
+         * 3. Guarda perfiles actualizados en 'players' primero (evitando ventanas sin datos).
+         * 4. Sincroniza 'level_history' con IDs deterministas idempotentes y lotes resilientes con timeout y reintentos.
+         * 5. Elimina entradas obsoletas de 'level_history' e invalida la caché local.
          *
-         * @param {Object} options
+         * @param {Object|boolean} options
          * @param {boolean} options.silent - Si es true, no muestra diálogos modales automáticos.
          * @param {Function} options.onProgress - Callback con { step, current, total, message }.
+         * @param {Object} options.cancelToken - Objeto { cancelled: boolean } para cancelación segura.
+         * @param {number} options.commitTimeoutMs - Timeout por lote (default 25000 ms).
+         * @param {number} options.batchDelayMs - Pausa entre lotes (default 60 ms).
+         * @param {number} options.retryDelayBaseMs - Base backoff de reintento (default 800 ms).
          */
         async recalculateAllLevels(options = {}) {
             const isSilent = typeof options === 'boolean' ? options : (options.silent || false);
-            const onProgress = typeof options === 'object' && options.onProgress ? options.onProgress : null;
+            const optsObj = typeof options === 'object' && options ? options : {};
+            const onProgress = optsObj.onProgress || null;
+            const cancelToken = optsObj.cancelToken || null;
+            const commitTimeoutMs = optsObj.commitTimeoutMs || 25000;
+            const batchDelayMs = optsObj.batchDelayMs !== undefined ? optsObj.batchDelayMs : 60;
+            const retryDelayBaseMs = optsObj.retryDelayBaseMs !== undefined ? optsObj.retryDelayBaseMs : 800;
+
+            this._lastRecalcError = null;
 
             if (!isSilent) {
                 const confirmed = await window.PremiumModal.confirm({
@@ -428,10 +665,17 @@
                 }
             };
 
+            const checkCancelled = () => {
+                if (cancelToken && cancelToken.cancelled) {
+                    throw new Error('Recálculo cancelado por el usuario.');
+                }
+            };
+
             try {
-                // 1. OBTENER JUGADORES
-                report('Cargando datos', 1, 4, 'Recuperando perfiles de jugadores...');
-                const playersSnap = await window.db.collection('players').get();
+                // FASE 1: LECTURA RESILIENTE (0% -> 15%)
+                checkCancelled();
+                report('Cargando datos', 2, 100, 'Recuperando perfiles de jugadores...');
+                const playersSnap = await this._safeReadCollection('players', commitTimeoutMs);
                 const playersMap = {};
 
                 playersSnap.forEach(doc => {
@@ -461,13 +705,49 @@
                     };
                 });
 
-                // 2. OBTENER Y ORDENAR PARTIDOS
-                report('Cargando partidos', 2, 4, 'Leyendo partidos de americanas y entrenos...');
+                checkCancelled();
+                report('Cargando partidos', 6, 100, 'Leyendo partidos de americanas y entrenos...');
                 const [matchesSnap, entrenosSnap] = await Promise.all([
-                    window.db.collection('matches').get(),
-                    window.db.collection('entrenos_matches') ? window.db.collection('entrenos_matches').get() : Promise.resolve({ docs: [] })
+                    this._safeReadCollection('matches', commitTimeoutMs),
+                    window.db?.collection('entrenos_matches')
+                        ? this._safeReadCollection('entrenos_matches', commitTimeoutMs)
+                        : Promise.resolve({ docs: [], forEach: () => {} })
                 ]);
 
+                checkCancelled();
+                report('Cargando historial', 12, 100, 'Leyendo historial previo para preservar niveles base...');
+                const historySnap = await this._safeReadCollection('level_history', commitTimeoutMs);
+                const historyDocs = Array.isArray(historySnap?.docs) ? historySnap.docs : [];
+
+                // Reconstrucción del nivel base desde el historial previo (antes de modificar nada)
+                const histTime = (h) => {
+                    const v = h.timestamp || h.date;
+                    if (!v) return Number.MAX_SAFE_INTEGER;
+                    if (v.toDate) return v.toDate().getTime();
+                    const t = new Date(v).getTime();
+                    return isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+                };
+                const earliestByUser = {};
+                historyDocs.forEach(d => {
+                    const h = d.data();
+                    if (!h || !h.userId) return;
+                    const old = parseFloat(h.oldLevel);
+                    if (isNaN(old)) return;
+                    const t = histTime(h);
+                    const prev = earliestByUser[h.userId];
+                    if (!prev || t < prev.t) earliestByUser[h.userId] = { t, old };
+                });
+                Object.values(playersMap).forEach(p => {
+                    if (p.hasInitial) return;
+                    const e = earliestByUser[p.id];
+                    if (e) {
+                        const b = Math.max(this.MIN_LEVEL, Math.min(this.MAX_LEVEL, e.old));
+                        p.baseLevel = Math.round(b * 100) / 100;
+                        p.currentLevel = p.baseLevel;
+                    }
+                });
+
+                // FASE 2: ORDENACIÓN Y CÁLCULO ELO 100% EN MEMORIA (15% -> 25%)
                 const parseTime = (m) => {
                     const val = m.date || m.createdAt || m.created_at || m.timestamp;
                     if (!val) return 0;
@@ -493,12 +773,11 @@
                 matchesSnap.forEach(d => extractValidMatch(d, 'match'));
                 entrenosSnap.forEach(d => extractValidMatch(d, 'entreno'));
 
-                // Ordenación cronológica estricta: tiempo -> ronda -> orden -> id
                 const getMatchSortKey = (m) => {
                     const time = m._sortTime || 0;
-                    const round = parseInt(m.round || m.ronda || 0, 10);
-                    const matchNum = parseInt(m.match_number || m.order || 0, 10);
-                    return { time, round, matchNum, id: m.id || '' };
+                    const round = parseInt(m.round || m.ronda || 0, 10) || 0;
+                    const matchNum = parseInt(m.match_number || m.order || 0, 10) || 0;
+                    return { time, round, matchNum, id: String(m.id || '') };
                 };
 
                 allMatches.sort((a, b) => {
@@ -511,62 +790,23 @@
                 });
                 console.log(`📊 [CanonicalLevelService] ${allMatches.length} partidos ordenados listos para reproducir.`);
 
-                // 3. LIMPIEZA DE LEVEL_HISTORY EXISTENTE (EN LOTES DE 450)
-                report('Limpieza', 3, 4, 'Vaciando historial antiguo para regeneración limpia...');
-                const historySnap = await window.db.collection('level_history').get();
+                report('Procesando ELO', 15, 100, `Calculando evolución de ${allMatches.length} partidos en memoria...`);
 
-                // 3.b RECONSTRUCCIÓN DEL NIVEL BASE desde el historial (antes de borrarlo):
-                // el 'oldLevel' del primer registro cronológico de cada jugador es su nivel
-                // de partida real. Evita que el nivel actual se use como base (doble conteo)
-                // o que un nivel de equipo (ej. 3.00) resetee a quien ya tenía historial.
-                const histTime = (h) => {
-                    const v = h.timestamp || h.date;
-                    if (!v) return Number.MAX_SAFE_INTEGER;
-                    if (v.toDate) return v.toDate().getTime();
-                    const t = new Date(v).getTime();
-                    return isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
-                };
-                const earliestByUser = {};
-                historySnap.docs.forEach(d => {
-                    const h = d.data();
-                    if (!h || !h.userId) return;
-                    const old = parseFloat(h.oldLevel);
-                    if (isNaN(old)) return;
-                    const t = histTime(h);
-                    const prev = earliestByUser[h.userId];
-                    if (!prev || t < prev.t) earliestByUser[h.userId] = { t, old };
-                });
-                Object.values(playersMap).forEach(p => {
-                    if (p.hasInitial) return;
-                    const e = earliestByUser[p.id];
-                    if (e) {
-                        let b = Math.max(this.MIN_LEVEL, Math.min(this.MAX_LEVEL, e.old));
-                        p.baseLevel = Math.round(b * 100) / 100;
-                        p.currentLevel = p.baseLevel;
-                    }
-                });
-                let delBatch = window.db.batch();
-                let delCount = 0;
-
-                for (const doc of historySnap.docs) {
-                    delBatch.delete(doc.ref);
-                    delCount++;
-                    if (delCount >= 450) {
-                        await delBatch.commit();
-                        delBatch = window.db.batch();
-                        delCount = 0;
-                    }
-                }
-                if (delCount > 0) await delBatch.commit();
-
-                // 4. REPLAY CRONOLÓGICO Y CONSTRUCCIÓN DE HISTORIAL
-                report('Procesando ELO', 0, allMatches.length, 'Calculando evolución partido a partido...');
-                let saveBatch = window.db.batch();
-                let opCount = 0;
+                const historyOps = [];
+                const newHistoryIds = new Set();
                 let matchIndex = 0;
 
                 for (const match of allMatches) {
                     matchIndex++;
+                    if (matchIndex % 50 === 0 || matchIndex === allMatches.length) {
+                        const pct = 15 + Math.round((matchIndex / Math.max(1, allMatches.length)) * 10);
+                        report('Procesando ELO', pct, 100, `Procesados ${matchIndex} de ${allMatches.length} partidos...`);
+                    }
+                    if (matchIndex % 100 === 0) {
+                        await this._sleep(0);
+                        checkCancelled();
+                    }
+
                     const { teamA, teamB } = this._extractTeamIds(match);
                     const { scoreA, scoreB } = this._extractScores(match);
 
@@ -583,12 +823,16 @@
                     const avgLevelA = teamA.reduce((sum, id) => sum + getPLevel(id), 0) / (teamA.length || 1);
                     const avgLevelB = teamB.reduce((sum, id) => sum + getPLevel(id), 0) / (teamB.length || 1);
 
-                    const matchDateObj = match._sortTime ? new Date(match._sortTime) : new Date();
-                    const matchRound = parseInt(match.round || match.ronda || 0, 10);
-                    // Añadir desplazamiento por ronda (segundos) para garantizar secuencia estricta en partidos del mismo torneo
-                    const effectiveTime = matchDateObj.getTime() + (matchRound * 1000) + matchIndex;
+                    const baseTime = (match._sortTime && Number.isFinite(match._sortTime)) ? match._sortTime : Date.now();
+                    const matchRound = parseInt(match.round || match.ronda || 0, 10) || 0;
+                    let effectiveTime = baseTime + (matchRound * 1000) + matchIndex;
+                    if (!Number.isFinite(effectiveTime) || isNaN(effectiveTime)) {
+                        effectiveTime = Date.now() + matchIndex;
+                    }
                     const effectiveDate = new Date(effectiveTime);
-                    const dateIso = effectiveDate.toISOString();
+                    const dateIso = isNaN(effectiveDate.getTime()) ? new Date().toISOString() : effectiveDate.toISOString();
+
+                    const safeMatchId = String(match.id || `m_${matchIndex}`).replace(/[^a-zA-Z0-9_-]/g, '_');
 
                     const processTeamReplay = (uids, didWin, myScore, rivalScore, myAvg, rivalAvg) => {
                         uids.forEach(uid => {
@@ -613,8 +857,10 @@
                                 p.streak = 0;
                             }
 
-                            // Crear entrada cronológica en level_history con fecha y timestamp Firestore
-                            const hRef = window.db.collection('level_history').doc();
+                            const safeUid = String(uid).replace(/[^a-zA-Z0-9_-]/g, '_');
+                            const histDocId = `recalc_${safeMatchId}_${safeUid}`;
+                            newHistoryIds.add(histDocId);
+
                             const histEntry = {
                                 userId: uid,
                                 matchId: match.id,
@@ -629,73 +875,145 @@
                             if (window.firebase && window.firebase.firestore && window.firebase.firestore.Timestamp) {
                                 histEntry.timestamp = window.firebase.firestore.Timestamp.fromDate(effectiveDate);
                             }
-                            saveBatch.set(hRef, histEntry);
-                            opCount++;
+
+                            historyOps.push({
+                                type: 'set',
+                                collection: 'level_history',
+                                docId: histDocId,
+                                data: histEntry
+                            });
                         });
                     };
 
                     processTeamReplay(teamA, wonA, scoreA, scoreB, avgLevelA, avgLevelB);
                     processTeamReplay(teamB, !wonA, scoreB, scoreA, avgLevelB, avgLevelA);
-
-                    if (opCount >= 420) {
-                        await saveBatch.commit();
-                        saveBatch = window.db.batch();
-                        opCount = 0;
-                    }
-
-                    if (matchIndex % 50 === 0) {
-                        report('Procesando ELO', matchIndex, allMatches.length, `Procesados ${matchIndex} de ${allMatches.length} partidos...`);
-                    }
                 }
 
-                if (opCount > 0) {
-                    await saveBatch.commit();
-                    saveBatch = window.db.batch();
-                    opCount = 0;
-                }
-
-                // 5. GUARDAR NIVELES FINALES Y ESTADÍSTICAS EN 'PLAYERS'
-                report('Guardando perfiles', 0, Object.keys(playersMap).length, 'Actualizando niveles consolidados en perfiles...');
-                let playerIndex = 0;
-                const totalPlayers = Object.keys(playersMap).length;
-
-                for (const pid in playersMap) {
-                    playerIndex++;
+                // FASE 3: GUARDAR PERFILES EN 'PLAYERS' PRIMERO (25% -> 45%)
+                checkCancelled();
+                const nowIso = new Date().toISOString();
+                const playerIds = Object.keys(playersMap);
+                const totalPlayers = playerIds.length;
+                const playerOps = playerIds.map(pid => {
                     const p = playersMap[pid];
-                    const pRef = window.db.collection('players').doc(pid);
-
                     const winRate = p.totalMatches > 0 ? Math.round((p.wins / p.totalMatches) * 100) : 0;
+                    return {
+                        type: 'update',
+                        collection: 'players',
+                        docId: pid,
+                        data: {
+                            level: p.currentLevel,
+                            initial_level: p.baseLevel,
+                            wins: p.wins,
+                            losses: p.losses,
+                            streak: p.streak,
+                            total_matches: p.totalMatches,
+                            matches_played: p.totalMatches,
+                            games_won: p.gamesWon,
+                            win_rate: winRate,
+                            lastLevelUpdate: p.lastUpdate || nowIso,
+                            last_recalc: nowIso
+                        }
+                    };
+                });
 
-                    saveBatch.update(pRef, {
-                        level: p.currentLevel,
-                        initial_level: p.baseLevel,
-                        wins: p.wins,
-                        losses: p.losses,
-                        streak: p.streak,
-                        total_matches: p.totalMatches,
-                        matches_played: p.totalMatches,
-                        games_won: p.gamesWon,
-                        win_rate: winRate,
-                        lastLevelUpdate: p.lastUpdate || new Date().toISOString(),
-                        last_recalc: new Date().toISOString()
-                    });
-                    opCount++;
-
-                    if (opCount >= 450) {
-                        await saveBatch.commit();
-                        saveBatch = window.db.batch();
-                        opCount = 0;
+                report('Guardando perfiles', 25, 100, `Actualizando ${totalPlayers} perfiles de jugadores...`);
+                await this._commitOperationsResilient(playerOps, {
+                    batchSize: 150,
+                    fallbackBatchSize: 25,
+                    timeoutMs: commitTimeoutMs,
+                    delayBetweenBatchesMs: batchDelayMs,
+                    retryDelayBaseMs: retryDelayBaseMs,
+                    cancelToken,
+                    onBatchProgress: (done, tot, chunkIdx, totalChunks, retryMsg) => {
+                        const pct = 25 + Math.round((done / Math.max(1, tot)) * 20);
+                        report(
+                            'Guardando perfiles',
+                            pct,
+                            100,
+                            retryMsg || `Guardando perfiles (${done}/${tot} jugadores · lote ${chunkIdx}/${totalChunks})...`
+                        );
                     }
+                });
+
+                // FASE 4a: GUARDAR HISTORIAL ELO IDEMPOTENTE (45% -> 80%)
+                checkCancelled();
+                if (historyOps.length > 0) {
+                    report('Guardando historial ELO', 45, 100, `Escribiendo ${historyOps.length} registros de evolución...`);
+                    await this._commitOperationsResilient(historyOps, {
+                        batchSize: 150,
+                        fallbackBatchSize: 25,
+                        timeoutMs: commitTimeoutMs,
+                        delayBetweenBatchesMs: batchDelayMs,
+                        retryDelayBaseMs: retryDelayBaseMs,
+                        cancelToken,
+                        onBatchProgress: (done, tot, chunkIdx, totalChunks, retryMsg) => {
+                            const pct = 45 + Math.round((done / Math.max(1, tot)) * 35);
+                            report(
+                                'Guardando historial ELO',
+                                pct,
+                                100,
+                                retryMsg || `Guardando historial ELO (${done}/${tot} registros · lote ${chunkIdx}/${totalChunks})...`
+                            );
+                        }
+                    });
+                } else {
+                    report('Guardando historial ELO', 80, 100, 'Sin registros de historial nuevos que guardar.');
                 }
 
-                if (opCount > 0) {
-                    await saveBatch.commit();
+                // FASE 4b: ELIMINAR SOLO REGISTROS OBSOLETOS DE 'level_history' (80% -> 98%)
+                checkCancelled();
+                const obsoleteDeleteOps = [];
+                historyDocs.forEach(doc => {
+                    if (!newHistoryIds.has(doc.id)) {
+                        obsoleteDeleteOps.push({
+                            type: 'delete',
+                            collection: 'level_history',
+                            docId: doc.id
+                        });
+                    }
+                });
+
+                if (obsoleteDeleteOps.length > 0) {
+                    report('Limpiando historial obsoleto', 80, 100, `Limpiando ${obsoleteDeleteOps.length} registros antiguos...`);
+                    await this._commitOperationsResilient(obsoleteDeleteOps, {
+                        batchSize: 150,
+                        fallbackBatchSize: 25,
+                        timeoutMs: commitTimeoutMs,
+                        delayBetweenBatchesMs: batchDelayMs,
+                        retryDelayBaseMs: retryDelayBaseMs,
+                        cancelToken,
+                        onBatchProgress: (done, tot, chunkIdx, totalChunks, retryMsg) => {
+                            const pct = 80 + Math.round((done / Math.max(1, tot)) * 18);
+                            report(
+                                'Limpiando historial obsoleto',
+                                pct,
+                                100,
+                                retryMsg || `Limpiando historial obsoleto (${done}/${tot} registros · lote ${chunkIdx}/${totalChunks})...`
+                            );
+                        }
+                    });
                 }
 
-                report('Completado', totalPlayers, totalPlayers, '¡Recálculo maestro finalizado!');
+                // FASE 5: INVALIDAR CACHÉ LOCAL Y SYNC TOKEN (98% -> 100%)
+                try {
+                    if (window.CacheService && typeof window.CacheService.remove === 'function') {
+                        await window.CacheService.remove('players', 'all');
+                    }
+                } catch (_) {}
+
+                try {
+                    if (window.db && window.firebase?.firestore?.FieldValue?.serverTimestamp) {
+                        await window.db.collection('metadata').doc('players').set({
+                            last_updated: window.firebase.firestore.FieldValue.serverTimestamp()
+                        }, { merge: true });
+                    }
+                } catch (_) {}
+
+                report('Completado', 100, 100, '¡Recálculo maestro finalizado!');
                 console.log(`✅ [CanonicalLevelService] Recálculo maestro completado: ${allMatches.length} partidos, ${totalPlayers} jugadores.`);
 
-                if (!isSilent) {
+                if (!isSilent && window.PremiumModal) {
                     await window.PremiumModal.alert({
                         title: "✅ RECÁLCULO COMPLETADO",
                         message: `Se ha reconstruido el historial cronológico con éxito.<br><br>` +
@@ -708,11 +1026,12 @@
 
                 return true;
             } catch (err) {
+                this._lastRecalcError = err;
                 console.error("❌ [CanonicalLevelService] Error crítico en recálculo maestro:", err);
                 if (!isSilent && window.PremiumModal) {
                     window.PremiumModal.alert({
                         title: "❌ ERROR EN RECÁLCULO",
-                        message: "Ocurrió un error durante el recálculo: " + err.message,
+                        message: "Ocurrió un error durante el recálculo: " + (err?.message || err),
                         type: 'error'
                     });
                 }
