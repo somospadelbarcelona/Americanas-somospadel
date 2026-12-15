@@ -2336,7 +2336,7 @@
                 `🔥 Perfil: ${data.playStyle.icon} ${data.playStyle.label}`,
                 ``,
                 cta,
-                `https://somospadelbarcelona.es/`
+                `https://somospadel.eu/`
             ].join('\n');
         },
 
