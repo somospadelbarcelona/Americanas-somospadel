@@ -899,6 +899,9 @@ if (typeof window !== 'undefined') {
                         if (this._isRendering || (currentNow - (this._lastRenderTime || 0) < 500)) return;
 
                         console.log("👤 [DashboardView] User synced, refreshing live content...");
+                        if (window.PadelFutCard && typeof window.PadelFutCard.hydratePromoWidgets === 'function') {
+                            window.PadelFutCard.hydratePromoWidgets(user);
+                        }
                         this.buildContext(user).then(context => this.loadLiveWidgetContent(context)).catch(err => {
                             console.warn("[DashboardView] Error in synced user context refresh:", err);
                         });
@@ -978,6 +981,9 @@ if (typeof window !== 'undefined') {
                     if (window.initPromoFlyersCarousel) {
                         window.initPromoFlyersCarousel();
                     }
+                    if (window.PadelFutCard && typeof window.PadelFutCard.hydratePromoWidgets === 'function') {
+                        window.PadelFutCard.hydratePromoWidgets(user);
+                    }
 
                     // Refresh Real Events Tracks (Americanas & Entrenos)
                     this.hydrateRealEventsTracks();
@@ -994,6 +1000,13 @@ if (typeof window !== 'undefined') {
             const userLevelFormatted = Number.isFinite(parseFloat(userLevel)) ? parseFloat(userLevel).toFixed(2) : '3.50';
             const userStreak = user ? Number(user.streak || user.winStreak || 0) : 0;
             const userHasTeam = !!(user && (user.team || user.teamId || user.equipo || (Array.isArray(user.equipos) && user.equipos.length > 0)));
+            const futCardData = (window.PadelFutCard && typeof window.PadelFutCard.calculateCardData === 'function')
+                ? window.PadelFutCard.calculateCardData(user ? { user } : {})
+                : null;
+            const futOvrLabel = futCardData ? futCardData.ovr : Math.min(99, Math.max(60, Math.round(42 + (parseFloat(userLevelFormatted) * 10.2))));
+            const futHomePromoHtml = (window.PadelFutCard && typeof window.PadelFutCard.renderHomePromoCard === 'function')
+                ? window.PadelFutCard.renderHomePromoCard(user)
+                : '';
 
             container.innerHTML = `
                 <!-- MAIN DASHBOARD SCROLL CONTENT -->
@@ -1019,6 +1032,13 @@ if (typeof window !== 'undefined') {
                                             ? `<span class="sp-status-pill pill-streak">🔥 Racha ${userStreak}</span>`
                                             : `<span class="sp-status-pill pill-club">SomosPadel BCN</span>`
                                         }
+                                        <button type="button"
+                                            id="sp-greeting-fut-pill"
+                                            class="sp-status-pill haptic-feedback"
+                                            onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track?.('fut_card_promo_click', { source: 'home_greeting_pill' }); window.PadelFutCard && window.PadelFutCard.open();"
+                                            style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #FACC15; border: 1px solid rgba(250, 204, 21, 0.55); cursor: pointer; font-weight: 900; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);">
+                                            🎴 Carta · OVR ${futOvrLabel}
+                                        </button>
                                     </div>
                                     <span id="user-level-val" style="display: none;">${userLevel}</span>
                                 </div>
@@ -1475,6 +1495,11 @@ if (typeof window !== 'undefined') {
                                 style="width: 7px; height: 7px; border-radius: 999px; border: none; padding: 0; cursor: pointer; background: rgba(148, 163, 184, 0.45); transition: all 0.25s ease;"></button>
                         </div>
                     </div><!-- /sp-promo-flyers-carousel -->
+
+                    <!-- ════════ BLOQUE 2.4: ESCAPARATE PRO CARTA FUT 26 ════════ -->
+                    <div id="sp-fut-home-promo-root" style="margin-bottom: 4px; animation: floatUp 0.38s ease-out forwards;">
+                        ${futHomePromoHtml}
+                    </div>
 
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
@@ -2004,6 +2029,9 @@ if (typeof window !== 'undefined') {
                     }
                     if (window.initPromoFlyersCarousel) {
                         window.initPromoFlyersCarousel();
+                    }
+                    if (window.PadelFutCard && typeof window.PadelFutCard.hydratePromoWidgets === 'function') {
+                        window.PadelFutCard.hydratePromoWidgets(user);
                     }
                 } catch (e) {
                     console.error("Error rendering ProShopPartnersWidget:", e);

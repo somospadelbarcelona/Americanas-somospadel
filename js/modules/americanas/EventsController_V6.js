@@ -1912,6 +1912,14 @@
                 window.ReferralService.hydrateSectionBanner('section-referral-banner-root', 'americanas', this.state.currentUser);
             }
 
+            if (window.PadelFutCard && typeof window.PadelFutCard.hydratePromoWidgets === 'function') {
+                const targetRootId = this.state.activeTab === 'entrenos' ? 'sp-fut-entrenos-promo-root' : 'sp-fut-americanas-promo-root';
+                const targetRoot = document.getElementById(targetRootId);
+                if (targetRoot && targetRoot.innerHTML.trim() === '') {
+                    window.PadelFutCard.hydratePromoWidgets(this.state.currentUser);
+                }
+            }
+
             if (activeSearchId) {
                 const newSearchInput = document.getElementById(activeSearchId);
                 if (newSearchInput) {
@@ -3738,6 +3746,11 @@
             });
             const filterBarHtml = !onlyMine ? this.renderFilterBar(activeTypeEvents) : '';
             const sectionHeaderHtml = !onlyMine ? this.renderSectionContextHeader(onlyEntrenos, activeTypeEvents) : '';
+            const futPromoBannerHtml = !onlyMine ? (
+                onlyEntrenos
+                    ? `<div id="sp-fut-entrenos-promo-root" style="padding: 0 10px; margin: 8px 0 6px;">${(window.PadelFutCard && typeof window.PadelFutCard.renderSectionPromoBanner === 'function') ? window.PadelFutCard.renderSectionPromoBanner('entrenos', this.state.currentUser) : ''}</div>`
+                    : `<div id="sp-fut-americanas-promo-root" style="padding: 0 10px; margin: 8px 0 4px;">${(window.PadelFutCard && typeof window.PadelFutCard.renderSectionPromoBanner === 'function') ? window.PadelFutCard.renderSectionPromoBanner('americanas', this.state.currentUser) : ''}</div>`
+            ) : '';
             const referralBannerHtml = (!onlyMine && !onlyEntrenos && window.ReferralService && typeof window.ReferralService.renderSectionBanner === 'function')
                 ? `<div id="section-referral-banner-root" style="padding: 0 10px; margin: 10px 0 4px;">${window.ReferralService.renderSectionBanner('americanas', this.state.currentUser, null)}</div>`
                 : '';
@@ -3856,6 +3869,9 @@
 
                     <!-- BARRA DE BÚSQUEDA Y FILTROS (ENCIMA DE LOS EVENTOS ACTIVOS) -->
                     ${filterBarHtml}
+
+                    <!-- BANNER PROMO CARTA FUT (AMERICANAS / ENTRENOS) -->
+                    ${futPromoBannerHtml}
 
                     <!-- BANNER "TRAE A UN AMIGO" (AMERICANAS / ENTRENOS) -->
                     ${referralBannerHtml}
