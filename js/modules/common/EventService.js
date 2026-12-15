@@ -142,10 +142,10 @@ window.EventService = {
     /**
      * Get all events of a type
      */
-    async getAll(type) {
+    async getAll(type, forceRefresh = false) {
         this._validateEventType(type);
         const collection = type === AppConstants.EVENT_TYPES.AMERICANA ? FirebaseDB.americanas : FirebaseDB.entrenos;
-        return await collection.getAll();
+        return await collection.getAll(forceRefresh);
     },
 
     /**

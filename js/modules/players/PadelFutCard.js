@@ -1,14 +1,23 @@
 /**
- * 🎴 PadelFutCard.js — Cartas EA FC / FIFA Ultimate Team PRO de Pádel
+ * 🎴 PadelFutCard.js — Cartas EA FC 26 / FIFA Ultimate Team PRO de Pádel
  * Módulo interactivo para "MI CARTA OFICIAL" y "COTILLEAR" jugadores en SomosPadel BCN.
- * Silueta escudo real, acabados metálicos/holográficos por rareza, tilt 3D,
- * selector de ediciones, sincronización con datos reales, Story 9:16 HD y widgets promo.
+ * Silueta escudo SVG esculpida metálica, retrato sin caja (cutout / silueta pádel),
+ * tira limpia de 6 atributos, acabados por rareza, tilt 3D, Story 9:16 HD y widgets promo.
  * SomosPadel BCN — 2026
  */
 (function () {
     'use strict';
 
-    const SHIELD_CLIP_PATH = 'polygon(10% 3.5%, 36% 1.2%, 50% 0%, 64% 1.2%, 90% 3.5%, 97% 8.5%, 100% 15%, 97.5% 76%, 86% 89%, 50% 100%, 14% 89%, 2.5% 76%, 0% 15%, 3% 8.5%)';
+    const CLUB_LOGO_PNG = 'img/logo_neon.png';
+
+    // Coordenadas maestras EA FC 26 (viewBox 0 0 340 480)
+    const SHIELD_SVG_OUTER = 'M 170 5 C 138 15, 96 22, 42 26 C 28 27, 20 38, 17 52 C 11 76, 8 104, 10 132 L 18 358 C 20 392, 46 418, 92 436 C 126 449, 154 459, 170 475 C 186 459, 214 449, 248 436 C 294 418, 320 392, 322 358 L 330 132 C 332 104, 329 76, 323 52 C 320 38, 312 27, 298 26 C 244 22, 202 15, 170 5 Z';
+    const SHIELD_SVG_INNER = 'M 170 16 C 140 25, 100 32, 48 36 C 37 37, 30 45, 28 57 C 22 80, 19 106, 21 132 L 28 355 C 30 385, 54 409, 97 426 C 129 438, 155 448, 170 462 C 185 448, 211 438, 243 426 C 286 409, 310 385, 312 355 L 319 132 C 321 106, 318 80, 312 57 C 310 45, 303 37, 292 36 C 240 32, 200 25, 170 16 Z';
+
+    // Aproximación poligonal suave para recortar overlays CSS exactamente dentro del escudo SVG
+    const SHIELD_CLIP_POLYGON = 'polygon(50% 1%, 36% 3.5%, 12.4% 5.4%, 6.8% 7.8%, 5% 11%, 3% 21%, 3% 28%, 5.3% 74.5%, 8% 81%, 15% 86.5%, 27% 90.8%, 42% 94.6%, 50% 99%, 58% 94.6%, 73% 90.8%, 85% 86.5%, 92% 81%, 94.7% 74.5%, 97% 28%, 97% 21%, 95% 11%, 93.2% 7.8%, 87.6% 5.4%, 64% 3.5%)';
+
+    let _svgUidCounter = 0;
 
     const CARD_THEMES = {
         icon: {
@@ -16,126 +25,186 @@
             label: 'ICON LEYENDA',
             shortLabel: 'ICON',
             tierBadge: 'ICON LEYENDA',
-            borderGradient: 'linear-gradient(135deg, #FEF9C3 0%, #F59E0B 28%, #38BDF8 62%, #FDE68A 100%)',
-            innerBg: 'radial-gradient(circle at 68% 24%, rgba(56,189,248,0.22) 0%, rgba(253,230,138,0.08) 38%, #090d16 78%)',
-            bodyGradTop: '#161b26',
-            bodyGradMid: '#0b101b',
-            bodyGradBot: '#1b160c',
-            accent: '#FDE68A',
-            accentSecondary: '#38BDF8',
-            ovrGradient: 'linear-gradient(180deg, #FFFFFF 0%, #FDE68A 48%, #D97706 100%)',
-            textPrimary: '#FFFFFF',
-            textMuted: '#CBD5E1',
-            dividerColor: 'rgba(253, 230, 138, 0.36)',
-            photoGlow: 'rgba(56, 189, 248, 0.35)',
-            beamColor: 'rgba(253, 230, 138, 0.14)',
-            glowShadow: 'rgba(245, 158, 11, 0.34)',
-            canvasStops: ['#FEF9C3', '#F59E0B', '#38BDF8']
+            isLightFace: true,
+            faceStops: ['#FAF6EB', '#E7D9B8', '#C7B07F'],
+            borderStops: ['#FFFDF5', '#D4A537', '#9A7118'],
+            borderGradient: 'linear-gradient(135deg, #FFFDF5 0%, #D4A537 52%, #9A7118 100%)',
+            innerBg: 'radial-gradient(circle at 66% 26%, rgba(255,255,255,0.65) 0%, rgba(231,217,184,0.2) 48%, rgba(199,176,127,0.1) 100%)',
+            bodyGradTop: '#FAF6EB',
+            bodyGradMid: '#E7D9B8',
+            bodyGradBot: '#C7B07F',
+            textPrimary: '#1F180A',
+            textMuted: '#56431E',
+            labelColor: '#56431E',
+            accent: '#9A7118',
+            accentText: '#1F180A',
+            accentSecondary: '#D4A537',
+            bannerAccent: '#FDE68A',
+            filigreeColor: 'rgba(154, 113, 24, 0.55)',
+            dividerColor: 'rgba(120, 86, 18, 0.42)',
+            beamColor: 'rgba(255, 255, 255, 0.34)',
+            photoGlow: 'rgba(255, 255, 255, 0.65)',
+            glowShadow: 'rgba(212, 165, 55, 0.36)',
+            silhouetteTop: '#4A3918',
+            silhouetteBot: '#1F180A',
+            silhouetteRim: 'rgba(255, 248, 224, 0.72)',
+            ovrGradient: 'linear-gradient(180deg, #2D220D 0%, #1F180A 100%)',
+            canvasStops: ['#FFFDF5', '#D4A537', '#9A7118']
         },
         toty: {
             key: 'toty',
             label: 'TOTY VOLT',
             shortLabel: 'TOTY',
             tierBadge: 'TOTY VOLT',
-            borderGradient: 'linear-gradient(135deg, #CCFF00 0%, #38BDF8 45%, #FACC15 80%, #CCFF00 100%)',
-            innerBg: 'radial-gradient(circle at 68% 24%, rgba(204,255,0,0.20) 0%, rgba(14,165,233,0.14) 38%, #071024 80%)',
-            bodyGradTop: '#0b1b3a',
-            bodyGradMid: '#071127',
-            bodyGradBot: '#0e1b12',
-            accent: '#CCFF00',
-            accentSecondary: '#38BDF8',
-            ovrGradient: 'linear-gradient(180deg, #FFFFFF 0%, #CCFF00 58%, #84CC16 100%)',
+            isLightFace: false,
+            faceStops: ['#0B1F4D', '#071330', '#040A1C'],
+            borderStops: ['#FDE047', '#CCFF00', '#38BDF8'],
+            borderGradient: 'linear-gradient(135deg, #FDE047 0%, #CCFF00 50%, #38BDF8 100%)',
+            innerBg: 'radial-gradient(circle at 66% 26%, rgba(56,189,248,0.28) 0%, rgba(204,255,0,0.08) 42%, #040A1C 84%)',
+            bodyGradTop: '#0B1F4D',
+            bodyGradMid: '#071330',
+            bodyGradBot: '#040A1C',
             textPrimary: '#FFFFFF',
             textMuted: '#BAE6FD',
-            dividerColor: 'rgba(204, 255, 0, 0.36)',
-            photoGlow: 'rgba(204, 255, 0, 0.32)',
-            beamColor: 'rgba(204, 255, 0, 0.14)',
-            glowShadow: 'rgba(204, 255, 0, 0.30)',
-            canvasStops: ['#CCFF00', '#38BDF8', '#FACC15']
+            labelColor: '#93C5FD',
+            accent: '#CCFF00',
+            accentText: '#040A1C',
+            accentSecondary: '#38BDF8',
+            bannerAccent: '#CCFF00',
+            filigreeColor: 'rgba(204, 255, 0, 0.62)',
+            dividerColor: 'rgba(204, 255, 0, 0.48)',
+            beamColor: 'rgba(56, 189, 248, 0.18)',
+            photoGlow: 'rgba(56, 189, 248, 0.42)',
+            glowShadow: 'rgba(204, 255, 0, 0.28)',
+            silhouetteTop: '#264E96',
+            silhouetteBot: '#091533',
+            silhouetteRim: 'rgba(204, 255, 0, 0.78)',
+            ovrGradient: 'linear-gradient(180deg, #FFFFFF 0%, #CCFF00 100%)',
+            canvasStops: ['#FDE047', '#CCFF00', '#38BDF8']
         },
         gold: {
             key: 'gold',
             label: 'GOLD RARE',
             shortLabel: 'GOLD',
             tierBadge: 'GOLD RARE',
-            borderGradient: 'linear-gradient(135deg, #FEF08A 0%, #F59E0B 48%, #B45309 78%, #FDE047 100%)',
-            innerBg: 'radial-gradient(circle at 68% 24%, rgba(250,204,21,0.22) 0%, rgba(180,83,9,0.10) 42%, #0c0904 82%)',
-            bodyGradTop: '#241b07',
-            bodyGradMid: '#120d04',
-            bodyGradBot: '#1f1605',
-            accent: '#FACC15',
-            accentSecondary: '#FEF08A',
-            ovrGradient: 'linear-gradient(180deg, #FFFBEB 0%, #FDE047 52%, #D97706 100%)',
-            textPrimary: '#FFFFFF',
-            textMuted: '#FDE68A',
-            dividerColor: 'rgba(250, 204, 21, 0.36)',
-            photoGlow: 'rgba(250, 204, 21, 0.32)',
-            beamColor: 'rgba(250, 204, 21, 0.13)',
-            glowShadow: 'rgba(245, 158, 11, 0.30)',
-            canvasStops: ['#FEF08A', '#F59E0B', '#B45309']
+            isLightFace: true,
+            faceStops: ['#F7E39C', '#D9AE43', '#9A6E1C'],
+            borderStops: ['#FFF7CC', '#E6B83A', '#8C5E10'],
+            borderGradient: 'linear-gradient(135deg, #FFF7CC 0%, #E6B83A 50%, #8C5E10 100%)',
+            innerBg: 'radial-gradient(circle at 66% 26%, rgba(255,250,210,0.45) 0%, rgba(217,174,67,0.18) 46%, rgba(154,110,28,0.12) 100%)',
+            bodyGradTop: '#F7E39C',
+            bodyGradMid: '#D9AE43',
+            bodyGradBot: '#9A6E1C',
+            textPrimary: '#1D1405',
+            textMuted: '#4A340B',
+            labelColor: '#4A340B',
+            accent: '#5E3E07',
+            accentText: '#FFFBEB',
+            accentSecondary: '#FFF7CC',
+            bannerAccent: '#FACC15',
+            filigreeColor: 'rgba(255, 248, 205, 0.72)',
+            dividerColor: 'rgba(74, 52, 11, 0.45)',
+            beamColor: 'rgba(255, 248, 205, 0.28)',
+            photoGlow: 'rgba(255, 248, 205, 0.56)',
+            glowShadow: 'rgba(230, 184, 58, 0.36)',
+            silhouetteTop: '#4B3309',
+            silhouetteBot: '#1D1405',
+            silhouetteRim: 'rgba(255, 247, 204, 0.78)',
+            ovrGradient: 'linear-gradient(180deg, #2D1E06 0%, #1D1405 100%)',
+            canvasStops: ['#FFF7CC', '#E6B83A', '#8C5E10']
         },
         silver: {
             key: 'silver',
             label: 'SILVER PRO',
             shortLabel: 'SILVER',
             tierBadge: 'SILVER PRO',
-            borderGradient: 'linear-gradient(135deg, #F8FAFC 0%, #94A3B8 46%, #38BDF8 78%, #E2E8F0 100%)',
-            innerBg: 'radial-gradient(circle at 68% 24%, rgba(148,163,184,0.22) 0%, rgba(56,189,248,0.08) 42%, #0b1120 82%)',
-            bodyGradTop: '#1e293b',
-            bodyGradMid: '#0f172a',
-            bodyGradBot: '#172133',
-            accent: '#E2E8F0',
+            isLightFace: true,
+            faceStops: ['#F1F5F9', '#CBD5E1', '#8A99AC'],
+            borderStops: ['#FFFFFF', '#94A3B8', '#475569'],
+            borderGradient: 'linear-gradient(135deg, #FFFFFF 0%, #94A3B8 52%, #475569 100%)',
+            innerBg: 'radial-gradient(circle at 66% 26%, rgba(255,255,255,0.55) 0%, rgba(203,213,225,0.2) 48%, rgba(138,153,172,0.1) 100%)',
+            bodyGradTop: '#F1F5F9',
+            bodyGradMid: '#CBD5E1',
+            bodyGradBot: '#8A99AC',
+            textPrimary: '#0F172A',
+            textMuted: '#334155',
+            labelColor: '#334155',
+            accent: '#1E293B',
+            accentText: '#F8FAFC',
             accentSecondary: '#38BDF8',
-            ovrGradient: 'linear-gradient(180deg, #FFFFFF 0%, #E2E8F0 55%, #94A3B8 100%)',
-            textPrimary: '#FFFFFF',
-            textMuted: '#CBD5E1',
-            dividerColor: 'rgba(226, 232, 240, 0.30)',
-            photoGlow: 'rgba(148, 163, 184, 0.34)',
-            beamColor: 'rgba(226, 232, 240, 0.12)',
-            glowShadow: 'rgba(148, 163, 184, 0.28)',
-            canvasStops: ['#F8FAFC', '#94A3B8', '#38BDF8']
+            bannerAccent: '#E2E8F0',
+            filigreeColor: 'rgba(255, 255, 255, 0.78)',
+            dividerColor: 'rgba(51, 65, 85, 0.40)',
+            beamColor: 'rgba(255, 255, 255, 0.34)',
+            photoGlow: 'rgba(255, 255, 255, 0.60)',
+            glowShadow: 'rgba(148, 163, 184, 0.34)',
+            silhouetteTop: '#334155',
+            silhouetteBot: '#0F172A',
+            silhouetteRim: 'rgba(255, 255, 255, 0.80)',
+            ovrGradient: 'linear-gradient(180deg, #1E293B 0%, #0F172A 100%)',
+            canvasStops: ['#FFFFFF', '#94A3B8', '#475569']
         },
         bronze: {
             key: 'bronze',
             label: 'RISING BRONZE',
             shortLabel: 'BRONZE',
             tierBadge: 'RISING BRONZE',
-            borderGradient: 'linear-gradient(135deg, #FED7AA 0%, #EA580C 48%, #7C2D12 80%, #FDBA74 100%)',
-            innerBg: 'radial-gradient(circle at 68% 24%, rgba(251,146,60,0.22) 0%, rgba(154,52,18,0.12) 42%, #110a06 82%)',
-            bodyGradTop: '#261409',
-            bodyGradMid: '#130b06',
-            bodyGradBot: '#1e1008',
-            accent: '#FDBA74',
-            accentSecondary: '#FB923C',
-            ovrGradient: 'linear-gradient(180deg, #FFF7ED 0%, #FDBA74 52%, #C2410C 100%)',
-            textPrimary: '#FFFFFF',
-            textMuted: '#FED7AA',
-            dividerColor: 'rgba(253, 186, 116, 0.34)',
-            photoGlow: 'rgba(251, 146, 60, 0.30)',
-            beamColor: 'rgba(251, 146, 60, 0.12)',
-            glowShadow: 'rgba(234, 88, 12, 0.28)',
-            canvasStops: ['#FED7AA', '#EA580C', '#7C2D12']
+            isLightFace: true,
+            faceStops: ['#EBC098', '#B97647', '#7A4623'],
+            borderStops: ['#FFDFC2', '#C2763E', '#6B3414'],
+            borderGradient: 'linear-gradient(135deg, #FFDFC2 0%, #C2763E 52%, #6B3414 100%)',
+            innerBg: 'radial-gradient(circle at 66% 26%, rgba(255,223,194,0.45) 0%, rgba(185,118,71,0.18) 48%, rgba(122,70,35,0.12) 100%)',
+            bodyGradTop: '#EBC098',
+            bodyGradMid: '#B97647',
+            bodyGradBot: '#7A4623',
+            textPrimary: '#200F05',
+            textMuted: '#532A12',
+            labelColor: '#532A12',
+            accent: '#532A12',
+            accentText: '#FFF7ED',
+            accentSecondary: '#FDBA74',
+            bannerAccent: '#FDBA74',
+            filigreeColor: 'rgba(255, 223, 194, 0.65)',
+            dividerColor: 'rgba(83, 42, 18, 0.44)',
+            beamColor: 'rgba(255, 223, 194, 0.24)',
+            photoGlow: 'rgba(255, 223, 194, 0.48)',
+            glowShadow: 'rgba(194, 118, 62, 0.34)',
+            silhouetteTop: '#4A240E',
+            silhouetteBot: '#200F05',
+            silhouetteRim: 'rgba(255, 223, 194, 0.72)',
+            ovrGradient: 'linear-gradient(180deg, #351908 0%, #200F05 100%)',
+            canvasStops: ['#FFDFC2', '#C2763E', '#6B3414']
         },
         entreno: {
             key: 'entreno',
-            label: 'ACADEMY PINK',
+            label: 'ACADEMY PRO',
             shortLabel: 'ACADEMY',
             tierBadge: 'ACADEMY PRO',
-            borderGradient: 'linear-gradient(135deg, #FF007F 0%, #A855F7 50%, #00E5FF 100%)',
-            innerBg: 'radial-gradient(circle at 68% 24%, rgba(255,0,127,0.22) 0%, rgba(0,229,255,0.12) 42%, #0a0616 82%)',
-            bodyGradTop: '#1a0a2e',
-            bodyGradMid: '#0d071b',
-            bodyGradBot: '#180820',
-            accent: '#FF4DA6',
-            accentSecondary: '#00E5FF',
-            ovrGradient: 'linear-gradient(180deg, #FFFFFF 0%, #FF66B3 52%, #00E5FF 100%)',
+            isLightFace: false,
+            faceStops: ['#1D0B38', '#0E0720', '#080412'],
+            borderStops: ['#FF2A85', '#A855F7', '#00E5FF'],
+            borderGradient: 'linear-gradient(135deg, #FF2A85 0%, #A855F7 50%, #00E5FF 100%)',
+            innerBg: 'radial-gradient(circle at 66% 26%, rgba(255,42,133,0.28) 0%, rgba(0,229,255,0.12) 44%, #080412 84%)',
+            bodyGradTop: '#1D0B38',
+            bodyGradMid: '#0E0720',
+            bodyGradBot: '#080412',
             textPrimary: '#FFFFFF',
             textMuted: '#FBCFE8',
-            dividerColor: 'rgba(255, 77, 166, 0.36)',
-            photoGlow: 'rgba(255, 0, 127, 0.35)',
-            beamColor: 'rgba(255, 0, 127, 0.14)',
-            glowShadow: 'rgba(255, 0, 127, 0.34)',
-            canvasStops: ['#FF007F', '#A855F7', '#00E5FF']
+            labelColor: '#F9A8D4',
+            accent: '#FF4DA6',
+            accentText: '#FFFFFF',
+            accentSecondary: '#00E5FF',
+            bannerAccent: '#FF4DA6',
+            filigreeColor: 'rgba(0, 229, 255, 0.56)',
+            dividerColor: 'rgba(255, 77, 166, 0.48)',
+            beamColor: 'rgba(255, 42, 133, 0.18)',
+            photoGlow: 'rgba(255, 42, 133, 0.40)',
+            glowShadow: 'rgba(255, 42, 133, 0.34)',
+            silhouetteTop: '#4C1D95',
+            silhouetteBot: '#120729',
+            silhouetteRim: 'rgba(0, 229, 255, 0.78)',
+            ovrGradient: 'linear-gradient(180deg, #FFFFFF 0%, #FF66B3 100%)',
+            canvasStops: ['#FF2A85', '#A855F7', '#00E5FF']
         }
     };
 
@@ -176,7 +245,7 @@
         },
 
         /**
-         * Inyecta estilos CSS globales para la silueta escudo 3D, reflejos holográficos y banners promo
+         * Inyecta estilos CSS globales para la silueta escudo 3D, reflejos holográficos y retrato sin bordes
          */
         _ensureStyles() {
             if (typeof document === 'undefined' || document.getElementById('padel-fut-card-pro-styles')) return;
@@ -184,14 +253,10 @@
             style.id = 'padel-fut-card-pro-styles';
             style.textContent = `
                 @keyframes spFutHoloSweep {
-                    0% { transform: translateX(-140%) rotate(22deg); opacity: 0; }
-                    15% { opacity: 0.75; }
-                    45% { transform: translateX(160%) rotate(22deg); opacity: 0; }
-                    100% { transform: translateX(160%) rotate(22deg); opacity: 0; }
-                }
-                @keyframes spFutFloatIdle {
-                    0%, 100% { transform: translateY(0px); }
-                    50% { transform: translateY(-4px); }
+                    0% { transform: translateX(-150%) rotate(22deg); opacity: 0; }
+                    15% { opacity: 0.72; }
+                    45% { transform: translateX(170%) rotate(22deg); opacity: 0; }
+                    100% { transform: translateX(170%) rotate(22deg); opacity: 0; }
                 }
                 @keyframes spFutCardReveal {
                     0% { opacity: 0; transform: scale(0.92) translateY(8px); }
@@ -206,8 +271,8 @@
                     box-sizing: border-box;
                 }
                 .sp-fut-shield-wrap {
-                    width: min(318px, 100%);
-                    aspect-ratio: 330 / 475;
+                    width: min(312px, 100%);
+                    aspect-ratio: 340 / 480;
                     position: relative;
                     transform-style: preserve-3d;
                     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
@@ -220,53 +285,51 @@
                 .sp-fut-shield-wrap.is-tilting {
                     transition: transform 0.06s linear;
                 }
-                .sp-fut-shield-outer {
+                .sp-fut-svg-frame {
+                    position: absolute;
+                    inset: 0;
                     width: 100%;
                     height: 100%;
-                    padding: 3.5px;
-                    box-sizing: border-box;
-                    clip-path: ${SHIELD_CLIP_PATH};
-                    -webkit-clip-path: ${SHIELD_CLIP_PATH};
-                    position: relative;
+                    display: block;
+                    pointer-events: none;
+                    z-index: 1;
                 }
-                .sp-fut-shield-inner {
-                    width: 100%;
-                    height: 100%;
-                    clip-path: ${SHIELD_CLIP_PATH};
-                    -webkit-clip-path: ${SHIELD_CLIP_PATH};
-                    position: relative;
+                .sp-fut-fx-layer {
+                    position: absolute;
+                    inset: 0;
+                    clip-path: ${SHIELD_CLIP_POLYGON};
+                    -webkit-clip-path: ${SHIELD_CLIP_POLYGON};
                     overflow: hidden;
-                    box-sizing: border-box;
-                    padding: 18px 18px 24px;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: space-between;
+                    pointer-events: none;
+                    z-index: 2;
                 }
                 .sp-fut-holo-sweep {
                     position: absolute;
                     top: -30%;
-                    left: -40%;
-                    width: 55%;
+                    left: -45%;
+                    width: 52%;
                     height: 165%;
-                    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.16) 45%, rgba(255,255,255,0.42) 50%, rgba(255,255,255,0.12) 55%, transparent 100%);
+                    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.16) 45%, rgba(255,255,255,0.44) 50%, rgba(255,255,255,0.12) 55%, transparent 100%);
                     pointer-events: none;
-                    z-index: 6;
-                    animation: spFutHoloSweep 4.6s ease-in-out infinite;
+                    animation: spFutHoloSweep 4.8s ease-in-out infinite;
                 }
                 .sp-fut-specular {
                     position: absolute;
                     inset: 0;
                     pointer-events: none;
-                    z-index: 5;
-                    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 28%), rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 28%, transparent 58%);
+                    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 28%), rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.05) 30%, transparent 60%);
                     mix-blend-mode: screen;
                 }
-                .sp-fut-beams {
-                    position: absolute;
-                    inset: 0;
-                    pointer-events: none;
-                    z-index: 1;
-                    opacity: 0.7;
+                .sp-fut-cutout-img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    object-position: center top;
+                    display: block;
+                    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 66%, transparent 98%), radial-gradient(ellipse 84% 92% at 50% 42%, #000 68%, transparent 100%);
+                    mask-image: linear-gradient(to bottom, #000 0%, #000 66%, transparent 98%), radial-gradient(ellipse 84% 92% at 50% 42%, #000 68%, transparent 100%);
+                    -webkit-mask-composite: source-in;
+                    mask-composite: intersect;
                 }
                 .sp-fut-theme-chip {
                     border: 1.5px solid #e2e8f0;
@@ -291,19 +354,8 @@
                 .sp-fut-mini-shield {
                     position: relative;
                     flex-shrink: 0;
-                    clip-path: ${SHIELD_CLIP_PATH};
-                    -webkit-clip-path: ${SHIELD_CLIP_PATH};
-                    padding: 2px;
-                    box-sizing: border-box;
-                }
-                .sp-fut-mini-shield-inner {
-                    width: 100%;
-                    height: 100%;
-                    clip-path: ${SHIELD_CLIP_PATH};
-                    -webkit-clip-path: ${SHIELD_CLIP_PATH};
-                    position: relative;
-                    overflow: hidden;
-                    box-sizing: border-box;
+                    user-select: none;
+                    -webkit-user-select: none;
                 }
                 @media (prefers-reduced-motion: reduce) {
                     .sp-fut-holo-sweep { animation: none !important; opacity: 0.12 !important; }
@@ -311,6 +363,155 @@
                 }
             `;
             document.head.appendChild(style);
+        },
+
+        /**
+         * Genera el SVG vectorial del escudo metálico esculpido estilo EA FC 26
+         */
+        _buildSvgShieldFrame(theme, uid, options = {}) {
+            const t = theme || CARD_THEMES.gold;
+            const isMini = Boolean(options.mini);
+            const faceStops = t.faceStops || [t.bodyGradTop, t.bodyGradMid, t.bodyGradBot];
+            const borderStops = t.borderStops || faceStops;
+            const strokeW = isMini ? '13' : '10';
+            const innerStrokeW = isMini ? '2.2' : '1.5';
+
+            return `
+                <svg class="sp-fut-svg-frame" viewBox="0 0 340 480" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                        <clipPath id="${uid}_clip">
+                            <path d="${SHIELD_SVG_OUTER}" />
+                        </clipPath>
+                        <linearGradient id="${uid}_face" x1="12%" y1="0%" x2="88%" y2="100%">
+                            <stop offset="0%" stop-color="${faceStops[0]}" />
+                            <stop offset="52%" stop-color="${faceStops[1]}" />
+                            <stop offset="100%" stop-color="${faceStops[2]}" />
+                        </linearGradient>
+                        <linearGradient id="${uid}_bevel" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${borderStops[0]}" />
+                            <stop offset="48%" stop-color="${borderStops[1]}" />
+                            <stop offset="100%" stop-color="${borderStops[2]}" />
+                        </linearGradient>
+                        <radialGradient id="${uid}_spot" cx="62%" cy="30%" r="44%">
+                            <stop offset="0%" stop-color="${t.photoGlow}" />
+                            <stop offset="58%" stop-color="${t.beamColor}" />
+                            <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+                        </radialGradient>
+                        <linearGradient id="${uid}_foil1" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${t.beamColor}" stop-opacity="0" />
+                            <stop offset="50%" stop-color="${t.beamColor}" stop-opacity="0.9" />
+                            <stop offset="100%" stop-color="${t.beamColor}" stop-opacity="0" />
+                        </linearGradient>
+                        <linearGradient id="${uid}_div" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="${t.dividerColor}" stop-opacity="0" />
+                            <stop offset="18%" stop-color="${t.dividerColor}" stop-opacity="1" />
+                            <stop offset="82%" stop-color="${t.dividerColor}" stop-opacity="1" />
+                            <stop offset="100%" stop-color="${t.dividerColor}" stop-opacity="0" />
+                        </linearGradient>
+                    </defs>
+
+                    <g clip-path="url(#${uid}_clip)">
+                        <rect x="0" y="0" width="340" height="480" fill="url(#${uid}_face)" />
+                        <polygon points="0,78 340,22 340,145 0,210" fill="url(#${uid}_foil1)" opacity="0.55" />
+                        <polygon points="0,255 340,175 340,275 0,348" fill="url(#${uid}_foil1)" opacity="0.38" />
+                        <polygon points="170,18 332,125 170,285 8,125" fill="${t.beamColor}" opacity="0.24" />
+                        <ellipse cx="212" cy="148" rx="140" ry="132" fill="url(#${uid}_spot)" />
+                        ${!isMini ? `
+                            <line x1="28" y1="264" x2="312" y2="264" stroke="url(#${uid}_div)" stroke-width="1.6" />
+                            <line x1="36" y1="316" x2="304" y2="316" stroke="url(#${uid}_div)" stroke-width="1.3" />
+                        ` : `
+                            <line x1="34" y1="274" x2="306" y2="274" stroke="url(#${uid}_div)" stroke-width="2.4" />
+                        `}
+                    </g>
+
+                    <!-- Bisel metálico exterior + doble línea interior -->
+                    <path d="${SHIELD_SVG_OUTER}" fill="none" stroke="url(#${uid}_bevel)" stroke-width="${strokeW}" stroke-linejoin="round" />
+                    <path d="${SHIELD_SVG_INNER}" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="${Number(innerStrokeW) + 1.2}" stroke-linejoin="round" />
+                    <path d="${SHIELD_SVG_INNER}" fill="none" stroke="${t.filigreeColor}" stroke-width="${innerStrokeW}" stroke-linejoin="round" />
+
+                    <!-- Ornamento diamante en la corona superior -->
+                    <polygon points="170,16 177,23 170,30 163,23" fill="${t.filigreeColor}" />
+                </svg>
+            `;
+        },
+
+        /**
+         * Silueta atlética de jugador de pádel + pala (sin cajas ni fondo blanco)
+         */
+        _buildPadelSilhouetteSvg(theme, uid, compact = false) {
+            const t = theme || CARD_THEMES.gold;
+            const rimW = compact ? '2.2' : '1.45';
+            const holes = compact
+                ? `
+                    <circle cx="151" cy="54" r="2.2" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="162" cy="54" r="2.2" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="156.5" cy="64" r="2.2" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="167" cy="65" r="2.2" fill="${t.silhouetteRim}" opacity="0.55" />
+                `
+                : `
+                    <circle cx="148" cy="49" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="158" cy="47" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="167" cy="51" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="145" cy="59" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="155" cy="57" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="165" cy="60" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="152" cy="67" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                    <circle cx="162" cy="69" r="1.9" fill="${t.silhouetteRim}" opacity="0.55" />
+                `;
+
+            return `
+                <svg viewBox="0 0 200 220" width="100%" height="100%" preserveAspectRatio="xMidYMax meet" style="display: block; overflow: visible;" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="${uid}_sil_body" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="${t.silhouetteTop}" stop-opacity="0.96" />
+                            <stop offset="72%" stop-color="${t.silhouetteBot}" stop-opacity="0.95" />
+                            <stop offset="92%" stop-color="${t.silhouetteBot}" stop-opacity="0.48" />
+                            <stop offset="100%" stop-color="${t.silhouetteBot}" stop-opacity="0" />
+                        </linearGradient>
+                        <linearGradient id="${uid}_sil_racket" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${t.silhouetteTop}" stop-opacity="0.9" />
+                            <stop offset="100%" stop-color="${t.silhouetteBot}" stop-opacity="0.88" />
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Pala de pádel en diagonal detrás del hombro derecho -->
+                    <g opacity="0.94">
+                        <ellipse cx="156" cy="58" rx="28" ry="34" transform="rotate(24 156 58)" fill="url(#${uid}_sil_racket)" stroke="${t.silhouetteRim}" stroke-width="${rimW}" />
+                        <path d="M 142 89 L 132 114 L 142 118 L 154 94 Z" fill="url(#${uid}_sil_racket)" stroke="${t.silhouetteRim}" stroke-width="1" />
+                        ${holes}
+                    </g>
+
+                    <!-- Busto atlético del jugador con fade inferior sin bordes -->
+                    <path d="
+                        M 94 24
+                        C 110 24, 121 36, 120 55
+                        C 120 68, 113 78, 108 83
+                        L 109 95
+                        C 128 101, 152 110, 165 130
+                        C 174 144, 179 178, 181 218
+                        L 15 218
+                        C 17 178, 22 144, 31 130
+                        C 44 110, 68 101, 83 95
+                        L 84 83
+                        C 79 78, 72 68, 72 55
+                        C 71 36, 80 24, 94 24 Z
+                    " fill="url(#${uid}_sil_body)" stroke="${t.silhouetteRim}" stroke-width="${rimW}" stroke-linejoin="round" />
+
+                    <!-- Detalle de cuello deportivo / dorsal -->
+                    <path d="M 79 101 Q 96 116 113 101" fill="none" stroke="${t.silhouetteRim}" stroke-width="1.2" opacity="0.55" />
+                    <path d="M 48 134 Q 96 154 146 134" fill="none" stroke="${t.silhouetteRim}" stroke-width="0.9" opacity="0.28" />
+                </svg>
+            `;
+        },
+
+        /**
+         * Fallback seguro cuando una foto externa falla al cargar
+         */
+        _handlePhotoError(imgEl, themeKey, compact = false) {
+            if (!imgEl || !imgEl.parentElement) return;
+            const theme = CARD_THEMES[themeKey] || CARD_THEMES.gold;
+            const uid = `spfut_${++_svgUidCounter}`;
+            imgEl.parentElement.innerHTML = this._buildPadelSilhouetteSvg(theme, uid, Boolean(compact));
         },
 
         /**
@@ -338,18 +539,22 @@
 
             const rawName = (user.name || user.displayName || 'Jugador SomosPadel').trim();
             const level = parseFloat(user.level || user.nivel || user.self_rate_level || 3.5) || 3.5;
-            const photoUrl = user.photo_url || user.photoURL || user.avatar || 'img/logo-oficial-somospadel.jpg';
+            const photoUrl = user.photo_url || user.photoURL || user.avatar || CLUB_LOGO_PNG;
             const userId = user.id || user.uid || user.userId || resolvedRaw.id || resolvedRaw.uid || resolvedRaw.userId || '';
             const team = (Array.isArray(user.team_somospadel) && user.team_somospadel.length > 0)
                 ? user.team_somospadel[0]
                 : (user.team || 'SomosPadel BCN');
 
-            const lowerPhoto = String(photoUrl || '').toLowerCase();
+            const lowerPhoto = String(photoUrl || '').toLowerCase().trim();
             const hasCustomPhoto = Boolean(
-                photoUrl &&
+                lowerPhoto &&
                 !lowerPhoto.includes('logo_somospadel') &&
                 !lowerPhoto.includes('logo-oficial-somospadel') &&
-                !lowerPhoto.includes('ball.png')
+                !lowerPhoto.includes('logo_neon') &&
+                !lowerPhoto.includes('official_ball_logo') &&
+                !lowerPhoto.includes('ball.png') &&
+                !lowerPhoto.includes('badge_somospadel') &&
+                !lowerPhoto.includes('default-avatar')
             );
 
             // Posición: Drive (DRV), Revés (REV) o Polivalente (POL)
@@ -445,7 +650,7 @@
 
             const upperName = rawName.toUpperCase();
             const firstName = rawName.split(/\s+/)[0] || 'Jugador';
-            const nameFontSize = upperName.length > 18 ? '0.96rem' : (upperName.length > 14 ? '1.12rem' : '1.26rem');
+            const nameFontSize = upperName.length > 18 ? '0.94rem' : (upperName.length > 14 ? '1.10rem' : '1.24rem');
 
             const streakRaw = stats.streakText || (user.streak > 0 ? `🔥 ${user.streak}V` : '');
 
@@ -473,155 +678,156 @@
                 tierBorder: theme.borderGradient,
                 glowColor: theme.glowShadow,
                 playStyle,
+                topAttrKey,
                 attributes
             };
         },
 
         /**
-         * Genera el HTML interno de la Carta FUT Shield 3D
+         * Genera el HTML interno de la Carta EA FC 26 Shield 3D
          */
         _buildShieldCardHtml(data) {
             const t = data.theme || CARD_THEMES.gold;
+            const uid = `spfut_${++_svgUidCounter}`;
             const safeName = _escapeHtml(data.name);
             const safePhoto = _escapeHtml(data.photoUrl);
-            const attrsLeft = [
+
+            const attrsAll = [
                 { k: 'REM', v: data.attributes.REM },
                 { k: 'VOL', v: data.attributes.VOL },
-                { k: 'DEF', v: data.attributes.DEF }
-            ];
-            const attrsRight = [
+                { k: 'DEF', v: data.attributes.DEF },
                 { k: 'FIS', v: data.attributes.FIS },
                 { k: 'TAC', v: data.attributes.TAC },
                 { k: 'CLU', v: data.attributes.CLU }
             ];
 
-            const renderAttrRow = (item) => {
-                const isElite = item.v >= 85 || item.k === 'CLU';
-                const valColor = isElite ? t.accent : '#FFFFFF';
-                const barWidth = Math.max(28, Math.min(100, item.v));
-                const barColor = isElite ? t.accent : 'rgba(255,255,255,0.65)';
+            const psPillBg = t.isLightFace ? 'rgba(29, 20, 5, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+            const psPillBorder = t.isLightFace ? 'rgba(29, 20, 5, 0.24)' : t.dividerColor;
+            const textShadow = t.isLightFace
+                ? '0 1px 0 rgba(255,255,255,0.38)'
+                : '0 2px 10px rgba(0,0,0,0.65)';
+
+            const renderStatCol = (item) => {
+                const isTop = item.k === data.topAttrKey;
+                const valColor = isTop && !t.isLightFace ? t.accent : t.textPrimary;
                 return `
-                    <div style="display: flex; flex-direction: column; gap: 2px;">
-                        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
-                            <span style="font-size: 1.02rem; font-weight: 950; color: ${valColor}; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: ${isElite ? `0 0 10px ${t.photoGlow}` : 'none'};">${item.v}</span>
-                            <span style="font-size: 0.66rem; font-weight: 850; color: rgba(255,255,255,0.72); letter-spacing: 0.7px;">${item.k}</span>
-                        </div>
-                        <div style="width: 100%; height: 2.5px; background: rgba(255,255,255,0.10); border-radius: 99px; overflow: hidden;">
-                            <div style="width: ${barWidth}%; height: 100%; background: ${barColor}; border-radius: 99px;"></div>
-                        </div>
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 1px;">
+                        <span style="font-size: 0.56rem; font-weight: 900; color: ${t.labelColor}; letter-spacing: 0.45px; line-height: 1.05;">${item.k}</span>
+                        <span style="font-size: 1.16rem; font-weight: 950; color: ${valColor}; line-height: 1.05; font-variant-numeric: tabular-nums; text-shadow: ${textShadow};">${item.v}</span>
+                        <span style="width: 14px; height: 2px; border-radius: 99px; background: ${isTop ? t.accent : 'transparent'}; margin-top: 1px;"></span>
                     </div>
                 `;
             };
 
+            const portraitMarkup = data.hasCustomPhoto
+                ? `<img src="${safePhoto}" alt="${safeName}" class="sp-fut-cutout-img" onerror="window.PadelFutCard && window.PadelFutCard._handlePhotoError(this, '${t.key}', false)">`
+                : this._buildPadelSilhouetteSvg(t, `${uid}_sil`, false);
+
             return `
                 <div class="sp-fut-stage">
-                    <div id="padel-fut-card-element" class="sp-fut-shield-wrap" style="filter: drop-shadow(0 18px 28px ${t.glowShadow});">
-                        <div class="sp-fut-shield-outer" style="background: ${t.borderGradient};">
-                            <div class="sp-fut-shield-inner" style="background: ${t.innerBg}, linear-gradient(175deg, ${t.bodyGradTop} 0%, ${t.bodyGradMid} 56%, ${t.bodyGradBot} 100%);">
+                    <div id="padel-fut-card-element" class="sp-fut-shield-wrap" style="filter: drop-shadow(0 18px 26px ${t.glowShadow});">
+                        ${this._buildSvgShieldFrame(t, uid)}
 
-                                <!-- Haces de estadio diagonales -->
-                                <div class="sp-fut-beams" style="background:
-                                    linear-gradient(125deg, transparent 15%, ${t.beamColor} 28%, transparent 42%),
-                                    linear-gradient(55deg, transparent 58%, ${t.beamColor} 72%, transparent 86%);"></div>
+                        <div class="sp-fut-fx-layer">
+                            <div class="sp-fut-specular"></div>
+                            <div class="sp-fut-holo-sweep"></div>
+                        </div>
 
-                                <!-- Micro-trama geométrica -->
-                                <div style="position: absolute; inset: 0; opacity: 0.06; background-image: radial-gradient(${t.accent} 1px, transparent 1px); background-size: 14px 14px; pointer-events: none; z-index: 1;"></div>
-
-                                <!-- Reflejo especular + barrido holo -->
-                                <div class="sp-fut-specular"></div>
-                                <div class="sp-fut-holo-sweep"></div>
-
-                                <!-- ZONA SUPERIOR: OVR/POS (Izq) + RETRATO (Der) -->
-                                <div style="position: relative; z-index: 4; display: flex; align-items: flex-start; justify-content: space-between; min-height: 192px; padding-top: 4px;">
-                                    <!-- Columna izquierda: OVR, Posición, Escudo, Bandera, PlayStyle+ -->
-                                    <div style="display: flex; flex-direction: column; align-items: center; width: 72px; flex-shrink: 0; padding-top: 4px;">
-                                        <div style="
-                                            font-size: 2.55rem; font-weight: 950; line-height: 0.88;
-                                            letter-spacing: -1.5px; font-variant-numeric: tabular-nums;
-                                            background: ${t.ovrGradient}; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-                                            filter: drop-shadow(0 2px 10px ${t.photoGlow});
-                                        ">${data.ovr}</div>
-                                        <div style="font-size: 0.88rem; font-weight: 950; color: #FFFFFF; text-transform: uppercase; letter-spacing: 1.5px; margin-top: 3px;">
-                                            ${data.position}
-                                        </div>
-                                        <div style="width: 28px; height: 2px; background: ${t.dividerColor}; margin: 6px 0; border-radius: 2px;"></div>
-                                        <div style="width: 28px; height: 28px; border-radius: 50%; overflow: hidden; border: 1.5px solid ${t.accent}; box-shadow: 0 2px 10px ${t.photoGlow}; margin-bottom: 4px; background: #090d16;">
-                                            <img src="img/logo-oficial-somospadel.jpg" alt="SomosPadel BCN" style="width: 100%; height: 100%; object-fit: cover; display: block;">
-                                        </div>
-                                        <span style="font-size: 0.78rem; line-height: 1;">🇪🇸</span>
-                                        <div title="PlayStyle+ destacado: ${data.playStyle.label}" style="
-                                            margin-top: 7px; padding: 2px 6px; border-radius: 7px;
-                                            background: rgba(255,255,255,0.09); border: 1px solid ${t.dividerColor};
-                                            color: ${t.accent}; font-size: 0.50rem; font-weight: 950; letter-spacing: 0.35px;
-                                            white-space: nowrap; backdrop-filter: blur(4px);
-                                        ">${data.playStyle.icon} ${data.playStyle.code}</div>
-                                    </div>
-
-                                    <!-- Retrato del jugador con halo radial y fade inferior -->
-                                    <div style="flex: 1; display: flex; justify-content: center; align-items: center; position: relative; height: 188px; margin-left: 4px;">
-                                        <div style="position: absolute; width: 168px; height: 168px; border-radius: 50%; background: radial-gradient(circle, ${t.photoGlow} 0%, transparent 72%); filter: blur(6px); pointer-events: none;"></div>
-                                        <div style="
-                                            width: 166px; height: 176px; border-radius: 24px; position: relative; overflow: hidden;
-                                            border: 1.5px solid ${t.dividerColor};
-                                            box-shadow: 0 12px 26px rgba(0,0,0,0.55);
-                                            background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.28) 100%);
-                                        ">
-                                            <img src="${safePhoto}" alt="${safeName}"
-                                                 onerror="this.src='img/logo-oficial-somospadel.jpg'"
-                                                 style="width: 100%; height: 100%; object-fit: cover; display: block;">
-                                            <div style="position: absolute; inset: auto 0 0 0; height: 42%; background: linear-gradient(180deg, transparent 0%, rgba(7,10,18,0.82) 100%); pointer-events: none;"></div>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- BANDA CENTRAL: NOMBRE + TIER + LVL + WR -->
-                                <div style="position: relative; z-index: 4; text-align: center; padding: 4px 4px 8px; border-bottom: 1.5px solid ${t.dividerColor};">
-                                    <div style="
-                                        font-size: ${data.nameFontSize}; font-weight: 950; color: #FFFFFF;
-                                        text-transform: uppercase; letter-spacing: 1px; line-height: 1.08;
-                                        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                                        text-shadow: 0 3px 12px rgba(0,0,0,0.85);
-                                    ">${safeName}</div>
-                                    <div style="display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 5px; flex-wrap: wrap;">
-                                        <span style="
-                                            background: rgba(255,255,255,0.08); color: ${t.accent};
-                                            border: 1px solid ${t.dividerColor}; padding: 2px 8px; border-radius: 999px;
-                                            font-size: 0.52rem; font-weight: 950; letter-spacing: 0.8px;
-                                        ">${t.tierBadge}</span>
-                                        <span style="color: ${t.textMuted}; font-size: 0.58rem; font-weight: 850; letter-spacing: 0.3px;">
-                                            LVL ${data.level} • WR ${data.winRate}%
-                                        </span>
-                                        ${data.streakText && data.streakText !== '—' ? `
-                                            <span style="background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); padding: 1.5px 6px; border-radius: 999px; font-size: 0.50rem; font-weight: 900;">${_escapeHtml(data.streakText)}</span>
-                                        ` : ''}
-                                    </div>
-                                </div>
-
-                                <!-- BLOQUE INFERIOR: 6 ATRIBUTOS CON DIVISOR CENTRAL -->
+                        <!-- CONTENIDO EA FC 26 -->
+                        <div style="
+                            position: relative; z-index: 4;
+                            width: 100%; height: 100%;
+                            padding: 20px 18px 22px;
+                            box-sizing: border-box;
+                            display: flex; flex-direction: column; justify-content: space-between;
+                        ">
+                            <!-- ZONA SUPERIOR: OVR/POS (Izq) + RETRATO SIN CAJA (Der) -->
+                            <div style="display: flex; align-items: flex-end; justify-content: space-between; height: 214px; padding: 2px 4px 0;">
+                                <!-- Columna izquierda: OVR, Posición, Divisor, PlayStyle+ -->
                                 <div style="
-                                    position: relative; z-index: 4;
-                                    display: grid; grid-template-columns: 1fr 1px 1fr; gap: 12px; align-items: center;
-                                    padding: 10px 14px; margin-top: 6px;
-                                    background: rgba(0,0,0,0.38); border-radius: 16px;
-                                    border: 1px solid rgba(255,255,255,0.09);
-                                    backdrop-filter: blur(6px);
+                                    display: flex; flex-direction: column; align-items: center;
+                                    width: 74px; flex-shrink: 0; align-self: flex-start; padding-top: 10px;
                                 ">
-                                    <div style="display: flex; flex-direction: column; gap: 7px;">
-                                        ${attrsLeft.map(renderAttrRow).join('')}
-                                    </div>
-                                    <div style="width: 1px; height: 84%; background: linear-gradient(180deg, transparent, ${t.dividerColor}, transparent);"></div>
-                                    <div style="display: flex; flex-direction: column; gap: 7px;">
-                                        ${attrsRight.map(renderAttrRow).join('')}
-                                    </div>
+                                    <div style="
+                                        font-size: 2.68rem; font-weight: 950; line-height: 0.86;
+                                        letter-spacing: -1.5px; font-variant-numeric: tabular-nums;
+                                        color: ${t.textPrimary}; text-shadow: ${textShadow};
+                                    ">${data.ovr}</div>
+                                    <div style="
+                                        font-size: 0.90rem; font-weight: 950; color: ${t.textPrimary};
+                                        text-transform: uppercase; letter-spacing: 1.4px; margin-top: 4px;
+                                        text-shadow: ${textShadow};
+                                    ">${data.position}</div>
+                                    <div style="width: 26px; height: 1.5px; background: ${t.dividerColor}; margin: 7px 0; border-radius: 2px;"></div>
+                                    <div title="PlayStyle+ destacado: ${data.playStyle.label}" style="
+                                        padding: 3px 6px; border-radius: 7px;
+                                        background: ${psPillBg}; border: 1px solid ${psPillBorder};
+                                        color: ${t.isLightFace ? t.textPrimary : t.accent};
+                                        font-size: 0.48rem; font-weight: 950; letter-spacing: 0.35px;
+                                        white-space: nowrap;
+                                    ">${data.playStyle.icon} ${data.playStyle.code}</div>
+                                    ${data.streakText && data.streakText !== '—' ? `
+                                        <div style="
+                                            margin-top: 5px; padding: 2px 6px; border-radius: 999px;
+                                            background: ${t.isLightFace ? 'rgba(29,20,5,0.12)' : 'rgba(16,185,129,0.18)'};
+                                            color: ${t.isLightFace ? t.textPrimary : '#6ee7b7'};
+                                            font-size: 0.46rem; font-weight: 900; white-space: nowrap;
+                                        ">${_escapeHtml(data.streakText)}</div>
+                                    ` : ''}
                                 </div>
 
-                                <!-- PIE DEL ESCUDO -->
-                                <div style="position: relative; z-index: 4; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 4px; font-size: 0.46rem; font-weight: 900; color: rgba(255,255,255,0.44); letter-spacing: 1.2px; text-transform: uppercase;">
-                                    <span>SOMOSPADEL BCN</span>
-                                    <span style="color: ${t.accent};">★</span>
-                                    <span>OFFICIAL 26</span>
+                                <!-- Retrato / Silueta sin caja ni fondo blanco -->
+                                <div style="
+                                    flex: 1; height: 204px;
+                                    display: flex; align-items: flex-end; justify-content: center;
+                                    position: relative; margin-left: -4px; overflow: hidden;
+                                ">
+                                    ${portraitMarkup}
                                 </div>
+                            </div>
 
+                            <!-- BANDA CENTRAL: NOMBRE + SUBLINEA -->
+                            <div style="text-align: center; padding: 6px 6px 5px; margin-top: -2px;">
+                                <div style="
+                                    font-size: ${data.nameFontSize}; font-weight: 950; color: ${t.textPrimary};
+                                    text-transform: uppercase; letter-spacing: 1.1px; line-height: 1.08;
+                                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                                    text-shadow: ${textShadow};
+                                ">${safeName}</div>
+                                <div style="
+                                    margin-top: 4px; font-size: 0.54rem; font-weight: 900;
+                                    color: ${t.labelColor}; letter-spacing: 0.75px; text-transform: uppercase;
+                                ">
+                                    ${t.tierBadge} · LVL ${data.level} · WR ${data.winRate}%
+                                </div>
+                            </div>
+
+                            <!-- TIRA LIMPIA DE 6 ATRIBUTOS EA FC 26 (SIN CAJA OSCURA) -->
+                            <div style="
+                                display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
+                                padding: 4px 10px 2px; align-items: start;
+                            ">
+                                ${attrsAll.map(renderStatCol).join('')}
+                            </div>
+
+                            <!-- TRÍO DE ESCUDOS INFERIOR + GRABADO -->
+                            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 2px;">
+                                <div style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+                                    <span style="font-size: 0.90rem; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.28));">🇪🇸</span>
+                                    <span style="width: 1px; height: 12px; background: ${t.dividerColor};"></span>
+                                    <img src="${CLUB_LOGO_PNG}" alt="SomosPadel BCN" style="width: 24px; height: 24px; object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.38));">
+                                    <span style="width: 1px; height: 12px; background: ${t.dividerColor};"></span>
+                                    <span style="
+                                        font-size: 0.56rem; font-weight: 950; color: ${t.textPrimary};
+                                        letter-spacing: 0.5px; text-shadow: ${textShadow};
+                                    ">LVL ${data.level}</span>
+                                </div>
+                                <div style="
+                                    font-size: 0.44rem; font-weight: 900; color: ${t.labelColor};
+                                    letter-spacing: 1.4px; text-transform: uppercase; opacity: 0.85;
+                                ">
+                                    SOMOSPADEL BCN · 26
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -774,6 +980,10 @@
                 { key: 'entreno', label: '🔥 Academy' }
             ];
 
+            const headerAvatarHtml = data.hasCustomPhoto
+                ? `<img src="${_escapeHtml(data.photoUrl)}" alt="${_escapeHtml(data.name)}" onerror="this.src='${CLUB_LOGO_PNG}'" style="width: 100%; height: 100%; object-fit: cover;">`
+                : `<img src="${CLUB_LOGO_PNG}" alt="SomosPadel BCN" style="width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box;">`;
+
             const modal = document.createElement('div');
             modal.id = 'padel-fut-card-modal';
             modal.style.cssText = `
@@ -800,8 +1010,8 @@
 
                     <!-- CABECERA DEL JUGADOR -->
                     <div style="width: 100%; display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-right: 34px; box-sizing: border-box;">
-                        <div style="width: 48px; height: 48px; border-radius: 50%; border: 2.5px solid #0f172a; overflow: hidden; flex-shrink: 0; background: #f8fafc; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
-                            <img src="${_escapeHtml(data.photoUrl)}" alt="${_escapeHtml(data.name)}" onerror="this.src='img/logo-oficial-somospadel.jpg'" style="width: 100%; height: 100%; object-fit: cover;">
+                        <div style="width: 48px; height: 48px; border-radius: 50%; border: 2px solid #0f172a; overflow: hidden; flex-shrink: 0; background: #0f172a; box-shadow: 0 4px 10px rgba(0,0,0,0.10);">
+                            ${headerAvatarHtml}
                         </div>
                         <div style="flex: 1; min-width: 0;">
                             <div style="font-size: 0.62rem; color: ${isOwnCard ? '#059669' : '#0284c7'}; font-weight: 950; letter-spacing: 1.2px; text-transform: uppercase;">
@@ -1148,21 +1358,30 @@
         },
 
         /**
-         * Traza la silueta oficial de escudo EA FC en un contexto Canvas 2D
+         * Traza la silueta curva oficial EA FC 26 (escalada desde viewBox 340x480) en Canvas 2D
          */
-        _drawShieldPath(ctx, cx, cy, cw, ch) {
-            const pts = [
-                [0.10, 0.035], [0.36, 0.012], [0.50, 0.0], [0.64, 0.012], [0.90, 0.035],
-                [0.97, 0.085], [1.0, 0.15], [0.975, 0.76], [0.86, 0.89], [0.50, 1.0],
-                [0.14, 0.89], [0.025, 0.76], [0.0, 0.15], [0.03, 0.085]
-            ];
+        _drawShieldPath(ctx, cx, cy, cw, ch, inset = 0) {
+            const w = cw - inset * 2;
+            const h = ch - inset * 2;
+            const x = cx + inset;
+            const y = cy + inset;
+            const sx = (vx) => x + (vx / 340) * w;
+            const sy = (vy) => y + (vy / 480) * h;
+
             ctx.beginPath();
-            pts.forEach(([px, py], i) => {
-                const x = cx + px * cw;
-                const y = cy + py * ch;
-                if (i === 0) ctx.moveTo(x, y);
-                else ctx.lineTo(x, y);
-            });
+            ctx.moveTo(sx(170), sy(5));
+            ctx.bezierCurveTo(sx(138), sy(15), sx(96), sy(22), sx(42), sy(26));
+            ctx.bezierCurveTo(sx(28), sy(27), sx(20), sy(38), sx(17), sy(52));
+            ctx.bezierCurveTo(sx(11), sy(76), sx(8), sy(104), sx(10), sy(132));
+            ctx.lineTo(sx(18), sy(358));
+            ctx.bezierCurveTo(sx(20), sy(392), sx(46), sy(418), sx(92), sy(436));
+            ctx.bezierCurveTo(sx(126), sy(449), sx(154), sy(459), sx(170), sy(475));
+            ctx.bezierCurveTo(sx(186), sy(459), sx(214), sy(449), sx(248), sy(436));
+            ctx.bezierCurveTo(sx(294), sy(418), sx(320), sy(392), sx(322), sy(358));
+            ctx.lineTo(sx(330), sy(132));
+            ctx.bezierCurveTo(sx(332), sy(104), sx(329), sy(76), sx(323), sy(52));
+            ctx.bezierCurveTo(sx(320), sy(38), sx(312), sy(27), sx(298), sy(26));
+            ctx.bezierCurveTo(sx(244), sy(22), sx(202), sy(15), sx(170), sy(5));
             ctx.closePath();
         },
 
@@ -1181,7 +1400,96 @@
         },
 
         /**
-         * Renderiza la Story en un Canvas nativo 9:16 (1080x1920)
+         * Dibuja una imagen manteniendo relación de aspecto (object-fit: contain)
+         */
+        _drawContainImage(ctx, img, x, y, w, h) {
+            const iw = img.naturalWidth || img.width || w;
+            const ih = img.naturalHeight || img.height || h;
+            const scale = Math.min(w / iw, h / ih);
+            const dw = iw * scale;
+            const dh = ih * scale;
+            const dx = x + (w - dw) / 2;
+            const dy = y + (h - dh) / 2;
+            ctx.drawImage(img, dx, dy, dw, dh);
+        },
+
+        /**
+         * Dibuja la silueta atlética de jugador de pádel + pala directamente en Canvas 2D
+         */
+        _drawCanvasPadelSilhouette(ctx, t, px, py, pw, ph) {
+            const sx = (vx) => px + (vx / 200) * pw;
+            const sy = (vy) => py + (vy / 220) * ph;
+
+            ctx.save();
+            // Pala inclinada detrás del hombro derecho
+            const rx = sx(156);
+            const ry = sy(58);
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate((24 * Math.PI) / 180);
+            const rGrad = ctx.createLinearGradient(0, -sy(34) + py, 0, sy(34) - py);
+            rGrad.addColorStop(0, t.silhouetteTop);
+            rGrad.addColorStop(1, t.silhouetteBot);
+            ctx.fillStyle = rGrad;
+            ctx.strokeStyle = t.silhouetteRim;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, (28 / 200) * pw, (34 / 220) * ph, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Agujeros de la pala
+            ctx.fillStyle = t.silhouetteRim;
+            ctx.globalAlpha = 0.55;
+            [[-10, -10], [0, -12], [10, -8], [-12, 1], [-1, 0], [10, 3], [-5, 11], [6, 13]].forEach(([hx, hy]) => {
+                ctx.beginPath();
+                ctx.arc((hx / 200) * pw, (hy / 220) * ph, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+
+            // Mango de la pala
+            ctx.beginPath();
+            ctx.moveTo(sx(142), sy(89));
+            ctx.lineTo(sx(132), sy(114));
+            ctx.lineTo(sx(142), sy(118));
+            ctx.lineTo(sx(154), sy(94));
+            ctx.closePath();
+            ctx.fillStyle = t.silhouetteBot;
+            ctx.fill();
+
+            // Busto del jugador con fade suave inferior
+            const bodyGrad = ctx.createLinearGradient(0, sy(24), 0, sy(218));
+            bodyGrad.addColorStop(0, t.silhouetteTop);
+            bodyGrad.addColorStop(0.72, t.silhouetteBot);
+            bodyGrad.addColorStop(0.94, 'rgba(0,0,0,0.22)');
+            bodyGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+            ctx.beginPath();
+            ctx.moveTo(sx(94), sy(24));
+            ctx.bezierCurveTo(sx(110), sy(24), sx(121), sy(36), sx(120), sy(55));
+            ctx.bezierCurveTo(sx(120), sy(68), sx(113), sy(78), sx(108), sy(83));
+            ctx.lineTo(sx(109), sy(95));
+            ctx.bezierCurveTo(sx(128), sy(101), sx(152), sy(110), sx(165), sy(130));
+            ctx.bezierCurveTo(sx(174), sy(144), sx(179), sy(178), sx(181), sy(218));
+            ctx.lineTo(sx(15), sy(218));
+            ctx.bezierCurveTo(sx(17), sy(178), sx(22), sy(144), sx(31), sy(130));
+            ctx.bezierCurveTo(sx(44), sy(110), sx(68), sy(101), sx(83), sy(95));
+            ctx.lineTo(sx(84), sy(83));
+            ctx.bezierCurveTo(sx(79), sy(78), sx(72), sy(68), sx(72), sy(55));
+            ctx.bezierCurveTo(sx(71), sy(36), sx(80), sy(24), sx(94), sy(24));
+            ctx.closePath();
+
+            ctx.fillStyle = bodyGrad;
+            ctx.fill();
+            ctx.strokeStyle = t.silhouetteRim;
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+            ctx.restore();
+        },
+
+        /**
+         * Renderiza la Story en un Canvas nativo 9:16 (1080x1920) con diseño EA FC 26
          * @returns {Promise<HTMLCanvasElement>}
          */
         async renderStoryCanvas(data = this.currentData) {
@@ -1208,7 +1516,7 @@
 
             // 1. Fondo Stadium Night
             const bgGrad = ctx.createRadialGradient(540, 760, 80, 540, 960, 1200);
-            bgGrad.addColorStop(0, t.bodyGradTop);
+            bgGrad.addColorStop(0, t.isLightFace ? '#1e293b' : t.bodyGradTop);
             bgGrad.addColorStop(0.55, '#070a12');
             bgGrad.addColorStop(1, '#030407');
             ctx.fillStyle = bgGrad;
@@ -1228,8 +1536,8 @@
             ctx.restore();
 
             // 3. Glow radial acorde al tier
-            const glow = ctx.createRadialGradient(540, 920, 40, 540, 920, 560);
-            glow.addColorStop(0, t.photoGlow);
+            const glow = ctx.createRadialGradient(540, 920, 40, 540, 920, 580);
+            glow.addColorStop(0, t.glowShadow || t.photoGlow);
             glow.addColorStop(0.6, 'rgba(0,0,0,0.08)');
             glow.addColorStop(1, 'transparent');
             ctx.fillStyle = glow;
@@ -1238,13 +1546,13 @@
             // 4. Header de la Story
             ctx.save();
             ctx.textAlign = 'center';
-            ctx.fillStyle = t.accent;
+            ctx.fillStyle = t.bannerAccent || t.accent;
             ctx.font = '900 34px "Outfit", sans-serif';
             ctx.fillText('SOMOSPADEL BCN · EDICIÓN OFICIAL', 540, 180);
 
             ctx.fillStyle = '#FFFFFF';
             ctx.font = '950 64px "Outfit", sans-serif';
-            ctx.fillText('MI CARTA FUT 26', 540, 262);
+            ctx.fillText('MI CARTA EA FC 26', 540, 262);
 
             const dateStr = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
             ctx.fillStyle = '#94A3B8';
@@ -1252,213 +1560,220 @@
             ctx.fillText(dateStr, 540, 314);
             ctx.restore();
 
-            // 5. ESCUDO FUT EN CANVAS
-            const cx = 165, cy = 375, cw = 750, ch = 1090;
+            // 5. ESCUDO EA FC 26 EN CANVAS
+            const cx = 165, cy = 375, cw = 750, ch = 1060;
+            const faceStops = t.faceStops || [t.bodyGradTop, t.bodyGradMid, t.bodyGradBot];
+            const borderStops = t.borderStops || t.canvasStops;
 
             ctx.save();
             const borderGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-            borderGrad.addColorStop(0, t.canvasStops[0]);
-            borderGrad.addColorStop(0.5, t.canvasStops[1]);
-            borderGrad.addColorStop(1, t.canvasStops[2]);
+            borderGrad.addColorStop(0, borderStops[0]);
+            borderGrad.addColorStop(0.5, borderStops[1]);
+            borderGrad.addColorStop(1, borderStops[2]);
 
             ctx.shadowColor = t.glowShadow;
             ctx.shadowBlur = 46;
             this._drawShieldPath(ctx, cx, cy, cw, ch);
-            const cardInnerGrad = ctx.createLinearGradient(cx, cy, cx, cy + ch);
-            cardInnerGrad.addColorStop(0, t.bodyGradTop);
-            cardInnerGrad.addColorStop(0.58, t.bodyGradMid);
-            cardInnerGrad.addColorStop(1, t.bodyGradBot);
+            const cardInnerGrad = ctx.createLinearGradient(cx, cy, cx + cw * 0.65, cy + ch);
+            cardInnerGrad.addColorStop(0, faceStops[0]);
+            cardInnerGrad.addColorStop(0.52, faceStops[1]);
+            cardInnerGrad.addColorStop(1, faceStops[2]);
             ctx.fillStyle = cardInnerGrad;
             ctx.fill();
 
             ctx.shadowBlur = 0;
             ctx.strokeStyle = borderGrad;
-            ctx.lineWidth = 11;
+            ctx.lineWidth = 14;
             ctx.stroke();
 
-            // Clip interior del escudo para haces de luz
+            // Clip interior del escudo: facetas foil, spotlight y filigrana
             ctx.save();
-            this._drawShieldPath(ctx, cx + 8, cy + 8, cw - 16, ch - 16);
+            this._drawShieldPath(ctx, cx, cy, cw, ch);
             ctx.clip();
-            const beamGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
-            beamGrad.addColorStop(0.15, 'transparent');
-            beamGrad.addColorStop(0.32, t.beamColor);
-            beamGrad.addColorStop(0.48, 'transparent');
-            ctx.fillStyle = beamGrad;
+
+            const foilGrad = ctx.createLinearGradient(cx, cy, cx + cw, cy + ch);
+            foilGrad.addColorStop(0, 'transparent');
+            foilGrad.addColorStop(0.45, t.beamColor);
+            foilGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = foilGrad;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + ch * 0.16);
+            ctx.lineTo(cx + cw, cy + ch * 0.04);
+            ctx.lineTo(cx + cw, cy + ch * 0.30);
+            ctx.lineTo(cx, cy + ch * 0.44);
+            ctx.closePath();
+            ctx.fill();
+
+            const spotGrad = ctx.createRadialGradient(cx + cw * 0.62, cy + ch * 0.30, 20, cx + cw * 0.62, cy + ch * 0.30, cw * 0.48);
+            spotGrad.addColorStop(0, t.photoGlow);
+            spotGrad.addColorStop(1, 'transparent');
+            ctx.fillStyle = spotGrad;
             ctx.fillRect(cx, cy, cw, ch);
-            ctx.restore();
+
+            // Líneas divisorias horizontales degradadas
+            const divGrad = ctx.createLinearGradient(cx + 65, 0, cx + cw - 65, 0);
+            divGrad.addColorStop(0, 'transparent');
+            divGrad.addColorStop(0.2, t.dividerColor);
+            divGrad.addColorStop(0.8, t.dividerColor);
+            divGrad.addColorStop(1, 'transparent');
+            ctx.strokeStyle = divGrad;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(cx + 65, cy + ch * 0.55);
+            ctx.lineTo(cx + cw - 65, cy + ch * 0.55);
+            ctx.moveTo(cx + 80, cy + ch * 0.658);
+            ctx.lineTo(cx + cw - 80, cy + ch * 0.658);
+            ctx.stroke();
             ctx.restore();
 
-            // OVR, Posición, Logo Club, Bandera y PlayStyle+
+            // Filigrana interior
+            this._drawShieldPath(ctx, cx, cy, cw, ch, 16);
+            ctx.strokeStyle = t.filigreeColor;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            ctx.restore();
+
+            // Columna izquierda: OVR, POS, divisor, PlayStyle+
             ctx.save();
             ctx.textAlign = 'center';
             const colLeftX = cx + 118;
-            ctx.fillStyle = t.accent;
-            ctx.font = '950 116px "Outfit", sans-serif';
-            ctx.shadowColor = t.photoGlow;
-            ctx.shadowBlur = 24;
-            ctx.fillText(String(data.ovr), colLeftX, cy + 160);
+            ctx.fillStyle = t.textPrimary;
+            ctx.font = '950 120px "Outfit", sans-serif';
+            ctx.fillText(String(data.ovr), colLeftX, cy + 178);
 
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = '#FFFFFF';
             ctx.font = '900 42px "Outfit", sans-serif';
-            ctx.fillText(data.position, colLeftX, cy + 218);
+            ctx.fillText(data.position, colLeftX, cy + 234);
 
-            ctx.strokeStyle = t.accent;
-            ctx.lineWidth = 4;
+            ctx.strokeStyle = t.dividerColor;
+            ctx.lineWidth = 3.5;
             ctx.beginPath();
-            ctx.moveTo(colLeftX - 38, cy + 245);
-            ctx.lineTo(colLeftX + 38, cy + 245);
+            ctx.moveTo(colLeftX - 36, cy + 262);
+            ctx.lineTo(colLeftX + 36, cy + 262);
             ctx.stroke();
 
-            // Escudo circular oficial
-            try {
-                const clubImg = await this._loadImage('img/logo-oficial-somospadel.jpg');
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(colLeftX, cy + 298, 32, 0, Math.PI * 2);
-                ctx.closePath();
-                ctx.clip();
-                this._drawCoverImage(ctx, clubImg, colLeftX - 32, cy + 266, 64, 64);
-                ctx.restore();
-                ctx.strokeStyle = t.accent;
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(colLeftX, cy + 298, 32, 0, Math.PI * 2);
-                ctx.stroke();
-            } catch (_) {
-                ctx.font = '38px sans-serif';
-                ctx.fillText('🎾', colLeftX, cy + 312);
-            }
-
-            ctx.font = '34px sans-serif';
-            ctx.fillText('🇪🇸', colLeftX, cy + 365);
-
-            // PlayStyle+ badge
-            ctx.fillStyle = 'rgba(255,255,255,0.10)';
-            roundRect(colLeftX - 72, cy + 392, 144, 42, 14);
+            ctx.fillStyle = t.isLightFace ? 'rgba(29, 20, 5, 0.12)' : 'rgba(255, 255, 255, 0.12)';
+            roundRect(colLeftX - 72, cy + 290, 144, 42, 14);
             ctx.fill();
-            ctx.strokeStyle = t.accent;
+            ctx.strokeStyle = t.dividerColor;
             ctx.lineWidth = 2;
             ctx.stroke();
-            ctx.fillStyle = t.accent;
-            ctx.font = '900 21px "Outfit", sans-serif';
-            ctx.fillText(`${data.playStyle.icon} ${data.playStyle.code}`, colLeftX, cy + 420);
+            ctx.fillStyle = t.isLightFace ? t.textPrimary : t.accent;
+            ctx.font = '900 20px "Outfit", sans-serif';
+            ctx.fillText(`${data.playStyle.icon} ${data.playStyle.code}`, colLeftX, cy + 318);
             ctx.restore();
 
-            // Foto del jugador con recorte cover
-            const imgX = cx + 248, imgY = cy + 68, imgW = 420, imgH = 440, imgR = 46;
-            try {
-                const img = await this._loadImage(data.photoUrl);
-                ctx.save();
-                roundRect(imgX, imgY, imgW, imgH, imgR);
-                ctx.clip();
-                this._drawCoverImage(ctx, img, imgX, imgY, imgW, imgH);
-                const fadeGrad = ctx.createLinearGradient(0, imgY + imgH * 0.58, 0, imgY + imgH);
-                fadeGrad.addColorStop(0, 'transparent');
-                fadeGrad.addColorStop(1, 'rgba(7, 10, 18, 0.86)');
-                ctx.fillStyle = fadeGrad;
-                ctx.fillRect(imgX, imgY, imgW, imgH);
-                ctx.restore();
+            // Retrato sin caja (feathered cutout si hay foto, o silueta pádel esculpida)
+            const imgX = cx + 225, imgY = cy + 62, imgW = 445, imgH = 510;
+            if (data.hasCustomPhoto) {
+                try {
+                    const img = await this._loadImage(data.photoUrl);
+                    const off = document.createElement('canvas');
+                    off.width = imgW;
+                    off.height = imgH;
+                    const octx = off.getContext('2d');
+                    this._drawCoverImage(octx, img, 0, 0, imgW, imgH);
 
-                ctx.save();
-                roundRect(imgX, imgY, imgW, imgH, imgR);
-                ctx.strokeStyle = t.accent;
-                ctx.lineWidth = 3;
-                ctx.stroke();
-                ctx.restore();
-            } catch (e) {
-                ctx.save();
-                ctx.fillStyle = '#1e293b';
-                roundRect(imgX, imgY, imgW, imgH, imgR);
-                ctx.fill();
-                ctx.fillStyle = t.accent;
-                ctx.font = '950 130px "Outfit", sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(data.name.substring(0, 1), imgX + imgW / 2, imgY + imgH / 2 + 45);
-                ctx.restore();
+                    octx.globalCompositeOperation = 'destination-in';
+                    const maskGrad = octx.createLinearGradient(0, 0, 0, imgH);
+                    maskGrad.addColorStop(0, 'rgba(0,0,0,1)');
+                    maskGrad.addColorStop(0.68, 'rgba(0,0,0,1)');
+                    maskGrad.addColorStop(0.98, 'rgba(0,0,0,0)');
+                    octx.fillStyle = maskGrad;
+                    octx.fillRect(0, 0, imgW, imgH);
+
+                    const sideMask = octx.createRadialGradient(imgW / 2, imgH * 0.44, imgW * 0.28, imgW / 2, imgH * 0.44, imgW * 0.54);
+                    sideMask.addColorStop(0, 'rgba(0,0,0,1)');
+                    sideMask.addColorStop(0.78, 'rgba(0,0,0,0.95)');
+                    sideMask.addColorStop(1, 'rgba(0,0,0,0)');
+                    octx.fillStyle = sideMask;
+                    octx.fillRect(0, 0, imgW, imgH);
+
+                    ctx.drawImage(off, imgX, imgY);
+                } catch (_) {
+                    this._drawCanvasPadelSilhouette(ctx, t, imgX + 20, imgY + 28, imgW - 40, imgH - 28);
+                }
+            } else {
+                this._drawCanvasPadelSilhouette(ctx, t, imgX + 20, imgY + 28, imgW - 40, imgH - 28);
             }
 
-            // Nombre con autoajuste de tamaño
+            // Nombre + sublínea
             ctx.save();
             ctx.textAlign = 'center';
-            ctx.fillStyle = '#FFFFFF';
+            ctx.fillStyle = t.textPrimary;
             let namePx = 56;
             ctx.font = `950 ${namePx}px "Outfit", sans-serif`;
-            while (ctx.measureText(data.name).width > cw - 110 && namePx > 32) {
+            while (ctx.measureText(data.name).width > cw - 120 && namePx > 32) {
                 namePx -= 2;
                 ctx.font = `950 ${namePx}px "Outfit", sans-serif`;
             }
-            ctx.shadowColor = 'rgba(0,0,0,0.8)';
-            ctx.shadowBlur = 16;
-            ctx.fillText(data.name, cx + (cw / 2), cy + 575);
+            ctx.fillText(data.name, cx + (cw / 2), cy + 638);
 
-            ctx.shadowBlur = 0;
-            ctx.fillStyle = t.accent;
-            ctx.font = '900 28px "Outfit", sans-serif';
-            ctx.fillText(`${t.tierBadge} • NIVEL ${data.level} • WR ${data.winRate}%`, cx + (cw / 2), cy + 628);
-
-            ctx.strokeStyle = t.dividerColor;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(cx + 80, cy + 662);
-            ctx.lineTo(cx + cw - 80, cy + 662);
-            ctx.stroke();
+            ctx.fillStyle = t.labelColor;
+            ctx.font = '900 24px "Outfit", sans-serif';
+            ctx.fillText(`${t.tierBadge} · LVL ${data.level} · WR ${data.winRate}%`, cx + (cw / 2), cy + 680);
             ctx.restore();
 
-            // Caja de 6 atributos con divisor central y barras
-            ctx.save();
-            roundRect(cx + 75, cy + 690, cw - 150, 290, 30);
-            ctx.fillStyle = 'rgba(0,0,0,0.42)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Divisor vertical central
-            ctx.strokeStyle = t.dividerColor;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(cx + cw / 2, cy + 720);
-            ctx.lineTo(cx + cw / 2, cy + 950);
-            ctx.stroke();
-
-            const col1X = cx + 115, col2X = cx + cw / 2 + 45;
-            const startY = cy + 755, gapY = 86;
-
-            const drawAttr = (x, y, val, label, highlight = false) => {
-                const isElite = highlight || val >= 85;
-                ctx.textAlign = 'left';
-                ctx.fillStyle = isElite ? t.accent : '#FFFFFF';
-                ctx.font = '950 48px "Outfit", sans-serif';
-                ctx.fillText(String(val), x, y);
-
-                ctx.fillStyle = '#94A3B8';
-                ctx.font = '800 30px "Outfit", sans-serif';
-                ctx.fillText(label, x + 84, y - 4);
-
-                ctx.fillStyle = 'rgba(255,255,255,0.10)';
-                roundRect(x, y + 10, 195, 7, 4);
-                ctx.fill();
-
-                ctx.fillStyle = isElite ? t.accent : 'rgba(255,255,255,0.68)';
-                roundRect(x, y + 10, Math.round(195 * Math.min(100, val) / 100), 7, 4);
-                ctx.fill();
-            };
-
-            drawAttr(col1X, startY, data.attributes.REM, 'REM');
-            drawAttr(col1X, startY + gapY, data.attributes.VOL, 'VOL');
-            drawAttr(col1X, startY + gapY * 2, data.attributes.DEF, 'DEF');
-
-            drawAttr(col2X, startY, data.attributes.FIS, 'FIS');
-            drawAttr(col2X, startY + gapY, data.attributes.TAC, 'TAC');
-            drawAttr(col2X, startY + gapY * 2, data.attributes.CLU, 'CLU', true);
-            ctx.restore();
-
-            // Sello inferior de la Story
+            // Tira limpia de 6 stats horizontal (sin caja oscura)
+            const statList = [
+                { k: 'REM', v: data.attributes.REM },
+                { k: 'VOL', v: data.attributes.VOL },
+                { k: 'DEF', v: data.attributes.DEF },
+                { k: 'FIS', v: data.attributes.FIS },
+                { k: 'TAC', v: data.attributes.TAC },
+                { k: 'CLU', v: data.attributes.CLU }
+            ];
             ctx.save();
             ctx.textAlign = 'center';
-            ctx.fillStyle = t.accent;
+            const stripW = cw - 110;
+            const colW = stripW / 6;
+            const startX = cx + 55 + colW / 2;
+            statList.forEach((st, idx) => {
+                const sx = startX + idx * colW;
+                const isTop = st.k === data.topAttrKey;
+                ctx.fillStyle = t.labelColor;
+                ctx.font = '900 25px "Outfit", sans-serif';
+                ctx.fillText(st.k, sx, cy + 756);
+
+                ctx.fillStyle = isTop && !t.isLightFace ? t.accent : t.textPrimary;
+                ctx.font = '950 54px "Outfit", sans-serif';
+                ctx.fillText(String(st.v), sx, cy + 818);
+
+                if (isTop) {
+                    ctx.fillStyle = t.accent;
+                    roundRect(sx - 20, cy + 830, 40, 5, 3);
+                    ctx.fill();
+                }
+            });
+            ctx.restore();
+
+            // Trío inferior del escudo: Bandera + Logo PNG transparente + LVL
+            ctx.save();
+            const crestY = cy + 912;
+            ctx.textAlign = 'center';
+            ctx.font = '44px sans-serif';
+            ctx.fillText('🇪🇸', cx + cw / 2 - 112, crestY + 14);
+
+            try {
+                const clubImg = await this._loadImage(CLUB_LOGO_PNG);
+                this._drawContainImage(ctx, clubImg, cx + cw / 2 - 32, crestY - 32, 64, 64);
+            } catch (_) {
+                ctx.font = '42px sans-serif';
+                ctx.fillText('🎾', cx + cw / 2, crestY + 14);
+            }
+
+            ctx.fillStyle = t.textPrimary;
+            ctx.font = '950 26px "Outfit", sans-serif';
+            ctx.fillText(`LVL ${data.level}`, cx + cw / 2 + 114, crestY + 10);
+
+            ctx.fillStyle = t.labelColor;
+            ctx.font = '900 20px "Outfit", sans-serif';
+            ctx.fillText('SOMOSPADEL BCN · 26', cx + cw / 2, cy + 986);
+            ctx.restore();
+
+            // 6. Sello inferior de la Story
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.fillStyle = t.bannerAccent || t.accent;
             ctx.font = '900 34px "Outfit", sans-serif';
             ctx.fillText('SOMOSPADEL APP • CARTA VERIFICADA', 540, 1555);
 
@@ -1466,12 +1781,12 @@
             ctx.font = '800 28px "Outfit", sans-serif';
             ctx.fillText('Comparte tu media en #SomosPadelBCN', 540, 1610);
 
-            ctx.strokeStyle = t.accent;
+            ctx.strokeStyle = t.bannerAccent || t.accent;
             ctx.lineWidth = 3;
             roundRect(320, 1655, 440, 78, 26);
             ctx.stroke();
 
-            ctx.fillStyle = t.accent;
+            ctx.fillStyle = t.bannerAccent || t.accent;
             ctx.font = '950 30px "Outfit", sans-serif';
             ctx.fillText('📸 @somospadelbarcelona_', 540, 1705);
             ctx.restore();
@@ -1505,7 +1820,7 @@
                 `📊 REM ${data.attributes.REM} | VOL ${data.attributes.VOL} | DEF ${data.attributes.DEF} | FIS ${data.attributes.FIS} | TAC ${data.attributes.TAC} | CLU ${data.attributes.CLU}`,
                 `🔥 Estilo: ${data.playStyle.icon} ${data.playStyle.label}`,
                 ``,
-                `📲 Entra en SomosPadel App y cotillea mi carta o reta mi pareja:` ,
+                `📲 Entra en SomosPadel App y cotillea mi carta o reta mi pareja:`,
                 `https://somospadelbarcelona.es/`
             ].join('\n');
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
@@ -1605,48 +1920,64 @@
         // ═══════════════════════════════════════════════════════════════════════
 
         /**
-         * Renderiza una mini-carta FUT en silueta escudo para banners promocionales
+         * Renderiza una mini-carta EA FC 26 en silueta escudo SVG para banners promocionales
          */
         renderMiniShield(data, size = 'md', themeOverride = null) {
             this._ensureStyles();
             const resolvedData = data || this.calculateCardData();
             const t = (themeOverride && CARD_THEMES[themeOverride]) ? CARD_THEMES[themeOverride] : (resolvedData.theme || CARD_THEMES.gold);
+            const uid = `spfut_${++_svgUidCounter}`;
             const isSm = size === 'sm';
-            const w = isSm ? '56px' : '74px';
-            const h = isSm ? '78px' : '104px';
-            const ovrSize = isSm ? '1.0rem' : '1.32rem';
-            const posSize = isSm ? '0.42rem' : '0.50rem';
-            const photoDim = isSm ? '28px' : '38px';
-            const nameSize = isSm ? '0.42rem' : '0.48rem';
+            const w = isSm ? '58px' : '82px';
+            const h = isSm ? '82px' : '116px';
+            const ovrSize = isSm ? '0.96rem' : '1.36rem';
+            const posSize = isSm ? '0.38rem' : '0.48rem';
+            const nameSize = isSm ? '0.40rem' : '0.49rem';
+            const textShadow = t.isLightFace ? '0 1px 0 rgba(255,255,255,0.35)' : '0 1px 4px rgba(0,0,0,0.6)';
+
+            const miniPortrait = resolvedData.hasCustomPhoto
+                ? `<img src="${_escapeHtml(resolvedData.photoUrl)}" alt="${_escapeHtml(resolvedData.firstName)}" class="sp-fut-cutout-img" onerror="window.PadelFutCard && window.PadelFutCard._handlePhotoError(this, '${t.key}', true)">`
+                : this._buildPadelSilhouetteSvg(t, `${uid}_sil`, true);
 
             return `
                 <div class="sp-fut-mini-shield" style="
                     width: ${w}; height: ${h};
-                    background: ${t.borderGradient};
-                    box-shadow: 0 8px 18px ${t.glowShadow};
-                    transform: rotate(-4deg);
+                    filter: drop-shadow(0 8px 14px ${t.glowShadow});
+                    transform: rotate(-3deg);
                 ">
-                    <div class="sp-fut-mini-shield-inner" style="
-                        background: ${t.innerBg}, linear-gradient(175deg, ${t.bodyGradTop} 0%, ${t.bodyGradMid} 65%, ${t.bodyGradBot} 100%);
-                        padding: ${isSm ? '6px 5px 7px' : '8px 7px 9px'};
+                    ${this._buildSvgShieldFrame(t, uid, { mini: true })}
+                    <div class="sp-fut-fx-layer">
+                        <div class="sp-fut-holo-sweep"></div>
+                    </div>
+
+                    <div style="
+                        position: relative; z-index: 4;
+                        width: 100%; height: 100%;
+                        padding: ${isSm ? '6px 5px 5px' : '8px 7px 7px'};
+                        box-sizing: border-box;
                         display: flex; flex-direction: column; justify-content: space-between;
                     ">
-                        <div class="sp-fut-holo-sweep"></div>
-                        <div style="display: flex; align-items: flex-start; justify-content: space-between; position: relative; z-index: 2;">
-                            <div style="display: flex; flex-direction: column; align-items: center; line-height: 0.9;">
-                                <span style="font-size: ${ovrSize}; font-weight: 950; color: ${t.accent}; font-variant-numeric: tabular-nums;">${resolvedData.ovr}</span>
-                                <span style="font-size: ${posSize}; font-weight: 900; color: #fff; margin-top: 1px;">${resolvedData.position}</span>
+                        <!-- Zona superior: OVR/POS + silueta/retrato sin caja -->
+                        <div style="display: flex; align-items: flex-end; justify-content: space-between; height: ${isSm ? '38px' : '56px'};">
+                            <div style="display: flex; flex-direction: column; align-items: center; line-height: 0.88; align-self: flex-start; padding-top: ${isSm ? '2px' : '3px'}; width: ${isSm ? '19px' : '25px'}; flex-shrink: 0;">
+                                <span style="font-size: ${ovrSize}; font-weight: 950; color: ${t.textPrimary}; font-variant-numeric: tabular-nums; text-shadow: ${textShadow};">${resolvedData.ovr}</span>
+                                <span style="font-size: ${posSize}; font-weight: 900; color: ${t.textPrimary}; margin-top: 1px; letter-spacing: 0.4px;">${resolvedData.position}</span>
                             </div>
-                            <div style="width: ${photoDim}; height: ${photoDim}; border-radius: 9px; overflow: hidden; border: 1px solid ${t.dividerColor}; background: #090d16; flex-shrink: 0;">
-                                <img src="${_escapeHtml(resolvedData.photoUrl)}" alt="${_escapeHtml(resolvedData.firstName)}" onerror="this.src='img/logo-oficial-somospadel.jpg'" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+                            <div style="flex: 1; height: ${isSm ? '36px' : '53px'}; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; margin-left: -2px;">
+                                ${miniPortrait}
                             </div>
                         </div>
-                        <div style="position: relative; z-index: 2; text-align: center; border-top: 1px solid ${t.dividerColor}; padding-top: 3px;">
-                            <div style="font-size: ${nameSize}; font-weight: 950; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.4px;">
+
+                        <!-- Nombre + mini emblema club transparente -->
+                        <div style="text-align: center; padding-top: 1px;">
+                            <div style="font-size: ${nameSize}; font-weight: 950; color: ${t.textPrimary}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.4px; line-height: 1.05; text-shadow: ${textShadow};">
                                 ${_escapeHtml(resolvedData.firstName.toUpperCase())}
                             </div>
-                            <div style="font-size: ${isSm ? '0.36rem' : '0.40rem'}; font-weight: 900; color: ${t.accent}; letter-spacing: 0.4px;">
-                                LVL ${resolvedData.level}
+                            <div style="display: flex; align-items: center; justify-content: center; gap: 3px; margin-top: ${isSm ? '2px' : '3px'};">
+                                <img src="${CLUB_LOGO_PNG}" alt="SP" style="width: ${isSm ? '10px' : '12px'}; height: ${isSm ? '10px' : '12px'}; object-fit: contain; display: block;">
+                                <span style="font-size: ${isSm ? '0.33rem' : '0.39rem'}; font-weight: 950; color: ${t.labelColor}; letter-spacing: 0.3px;">
+                                    ${resolvedData.level}
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -1655,7 +1986,7 @@
         },
 
         /**
-         * Tarjeta Escaparate PRO para la página de INICIO
+         * Tarjeta Escaparate PRO para la página de INICIO (debajo de Entrenos)
          */
         renderHomePromoCard(user = null) {
             this._ensureStyles();
@@ -1663,75 +1994,90 @@
             const data = this.calculateCardData(resolvedUser ? { user: resolvedUser } : {});
             const t = data.theme || CARD_THEMES.gold;
             const hasUser = Boolean(resolvedUser && (resolvedUser.name || resolvedUser.displayName || resolvedUser.uid || resolvedUser.id));
+            const bannerAccent = t.bannerAccent || '#FACC15';
+
+            // Top 2 atributos para mostrar una vista previa limpia y personal
+            const sortedStats = Object.entries(data.attributes)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 2);
 
             return `
                 <div id="sp-fut-home-promo-card" style="
                     position: relative;
                     border-radius: 20px;
                     overflow: hidden;
-                    background: linear-gradient(135deg, #090d18 0%, #131b2e 55%, #1c1507 100%);
-                    border: 1.5px solid ${t.dividerColor};
-                    box-shadow: 0 12px 26px rgba(9, 13, 24, 0.24), 0 0 0 1px rgba(255,255,255,0.06) inset;
-                    padding: 13px 14px;
+                    background: linear-gradient(135deg, #0b1220 0%, #111c33 58%, #0c1424 100%);
+                    border: 1.5px solid rgba(255, 255, 255, 0.14);
+                    box-shadow: 0 12px 26px rgba(9, 13, 24, 0.24), 0 0 0 1px rgba(255,255,255,0.04) inset;
+                    padding: 14px;
                     display: flex;
                     align-items: center;
-                    gap: 13px;
+                    gap: 14px;
                     box-sizing: border-box;
                     font-family: 'Outfit', sans-serif;
                 ">
-                    <!-- Halo decorativo -->
-                    <div aria-hidden="true" style="position: absolute; top: -36px; right: -28px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, ${t.photoGlow} 0%, transparent 70%); pointer-events: none;"></div>
+                    <!-- Acento superior sutil acorde al tier -->
+                    <div aria-hidden="true" style="position: absolute; top: 0; left: 0; right: 0; height: 2.5px; background: linear-gradient(90deg, ${bannerAccent}, #CCFF00, transparent); opacity: 0.85; pointer-events: none;"></div>
+                    <!-- Spotlight suave tras el mini escudo -->
+                    <div aria-hidden="true" style="position: absolute; top: 50%; left: 52px; transform: translate(-50%, -50%); width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, ${t.glowShadow} 0%, transparent 72%); pointer-events: none;"></div>
 
-                    <!-- Mini Escudo FUT clicable -->
+                    <!-- Mini Escudo EA FC 26 clicable -->
                     <div role="button" tabindex="0" aria-label="Abrir mi Carta FUT"
                          onclick="window.PlayerView?.haptic?.(20); window.HomeAnalytics?.track?.('fut_card_promo_click', { source: 'home_shield' }); window.PadelFutCard && window.PadelFutCard.open();"
-                         style="cursor: pointer; padding: 2px 4px; flex-shrink: 0;">
+                         style="position: relative; z-index: 2; cursor: pointer; padding: 2px; flex-shrink: 0;">
                         ${this.renderMiniShield(data, 'md')}
                     </div>
 
-                    <!-- Copy + CTAs -->
+                    <!-- Copy limpio + stats preview + CTAs -->
                     <div style="position: relative; z-index: 2; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px;">
                         <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                            <span style="background: ${t.accent}; color: #090d16; font-size: 0.58rem; font-weight: 950; padding: 2px 7px; border-radius: 6px; letter-spacing: 0.45px; text-transform: uppercase;">
-                                🎴 NUEVA CARTA FUT 26
+                            <span style="background: rgba(255,255,255,0.08); color: ${bannerAccent}; border: 1px solid rgba(255,255,255,0.16); font-size: 0.56rem; font-weight: 950; padding: 2px 7px; border-radius: 6px; letter-spacing: 0.45px; text-transform: uppercase;">
+                                EA FC 26 · CARTA OFICIAL
                             </span>
-                            <span style="background: rgba(255,255,255,0.10); color: ${t.accent}; border: 1px solid ${t.dividerColor}; font-size: 0.56rem; font-weight: 900; padding: 2px 7px; border-radius: 6px; letter-spacing: 0.35px;">
+                            <span style="color: #94a3b8; font-size: 0.56rem; font-weight: 850; letter-spacing: 0.3px;">
                                 ${t.tierBadge} · ${data.playStyle.icon} ${data.playStyle.label}
                             </span>
                         </div>
 
-                        <div>
-                            <h3 style="margin: 0; font-size: 1.0rem; font-weight: 950; color: #ffffff; line-height: 1.18; letter-spacing: -0.2px;">
-                                ${hasUser ? `${_escapeHtml(data.firstName)}, tu media es <span style="color: ${t.accent};">OVR ${data.ovr}</span>` : 'Tu Carta FUT Oficial de Pádel'}
-                            </h3>
-                            <p style="margin: 3px 0 0; font-size: 0.69rem; color: #cbd5e1; font-weight: 600; line-height: 1.32;">
-                                Escudo 3D holográfico con tus 6 stats reales y Story 9:16 lista para Instagram.
-                            </p>
+                        <h3 style="margin: 0; font-size: 1.02rem; font-weight: 950; color: #ffffff; line-height: 1.18; letter-spacing: -0.2px;">
+                            ${hasUser ? `${_escapeHtml(data.firstName)}, tu media es <span style="color: ${bannerAccent};">OVR ${data.ovr}</span>` : 'Tu Carta FUT Oficial de Pádel'}
+                        </h3>
+
+                        <!-- Micro-píldoras de stats reales -->
+                        <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+                            ${sortedStats.map(([k, v]) => `
+                                <span style="background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.10); color: #e2e8f0; font-size: 0.61rem; font-weight: 900; padding: 2px 7px; border-radius: 7px; font-variant-numeric: tabular-nums;">
+                                    ${k} <span style="color: ${bannerAccent};">${v}</span>
+                                </span>
+                            `).join('')}
+                            <span style="background: rgba(204,255,0,0.10); border: 1px solid rgba(204,255,0,0.25); color: #CCFF00; font-size: 0.61rem; font-weight: 900; padding: 2px 7px; border-radius: 7px; font-variant-numeric: tabular-nums;">
+                                LVL ${data.level}
+                            </span>
                         </div>
 
-                        <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap;">
+                        <div style="display: flex; align-items: center; gap: 7px; margin-top: 2px; flex-wrap: wrap;">
                             <button type="button"
                                 onclick="window.PlayerView?.haptic?.(25); window.HomeAnalytics?.track?.('fut_card_promo_click', { source: 'home_open_btn' }); window.PadelFutCard && window.PadelFutCard.open();"
                                 style="
                                     flex: 1; min-width: 112px;
-                                    background: linear-gradient(135deg, ${t.accent} 0%, #CCFF00 100%);
+                                    background: linear-gradient(135deg, #CCFF00 0%, #a3e635 100%);
                                     color: #090d16; border: none; border-radius: 10px;
-                                    padding: 8px 11px; font-size: 0.74rem; font-weight: 950;
+                                    padding: 8px 12px; font-size: 0.74rem; font-weight: 950;
                                     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-                                    box-shadow: 0 4px 14px ${t.glowShadow}; white-space: nowrap;
+                                    box-shadow: 0 4px 14px rgba(204, 255, 0, 0.24); white-space: nowrap;
                                 ">
                                 <i class="fas fa-id-card"></i> Ver mi Carta
                             </button>
                             <button type="button"
                                 onclick="window.PlayerView?.haptic?.(25); window.HomeAnalytics?.track?.('fut_card_promo_click', { source: 'home_story_btn' }); window.PadelFutCard && window.PadelFutCard.open(null, { autoStory: true });"
                                 style="
-                                    background: linear-gradient(45deg, #f09433 0%, #dc2743 55%, #bc1888 100%);
-                                    color: #ffffff; border: none; border-radius: 10px;
-                                    padding: 8px 11px; font-size: 0.72rem; font-weight: 900;
+                                    background: rgba(255, 255, 255, 0.08);
+                                    color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;
+                                    padding: 8px 11px; font-size: 0.72rem; font-weight: 850;
                                     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-                                    white-space: nowrap; box-shadow: 0 4px 12px rgba(220,39,67,0.3);
+                                    white-space: nowrap; backdrop-filter: blur(6px);
                                 ">
-                                <i class="fab fa-instagram"></i> Story IG
+                                <i class="fab fa-instagram" style="color: #f472b6;"></i> Story 9:16
                             </button>
                         </div>
                     </div>
@@ -1861,5 +2207,5 @@
         }, 0);
     }
 
-    console.log('🎴 [PadelFutCard] EA FC PRO Shield v2026_3 cargado.');
+    console.log('🎴 [PadelFutCard] EA FC 26 PRO Shield v2026_4 cargado.');
 })();

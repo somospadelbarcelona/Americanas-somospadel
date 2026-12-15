@@ -70,13 +70,19 @@ window.AdminViews.americanas_mgmt = async function () {
 
 
 
-        // Fetch resiliente: soporte SWR y fallback a caché en caso de red lenta
+        // Fetch resiliente: soporte SWR, auto-recuperación ante caché vacía y fallback local
+
+        const forceRefresh = Boolean(window._forceRefreshAmericanas);
+
+        window._forceRefreshAmericanas = false;
+
+
 
         let americanas = [];
 
         try {
 
-            const fetchPromise = EventService.getAll(AppConstants.EVENT_TYPES.AMERICANA);
+            const fetchPromise = EventService.getAll(AppConstants.EVENT_TYPES.AMERICANA, forceRefresh);
 
             const timeoutPromise = new Promise((_, reject) =>
 
@@ -85,6 +91,30 @@ window.AdminViews.americanas_mgmt = async function () {
             );
 
             americanas = await Promise.race([fetchPromise, timeoutPromise]);
+
+            if (!Array.isArray(americanas)) americanas = [];
+
+
+
+            if (americanas.length === 0 && !forceRefresh) {
+
+                console.warn("⚠️ [americanas_mgmt] Lista vacía recibida; purgando caché y forzando lectura directa desde Firestore...");
+
+                if (window.CacheService) await window.CacheService.remove('americanas', 'all');
+
+                const retryFetch = EventService.getAll(AppConstants.EVENT_TYPES.AMERICANA, true);
+
+                const retryTimeout = new Promise((_, reject) =>
+
+                    setTimeout(() => reject(new Error("⌛ Tiempo de espera de red (20s).")), 20000)
+
+                );
+
+                const retried = await Promise.race([retryFetch, retryTimeout]);
+
+                if (Array.isArray(retried)) americanas = retried;
+
+            }
 
         } catch (fetchErr) {
 
@@ -258,13 +288,13 @@ window.AdminViews.americanas_mgmt = async function () {
 
                     <div class="filter-actions-row" style="display:flex; gap: 8px;">
 
-                        <button class="btn-outline-pro" onclick="document.getElementById('americana-search-input').value=''; document.getElementById('filter-month-americana').value='all'; document.getElementById('filter-status-americana').value='all'; document.getElementById('filter-category-americana').value='all'; loadAdminView('americanas_mgmt')" style="flex:1; height:45px; font-size: 0.7rem; padding: 0;">
+                        <button class="btn-outline-pro" onclick="document.getElementById('americana-search-input').value=''; document.getElementById('filter-month-americana').value='all'; document.getElementById('filter-status-americana').value='all'; document.getElementById('filter-category-americana').value='all'; window.refreshAmericanasList()" style="flex:1; height:45px; font-size: 0.7rem; padding: 0;">
 
                             <i class="fas fa-eraser"></i> LIMPIAR
 
                         </button>
 
-                        <button class="btn-outline-pro" onclick="loadAdminView('americanas_mgmt')" style="width: 45px; height:45px; display: flex; align-items: center; justify-content: center;">
+                        <button class="btn-outline-pro" onclick="window.refreshAmericanasList()" title="Recargar americanas desde servidor" style="width: 45px; height:45px; display: flex; align-items: center; justify-content: center;">
 
                             <i class="fas fa-sync-alt"></i>
 
@@ -4318,6 +4348,28 @@ if (window.api && window.api.runAmericanaAutomation) {
     window.adminAmericanaAutoInterval = setInterval(window.api.runAmericanaAutomation, 60000);
 
 }
+
+
+
+window.refreshAmericanasList = async () => {
+
+    try {
+
+        if (window.CacheService) await window.CacheService.remove('americanas', 'all');
+
+        if (window.clearDatabaseCache) window.clearDatabaseCache('americanas');
+
+    } catch (_) {}
+
+    window._forceRefreshAmericanas = true;
+
+    if (typeof window.loadAdminView === 'function') {
+
+        window.loadAdminView('americanas_mgmt');
+
+    }
+
+};
 
 
 

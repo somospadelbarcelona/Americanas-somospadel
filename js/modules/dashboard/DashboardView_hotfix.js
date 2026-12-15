@@ -1496,11 +1496,6 @@ if (typeof window !== 'undefined') {
                         </div>
                     </div><!-- /sp-promo-flyers-carousel -->
 
-                    <!-- ════════ BLOQUE 2.4: ESCAPARATE PRO CARTA FUT 26 ════════ -->
-                    <div id="sp-fut-home-promo-root" style="margin-bottom: 4px; animation: floatUp 0.38s ease-out forwards;">
-                        ${futHomePromoHtml}
-                    </div>
-
                     <!-- Contenedor oculto de notificaciones push (gestión modal) -->
                     <div id="push-notification-promo-banner-root" style="display: none !important;"></div>
 
@@ -1867,6 +1862,11 @@ if (typeof window !== 'undefined') {
                                 ${this.getTrackInitialHtml('entreno')}
                             </div>
                         </div>
+                    </div>
+
+                    <!-- ════════ BLOQUE 5.5: ESCAPARATE PRO CARTA FUT 26 ════════ -->
+                    <div id="sp-fut-home-promo-root" style="margin-bottom: 0; animation: floatUp 0.5s ease-out forwards;">
+                        ${futHomePromoHtml}
                     </div>
 
                     <!-- 📰 SOMOSPÁDEL JOURNAL 2.0 — PADEL PULSE MAGAZINE (POSICIÓN PROTAGONISTA) -->

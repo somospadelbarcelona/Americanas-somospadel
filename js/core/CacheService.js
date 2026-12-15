@@ -306,13 +306,20 @@
          * 3. Calls onUpdate callback if fresh data is different.
          */
         async swr(storeName, key, fetchFn, onUpdate = null, staleThreshold = 1000 * 60 * 5) {
+            const isEmptyArray = (v) => Array.isArray(v) && v.length === 0;
             const entry = await this.getEntry(storeName, key);
             const cachedValue = entry ? entry.val : null;
+            const hasUsableCache = cachedValue !== null && cachedValue !== undefined && !isEmptyArray(cachedValue);
+
+            if (entry && !hasUsableCache) {
+                console.warn(`🧹 [Cache] Purging empty/invalid cached entry for ${storeName}:${key}.`);
+                this.remove(storeName, key).catch(() => {});
+            }
 
             const now = Date.now();
-            const isStale = !entry || (now - entry.time > staleThreshold);
+            const isStale = !entry || !hasUsableCache || (now - entry.time > staleThreshold);
 
-            if (!isStale) {
+            if (hasUsableCache && !isStale) {
                 console.log(`📡 [Cache] Data for ${storeName}:${key} is FRESH (< ${Math.round(staleThreshold / 60000)}min). Skipping revalidation.`);
                 return cachedValue;
             }
@@ -323,7 +330,7 @@
             const promiseFresh = (async () => {
                 try {
                     const fresh = await fetchFn();
-                    if (fresh) {
+                    if (fresh !== null && fresh !== undefined && !isEmptyArray(fresh)) {
                         await this.set(storeName, key, fresh);
                         if (onUpdate && JSON.stringify(cachedValue) !== JSON.stringify(fresh)) {
                             onUpdate(fresh);
@@ -332,11 +339,14 @@
                     return fresh;
                 } catch (fetchErr) {
                     console.warn(`⚠️ [CacheService] SWR background revalidation failed for ${storeName}:${key}:`, fetchErr?.message || fetchErr);
-                    return cachedValue; // Return cached value as fallback on network error
+                    if (hasUsableCache) {
+                        return cachedValue; // Return cached value as fallback on network error
+                    }
+                    throw fetchErr;
                 }
             })();
 
-            return cachedValue || await promiseFresh;
+            return hasUsableCache ? cachedValue : await promiseFresh;
         }
 
         /**

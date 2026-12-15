@@ -270,15 +270,23 @@ window.AdminAuth = {
             btn.className = 'btn-micro force-refresh-btn';
             btn.style.cssText = 'background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #888; padding: 5px 10px; border-radius: 6px; font-size: 0.65rem;';
             btn.innerHTML = '<i class="fas fa-sync-alt"></i> FORCE REFRESH';
-            btn.onclick = () => {
+            btn.onclick = async () => {
                 if (confirm("¿Forzar recarga completa? Se limpiará la caché.")) {
-                    window.location.reload(true);
+                    try {
+                        if (window.CacheService && typeof window.CacheService.clearAll === 'function') {
+                            await window.CacheService.clearAll();
+                        }
+                        if (typeof window.clearDatabaseCache === 'function') {
+                            window.clearDatabaseCache();
+                        }
+                    } catch (_) {}
                     if ('serviceWorker' in navigator) {
-                        navigator.serviceWorker.getRegistrations().then(regs => {
-                            for (let reg of regs) reg.unregister();
-                            window.location.href = window.location.href + '?v=' + Date.now();
-                        });
+                        try {
+                            const regs = await navigator.serviceWorker.getRegistrations();
+                            for (let reg of regs) await reg.unregister();
+                        } catch (_) {}
                     }
+                    window.location.href = window.location.pathname + '?v=' + Date.now() + (window.location.hash || '');
                 }
             };
             topActions.prepend(btn);

@@ -34,14 +34,29 @@ window.AdminViews.entrenos_mgmt = async function () {
 
         updateStatus("📡 Conectando con Base de Datos...");
 
-        // Fetch resiliente: soporte SWR y fallback a caché en caso de red lenta
+        // Fetch resiliente: soporte SWR, auto-recuperación ante caché vacía y fallback local
+        const forceRefresh = Boolean(window._forceRefreshEntrenos);
+        window._forceRefreshEntrenos = false;
+
         let entrenos = [];
         try {
-            const fetchPromise = EventService.getAll(AppConstants.EVENT_TYPES.ENTRENO);
+            const fetchPromise = EventService.getAll(AppConstants.EVENT_TYPES.ENTRENO, forceRefresh);
             const timeoutPromise = new Promise((_, reject) =>
                 setTimeout(() => reject(new Error("⌛ Tiempo de espera de red (20s).")), 20000)
             );
             entrenos = await Promise.race([fetchPromise, timeoutPromise]);
+            if (!Array.isArray(entrenos)) entrenos = [];
+
+            if (entrenos.length === 0 && !forceRefresh) {
+                console.warn("⚠️ [entrenos_mgmt] Lista vacía recibida; purgando caché y forzando lectura directa desde Firestore...");
+                if (window.CacheService) await window.CacheService.remove('entrenos', 'all');
+                const retryFetch = EventService.getAll(AppConstants.EVENT_TYPES.ENTRENO, true);
+                const retryTimeout = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error("⌛ Tiempo de espera de red (20s).")), 20000)
+                );
+                const retried = await Promise.race([retryFetch, retryTimeout]);
+                if (Array.isArray(retried)) entrenos = retried;
+            }
         } catch (fetchErr) {
             console.warn("⚠️ [entrenos_mgmt] Red lenta o error, comprobando caché local:", fetchErr.message);
             if (window.CacheService) {
@@ -123,10 +138,10 @@ window.AdminViews.entrenos_mgmt = async function () {
                         <option value="open">OPEN / TODOS</option>
                     </select>
                     <div class="filter-actions-row" style="display:flex; gap: 8px;">
-                        <button class="btn-outline-pro" onclick="document.getElementById('entreno-search-input').value=''; document.getElementById('filter-month').value='all'; document.getElementById('filter-status').value='all'; document.getElementById('filter-category').value='all'; loadAdminView('entrenos_mgmt')" style="flex:1; height:45px; font-size: 0.7rem; padding: 0;">
+                        <button class="btn-outline-pro" onclick="document.getElementById('entreno-search-input').value=''; document.getElementById('filter-month').value='all'; document.getElementById('filter-status').value='all'; document.getElementById('filter-category').value='all'; window.refreshEntrenosList()" style="flex:1; height:45px; font-size: 0.7rem; padding: 0;">
                             <i class="fas fa-eraser"></i> LIMPIAR
                         </button>
-                        <button class="btn-outline-pro" onclick="loadAdminView('entrenos_mgmt')" style="width: 45px; height:45px; display: flex; align-items: center; justify-content: center;">
+                        <button class="btn-outline-pro" onclick="window.refreshEntrenosList()" title="Recargar entrenos desde servidor" style="width: 45px; height:45px; display: flex; align-items: center; justify-content: center;">
                             <i class="fas fa-sync-alt"></i>
                         </button>
                     </div>
@@ -728,6 +743,17 @@ window.api.runAutomation = () => {
 };
 
 // --- GLOBAL EXPORTS (KEEPING EXISTING APIs) --- //
+
+window.refreshEntrenosList = async () => {
+    try {
+        if (window.CacheService) await window.CacheService.remove('entrenos', 'all');
+        if (window.clearDatabaseCache) window.clearDatabaseCache('entrenos');
+    } catch (_) {}
+    window._forceRefreshEntrenos = true;
+    if (typeof window.loadAdminView === 'function') {
+        window.loadAdminView('entrenos_mgmt');
+    }
+};
 
 window.duplicateEntreno = async (eOrId) => {
     if (!eOrId) return;
@@ -1923,7 +1949,9 @@ window.launchBatSignalEntreno = async (eventId) => {
 // --- INITIALIZATION ---
 if (window.adminAutoInterval) clearInterval(window.adminAutoInterval);
 if (window.api && window.api.runAutomation) {
-    window.api.runAutomation();
+    setTimeout(() => {
+        try { window.api?.runAutomation?.(); } catch (_) {}
+    }, 5000);
     window.adminAutoInterval = setInterval(window.api.runAutomation, 60000); // Check every 60s to save quota
 }
 

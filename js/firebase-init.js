@@ -780,13 +780,40 @@ const FirebaseDB = {
 
     // Americanas Collection
     americanas: {
-        async getAll() {
+        async getAll(forceRefresh = false) {
             const fetchFn = async () => {
-                const snapshot = await safeFirestoreGet(
-                    db.collection('americanas').orderBy('date', 'desc')
+                const currentDb = window.db || db;
+                let snapshot = await safeFirestoreGet(
+                    currentDb.collection('americanas').orderBy('date', 'desc'),
+                    forceRefresh ? { source: 'server' } : undefined
                 );
+                if (snapshot.empty && (snapshot.metadata?.fromCache || !forceRefresh)) {
+                    try {
+                        snapshot = await safeFirestoreGet(
+                            currentDb.collection('americanas').orderBy('date', 'desc'),
+                            { source: 'server' }
+                        );
+                    } catch (_) {}
+                }
+                if (snapshot.empty) {
+                    try {
+                        snapshot = await safeFirestoreGet(
+                            currentDb.collection('americanas'),
+                            { source: 'server' }
+                        );
+                    } catch (_) {}
+                }
                 return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             };
+
+            if (forceRefresh) {
+                if (window.CacheService) await window.CacheService.remove('americanas', 'all');
+                const fresh = await fetchFn();
+                if (window.CacheService && fresh.length > 0) {
+                    await window.CacheService.set('americanas', 'all', fresh);
+                }
+                return fresh;
+            }
 
             if (window.CacheService) {
                 return await window.CacheService.swr('americanas', 'all', fetchFn);
@@ -1055,11 +1082,40 @@ const FirebaseDB = {
 
     // Entrenos Collection
     entrenos: {
-        async getAll() {
+        async getAll(forceRefresh = false) {
             const fetchFn = async () => {
-                const snapshot = await safeFirestoreGet(db.collection('entrenos').orderBy('date', 'desc'));
+                const currentDb = window.db || db;
+                let snapshot = await safeFirestoreGet(
+                    currentDb.collection('entrenos').orderBy('date', 'desc'),
+                    forceRefresh ? { source: 'server' } : undefined
+                );
+                if (snapshot.empty && (snapshot.metadata?.fromCache || !forceRefresh)) {
+                    try {
+                        snapshot = await safeFirestoreGet(
+                            currentDb.collection('entrenos').orderBy('date', 'desc'),
+                            { source: 'server' }
+                        );
+                    } catch (_) {}
+                }
+                if (snapshot.empty) {
+                    try {
+                        snapshot = await safeFirestoreGet(
+                            currentDb.collection('entrenos'),
+                            { source: 'server' }
+                        );
+                    } catch (_) {}
+                }
                 return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             };
+
+            if (forceRefresh) {
+                if (window.CacheService) await window.CacheService.remove('entrenos', 'all');
+                const fresh = await fetchFn();
+                if (window.CacheService && fresh.length > 0) {
+                    await window.CacheService.set('entrenos', 'all', fresh);
+                }
+                return fresh;
+            }
 
             if (window.CacheService) {
                 return await window.CacheService.swr('entrenos', 'all', fetchFn);
