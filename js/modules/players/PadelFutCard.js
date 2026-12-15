@@ -204,6 +204,112 @@
         _lastRawInput: null,
         _cachedRealStatsByUid: {},
         _inflightStatsByUid: {},
+        _cachedPlayerDocByUid: {},
+        _inflightPlayerDocByUid: {},
+
+        /**
+         * Normaliza un token de lado de juego a Drive, Revés o Polivalente
+         */
+        _parseSideToken(rawVal) {
+            if (rawVal === null || rawVal === undefined) return null;
+            const norm = String(rawVal)
+                .trim()
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+            if (!norm) return null;
+
+            if (norm.includes('rev') || norm.includes('izq') || norm.includes('left') || norm.includes('backhand')) {
+                return { kind: 'REV', code: 'REV', short: 'Revés', full: 'Revés (Izquierda)', adminValue: 'REVES', appValue: 'reves', isDefined: true };
+            }
+            if (norm.includes('drive') || norm.includes('drv') || norm.includes('der') || norm.includes('right') || norm.includes('forehand')) {
+                return { kind: 'DRV', code: 'DRV', short: 'Drive', full: 'Drive (Derecha)', adminValue: 'DRIVE', appValue: 'drive', isDefined: true };
+            }
+            if (norm.includes('indiff') || norm.includes('indiferent') || norm.includes('ambos') || norm.includes('poli') || norm.includes('both') || norm.includes('cualquiera')) {
+                return { kind: 'POL', code: 'POL', short: 'Polivalente', full: 'Polivalente (Ambos lados)', adminValue: 'INDIFF', appValue: 'ambos', isDefined: true };
+            }
+            return null;
+        },
+
+        /**
+         * Resuelve el lado habitual de un jugador unificando los campos de BD (Admin + App + Legacy)
+         * @param {Object|null} user
+         */
+        resolvePlayerSide(user) {
+            const unknown = { kind: 'UNKNOWN', code: '—', short: 'Sin definir', full: 'Sin definir', adminValue: 'INDIFF', appValue: 'ambos', isDefined: false };
+            if (!user || typeof user !== 'object') return unknown;
+
+            const sidePref = this._parseSideToken(user.side_preference);
+            if (sidePref && (sidePref.kind === 'DRV' || sidePref.kind === 'REV')) {
+                return sidePref;
+            }
+
+            let firstPol = (sidePref && sidePref.kind === 'POL') ? sidePref : null;
+            const candidates = [
+                user.play_preference,
+                user.preferred_side,
+                user.position,
+                user.posicion,
+                user.play_side,
+                user.lado,
+                user.side
+            ];
+
+            for (const raw of candidates) {
+                const parsed = this._parseSideToken(raw);
+                if (!parsed) continue;
+                if (parsed.kind === 'DRV' || parsed.kind === 'REV') {
+                    return parsed;
+                }
+                if (parsed.kind === 'POL' && !firstPol) {
+                    firstPol = parsed;
+                }
+            }
+
+            return firstPol || unknown;
+        },
+
+        /**
+         * Obtiene y cachea el documento autoritativo del jugador desde Firestore (`players/{uid}`)
+         * @param {string} userId
+         */
+        async _fetchAuthoritativePlayerDoc(userId) {
+            if (!userId || typeof window === 'undefined') return null;
+            const key = String(userId).trim();
+            if (!key) return null;
+
+            if (this._cachedPlayerDocByUid[key]) {
+                return this._cachedPlayerDocByUid[key];
+            }
+            if (this._inflightPlayerDocByUid[key]) {
+                return await this._inflightPlayerDocByUid[key];
+            }
+
+            this._inflightPlayerDocByUid[key] = (async () => {
+                try {
+                    let docData = null;
+                    if (window.FirebaseDB && window.FirebaseDB.players && typeof window.FirebaseDB.players.getById === 'function') {
+                        docData = await window.FirebaseDB.players.getById(key);
+                    } else if (window.db && typeof window.db.collection === 'function') {
+                        const snap = await window.db.collection('players').doc(key).get();
+                        if (snap && snap.exists) {
+                            docData = { id: snap.id, ...snap.data() };
+                        }
+                    }
+                    if (docData && typeof docData === 'object') {
+                        this._cachedPlayerDocByUid[key] = docData;
+                        return docData;
+                    }
+                    return null;
+                } catch (_) {
+                    return null;
+                } finally {
+                    delete this._inflightPlayerDocByUid[key];
+                }
+            })();
+
+            return await this._inflightPlayerDocByUid[key];
+        },
 
         /**
          * Resuelve el usuario actualmente conectado en la app
@@ -501,11 +607,25 @@
             const fallbackUser = hasExplicitSubject ? null : this._resolveCurrentUser();
             const resolvedRaw = hasExplicitSubject ? rawData : (fallbackUser ? { user: fallbackUser, ...(rawData || {}) } : (rawData || {}));
 
-            const user = resolvedRaw.user || resolvedRaw || {};
+            const rawUser = resolvedRaw.user || resolvedRaw || {};
+            const userId = rawUser.id || rawUser.uid || rawUser.userId || resolvedRaw.id || resolvedRaw.uid || resolvedRaw.userId || '';
+            const dbDoc = (userId && this._cachedPlayerDocByUid[String(userId)]) ? this._cachedPlayerDocByUid[String(userId)] : null;
+            const user = { ...rawUser };
+            if (dbDoc && typeof dbDoc === 'object') {
+                ['side_preference', 'play_preference', 'preferred_side', 'position', 'posicion', 'play_side', 'lado', 'side'].forEach((k) => {
+                    if (dbDoc[k] !== undefined && dbDoc[k] !== null && String(dbDoc[k]).trim() !== '') {
+                        user[k] = dbDoc[k];
+                    }
+                });
+                if (dbDoc.level !== undefined && dbDoc.level !== null && dbDoc.level !== '') user.level = dbDoc.level;
+                if (dbDoc.self_rate_level !== undefined && dbDoc.self_rate_level !== null && dbDoc.self_rate_level !== '') user.self_rate_level = dbDoc.self_rate_level;
+                if (dbDoc.photo_url || dbDoc.photoURL) user.photo_url = dbDoc.photo_url || dbDoc.photoURL;
+                if (dbDoc.team_somospadel) user.team_somospadel = dbDoc.team_somospadel;
+            }
+
             const rawName = (user.name || user.displayName || 'Jugador SomosPadel').trim();
             const level = parseFloat(user.level || user.nivel || user.self_rate_level || 3.5) || 3.5;
             const photoUrl = user.photo_url || user.photoURL || user.avatar || CLUB_LOGO_PNG;
-            const userId = user.id || user.uid || user.userId || resolvedRaw.id || resolvedRaw.uid || resolvedRaw.userId || '';
             const team = (Array.isArray(user.team_somospadel) && user.team_somospadel.length > 0)
                 ? user.team_somospadel[0]
                 : (user.team || 'SomosPadel BCN');
@@ -532,17 +652,12 @@
                 !lowerPhoto.includes('default-avatar')
             );
 
-            // Posición: Drive (DRV), Revés (REV) o Polivalente (POL)
-            const posRaw = String(user.position || user.preferred_side || user.posicion || 'drive').toLowerCase();
-            let position = 'DRV';
-            let positionFull = 'Drive (Derecha)';
-            if (posRaw.includes('rev') || posRaw.includes('izq') || posRaw.includes('left')) {
-                position = 'REV';
-                positionFull = 'Revés (Izquierda)';
-            } else if (posRaw.includes('poli') || posRaw.includes('ambos')) {
-                position = 'POL';
-                positionFull = 'Polivalente (Ambos lados)';
-            }
+            // Posición unificada desde BD: Drive (DRV), Revés (REV), Polivalente (POL) o Sin definir (—)
+            const sideInfo = this.resolvePlayerSide(user);
+            const position = sideInfo.code;
+            const positionShort = sideInfo.short;
+            const positionFull = sideInfo.full;
+            const positionDefined = sideInfo.isDefined;
 
             // Partidos, victorias, juegos y forma 100% reales
             const matchesCount = stats.totalMatches !== undefined
@@ -736,7 +851,9 @@
                 ovr,
                 ovrFormulaText,
                 position,
+                positionShort,
                 positionFull,
+                positionDefined,
                 team,
                 photoUrl,
                 hasCustomPhoto,
@@ -1046,9 +1163,7 @@
                                         <span style="font-size: 0.55rem; font-weight: 850; color: #cbd5e1; letter-spacing: 0.35px;">
                                             ${data.matchesCount > 0 && data.winRate !== null ? `WR ${data.winRate}% · ${data.matchesCount} PJ` : '0 PJ'}
                                         </span>
-                                        <span style="font-size: 0.53rem; font-weight: 800; color: #94a3b8;">
-                                            · ${_escapeHtml(data.positionFull.split(' ')[0])}
-                                        </span>
+                                        ${data.positionDefined ? `<span style="font-size: 0.53rem; font-weight: 800; color: #94a3b8;">· ${_escapeHtml(data.positionShort)}</span>` : ''}
                                     </div>
                                 </div>
 
@@ -1151,6 +1266,16 @@
             const formulaPanel = document.getElementById('sp-fut-formula-panel');
             if (formulaPanel && this.currentData && formulaPanel.style.display !== 'none') {
                 formulaPanel.innerHTML = this._buildFormulaPanelHtml(this.currentData);
+            }
+            const headerMetaEl = document.getElementById('sp-fut-modal-header-meta');
+            if (headerMetaEl && this.currentData) {
+                headerMetaEl.innerHTML = `
+                    <span style="color: #0f172a; font-weight: 950; background: #f1f5f9; padding: 1px 6px; border-radius: 6px;">LVL ${this.currentData.level}</span>
+                    <span>•</span>
+                    <span>${_escapeHtml(this.currentData.positionFull)}</span>
+                    <span>•</span>
+                    <span style="color: #059669; font-weight: 900;">${_escapeHtml(this.currentData.team)}</span>
+                `;
             }
             const chips = document.querySelectorAll('.sp-fut-theme-chip');
             chips.forEach((chip) => {
@@ -1271,10 +1396,10 @@
                             <div style="font-size: 1.12rem; font-weight: 950; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2;">
                                 ${_escapeHtml(data.name)}
                             </div>
-                            <div style="font-size: 0.68rem; color: #64748b; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px;">
+                            <div id="sp-fut-modal-header-meta" style="font-size: 0.68rem; color: #64748b; font-weight: 800; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px;">
                                 <span style="color: #0f172a; font-weight: 950; background: #f1f5f9; padding: 1px 6px; border-radius: 6px;">LVL ${data.level}</span>
                                 <span>•</span>
-                                <span>${data.positionFull}</span>
+                                <span>${_escapeHtml(data.positionFull)}</span>
                                 <span>•</span>
                                 <span style="color: #059669; font-weight: 900;">${_escapeHtml(data.team)}</span>
                             </div>
@@ -1472,10 +1597,16 @@
             const statsContainer = document.getElementById('cotillear-stats-container');
 
             try {
-                let historyData = null;
+                const historyPromise = (userId && window.PlayerHistoryService && typeof window.PlayerHistoryService.getPlayerRecentMatches === 'function')
+                    ? window.PlayerHistoryService.getPlayerRecentMatches(userId, 30)
+                    : Promise.resolve(null);
+                const docPromise = userId ? this._fetchAuthoritativePlayerDoc(userId) : Promise.resolve(null);
 
-                if (userId && window.PlayerHistoryService && typeof window.PlayerHistoryService.getPlayerRecentMatches === 'function') {
-                    historyData = await window.PlayerHistoryService.getPlayerRecentMatches(userId, 30);
+                const [historyData, dbPlayerDoc] = await Promise.all([historyPromise, docPromise]);
+
+                // Evitar condiciones de carrera si el usuario cerró el modal o abrió otra carta
+                if (!this.currentData || (userId && String(this.currentData.userId || '') !== String(userId))) {
+                    return;
                 }
 
                 const matches = historyData?.matches || [];
@@ -1490,8 +1621,18 @@
                     this._cachedRealStatsByUid[String(userId)] = stats;
                 }
 
-                // Sincronizar Carta FUT siempre con los datos reales devueltos (incluyendo 0 partidos)
+                // Fusionar documento autoritativo de Firestore + stats reales y refrescar la Carta
                 if (this._lastRawInput) {
+                    if (dbPlayerDoc && typeof dbPlayerDoc === 'object') {
+                        if (this._lastRawInput.user && typeof this._lastRawInput.user === 'object') {
+                            this._lastRawInput = {
+                                ...this._lastRawInput,
+                                user: { ...this._lastRawInput.user, ...dbPlayerDoc }
+                            };
+                        } else {
+                            this._lastRawInput = { ...this._lastRawInput, ...dbPlayerDoc };
+                        }
+                    }
                     const synced = this.calculateCardData({
                         ...this._lastRawInput,
                         stats,
@@ -2770,15 +2911,30 @@
             paint();
 
             const uid = resolvedUser ? (resolvedUser.id || resolvedUser.uid || '') : '';
+            const key = uid ? String(uid) : '';
+
+            if (key && !this._cachedPlayerDocByUid[key] && !this._inflightPlayerDocByUid[key]) {
+                this._fetchAuthoritativePlayerDoc(uid)
+                    .then((docData) => {
+                        if (docData && typeof docData === 'object') {
+                            const latestUser = this._resolveCurrentUser();
+                            const latestUid = latestUser ? String(latestUser.id || latestUser.uid || '') : '';
+                            if (!latestUid || latestUid === key) {
+                                paint();
+                            }
+                        }
+                    })
+                    .catch(() => {});
+            }
+
             if (
-                uid &&
-                !this._cachedRealStatsByUid[String(uid)] &&
-                !this._inflightStatsByUid[String(uid)] &&
+                key &&
+                !this._cachedRealStatsByUid[key] &&
+                !this._inflightStatsByUid[key] &&
                 typeof window !== 'undefined' &&
                 window.PlayerHistoryService &&
                 typeof window.PlayerHistoryService.getPlayerRecentMatches === 'function'
             ) {
-                const key = String(uid);
                 this._inflightStatsByUid[key] = true;
                 window.PlayerHistoryService.getPlayerRecentMatches(uid, 30)
                     .then((res) => {

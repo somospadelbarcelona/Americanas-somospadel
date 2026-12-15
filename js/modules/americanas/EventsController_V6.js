@@ -149,7 +149,6 @@
             const safeName = playerObj.name || playerObj.displayName || 'Jugador';
             const level = playerObj.level || 3.5;
             const photo = playerObj.photo_url || playerObj.photoURL || 'img/logo_somospadel.png';
-            const position = playerObj.position || null;
 
             console.log("👀 [EventsController] Cotilleando perfil de:", safeName, "(ID:", playerId, ")");
 
@@ -162,7 +161,10 @@
                         name: safeName,
                         level: level,
                         photo_url: photo,
-                        position: position,
+                        side_preference: playerObj.side_preference || null,
+                        play_preference: playerObj.play_preference || null,
+                        preferred_side: playerObj.preferred_side || null,
+                        position: playerObj.position || playerObj.posicion || null,
                         team_somospadel: playerObj.team_somospadel || []
                     }
                 });
@@ -13089,16 +13091,14 @@
                     name: player.name || player.displayName || 'Jugador',
                     level: player.level || player.nivel || 3.5,
                     photo_url: player.photo_url || player.photoURL || player.avatar || 'img/logo_somospadel.png',
-                    position: player.position || player.preferred_side || 'drive',
+                    side_preference: player.side_preference || null,
+                    play_preference: player.play_preference || null,
+                    preferred_side: player.preferred_side || null,
+                    position: player.position || player.posicion || null,
                     streak: player.streak || 1,
                     team_somospadel: player.team_somospadel || []
                 },
-                stats: player.stats || {
-                    matches: player.matches || player.total_matches || player.matches_played || 10,
-                    won: player.won || player.wins || 5,
-                    lost: player.lost || player.losses || 5,
-                    winRate: player.winRate || player.win_rate || 50
-                }
+                stats: player.stats || undefined
             };
 
             const pUid = cardPayload.user.id || cardPayload.user.uid;

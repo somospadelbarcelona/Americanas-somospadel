@@ -1,6 +1,46 @@
 
 window.AdminViews = window.AdminViews || {};
 
+function _parseAdminSideToken(rawVal) {
+    if (rawVal === null || rawVal === undefined) return null;
+    const norm = String(rawVal)
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    if (!norm) return null;
+    if (norm.includes('rev') || norm.includes('izq') || norm.includes('left') || norm.includes('backhand')) return 'REVES';
+    if (norm.includes('drive') || norm.includes('drv') || norm.includes('der') || norm.includes('right') || norm.includes('forehand')) return 'DRIVE';
+    if (norm.includes('indiff') || norm.includes('indiferent') || norm.includes('ambos') || norm.includes('poli') || norm.includes('both') || norm.includes('cualquiera')) return 'INDIFF';
+    return null;
+}
+
+function resolveAdminSidePref(u) {
+    if (!u || typeof u !== 'object') return 'INDIFF';
+    if (window.PadelFutCard && typeof window.PadelFutCard.resolvePlayerSide === 'function') {
+        const res = window.PadelFutCard.resolvePlayerSide(u);
+        if (res && res.adminValue) return res.adminValue;
+    }
+    const sidePref = _parseAdminSideToken(u.side_preference);
+    if (sidePref === 'DRIVE' || sidePref === 'REVES') return sidePref;
+
+    let firstIndiff = sidePref === 'INDIFF' ? 'INDIFF' : null;
+    const candidates = [u.play_preference, u.preferred_side, u.position, u.posicion, u.play_side, u.lado, u.side];
+    for (const raw of candidates) {
+        const parsed = _parseAdminSideToken(raw);
+        if (!parsed) continue;
+        if (parsed === 'DRIVE' || parsed === 'REVES') return parsed;
+        if (parsed === 'INDIFF' && !firstIndiff) firstIndiff = 'INDIFF';
+    }
+    return firstIndiff || 'INDIFF';
+}
+
+function sidePrefToAppPref(adminSide) {
+    if (adminSide === 'DRIVE') return 'drive';
+    if (adminSide === 'REVES') return 'reves';
+    return 'ambos';
+}
+
 // Modal Global Triggers (Immediate Availability)
 window.closeAdminModal = window.closeAdminModal || function() {
     const modal = document.getElementById('admin-user-modal');
@@ -322,8 +362,25 @@ window.AdminViews.users = async function () {
                             return '';
                         })()}
                         
-                        ${u.side_preference === 'DRIVE' ? '<i class="fas fa-arrow-right" style="color: #60a5fa !important; font-size: 0.7rem;" title="Lado: Drive"></i>' : ''}
-                        ${u.side_preference === 'REVES' ? '<i class="fas fa-arrow-left" style="color: #f87171 !important; font-size: 0.7rem;" title="Lado: Revés"></i>' : ''}
+                        ${(() => {
+                            const resolvedSide = resolveAdminSidePref(u);
+                            const hasAnySideField = Boolean(
+                                (u.side_preference && String(u.side_preference).trim() !== '') ||
+                                _parseAdminSideToken(u.play_preference) ||
+                                _parseAdminSideToken(u.preferred_side) ||
+                                _parseAdminSideToken(u.position || u.posicion)
+                            );
+                            if (resolvedSide === 'DRIVE') {
+                                return '<i class="fas fa-arrow-right" style="color: #60a5fa !important; font-size: 0.7rem;" title="Lado: Drive"></i>';
+                            }
+                            if (resolvedSide === 'REVES') {
+                                return '<i class="fas fa-arrow-left" style="color: #f87171 !important; font-size: 0.7rem;" title="Lado: Revés"></i>';
+                            }
+                            if (resolvedSide === 'INDIFF' && hasAnySideField) {
+                                return '<i class="fas fa-arrows-alt-h" style="color: #94a3b8 !important; font-size: 0.68rem;" title="Lado: Polivalente / Indiferente"></i>';
+                            }
+                            return '';
+                        })()}
                         ${u.play_style === 'POTENCIA' ? '<i class="fas fa-bolt" style="color: #fbbf24 !important; font-size: 0.7rem;" title="Estilo: Potencia"></i>' : ''}
                         ${u.play_style === 'CONTROL' ? '<i class="fas fa-shield-halved" style="color: #34d399 !important; font-size: 0.7rem;" title="Estilo: Control"></i>' : ''}
                     </div>
@@ -1580,7 +1637,7 @@ window.AdminViews.users = async function () {
         form.elements['matches_played'].value = user.matches_played || 0;
 
         // Populate Smart Attributes
-        if (form.elements['side_preference']) form.elements['side_preference'].value = user.side_preference || 'INDIFF';
+        if (form.elements['side_preference']) form.elements['side_preference'].value = resolveAdminSidePref(user);
         if (form.elements['play_style']) form.elements['play_style'].value = user.play_style || 'ESTRATEGIA';
 
         const pwdInput = document.getElementById('admin-user-pwd-input');
@@ -1771,7 +1828,8 @@ window.AdminViews.users = async function () {
                 role: roleSelect ? roleSelect.value : (baseUser.role === 'player_americanas' ? 'player' : (baseUser.role || 'player')),
                 status: 'active',
                 matches_played: 0,
-                side_preference: baseUser.side_preference || 'INDIFF',
+                side_preference: resolveAdminSidePref(baseUser),
+                play_preference: sidePrefToAppPref(resolveAdminSidePref(baseUser)),
                 play_style: baseUser.play_style || 'ESTRATEGIA',
                 team_somospadel: baseUser.team_somospadel
                     ? (Array.isArray(baseUser.team_somospadel) ? [...baseUser.team_somospadel] : baseUser.team_somospadel)
@@ -1979,6 +2037,7 @@ window.AdminViews.users = async function () {
                 }
             }
 
+            const savedSidePref = _parseAdminSideToken(formData.get('side_preference')) || 'INDIFF';
             const userData = {
                 name: rawName,
                 phone: rawPhone,
@@ -1990,7 +2049,8 @@ window.AdminViews.users = async function () {
                 status: formData.get('status'),
                 matches_played: parseInt(formData.get('matches_played') || 0),
                 team_somospadel: selectedTeams.length > 0 ? selectedTeams : null, // Save as Array
-                side_preference: formData.get('side_preference') || 'INDIFF',
+                side_preference: savedSidePref,
+                play_preference: sidePrefToAppPref(savedSidePref),
                 play_style: formData.get('play_style') || 'ESTRATEGIA'
             };
 

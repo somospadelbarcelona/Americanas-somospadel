@@ -129,9 +129,9 @@
                 if (window.CacheService) {
                     try { window.CacheService.delete('general', 'global_ranking'); } catch (e) {}
                 }
-                const cachedRanking = await window.CacheService.get('general', 'global_ranking_v4');
+                const cachedRanking = await window.CacheService.get('general', 'global_ranking_v5');
                 if (cachedRanking && Array.isArray(cachedRanking) && cachedRanking.length > 0) {
-                    console.log("⚡ [Ranking] Instant load from IndexedDB (v4 Official Ranking).");
+                    console.log("⚡ [Ranking] Instant load from IndexedDB (v5 Official Ranking).");
                     await render(cachedRanking);
                 } else {
                     content.innerHTML = '<div class="loader-container" style="display:flex; justify-content:center; align-items:center; height:60vh;"><div class="loader"></div></div>';
@@ -156,7 +156,7 @@
                 await render(freshRanking);
 
                 if (freshRanking && freshRanking.length > 0) {
-                    await window.CacheService.set('general', 'global_ranking_v4', freshRanking);
+                    await window.CacheService.set('general', 'global_ranking_v5', freshRanking);
                 }
             } catch (error) {
                 console.error("❌ [RankingController] Critical error in init:", error);
@@ -213,9 +213,9 @@
             // Fallback: si no tenemos la caché en memoria pero sí en IndexedDB, podemos usarla temporalmente
             if (!this._cachedRanking && window.CacheService) {
                 try {
-                    const localRanking = await window.CacheService.get('general', 'global_ranking_v4');
+                    const localRanking = await window.CacheService.get('general', 'global_ranking_v5');
                     if (localRanking && Array.isArray(localRanking) && localRanking.length > 0) {
-                        console.log("💾 [RankingController] Loaded backup ranking from IndexedDB (v4).");
+                        console.log("💾 [RankingController] Loaded backup ranking from IndexedDB (v5).");
                         this._cachedRanking = localRanking;
                     }
                 } catch (err) {
@@ -288,6 +288,11 @@
                         level: parseFloat(p.level || p.self_rate_level || 3.5),
                         gender: p.gender || 'chico',
                         photo_url: p.photo_url || null,
+                        side_preference: p.side_preference || null,
+                        play_preference: p.play_preference || null,
+                        preferred_side: p.preferred_side || null,
+                        position: p.position || p.posicion || null,
+                        team_somospadel: p.team_somospadel || null,
                         stats: {
                             americanas: { points: 0, played: 0, won: 0, lost: 0, gamesWon: 0, gamesLost: 0, court1Count: 0, categories: {} },
                             entrenos: { points: 0, played: 0, won: 0, lost: 0, gamesWon: 0, gamesLost: 0, court1Count: 0, categories: {} }
@@ -541,6 +546,11 @@
                         level: safeLevel,
                         gender: p.gender || 'chico',
                         photo_url: p.photo_url || p.photoURL || null,
+                        side_preference: p.side_preference || null,
+                        play_preference: p.play_preference || null,
+                        preferred_side: p.preferred_side || null,
+                        position: p.position || p.posicion || null,
+                        team_somospadel: p.team_somospadel || null,
                         referral_bonus_points: referralBonus,
                         stats: mergedStats,
                         badge: this.getLevelBadge(safeLevel)
@@ -628,6 +638,7 @@
             this._lastCacheTime = 0;
             if (window.CacheService) {
                 try {
+                    await window.CacheService.delete('general', 'global_ranking_v5');
                     await window.CacheService.delete('general', 'global_ranking_v4');
                     await window.CacheService.delete('general', 'global_ranking');
                 } catch (e) {

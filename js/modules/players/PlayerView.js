@@ -2266,10 +2266,14 @@
             if (!user) return 75;
             const lvl = parseFloat(user.level || user.nivel || 3.5);
             const base = Math.min(99, Math.max(50, Math.round(45 + (lvl * 10))));
-            const side = String(user.position || user.preferred_side || 'drive').toLowerCase();
-            
-            const isReves = side.includes('rev') || side.includes('izq');
-            const isDrive = side.includes('drv') || side.includes('der');
+            const sideInfo = (window.PadelFutCard && typeof window.PadelFutCard.resolvePlayerSide === 'function')
+                ? window.PadelFutCard.resolvePlayerSide(user)
+                : null;
+            const sideFallback = String(user.side_preference || user.play_preference || user.preferred_side || user.position || user.posicion || '')
+                .trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+            const isReves = sideInfo ? sideInfo.kind === 'REV' : (sideFallback.includes('rev') || sideFallback.includes('izq') || sideFallback.includes('left'));
+            const isDrive = sideInfo ? sideInfo.kind === 'DRV' : (sideFallback.includes('drive') || sideFallback.includes('drv') || sideFallback.includes('der') || sideFallback.includes('right'));
 
             switch (skillKey) {
                 case 'atk':
@@ -2287,7 +2291,18 @@
 
         renderTechHub() {
             const user = window.Store ? window.Store.getState('currentUser') : null;
-            const side = user?.preferred_side || user?.position || 'Drive (Derecha)';
+            const sideInfo = (window.PadelFutCard && typeof window.PadelFutCard.resolvePlayerSide === 'function')
+                ? window.PadelFutCard.resolvePlayerSide(user)
+                : null;
+            let side = sideInfo ? sideInfo.full : '';
+            if (!side) {
+                const rawSide = String(user?.side_preference || user?.play_preference || user?.preferred_side || user?.position || user?.posicion || '')
+                    .trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                if (rawSide.includes('rev') || rawSide.includes('izq') || rawSide.includes('left')) side = 'Revés (Izquierda)';
+                else if (rawSide.includes('drive') || rawSide.includes('drv') || rawSide.includes('der') || rawSide.includes('right')) side = 'Drive (Derecha)';
+                else if (rawSide.includes('indiff') || rawSide.includes('ambos') || rawSide.includes('poli')) side = 'Polivalente (Ambos lados)';
+                else side = 'Sin definir';
+            }
             const racket = user?.racket || user?.pala || 'Head Speed Pro';
             const playStyle = user?.play_style || 'Ofensivo / Táctico';
 

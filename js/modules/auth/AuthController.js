@@ -206,6 +206,7 @@
                     const password = (newRegisterForm.password ? newRegisterForm.password.value : '').trim();
                     const gender = newRegisterForm.gender ? newRegisterForm.gender.value : 'chico';
                     const play_preference = newRegisterForm.play_preference ? newRegisterForm.play_preference.value : 'drive';
+                    const side_preference = play_preference === 'reves' ? 'REVES' : (play_preference === 'drive' ? 'DRIVE' : 'INDIFF');
                     const level = newRegisterForm.self_rate_level ? (parseFloat(newRegisterForm.self_rate_level.value) || 3.5) : 3.5;
 
                     // Normalizar teléfono a 9 dígitos si viene con prefijo español
@@ -231,6 +232,7 @@
                             phone: finalPhone,
                             gender,
                             play_preference,
+                            side_preference,
                             level,
                             role: 'player'
                         };

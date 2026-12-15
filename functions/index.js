@@ -2104,6 +2104,11 @@ exports.recomputeLeaderboard = functions.https.onCall(async (data, context) => {
             level: parseFloat(p.level || 3.5),
             gender: p.gender || '?',
             photo_url: p.photo_url || p.photoURL || null,
+            side_preference: p.side_preference || null,
+            play_preference: p.play_preference || null,
+            preferred_side: p.preferred_side || null,
+            position: p.position || null,
+            team_somospadel: p.team_somospadel || null,
             points: p.ranking_points || p.points || 0,
             matches_played: p.matches_played || 0,
             orgId: p.orgId || 'global'
