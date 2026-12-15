@@ -482,6 +482,13 @@ function renderEntrenoCard(e) {
                             title="WhatsApp">
                         <i class="fab fa-whatsapp" style="font-size: 1rem; color: #fff !important;"></i>
                     </button>
+
+                    <button class="btn-micro" 
+                            style="background: linear-gradient(135deg, #FF6B00 0%, #FF4500 100%) !important; color: #ffffff !important; border: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px; box-shadow: 0 0 12px rgba(255, 107, 0, 0.75); font-weight: 950; font-size: 0.95rem;" 
+                            onclick="window.launchClubPlayerListEntreno('${e.id}')"
+                            title="Listado limpio de jugadores para el club (WhatsApp)">
+                        <span style="font-weight: 950; font-size: 0.95rem; color: #fff !important; line-height: 1;">L</span>
+                    </button>
                     
                     <button class="btn-micro" 
                             style="background: #475569 !important; color: #fff !important; border: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" 
@@ -1119,6 +1126,44 @@ window.launchWhatsAppShareEntreno = async (id) => {
         }
     } catch (err) {
         console.error("❌ Error en launchWhatsAppShareEntreno:", err);
+    }
+};
+
+// Compartir listado limpio de jugadores para el club (Botón L)
+window.launchClubPlayerListEntreno = async (id) => {
+    console.log("📋 launchClubPlayerListEntreno called for:", id);
+    try {
+        let evt = null;
+        if (window.EventService) {
+            try {
+                evt = await EventService.getById('entreno', id);
+            } catch (fetchErr) {
+                console.warn("⚠️ [launchClubPlayerListEntreno] Error al consultar Firestore:", fetchErr.message);
+            }
+        }
+        if (!evt) {
+            evt = window._currentEntrenosCache?.find(e => e.id === id);
+            if (!evt && window.CacheService) {
+                const cached = await window.CacheService.get('entrenos', 'all');
+                evt = cached?.find(e => e.id === id);
+            }
+        }
+        if (!evt) {
+            if (window.PremiumModal) {
+                window.PremiumModal.alert({ title: "Listado", message: "No se encontró el entreno para generar el listado.", type: 'warning' });
+            }
+            return;
+        }
+        if (window.WhatsAppService && typeof window.WhatsAppService.shareClubPlayerList === 'function') {
+            await window.WhatsAppService.shareClubPlayerList(evt);
+        } else {
+            const players = evt.players || evt.registeredPlayers || [];
+            const lines = players.map((p, i) => `${i + 1}. ${(typeof p === 'string' ? p : (p.name || 'Jugador'))}`);
+            const text = `*${(evt.name || 'ENTRENO').toUpperCase()}*\n\n*JUGADORES (${players.length}):*\n${lines.join('\n')}`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+        }
+    } catch (err) {
+        console.error("❌ Error en launchClubPlayerListEntreno:", err);
     }
 };
 

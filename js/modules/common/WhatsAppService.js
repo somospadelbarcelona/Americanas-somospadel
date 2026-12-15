@@ -580,6 +580,142 @@ window.WhatsAppService = {
         }
     },
 
+    /**
+     * Genera un listado limpio de jugadores (y suplentes) sin info de la app ni del club
+     * Pensado para que capitanes lo envíen directamente al club
+     */
+    generateClubPlayerList(event, richPlayers = null, richWaitlist = null) {
+        if (!event) return '';
+        const name = (event.name || 'ENTRENO').toUpperCase();
+        const dateStr = this._formatDate(event.date);
+        const timeStr = event.time || '10:00';
+        const endTimeStr = event.time_end ? ` - ${event.time_end}` : '';
+
+        const rawPlayers = richPlayers || event.players || event.registeredPlayers || [];
+        const seenPlayers = new Set();
+        const cleanPlayers = [];
+        rawPlayers.forEach(p => {
+            const obj = (typeof p === 'string') ? { id: p, name: p } : (p || {});
+            const key = String(obj.id || obj.uid || obj.name || '').trim();
+            if (!key || seenPlayers.has(key)) return;
+            seenPlayers.add(key);
+            cleanPlayers.push(obj);
+        });
+
+        const rawWaitlist = richWaitlist || this._getCombinedWaitlist(event);
+        const seenWaitlist = new Set();
+        const cleanWaitlist = [];
+        rawWaitlist.forEach(p => {
+            const obj = (typeof p === 'string') ? { id: p, name: p } : (p || {});
+            const key = String(obj.id || obj.uid || obj.name || '').trim();
+            if (!key || seenPlayers.has(key) || seenWaitlist.has(key)) return;
+            seenWaitlist.add(key);
+            cleanWaitlist.push(obj);
+        });
+
+        let msg = `*${name}*\n`;
+        if (dateStr || timeStr) {
+            msg += `📅 ${dateStr}${dateStr && timeStr ? ' · ' : ''}⏰ ${timeStr}${endTimeStr}\n`;
+        }
+        msg += `\n*JUGADORES (${cleanPlayers.length}):*\n`;
+        if (cleanPlayers.length === 0) {
+            msg += `_(Sin jugadores inscritos)_\n`;
+        } else {
+            cleanPlayers.forEach((p, idx) => {
+                const pName = (p.name || 'Jugador').trim();
+                msg += `${idx + 1}. ${pName}\n`;
+            });
+        }
+
+        if (cleanWaitlist.length > 0) {
+            msg += `\n*SUPLENTES (${cleanWaitlist.length}):*\n`;
+            cleanWaitlist.forEach((p, idx) => {
+                const pName = (p.name || 'Suplente').trim();
+                msg += `R${idx + 1}. ${pName}\n`;
+            });
+        }
+
+        return msg.trim();
+    },
+
+    /**
+     * Comparte por WhatsApp únicamente el listado limpio de jugadores para el club
+     */
+    async shareClubPlayerList(event) {
+        if (!event) return;
+        try {
+            if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(25);
+
+            let freshEvent = event;
+            if (event.id && window.EventService?.getById) {
+                try {
+                    const evtType = (event.type === 'entreno' || (event.name && event.name.toUpperCase().includes('ENTRENO'))) ? 'entreno' : 'americana';
+                    const fetched = await window.EventService.getById(evtType, event.id);
+                    if (fetched) {
+                        freshEvent = { ...event, ...fetched, id: event.id, type: evtType };
+                    }
+                } catch (fetchErr) {
+                    console.warn("⚠️ [WhatsAppService] Error fetching fresh event for club list:", fetchErr);
+                }
+            }
+
+            let richPlayers = null;
+            let richWaitlist = null;
+            const eventPlayers = freshEvent.players || freshEvent.registeredPlayers || [];
+            const eventWaitlist = this._getCombinedWaitlist(freshEvent);
+
+            if ((eventPlayers && eventPlayers.length > 0) || eventWaitlist.length > 0) {
+                try {
+                    let allUsers = window._allPlayersCache || window.allUsersCache;
+                    if (!allUsers && window.FirebaseDB?.players?.getAll) {
+                        try {
+                            allUsers = await window.FirebaseDB.players.getAll();
+                            window._allPlayersCache = allUsers;
+                        } catch (errDb) {
+                            allUsers = window.allUsersCache || [];
+                        }
+                    }
+                    const enrichNames = (list, fallbackName) => list.map(p => {
+                        const isStr = typeof p === 'string';
+                        const pid = isStr ? p : (p?.id || p?.uid);
+                        const user = (allUsers && Array.isArray(allUsers))
+                            ? allUsers.find(u => String(u.id) === String(pid) || String(u.uid) === String(pid))
+                            : null;
+                        const baseObj = isStr ? { id: pid } : (p || {});
+                        return {
+                            ...baseObj,
+                            id: pid,
+                            name: user ? user.name : (baseObj.name || fallbackName)
+                        };
+                    });
+                    if (eventPlayers.length > 0) richPlayers = enrichNames(eventPlayers, 'Jugador');
+                    if (eventWaitlist.length > 0) richWaitlist = enrichNames(eventWaitlist, 'Suplente');
+                } catch (pErr) {
+                    console.warn("⚠️ Club list enrichment fallback:", pErr);
+                }
+            }
+
+            const text = this.generateClubPlayerList(freshEvent, richPlayers, richWaitlist);
+
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).catch(() => {});
+                }
+            } catch (_) {}
+
+            if (window.NotificationService && typeof window.NotificationService.show === 'function') {
+                window.NotificationService.show("Listado limpio listo para enviar...", "success");
+            }
+
+            await this.shareText(text, `Listado Jugadores - ${freshEvent.name || 'Entreno'}`);
+        } catch (e) {
+            console.error("❌ Error en shareClubPlayerList:", e);
+            if (window.PremiumModal) {
+                window.PremiumModal.alert({ title: "Listado", message: "No se pudo generar el listado de jugadores.", type: 'warning' });
+            }
+        }
+    },
+
     _formatDate(dateString) {
         if (!dateString) return '';
         try {
