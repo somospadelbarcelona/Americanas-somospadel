@@ -245,6 +245,18 @@
                 streakText = `⚪ ${streakCount}E`;
             }
 
+            // Forma reciente (últimos 5 partidos finalizados)
+            const last5 = finishedMatches.slice(0, 5);
+            const recent5Count = last5.length;
+            const recentFormPoints = last5.reduce((acc, m) => acc + (m.result === 'won' ? 1 : (m.result === 'tied' ? 0.5 : 0)), 0);
+            const recentFormPct = recent5Count > 0 ? Math.round((recentFormPoints / recent5Count) * 100) : null;
+            const recentFormCodes = last5.map(m => m.result === 'won' ? 'W' : (m.result === 'tied' ? 'D' : 'L'));
+
+            // Medias de juegos por partido
+            const hasGameScores = total > 0 && (gamesWon + gamesLost) > 0;
+            const avgGamesFor = hasGameScores ? Number((gamesWon / total).toFixed(2)) : null;
+            const avgGamesAgainst = hasGameScores ? Number((gamesLost / total).toFixed(2)) : null;
+
             return {
                 totalMatches: total,
                 wins,
@@ -257,7 +269,12 @@
                 streakText,
                 streakColor,
                 streakCount,
-                streakType
+                streakType,
+                recent5Count,
+                recentFormPct,
+                recentFormCodes,
+                avgGamesFor,
+                avgGamesAgainst
             };
         },
 
@@ -274,7 +291,12 @@
                 streakText: '—',
                 streakColor: '#94a3b8',
                 streakCount: 0,
-                streakType: null
+                streakType: null,
+                recent5Count: 0,
+                recentFormPct: null,
+                recentFormCodes: [],
+                avgGamesFor: null,
+                avgGamesAgainst: null
             };
         }
     };
