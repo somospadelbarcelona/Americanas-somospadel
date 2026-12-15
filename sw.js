@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.12.14-flyer-carousel-v12';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.15-entrenos-waitlist-v13';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [

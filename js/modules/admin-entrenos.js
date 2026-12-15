@@ -383,6 +383,7 @@ function renderEntrenoCard(e) {
 
     // Level Text
     const levelText = (e.level && String(e.level).trim()) || (e.level_min && e.level_max ? `${e.level_min} - ${e.level_max}` : (e.level_min ? `${e.level_min}` : (e.level_max ? `Hasta ${e.level_max}` : '3.5 - 4.5')));
+    const waitlistCount = (Array.isArray(e.waitlist) ? e.waitlist.length : 0) + (e.waitlist_pending_user ? 1 : 0);
 
     return `
         <div class="glass-card-enterprise entreno-card-item" 
@@ -405,6 +406,7 @@ function renderEntrenoCard(e) {
                          <span style="display: flex; align-items: center; gap: 5px;"><i class="fas fa-signal" style="color: #F59E0B;"></i> <span style="color:#333; font-weight: 700;">Niv. ${levelText}</span></span>
                          <span onclick='window.openEditEntrenoModal(${JSON.stringify(e).replace(/'/g, "&#39;")})' style="cursor:pointer; display: flex; align-items: center; gap: 5px;" title="Gestionar participantes">
                             <i class="fas fa-users" style="color: #10B981;"></i> <span style="color:#000; font-weight:800;">${playersCount}</span><span style="opacity:0.5;">/${maxPlayers}</span>
+                            ${waitlistCount > 0 ? `<span style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74; font-size:0.65rem; font-weight:900; padding:1px 6px; border-radius:6px; margin-left:4px;">⏳ +${waitlistCount} RES.</span>` : ''}
                          </span>
                     </div>
                 </div>
@@ -1764,20 +1766,28 @@ window.loadEntrenoWaitlistUI = async (id, preloadedWaitlist = null) => {
             return;
         }
 
-        list.innerHTML = waitlist.map((p, i) => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid rgba(255,165,0,0.1); background:rgba(255,165,0,0.05); border-radius:6px; margin-bottom:4px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="width:20px; height:20px; background:#FFA500; color:black; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.7rem;">${i + 1}</div>
-                    <div style="display:flex; flex-direction:column;">
-                        <span style="color:black; font-size:0.85rem; font-weight:700;">${p.name || 'JUGADOR'}</span>
+        list.innerHTML = waitlist.map((p, i) => {
+            const pId = String(p.uid || p.id || '');
+            const safePid = pId.replace(/'/g, "\\'");
+            const safeEid = String(id).replace(/'/g, "\\'");
+            return `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; border-bottom:1px solid rgba(255,165,0,0.1); background:rgba(255,165,0,0.05); border-radius:6px; margin-bottom:4px; gap:8px;">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                    <div style="width:20px; height:20px; background:#FFA500; color:black; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.7rem; flex-shrink:0;">${i + 1}</div>
+                    <div style="display:flex; flex-direction:column; min-width:0;">
+                        <span style="color:black; font-size:0.85rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name || 'JUGADOR'}</span>
                         <span style="color:black; font-size:0.65rem; font-weight:700;">Nivel ${p.level || '3.5'} • ${p.gender || '?'}</span>
                     </div>
                 </div>
-                <div style="font-size:0.6rem; color:rgba(0,0,0,0.5); font-weight:600;">
-                    ${p.joinedAt ? new Date(p.joinedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                    <div style="font-size:0.6rem; color:rgba(0,0,0,0.5); font-weight:600;">
+                        ${p.joinedAt ? new Date(p.joinedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                    </div>
+                    ${pId ? `<button onclick="window.removeEntrenoPlayer('${safeEid}', '${safePid}')" title="Quitar de reserva" style="background:rgba(239,68,68,0.1); border:1px solid #ef4444; color:#ef4444; border-radius:6px; cursor:pointer; font-size:0.72rem; padding:4px 7px; font-weight:800;"><i class="fas fa-trash-alt"></i></button>` : ''}
                 </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
 
     } catch (e) {
         console.error("Waitlist error:", e);

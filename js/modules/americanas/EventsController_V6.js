@@ -5832,6 +5832,91 @@
             }).join('');
         }
 
+        getEventWaitlist(evt) {
+            if (!evt) return [];
+            const players = (evt.players && evt.players.length > 0) ? evt.players : (evt.registeredPlayers || []);
+            const enrolledIds = new Set(
+                players
+                    .map(p => (typeof p === 'string') ? p : String(p?.uid || p?.id || ''))
+                    .filter(Boolean)
+            );
+            const combined = [];
+            if (evt.waitlist_pending_user && typeof evt.waitlist_pending_user === 'object') {
+                combined.push({ ...evt.waitlist_pending_user, _isPendingConfirm: true });
+            }
+            if (Array.isArray(evt.waitlist)) {
+                evt.waitlist.forEach(p => {
+                    if (p) combined.push(typeof p === 'string' ? { id: p, uid: p, name: p } : { ...p });
+                });
+            }
+            const seen = new Set();
+            return combined.filter(p => {
+                const key = String(p.uid || p.id || p.name || '').trim();
+                if (!key || enrolledIds.has(key) || seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        }
+
+        buildEntrenoAvatarsHtml(playersList, playerCount) {
+            const list = Array.isArray(playersList) ? playersList : [];
+            const entrenoAvatars = list.slice(0, 6).map((p, idx) => {
+                const photo = p?.photoURL || p?.photo_url || p?.photo;
+                const initial = ((p && p.name) || 'J').charAt(0).toUpperCase();
+                const pName = ((p && p.name) || 'Jugador').replace(/"/g, '&quot;');
+                if (photo) {
+                    return `<img src="${photo}" alt="${pName}" title="${pName}" style="width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; margin-left:${idx === 0 ? '0' : '-8px'}; object-fit:cover; display:inline-block; box-shadow:0 2px 5px rgba(0,0,0,0.14);">`;
+                }
+                return `<span title="${pName}" style="width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; margin-left:${idx === 0 ? '0' : '-8px'}; background: linear-gradient(135deg, #1e1b4b, #312e81); color:#ffffff; font-size:0.62rem; font-weight:950; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.14);">${initial}</span>`;
+            }).join('');
+            const extraAvatarsCount = Math.max(0, (playerCount || list.length) - Math.min(list.length, 6));
+            return `
+                <div style="display:inline-flex; align-items:center;">
+                    ${entrenoAvatars || `<span style="font-size:0.7rem; color:#94a3b8; font-weight:700;">Sé el primero en apuntarte</span>`}
+                    ${extraAvatarsCount > 0 ? `<span style="width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; margin-left:-8px; background:#fff1f2; color:#be123c; font-size:0.58rem; font-weight:950; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.1);">+${extraAvatarsCount}</span>` : ''}
+                </div>
+            `;
+        }
+
+        buildEntrenoCourtDotsHtml(playerCount, maxCourts) {
+            return Array.from({ length: Math.min(maxCourts || 4, 8) }, (_, idx) => {
+                const courtFilledPlayers = Math.max(0, Math.min(4, (playerCount || 0) - idx * 4));
+                const isCourtFull = courtFilledPlayers >= 4;
+                const isCourtPartial = courtFilledPlayers > 0 && courtFilledPlayers < 4;
+                const bg = isCourtFull ? '#ff007f' : (isCourtPartial ? '#fbbf24' : '#e2e8f0');
+                const txt = isCourtFull ? '#ffffff' : (isCourtPartial ? '#78350f' : '#64748b');
+                return `<span title="Pista ${idx + 1}: ${courtFilledPlayers}/4" style="display:inline-flex; align-items:center; justify-content:center; padding: 2px 6px; border-radius: 6px; font-size: 0.56rem; font-weight: 950; background:${bg}; color:${txt}; letter-spacing:0.2px;">P${idx + 1} ${courtFilledPlayers}/4</span>`;
+            }).join('');
+        }
+
+        renderEntrenoWaitlistStrip(evt, waitlist) {
+            if (!waitlist || waitlist.length === 0) return '';
+            const escapeHtml = (val) => String(val || '').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const chipsHtml = waitlist.slice(0, 4).map((p, idx) => {
+                const rawName = (p.name || 'Suplente').trim();
+                const parts = rawName.split(/\s+/);
+                const shortName = parts.length > 1 ? `${parts[0]} ${parts[1].charAt(0)}.` : parts[0];
+                const safeName = escapeHtml(shortName);
+                const lvlNum = parseFloat(p.level || p.playtomic_level || p.self_rate_level);
+                const lvlTag = (!isNaN(lvlNum) && lvlNum > 0) ? ` <span style="opacity:0.75; font-weight:800;">(${lvlNum.toFixed(1)})</span>` : '';
+                const pendingTag = p._isPendingConfirm ? ` <span style="background:#16a34a; color:#ffffff; font-size:0.5rem; padding:1px 4px; border-radius:4px; font-weight:950;">CONFIRMANDO</span>` : '';
+                return `<span style="display:inline-flex; align-items:center; gap:3px; background:#ffffff; color:#9a3412; border:1px solid #fdba74; border-radius:7px; padding:2px 6px; font-size:0.62rem; font-weight:900; max-width:100%;"><span style="color:#ea580c; font-weight:950;">R${idx + 1}</span> · ${safeName}${lvlTag}${pendingTag}</span>`;
+            }).join('');
+            const extraCount = waitlist.length > 4 ? waitlist.length - 4 : 0;
+            return `
+                <div style="background: #fff7ed; border: 1px solid #fdba74; border-radius: 10px; padding: 6px 9px; margin-top: 8px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
+                        <span style="font-size: 0.62rem; font-weight: 950; color: #c2410c; letter-spacing: 0.3px;">⏳ SUPLENTES / RESERVA (${waitlist.length})</span>
+                        <span style="font-size: 0.56rem; font-weight: 900; color: #ea580c;">VER TODOS →</span>
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
+                        ${chipsHtml}
+                        ${extraCount > 0 ? `<span style="background:#ffedd5; color:#9a3412; border:1px solid #fdba74; border-radius:7px; padding:2px 6px; font-size:0.6rem; font-weight:950;">+${extraCount} más</span>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
         renderCard(evt, isFinished = false) {
             // ✅ LOGIC BLOCK (Restored)
             const players = (evt.players && evt.players.length > 0) ? evt.players : (evt.registeredPlayers || []);
@@ -5843,8 +5928,8 @@
             const maxCourts = parseInt(evt.courts || evt.max_courts || (evt.max_players ? Math.ceil(parseInt(evt.max_players) / 4) : 4));
             const maxPlayers = parseInt(evt.max_players || evt.maxPlayers || (maxCourts * 4));
             const user = this.state.currentUser;
-            const uid = user ? user.uid : '-';
-            const isJoined = players.some(p => p.uid === uid || p.id === uid);
+            const uid = user ? (user.uid || user.id) : '-';
+            const isJoined = players.some(p => String(p.uid || p.id) === String(uid));
             const isFull = playerCount >= maxPlayers;
             const hasStarted = this.hasEventStarted(evt.date, evt.time, evt.time_end || evt.timeEnd);
             const isLive = evt.status === 'live';
@@ -5855,10 +5940,11 @@
             isFinished = isFinishedEffective;
 
             // Waitlist Logic
-            const waitlist = evt.waitlist || [];
-            const isWaitlistPending = evt.waitlist_pending_user && (evt.waitlist_pending_user.uid === uid);
-            const isInWaitlist = waitlist.some(p => p.uid === uid);
-            const waitlistPos = waitlist.findIndex(p => p.uid === uid) + 1;
+            const waitlist = this.getEventWaitlist(evt);
+            const rawWaitlist = Array.isArray(evt.waitlist) ? evt.waitlist : [];
+            const isWaitlistPending = Boolean(evt.waitlist_pending_user && String(evt.waitlist_pending_user.uid || evt.waitlist_pending_user.id) === String(uid));
+            const isInWaitlist = rawWaitlist.some(p => String(p.uid || p.id) === String(uid));
+            const waitlistPos = rawWaitlist.findIndex(p => String(p.uid || p.id) === String(uid)) + 1;
 
             // Date Parsing
             const dateObj = this._parseDate(evt.date);
@@ -6125,32 +6211,10 @@
 
                 // Ocupación por pistas (ej. 2/3 pistas completas)
                 const fullCourts = Math.floor(playerCount / 4);
-                const courtDotsHtml = Array.from({ length: Math.min(maxCourts, 8) }, (_, idx) => {
-                    const courtFilledPlayers = Math.max(0, Math.min(4, playerCount - idx * 4));
-                    const isCourtFull = courtFilledPlayers >= 4;
-                    const isCourtPartial = courtFilledPlayers > 0 && courtFilledPlayers < 4;
-                    const bg = isCourtFull ? '#ff007f' : (isCourtPartial ? '#fbbf24' : '#e2e8f0');
-                    const txt = isCourtFull ? '#ffffff' : (isCourtPartial ? '#78350f' : '#64748b');
-                    return `<span title="Pista ${idx + 1}: ${courtFilledPlayers}/4" style="display:inline-flex; align-items:center; justify-content:center; padding: 2px 6px; border-radius: 6px; font-size: 0.56rem; font-weight: 950; background:${bg}; color:${txt}; letter-spacing:0.2px;">P${idx + 1} ${courtFilledPlayers}/4</span>`;
-                }).join('');
+                const courtDotsHtml = this.buildEntrenoCourtDotsHtml(playerCount, maxCourts);
 
                 // Avatares extendidos (hasta 6)
-                const entrenoAvatars = playersList.slice(0, 6).map((p, idx) => {
-                    const photo = p.photoURL || p.photo_url || p.photo;
-                    const initial = (p.name || 'J').charAt(0).toUpperCase();
-                    const pName = (p.name || 'Jugador').replace(/"/g, '&quot;');
-                    if (photo) {
-                        return `<img src="${photo}" alt="${pName}" title="${pName}" style="width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; margin-left:${idx === 0 ? '0' : '-8px'}; object-fit:cover; display:inline-block; box-shadow:0 2px 5px rgba(0,0,0,0.14);">`;
-                    }
-                    return `<span title="${pName}" style="width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; margin-left:${idx === 0 ? '0' : '-8px'}; background: linear-gradient(135deg, #1e1b4b, #312e81); color:#ffffff; font-size:0.62rem; font-weight:950; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.14);">${initial}</span>`;
-                }).join('');
-                const extraAvatarsCount = Math.max(0, playerCount - Math.min(playersList.length, 6));
-                const entrenoAvatarStack = `
-                    <div style="display:inline-flex; align-items:center;">
-                        ${entrenoAvatars || `<span style="font-size:0.7rem; color:#94a3b8; font-weight:700;">Sé el primero en apuntarte</span>`}
-                        ${extraAvatarsCount > 0 ? `<span style="width:26px; height:26px; border-radius:50%; border:2px solid #ffffff; margin-left:-8px; background:#fff1f2; color:#be123c; font-size:0.58rem; font-weight:950; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.1);">+${extraAvatarsCount}</span>` : ''}
-                    </div>
-                `;
+                const entrenoAvatarStack = this.buildEntrenoAvatarsHtml(playersList, playerCount);
 
                 const entrenoAccent = isLive ? '#ef4444' : '#ff007f';
                 const entrenoGradient = isLive
@@ -6216,6 +6280,7 @@
                                         <span id="event-players-label-${evt.id}" style="color: ${isFull ? '#dc2626' : '#be123c'}; font-weight: 950; flex-shrink: 0; background: ${isFull ? '#fee2e2' : '#fff1f2'}; padding: 1.5px 6px; border-radius: 6px; font-size: 0.7rem;">
                                             ${playerCount}/${maxPlayers} (${fullCourts}/${maxCourts}P)
                                         </span>
+                                        <span id="event-waitlist-label-${evt.id}" style="flex-shrink: 0;">${waitlist.length > 0 ? `<span style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74; padding:1.5px 5px; border-radius:6px; font-size:0.64rem; font-weight:950;">⏳ +${waitlist.length} RES.</span>` : ''}</span>
                                         <i id="event-players-icon-${evt.id}" style="display: none;"></i>
                                     </div>
                                 </div>
@@ -6242,7 +6307,7 @@
                                                 box-shadow: ${isJoined || isGenderMismatch || isEntrenoLockedForUser ? 'none' : '0 3px 10px rgba(255,0,127,0.28)'};
                                             ">
                                         <i id="event-fab-icon-${evt.id}" class="fas ${btnIcon}" style="font-size: 0.7rem; color: ${compactFabColor} !important;"></i>
-                                        <span id="event-fab-label-${evt.id}" style="white-space: nowrap; color: ${compactFabColor} !important;">${isCancelled ? 'ANULADO' : (isLive ? 'LIVE' : (isEntrenoLockedForUser && !isJoined ? 'EQUIPOS' : (isGenderMismatch && !isJoined ? btnLabel : (isJoined ? 'INSCRITO' : (isFull ? 'ESPERA' : 'UNIRME')))))}</span>
+                                        <span id="event-fab-label-${evt.id}" style="white-space: nowrap; color: ${compactFabColor} !important;">${isCancelled ? 'ANULADO' : (isLive ? 'LIVE' : (isEntrenoLockedForUser && !isJoined ? 'EQUIPOS' : (isGenderMismatch && !isJoined ? btnLabel : (isJoined ? 'INSCRITO' : (isInWaitlist ? `ESPERA (${waitlistPos})` : (isFull ? 'ESPERA' : 'UNIRME'))))))}</span>
                                     </button>
                                     <button type="button"
                                             onclick="window.EventsController.toggleCardExpansion('${evt.id}', event)"
@@ -6255,7 +6320,6 @@
                             <div style="width: 100%; height: 3.5px; background: #fff1f2; overflow: hidden;">
                                 <div id="event-progress-bar-${evt.id}" style="width: ${progress}%; height: 100%; background: ${isFull ? '#dc2626' : entrenoAccent}; transition: width 0.3s ease;"></div>
                             </div>
-                            <div id="event-waitlist-label-${evt.id}" style="display: none;"></div>
                             <span id="event-status-badge-${evt.id}" style="display: none;"></span>
                             <span id="event-status-capacity-${evt.id}" style="display: none;"></span>
                         </div>
@@ -6405,22 +6469,23 @@
 
                                 <!-- Avatares + Espera -->
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
-                                    ${entrenoAvatarStack}
+                                    <div id="event-avatars-${evt.id}">${entrenoAvatarStack}</div>
                                     <div style="display: flex; align-items: center; gap: 6px;">
                                         <div id="event-waitlist-label-${evt.id}">
-                                            ${waitlist.length > 0 ? `<span style="font-size: 0.62rem; font-weight: 950; color: #d97706;">+${waitlist.length} ESPERA</span>` : ''}
+                                            ${waitlist.length > 0 ? `<span style="font-size: 0.62rem; font-weight: 950; color: #c2410c; background: #fff7ed; border: 1px solid #fdba74; padding: 2px 7px; border-radius: 7px;">⏳ +${waitlist.length} SUPL.</span>` : ''}
                                         </div>
                                         <span style="font-size: 0.62rem; font-weight: 900; color: #be123c; background: #ffffff; border: 1px solid #fecdd3; padding: 3px 8px; border-radius: 8px;">INSCRITOS →</span>
                                     </div>
                                 </div>
 
                                 <!-- Ocupación por pistas + Barra -->
-                                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 7px;">
+                                <div id="event-court-dots-${evt.id}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 7px;">
                                     ${courtDotsHtml}
                                 </div>
                                 <div style="width: 100%; height: 5px; background: #ffe4e6; border-radius: 6px; overflow: hidden;">
                                     <div id="event-progress-bar-${evt.id}" style="width: ${progress}%; height: 100%; background: ${isFull ? '#dc2626' : entrenoAccent}; transition: width 0.3s ease;"></div>
                                 </div>
+                                <div id="event-waitlist-strip-${evt.id}">${this.renderEntrenoWaitlistStrip(evt, waitlist)}</div>
                             </div>
 
                             <!-- SEDE GPS + CHAT EN PALETA ENTRENOS -->
@@ -7329,6 +7394,8 @@
                 organizer: evt.organizer || '',
                 players: evt.players || evt.registeredPlayers || [],
                 registeredPlayers: evt.registeredPlayers || evt.players || [],
+                waitlist: evt.waitlist || [],
+                waitlist_pending_user: evt.waitlist_pending_user || null,
                 price_members: evt.price_members || evt.price_socio || evt.price || 10,
                 price_external: evt.price_external || evt.price_no_socio || evt.price_externo || evt.price || 10,
                 max_courts: maxCourts,
@@ -7344,9 +7411,17 @@
             // Fallback de seguridad en caso de no disponibilidad de WhatsAppService
             const fallbackCourts = parseInt(normalizedEvt.max_courts || maxCourts || 4);
             const maxPlayers = fallbackCourts * 4;
-            const remaining = Math.max(0, maxPlayers - (normalizedEvt.players ? normalizedEvt.players.length : 0));
+            const enrolledPlayers = normalizedEvt.players || [];
+            const remaining = Math.max(0, maxPlayers - enrolledPlayers.length);
             const organizerLine = normalizedEvt.organizer ? `👤 *Organizador:* ${normalizedEvt.organizer}\n` : '';
-            const shareText = `🎾 *SOMOSPADEL BCN - CONVOCATORIA DE PÁDEL* 🎾\n\n🏆 *${normalizedEvt.name}*\n📅 *Fecha:* ${normalizedEvt.date}\n🕒 *Horario:* ${normalizedEvt.time || '19:30 - 21:30'}\n📍 *Sede:* ${normalizedEvt.location}\n${organizerLine}👥 *Plazas libres:* ${remaining} de ${maxPlayers} plazas\n💰 *Precio:* ${normalizedEvt.price_members}€\n\n⚡ ¡Apúntate antes de que se agoten las plazas!\n👉 ${window.location.origin}`;
+            const enrolledLines = enrolledPlayers.length > 0
+                ? `\n\n👥 *INSCRIPCIONES (${enrolledPlayers.length}/${maxPlayers}):*\n` + enrolledPlayers.map((p, i) => `${i + 1}. ${(typeof p === 'string' ? p : (p.name || 'Jugador'))}`).join('\n')
+                : '';
+            const waitlistList = this.getEventWaitlist(normalizedEvt);
+            const waitlistLines = waitlistList.length > 0
+                ? `\n\n⏳ *SUPLENTES / LISTA DE ESPERA (${waitlistList.length}):*\n` + waitlistList.map((p, i) => `R${i + 1}. ${p.name || 'Suplente'}${p._isPendingConfirm ? ' _(Confirmando plaza)_' : ''}`).join('\n')
+                : '';
+            const shareText = `🎾 *SOMOSPADEL BCN - CONVOCATORIA DE PÁDEL* 🎾\n\n🏆 *${normalizedEvt.name}*\n📅 *Fecha:* ${normalizedEvt.date}\n🕒 *Horario:* ${normalizedEvt.time || '19:30 - 21:30'}\n📍 *Sede:* ${normalizedEvt.location}\n${organizerLine}👥 *Plazas libres:* ${remaining} de ${maxPlayers} plazas\n💰 *Precio:* ${normalizedEvt.price_members}€${enrolledLines}${waitlistLines}\n\n⚡ ¡Apúntate antes de que se agoten las plazas!\n👉 ${window.location.origin}`;
 
             const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
             window.open(whatsappUrl, '_blank');
@@ -9192,6 +9267,7 @@
             }
             modal.style.display = 'block';
 
+            try {
             // ✅ FIX V3: LECTURA DIRECTA ULTRA-SEGURA CON TIMEOUT (nunca bloquea la UI en 'CARGANDO JUGADORES...')
             try {
                 const collectionName = type === 'entreno' ? 'entrenos' : 'americanas';
@@ -9231,10 +9307,18 @@
                 return true;
             });
 
-            // ✅ CARGA Y DEDUPLICACIÓN DE SUPLENTES / RESERVAS (WAITLIST)
-            const rawWaitlist = Array.isArray(evt.waitlist) ? evt.waitlist : [];
+            // ✅ CARGA Y DEDUPLICACIÓN DE SUPLENTES / RESERVAS (WAITLIST + PENDING)
+            const rawWaitlistCombined = [];
+            if (evt.waitlist_pending_user && typeof evt.waitlist_pending_user === 'object') {
+                rawWaitlistCombined.push({ ...evt.waitlist_pending_user, isPendingConfirm: true });
+            }
+            if (Array.isArray(evt.waitlist)) {
+                evt.waitlist.forEach(p => {
+                    if (p) rawWaitlistCombined.push(typeof p === 'string' ? { id: p, uid: p, name: p } : { ...p });
+                });
+            }
             const seenWaitlistIds = new Set();
-            const uniqueWaitlist = rawWaitlist.filter(p => {
+            const uniqueWaitlist = rawWaitlistCombined.filter(p => {
                 const uid = (typeof p === 'string') ? p : (p.uid || p.id);
                 if (!uid || seenWaitlistIds.has(uid) || seenIds.has(uid)) return false;
                 seenWaitlistIds.add(uid);
@@ -9243,7 +9327,8 @@
             console.log(`⏳ [Inscritos] waitlist tiene ${uniqueWaitlist.length} reservas para evento: ${evt.name || id}`);
 
             // Evitar re-render y saltos de scroll si los datos de inscritos no han cambiado
-            const currentSig = `${id}_${uniqueRawList.length}_${uniqueWaitlist.length}_` + 
+            const pendingUidSig = evt.waitlist_pending_user ? (evt.waitlist_pending_user.uid || evt.waitlist_pending_user.id || '') : '';
+            const currentSig = `${id}_${uniqueRawList.length}_${uniqueWaitlist.length}_${pendingUidSig}_` + 
                 uniqueRawList.map(p => (typeof p === 'string' ? p : `${p.uid || p.id}_${p.partner_id || ''}_${p.level || ''}`)).join('|') +
                 '_WL_' + uniqueWaitlist.map(p => (typeof p === 'string' ? p : `${p.uid || p.id}`)).join('|') +
                 '_FP_' + (evt.fixed_pairs || []).map(fp => `${fp.player1_id || fp.player1_name || ''}_${fp.player2_id || fp.player2_name || ''}`).join('|');
@@ -9431,6 +9516,7 @@
                         if (!pData.name || pData.name === 'Jugador' || pData.name === 'Suplente') pData.name = raw.name || pData.name;
                     }
 
+                    pData.isPendingConfirm = Boolean(raw && raw.isPendingConfirm);
                     pData.waitlistIndex = idx + 1;
                     waitlistPlayers.push(pData);
                 });
@@ -9929,9 +10015,12 @@
 
                 let waitlistText = '';
                 if (waitlistPlayers.length > 0) {
-                    waitlistText = `\n\n*⏳ Lista de Espera / Reservas (${waitlistPlayers.length}):*\n` +
-                        waitlistPlayers.map((p, i) => `R${i + 1}. ${p.name} (LVL ${parseFloat(p.level || 3.5).toFixed(2)})`).join('\n');
+                    waitlistText = `\n\n*⏳ Lista de Espera / Suplentes (${waitlistPlayers.length}):*\n` +
+                        waitlistPlayers.map((p, i) => `R${i + 1}. ${p.name} (LVL ${parseFloat(p.level || 3.5).toFixed(2)})${p.isPendingConfirm ? ' · _(Confirmando plaza)_' : ''}`).join('\n');
                 }
+                const eventShareLink = (window.WhatsAppService && typeof window.WhatsAppService.getEventCanonicalUrl === 'function')
+                    ? window.WhatsAppService.getEventCanonicalUrl({ ...evt, type: type || evt.type })
+                    : window.location.origin;
                 const shareText = `🎾 *SOMOSPADEL BCN • CONVOCATORIA OFICIAL* 🎾\n` +
                     `🏆 *${eventTitle}*\n` +
                     `🕒 Horario: ${timeText} | 📍 ${eventLocation}\n` +
@@ -9939,19 +10028,24 @@
                     `📊 Nivel Medio: ${avgLevel} LVL | ⚖️ Equilibrio: ${balanceScore}%\n\n` +
                     `${playersList}` +
                     waitlistText + `\n\n` +
-                    `${slotsLeft > 0 ? `👉 ¡Entra a la App y reserva tu plaza antes de que se agoten!` : (waitlistPlayers.length > 0 ? `⏳ Plazas completas. Puedes apuntarte en lista de reserva desde la app.` : `🔥 ¡Nos vemos en la pista!`)}`;
+                    `${slotsLeft > 0 ? `👉 ¡Entra a la App y reserva tu plaza antes de que se agoten!` : (waitlistPlayers.length > 0 ? `⏳ Plazas completas. Puedes apuntarte en lista de reserva desde la app.` : `🔥 ¡Nos vemos en la pista!`)}\n` +
+                    `📲 ${eventShareLink}`;
 
-                if (navigator.share) {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(shareText).catch(() => {});
+                    }
+                } catch (_) {}
+
+                if (window.WhatsAppService && typeof window.WhatsAppService.shareText === 'function') {
+                    window.WhatsAppService.shareText(shareText, `Convocatoria SomosPadel - ${eventTitle}`);
+                } else if (navigator.share) {
                     navigator.share({
                         title: `Convocatoria SomosPadel - ${eventTitle}`,
                         text: shareText
                     }).catch(() => {});
-                } else if (navigator.clipboard) {
-                    navigator.clipboard.writeText(shareText).then(() => {
-                        alert('¡Convocatoria copiada al portapapeles para enviar por WhatsApp! 🚀');
-                    });
                 } else {
-                    window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank');
+                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
                 }
             };
 
@@ -10731,7 +10825,14 @@
             // ⏳ SUPLENTES / RESERVAS CARDS (COMPACTAS & MODERNAS)
             const waitlistCardsHtml = waitlistPlayers.map((player, idx) => {
                 const pid = player.id || player.uid;
-                const photo = player.photo_url || player.photoURL || 'img/logo_somospadel.png';
+                const isPlaytomic = Boolean(
+                    player.is_playtomic ||
+                    player.source === 'playtomic' ||
+                    (player.name && player.name.toLowerCase().includes('playtomic')) ||
+                    (pid && String(pid).includes('playtomic')) ||
+                    (player.playtomic_status === 'confirmed')
+                );
+                const photo = player.photo_url || player.photoURL || player.picture || 'img/logo_somospadel.png';
                 const level = parseFloat(player.level || 3.5).toFixed(2);
                 const teams = Array.isArray(player.team_somospadel) ? player.team_somospadel : (player.team_somospadel ? [player.team_somospadel] : []);
                 const position = player.position || (level > 3.6 ? 'Revés' : 'Drive');
@@ -10770,7 +10871,7 @@
                     transition: transform 0.15s, box-shadow 0.15s;
                 " onmouseover="this.style.boxShadow='0 4px 14px rgba(234, 88, 12, 0.12)'; this.style.transform='translateY(-1px)';" onmouseout="this.style.boxShadow='0 2px 8px rgba(234, 88, 12, 0.04)'; this.style.transform='none';">
                     <div style="display: flex; justify-content: space-between; align-items: center; padding: 2px 8px 3px; border-bottom: 1px solid #ffedd5;">
-                        <span style="font-size: 0.55rem; font-weight: 1000; color: #ea580c; text-transform: uppercase; letter-spacing: 0.5px;">⏳ RESERVA #${idx + 1}</span>
+                        <span style="font-size: 0.55rem; font-weight: 1000; color: #ea580c; text-transform: uppercase; letter-spacing: 0.5px;">⏳ RESERVA #${idx + 1}${player.isPendingConfirm ? ' · CONFIRMANDO' : ''}</span>
                         <span style="font-size: 0.52rem; font-weight: 800; color: #9a3412;"><i class="far fa-clock"></i> ${waitTimeText}</span>
                     </div>
 
@@ -11107,6 +11208,14 @@
                 let text = `🎾 *SOMOSPADEL BCN • ${badgeRonda}* 🎾\n`;
                 text += `🏆 *${eventName}*\n`;
                 text += `📅 ${eventDate} | 🕒 ${eventTime} | 📍 ${eventLocation}\n`;
+                if (waitlistPlayers.length > 0) {
+                    text += `⏳ *SUPLENTES / LISTA DE ESPERA (${waitlistPlayers.length}):*\n`;
+                    waitlistPlayers.forEach((p, idx) => {
+                        text += `R${idx + 1}. *${p.name || 'Suplente'}* (LVL ${parseFloat(p.level || 3.5).toFixed(2)})${p.isPendingConfirm ? ' · _(Confirmando plaza)_' : ''}\n`;
+                    });
+                    text += `\n`;
+                }
+
                 text += `----------------------------------\n`;
 
                 structuredCourtsList.forEach(c => {
@@ -11120,6 +11229,14 @@
                     text += `⚔️ *VS*\n`;
                     text += `🔴 *Pareja B:* ${pB1} & ${pB2}\n\n`;
                 });
+
+                if (waitlistPlayers.length > 0) {
+                    text += `⏳ *SUPLENTES / LISTA DE ESPERA (${waitlistPlayers.length}):*\n`;
+                    waitlistPlayers.forEach((p, idx) => {
+                        text += `R${idx + 1}. *${p.name || 'Suplente'}* (LVL ${parseFloat(p.level || 3.5).toFixed(2)})${p.isPendingConfirm ? ' · _(Confirmando plaza)_' : ''}\n`;
+                    });
+                    text += `\n`;
+                }
 
                 text += `----------------------------------\n`;
                 text += `📲 Sigue los marcadores y clasificación en directo en la app:\n`;
@@ -12306,9 +12423,24 @@
             if (prevFilter && prevFilter !== 'all' && window.filterBattleReady) {
                 window.filterBattleReady(prevFilter);
             }
-
-
-
+            } catch (renderErr) {
+                console.error('❌ [Inscritos] Error renderizando modal:', renderErr);
+                const errMsg = String((renderErr && renderErr.message) || 'Error inesperado cargando la convocatoria').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const fallbackModal = document.getElementById('inscritos-modal');
+                if (fallbackModal) {
+                    fallbackModal.innerHTML = `
+                        <div style="padding: 40px 20px; max-width: 440px; margin: 40px auto; text-align: center; background: #ffffff; border: 1.5px solid #fecaca; border-radius: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.08);">
+                            <div style="font-size: 2rem; margin-bottom: 10px;">⚠️</div>
+                            <h3 style="margin: 0 0 8px; font-weight: 950; color: #0f172a;">No se pudieron mostrar los jugadores</h3>
+                            <p style="margin: 0 0 18px; font-size: 0.82rem; color: #64748b; font-weight: 600;">${errMsg}</p>
+                            <div style="display: flex; gap: 10px; justify-content: center;">
+                                <button onclick="window.EventsController?.showInscritosModal('${String(id).replace(/'/g, "\\'")}', '${String(type || 'entreno').replace(/'/g, "\\'")}')" style="background: #0284c7; color: #ffffff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 900; cursor: pointer;">REINTENTAR</button>
+                                <button onclick="if(window.closeBattleReadyModal){window.closeBattleReadyModal();}else{const m=document.getElementById('inscritos-modal');if(m)m.style.display='none';}" style="background: #0f172a; color: #ffffff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 900; cursor: pointer;">CERRAR</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
         }
 
         _renderEventTabHeader(eventId, tabId, label, icon) {
@@ -12405,7 +12537,7 @@
 
         smartUpdate(events) {
             const user = this.state.currentUser;
-            const uid = user ? user.uid : '-';
+            const uid = user ? (user.uid || user.id) : '-';
 
             // 0. Si no hay eventos, o si falta alguna tarjeta en el DOM, forzar render completo
             if (!events || events.length === 0) {
@@ -12444,34 +12576,64 @@
                 const maxCourts = parseInt(evt.max_courts || evt.courts || 4);
                 const maxPlayers = maxCourts * 4;
                 const isFull = playerCount >= maxPlayers;
-                const waitlist = evt.waitlist || [];
+                const waitlist = this.getEventWaitlist(evt);
+                const rawWaitlist = Array.isArray(evt.waitlist) ? evt.waitlist : [];
+                const isMinCard = card.classList.contains('card-view-minimized');
+                const fullCourts = Math.floor(playerCount / 4);
 
                 const playersLabel = document.getElementById(`event-players-label-${evt.id}`);
                 if (playersLabel) {
-                    const newText = `${playerCount} / ${maxPlayers} Plazas`;
+                    const newText = (isEntreno && isMinCard)
+                        ? `${playerCount}/${maxPlayers} (${fullCourts}/${maxCourts}P)`
+                        : `${playerCount} / ${maxPlayers} Plazas`;
                     if (playersLabel.innerText !== newText) {
                         playersLabel.innerText = newText;
-                        playersLabel.style.color = isFull ? '#dc2626' : '#0f172a';
+                        playersLabel.style.color = isFull ? '#dc2626' : (isEntreno && isMinCard ? '#be123c' : '#0f172a');
                         const icon = document.getElementById(`event-players-icon-${evt.id}`);
-                        if (icon) icon.style.color = isFull ? '#dc2626' : (isEntreno ? '#0284c7' : '#ec4899');
+                        if (icon) icon.style.color = isFull ? '#dc2626' : (isEntreno ? '#ff007f' : '#ec4899');
                     }
                 }
                 const isFinished = evt.status === 'finished' || evt.status === 'completed' || evt.status === 'finalizado' || this.isEventFinished(evt);
 
                 const wlLabel = document.getElementById(`event-waitlist-label-${evt.id}`);
                 if (wlLabel) {
-                    const newWl = (!isFinished && waitlist.length > 0) ? `<div style="margin-top: 5px; font-size: 0.65rem; font-weight: 900; color: #eab308; text-transform: uppercase;">+${waitlist.length} EN ESPERA</div>` : '';
+                    let newWl = '';
+                    if (!isFinished && waitlist.length > 0) {
+                        if (isEntreno) {
+                            newWl = isMinCard
+                                ? `<span style="background:#fff7ed; color:#c2410c; border:1px solid #fdba74; padding:1.5px 5px; border-radius:6px; font-size:0.64rem; font-weight:950;">⏳ +${waitlist.length} RES.</span>`
+                                : `<span style="font-size: 0.62rem; font-weight: 950; color: #c2410c; background: #fff7ed; border: 1px solid #fdba74; padding: 2px 7px; border-radius: 7px;">⏳ +${waitlist.length} SUPL.</span>`;
+                        } else {
+                            newWl = `<span style="font-size: 0.58rem; font-weight: 900; color: #d97706; text-transform: uppercase; line-height: 1;">+${waitlist.length} esp.</span>`;
+                        }
+                    }
                     if (wlLabel.innerHTML !== newWl) wlLabel.innerHTML = newWl;
                 }
 
+                const wlStrip = document.getElementById(`event-waitlist-strip-${evt.id}`);
+                if (wlStrip && isEntreno) {
+                    const newStrip = !isFinished ? this.renderEntrenoWaitlistStrip(evt, waitlist) : '';
+                    if (wlStrip.innerHTML !== newStrip) wlStrip.innerHTML = newStrip;
+                }
+
+                const avatarsEl = document.getElementById(`event-avatars-${evt.id}`);
+                if (avatarsEl && isEntreno) {
+                    avatarsEl.innerHTML = this.buildEntrenoAvatarsHtml(players, playerCount);
+                }
+
+                const courtDotsEl = document.getElementById(`event-court-dots-${evt.id}`);
+                if (courtDotsEl && isEntreno) {
+                    courtDotsEl.innerHTML = this.buildEntrenoCourtDotsHtml(playerCount, maxCourts);
+                }
+
                 // 2. Update FAB & Actions
-                const isJoined = players.some(p => p.uid === uid || p.id === uid);
+                const isJoined = players.some(p => String(p.uid || p.id) === String(uid));
                 const isLive = evt.status === 'live';
                 const isCancelled = evt.status === 'cancelled';
                 const isPairing = evt.status === 'pairing';
-                const isWaitlistPending = evt.waitlist_pending_user && (evt.waitlist_pending_user.uid === uid);
-                const isInWaitlist = waitlist.some(p => p.uid === uid);
-                const waitlistPos = waitlist.findIndex(p => p.uid === uid) + 1;
+                const isWaitlistPending = Boolean(evt.waitlist_pending_user && String(evt.waitlist_pending_user.uid || evt.waitlist_pending_user.id) === String(uid));
+                const isInWaitlist = rawWaitlist.some(p => String(p.uid || p.id) === String(uid));
+                const waitlistPos = rawWaitlist.findIndex(p => String(p.uid || p.id) === String(uid)) + 1;
 
                 let btnLabel = 'ENTRAR';
                 let btnIcon = 'fa-play';
@@ -12597,7 +12759,7 @@
                     const isMinCard = card.classList.contains('card-view-minimized');
                     let displayLabel = btnLabel;
                     if (isMinCard) {
-                        displayLabel = isFinished ? btnLabel : (isCancelled ? 'ANULADO' : (isLive ? 'LIVE' : (isGenderMismatch && !isJoined ? btnLabel : (btnLabel === 'CLAVE ACCESO 🔒' ? 'CLAVE' : (isJoined ? 'INSCRITO' : (isFull && !isJoined ? 'ESPERA' : 'UNIRME'))))));
+                        displayLabel = isFinished ? btnLabel : (isCancelled ? 'ANULADO' : (isLive ? 'LIVE' : (isGenderMismatch && !isJoined ? btnLabel : (btnLabel === 'CLAVE ACCESO 🔒' ? 'CLAVE' : (isJoined ? 'INSCRITO' : (isInWaitlist ? `ESPERA (${waitlistPos})` : (isFull && !isJoined ? 'ESPERA' : 'UNIRME')))))));
                     }
                     if (fabLabel && fabLabel.innerText !== displayLabel) {
                         fabLabel.innerText = displayLabel;

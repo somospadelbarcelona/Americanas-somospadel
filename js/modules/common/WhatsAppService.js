@@ -155,12 +155,40 @@ window.WhatsAppService = {
     },
 
     /**
+     * Combina waitlist_pending_user y waitlist deduplicando y excluyendo titulares
+     */
+    _getCombinedWaitlist(event) {
+        if (!event) return [];
+        const enrolled = event.players || event.registeredPlayers || [];
+        const enrolledIds = new Set(
+            enrolled.map(p => (typeof p === 'string') ? p : String(p?.uid || p?.id || '')).filter(Boolean)
+        );
+        const combined = [];
+        if (event.waitlist_pending_user && typeof event.waitlist_pending_user === 'object') {
+            combined.push({ ...event.waitlist_pending_user, _isPendingConfirm: true });
+        }
+        if (Array.isArray(event.waitlist)) {
+            event.waitlist.forEach(p => {
+                if (p) combined.push(typeof p === 'string' ? { id: p, uid: p, name: p } : { ...p });
+            });
+        }
+        const seen = new Set();
+        return combined.filter(p => {
+            const key = String(p.uid || p.id || p.name || '').trim();
+            if (!key || enrolledIds.has(key) || seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    },
+
+    /**
      * Genera un mensaje formateado para WhatsApp (Broadcast Pro 9.0)
      * @param {Object} event - Objeto del evento
      * @param {Array} richPlayers - Lista de jugadores enriquecida con nivel/género
      * @param {string} mode - 'pro' (Oficial Pro), 'flash' (Últimas Plazas), 'list' (Solo Lista)
+     * @param {Array} richWaitlist - Lista de suplentes/lista de espera enriquecida
      */
-    generateMessage(event, richPlayers = null, mode = 'pro') {
+    generateMessage(event, richPlayers = null, mode = 'pro', richWaitlist = null) {
         if (!event) return '';
 
         const name = (event.name || 'TORNEO SOMOSPADEL').toUpperCase();
@@ -198,6 +226,7 @@ window.WhatsAppService = {
         }
 
         const displayList = (richPlayers || players || []).map(p => ({ ...(typeof p === 'string' ? { id: p, name: p } : (p || {})) }));
+        const waitlistDisplay = (richWaitlist || this._getCombinedWaitlist(event)).map(p => ({ ...(typeof p === 'string' ? { id: p, name: p } : (p || {})) }));
         const metrics = this._calculateEventMetrics(displayList);
         const progressBar = this._generateProgressBar(players.length, maxPlayers);
 
@@ -406,7 +435,9 @@ window.WhatsAppService = {
         msg += `📊 *Ocupación (${players.length}/${maxPlayers}):*\n`;
         msg += `[${progressBar}] · `;
         if (spotsLeft === 0) {
-            msg += `🔴 *¡CUADRO COMPLETO!*\n`;
+            msg += waitlistDisplay.length > 0
+                ? `🔴 *¡CUADRO COMPLETO!* · ⏳ ${waitlistDisplay.length} en lista de espera\n`
+                : `🔴 *¡CUADRO COMPLETO!*\n`;
         } else if (spotsLeft === 1) {
             msg += `🔥 *¡ÚLTIMA PLAZA DISPONIBLE!*\n`;
         } else {
@@ -423,6 +454,23 @@ window.WhatsAppService = {
         // Lista de inscritos con contador exacto
         msg += `👥 *INSCRIPCIONES (${players.length}/${maxPlayers}):*\n`;
         msg += playerListText;
+
+        // Lista de suplentes / lista de espera
+        if (waitlistDisplay.length > 0) {
+            msg += `\n⏳ *SUPLENTES / LISTA DE ESPERA (${waitlistDisplay.length}):*\n`;
+            waitlistDisplay.forEach((p, idx) => {
+                const pName = p.name ? String(p.name).trim() : 'Suplente';
+                const lvl = p.level || p.playtomic_level || p.self_rate_level || '';
+                const lvlNum = parseFloat(lvl);
+                const lvlStr = (!isNaN(lvlNum) && lvlNum > 0) ? ` _(N${lvlNum.toFixed(2)})_` : '';
+                let gIcon = '🎾';
+                const g = (p.gender || '').toLowerCase();
+                if (['male', 'chico', 'hombre', 'masculino'].includes(g)) gIcon = '🚹';
+                else if (['female', 'chica', 'mujer', 'femenino'].includes(g)) gIcon = '🚺';
+                const pendingTag = p._isPendingConfirm ? ' · _(Confirmando plaza)_' : '';
+                msg += `R${idx + 1}. ${gIcon} *${pName}*${lvlStr}${pendingTag}\n`;
+            });
+        }
 
         // Tarifas y CTA directo
         msg += `\n─────────────────────────\n`;
@@ -462,10 +510,12 @@ window.WhatsAppService = {
                 }
             }
 
-            // Enriquecer jugadores con niveles actualizados y género
+            // Enriquecer jugadores y suplentes con niveles actualizados y género
             let richPlayers = null;
+            let richWaitlist = null;
             const eventPlayers = freshEvent.players || freshEvent.registeredPlayers || [];
-            if (eventPlayers && eventPlayers.length > 0) {
+            const eventWaitlist = this._getCombinedWaitlist(freshEvent);
+            if ((eventPlayers && eventPlayers.length > 0) || eventWaitlist.length > 0) {
                 try {
                     let allUsers = window._allPlayersCache || window.allUsersCache;
                     if (!allUsers && window.FirebaseDB?.players?.getAll) {
@@ -476,21 +526,28 @@ window.WhatsAppService = {
                             allUsers = window.allUsersCache || [];
                         }
                     }
-                    if (allUsers && Array.isArray(allUsers) && allUsers.length > 0) {
-                        richPlayers = eventPlayers.map(p => {
-                            const isStr = typeof p === 'string';
-                            const pid = isStr ? p : (p?.id || p?.uid);
-                            const user = allUsers.find(u => (u.id === pid) || (u.uid === pid));
-                            const baseObj = isStr ? { id: pid } : (p || {});
-                            return {
-                                ...baseObj,
-                                id: pid,
-                                name: user ? user.name : (baseObj.name || 'Jugador'),
-                                level: user ? (user.level || user.self_rate_level || baseObj.level) : baseObj.level,
-                                gender: user ? user.gender : (baseObj.gender || null),
-                                teams: user ? (user.team_somospadel || user.EQUIPOS || user.equipos) : (baseObj.teams || null)
-                            };
-                        });
+                    const enrichList = (list, fallbackName) => list.map(p => {
+                        const isStr = typeof p === 'string';
+                        const pid = isStr ? p : (p?.id || p?.uid);
+                        const user = (allUsers && Array.isArray(allUsers))
+                            ? allUsers.find(u => String(u.id) === String(pid) || String(u.uid) === String(pid))
+                            : null;
+                        const baseObj = isStr ? { id: pid } : (p || {});
+                        return {
+                            ...baseObj,
+                            id: pid,
+                            name: user ? user.name : (baseObj.name || fallbackName),
+                            level: user ? (user.level || user.self_rate_level || baseObj.level) : baseObj.level,
+                            gender: user ? user.gender : (baseObj.gender || null),
+                            teams: user ? (user.team_somospadel || user.EQUIPOS || user.equipos) : (baseObj.teams || null),
+                            _isPendingConfirm: Boolean(baseObj._isPendingConfirm)
+                        };
+                    });
+                    if (eventPlayers && eventPlayers.length > 0) {
+                        richPlayers = enrichList(eventPlayers, 'Jugador');
+                    }
+                    if (eventWaitlist.length > 0) {
+                        richWaitlist = enrichList(eventWaitlist, 'Suplente');
                     }
                 } catch (pErr) {
                     console.warn("⚠️ Player enrichment fallback:", pErr);
@@ -498,7 +555,7 @@ window.WhatsAppService = {
             }
 
             // Generar el mensaje optimizado para WhatsApp con el evento 100% actualizado
-            const text = this.generateMessage(freshEvent, richPlayers);
+            const text = this.generateMessage(freshEvent, richPlayers, 'pro', richWaitlist);
 
             // Copia de seguridad automática en el portapapeles (sin agotar la activación táctil de usuario)
             try {

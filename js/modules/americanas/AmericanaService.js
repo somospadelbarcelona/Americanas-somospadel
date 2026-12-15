@@ -558,16 +558,20 @@
                     const doc = await transaction.get(eventRef);
                     if (!doc.exists) throw new Error("Evento no encontrado");
                     const event = doc.data();
+                    const players = event.players || event.registeredPlayers || [];
                     const waitlist = event.waitlist || [];
                     const currentUid = user.uid || user.id;
 
-                    if (waitlist.find(p => (p.uid || p.id) === currentUid)) throw new Error("Ya estás en lista de espera.");
+                    if (players.find(p => String(p.uid || p.id) === String(currentUid))) throw new Error("Ya estás inscrito en este evento.");
+                    if (waitlist.find(p => String(p.uid || p.id) === String(currentUid))) throw new Error("Ya estás en lista de espera.");
 
                     this.validateGender(event.category, user.gender, event.name);
 
                     waitlist.push({
                         uid: currentUid, id: currentUid,
                         name: (user.name || 'Jugador').toUpperCase(),
+                        level: parseFloat(user.level || user.playtomic_level || user.self_rate_level || 3.5),
+                        photoURL: user.photoURL || user.photo_url || null,
                         gender: user.gender || 'M',
                         joinedAt: new Date().toISOString()
                     });
@@ -590,7 +594,7 @@
                     if (!doc.exists) throw new Error("Evento no encontrado");
                     const event = doc.data();
                     const currentWaitlist = event.waitlist || [];
-                    const newWaitlist = currentWaitlist.filter(p => (p.uid || p.id) !== userId);
+                    const newWaitlist = currentWaitlist.filter(p => String(p.uid || p.id) !== String(userId));
                     transaction.update(eventRef, { waitlist: newWaitlist });
                     return { success: true };
                 });
