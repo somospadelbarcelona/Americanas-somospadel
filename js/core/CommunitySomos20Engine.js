@@ -21,6 +21,8 @@
     const STORAGE_DECISION_KEY = 'sp_c20_decision_v5';
     const STORAGE_DISMISSED_RECS_KEY = 'sp_c20_dismissed_recs_v1';
     const STORAGE_DAILY_OPS_DONE_KEY = 'sp_c20_daily_ops_done_v1';
+    const STORAGE_OFFICE_FEED_KEY = 'sp_c20_office_feed_v1';
+    const STORAGE_CUSTOM_DAILY_OPS_KEY = 'sp_c20_custom_daily_ops_v1';
     const STORAGE_GEMINI_KEY = 'somospadel_gemini_api_key';
     const STORAGE_GEMINI_MODEL_KEY = 'somospadel_gemini_model';
     const GEMINI_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
@@ -652,12 +654,18 @@
             this.progressPct = 0;
             this.listeners = [];
             this.officeListeners = [];
-            this.officeFeed = [];
+            const savedFeed = this._loadLocal(STORAGE_OFFICE_FEED_KEY, []);
+            this.officeFeed = Array.isArray(savedFeed) ? savedFeed.filter(Boolean).slice(0, 40) : [];
+            const savedCustomOps = this._loadLocal(STORAGE_CUSTOM_DAILY_OPS_KEY, []);
+            this.customDailyOps = Array.isArray(savedCustomOps) ? savedCustomOps.filter(Boolean) : [];
+            this._customOpsDirty = false;
             this.officePaused = false;
             this.officeCostMode = 'BAJO (CACHEADO €0)';
             this.officeAgentTasks = {};
             this._officeQueue = [];
             this._officeThreadCursor = 0;
+            this._recentOfficeTexts = [];
+            this._lastAutoGeminiOfficeTs = 0;
             this.dailyOps = [];
             this.completedDailyOps = this._loadDailyOpsDoneToday();
         }
@@ -827,6 +835,15 @@
                             this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
                         }
                     }
+                    if (!this._customOpsDirty && Array.isArray(data.customDailyOps)) {
+                        this.customDailyOps = data.customDailyOps.filter(Boolean);
+                        this._saveLocal(STORAGE_CUSTOM_DAILY_OPS_KEY, this.customDailyOps);
+                        this.dailyOps = this.buildDailyOperations(this.livePulse);
+                    }
+                    if (this.officeFeed.length === 0 && Array.isArray(data.officeFeed)) {
+                        this.officeFeed = data.officeFeed.filter(Boolean).slice(0, 40);
+                        this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
+                    }
                 }
 
                 const contentSnap = await window.db.collection('community_20_content')
@@ -862,6 +879,8 @@
                         agentStates: this.agentStates,
                         boardroom: this.boardroom,
                         dismissedRecommendationIds: this.dismissedRecommendationIds,
+                        customDailyOps: this.customDailyOps,
+                        officeFeed: (this.officeFeed || []).slice(0, 20),
                         updatedAt: new Date().toISOString()
                     }, { merge: true }),
                     3000
@@ -1264,6 +1283,12 @@
             const doneSet = new Set(Array.isArray(this.completedDailyOps) ? this.completedDailyOps : []);
             const ops = [];
 
+            // 0. Tareas personalizadas promocionadas desde el chat de la Sede 3D
+            (this.customDailyOps || []).forEach(cOp => {
+                if (!cOp || !cOp.id || doneSet.has(cOp.id)) return;
+                ops.push(cOp);
+            });
+
             // 1. Llenar plazas libres reales con candidatos no inscritos
             (p.lowFillEvents || []).slice(0, 2).forEach(ev => {
                 const id = `op_fill_${ev.id}`;
@@ -1413,6 +1438,12 @@
 
         completeDailyOp(opId) {
             if (!opId) return false;
+            if (String(opId).startsWith('op_custom_')) {
+                this._customOpsDirty = true;
+                this.customDailyOps = (this.customDailyOps || []).filter(op => op && op.id !== opId);
+                this._saveLocal(STORAGE_CUSTOM_DAILY_OPS_KEY, this.customDailyOps);
+                this._saveConfigToFirestore();
+            }
             if (!this.completedDailyOps.includes(opId)) {
                 this.completedDailyOps.push(opId);
                 this._saveDailyOpsDoneToday();
@@ -1456,170 +1487,312 @@
             const p = pulse || this.livePulse || {};
             const totalPlayers = p.totalPlayers || 0;
             const noLvl = p.playersWithoutLevel || 0;
-            const ev = (p.lowFillEvents && p.lowFillEvents[0]) || p.featuredEvent || null;
-            const evName = ev ? ev.name : 'la próxima Americana BCN';
-            const evClub = ev ? ev.club : 'Barcelona';
-            const evFree = ev ? ev.free : 4;
-            const evPct = ev ? ev.fillPct : 72;
-            const cand1 = ev && ev.suggestedPlayers && ev.suggestedPlayers[0] ? ev.suggestedPlayers[0].name : 'jugadores compatibles';
-            const cand2 = ev && ev.suggestedPlayers && ev.suggestedPlayers[1] ? ev.suggestedPlayers[1].name : 'grupo de nivel medio';
-            const staleCount = (p.eventsNeedingClosure || []).length;
-            const staleName = staleCount > 0 ? p.eventsNeedingClosure[0].name : '';
-            const incompleteCount = (p.incompleteOpenMatches || []).length;
-            const incompleteClub = incompleteCount > 0 ? p.incompleteOpenMatches[0].club : 'pista abierta';
-            const ordersCount = (p.pendingOrders || []).length;
-            const orderClient = ordersCount > 0 ? p.pendingOrders[0].customerName : 'un jugador';
-            const top1 = p.topPlayers && p.topPlayers[0] ? p.topPlayers[0].name : 'nuestro nº1 ELO';
-            const missingSample = p.playersMissingLevelList && p.playersMissingLevelList[0] ? p.playersMissingLevelList[0].name : 'nuevos registros';
+            const lowFillList = Array.isArray(p.lowFillEvents) ? p.lowFillEvents : [];
+            const ev1 = lowFillList[0] || p.featuredEvent || null;
+            const ev2 = lowFillList[1] || ev1;
+            const ev1Name = ev1 ? ev1.name : 'la próxima Americana BCN';
+            const ev1Club = ev1 ? ev1.club : 'Barcelona';
+            const ev1Free = ev1 && typeof ev1.free === 'number' ? ev1.free : 4;
+            const ev1Pct = ev1 && typeof ev1.fillPct === 'number' ? ev1.fillPct : 72;
+            const ev2Name = ev2 ? ev2.name : 'el Entreno de esta tarde';
+            const ev2Club = ev2 ? ev2.club : 'Diagonal';
+            const ev2Free = ev2 && typeof ev2.free === 'number' ? ev2.free : 3;
+
+            const sug1 = ev1 && ev1.suggestedPlayers && ev1.suggestedPlayers[0] ? ev1.suggestedPlayers[0].name : 'Marc Soler';
+            const sug2 = ev1 && ev1.suggestedPlayers && ev1.suggestedPlayers[1] ? ev1.suggestedPlayers[1].name : 'Laura Vidal';
+            const sug3 = ev2 && ev2.suggestedPlayers && ev2.suggestedPlayers[0] ? ev2.suggestedPlayers[0].name : 'Javi Ruiz';
+
+            const staleList = Array.isArray(p.eventsNeedingClosure) ? p.eventsNeedingClosure : [];
+            const staleCount = staleList.length;
+            const staleName = staleCount > 0 ? staleList[0].name : 'la americana de ayer';
+
+            const incompleteList = Array.isArray(p.incompleteOpenMatches) ? p.incompleteOpenMatches : [];
+            const incompleteCount = incompleteList.length;
+            const incompleteClub = incompleteCount > 0 ? incompleteList[0].club : 'Indoor Hospitalet';
+
+            const ordersList = Array.isArray(p.pendingOrders) ? p.pendingOrders : [];
+            const ordersCount = ordersList.length;
+            const orderClient = ordersCount > 0 ? ordersList[0].customerName : 'un jugador del club';
+
+            const top1 = p.topPlayers && p.topPlayers[0] ? p.topPlayers[0].name : 'el líder del ranking';
+            const top2 = p.topPlayers && p.topPlayers[1] ? p.topPlayers[1].name : 'el segundo clasificado';
+            const missingSample = p.playersMissingLevelList && p.playersMissingLevelList[0]
+                ? p.playersMissingLevelList[0].name
+                : 'los nuevos inscritos';
+            const recentPlayer = p.recentPlayers && p.recentPlayers[0]
+                ? p.recentPlayers[0].name
+                : missingSample;
 
             const threads = [];
 
-            // Hilo 1: Ocupación y captación directa desde datos reales
+            // Escenario 1: Ocupación y cierre de huecos reales en eventos
             threads.push([
                 {
                     from: 'gr_atlas', to: 'gr_vortex',
-                    taskFrom: 'DATA SCAN', taskTo: 'FILL ANALYSIS',
-                    text: `Vortex, acabo de leer Firestore: ${totalPlayers} jugadores activos y "${evName}" en ${evClub} va al ${evPct}% (${evFree} huecos).`
+                    taskFrom: 'OCUPACIÓN', taskTo: 'SELECCIÓN',
+                    text: `Vortex, "${ev1Name}" en ${ev1Club} va al ${ev1Pct}% y quedan ${ev1Free} plazas libres. ¿Qué perfiles encajan mejor?`
                 },
                 {
                     from: 'gr_vortex', to: 'ig_spark',
-                    taskFrom: 'MATCHMAKING', taskTo: 'WHATSAPP LIST',
-                    text: `Spark, he cruzado inscritos vs base real: ${cand1} y ${cand2} están libres y encajan por nivel para "${evName}".`
+                    taskFrom: 'EMPAREJAMIENTO', taskTo: 'WHATSAPP 1-CLIC',
+                    text: `Spark, por nivel y horarios libres ${sug1} y ${sug2} son ideales para "${ev1Name}". ¿Les preparamos invitación cercana?`
                 },
                 {
                     from: 'ig_spark', to: 'app_pulse',
-                    taskFrom: 'WA DRAFTING', taskTo: 'PUSH TARGETING',
-                    text: `Ya dejé listos los WhatsApp de 1 clic en el Plan Operativo de Hoy. ¿Apoyas con aviso por nivel en Campana App?`
+                    taskFrom: 'MENSAJE LISTO', taskTo: 'AVISO POR NIVEL',
+                    text: `Hecho, WhatsApp directo preparado sin ser invasivos. Pulse, ¿mandamos notificación solo a jugadores compatibles de ${ev1Club}?`
                 },
                 {
                     from: 'app_pulse', to: 'ceo_nexus',
-                    taskFrom: 'ALERT READY', taskTo: 'COORDINATING',
-                    text: `Nexus, todo preparado para cerrar las ${evFree} plazas de "${evName}" sin spamear a jugadores de otro nivel.`
+                    taskFrom: 'PLAN ACTIVO', taskTo: 'SUPERVISIÓN',
+                    text: `Nexus, si Alex lanza los avisos de "${ev1Name}", cerramos las ${ev1Free} plazas hoy antes del cierre de pista.`
                 }
             ]);
 
-            // Hilo 2: Higiene operativa, cierres y partidas abiertas
+            // Escenario 2: Partidas abiertas a falta del 4º jugador y Suplentes SOS
             threads.push([
                 {
-                    from: 'coord_orion', to: 'gr_atlas',
-                    taskFrom: 'OPS AUDIT', taskTo: 'DB CHECK',
-                    text: staleCount > 0
-                        ? `Atlas, detecté ${staleCount} evento(s) de fecha pasada aún en "open" (ej. ${staleName}). ¿Lo subimos a urgente?`
-                        : `Atlas, revisando calidad de datos: hay ${noLvl} jugadores sin nivel asignado (ej. ${missingSample}).`
-                },
-                {
-                    from: 'gr_atlas', to: 'app_pulse',
-                    taskFrom: 'LEVEL AUDIT', taskTo: 'MATCH CHECK',
+                    from: 'app_pulse', to: 'gr_maya',
+                    taskFrom: 'PARTIDAS ABIERTAS', taskTo: 'SUPLENTES SOS',
                     text: incompleteCount > 0
-                        ? `Además veo ${incompleteCount} partida(s) abierta(s) en ${incompleteClub} a falta de jugadores para cerrar el 4º.`
-                        : `Confirmado, sin nivel no podemos sugerirles partidos equilibrados. Añadido acceso directo en su ficha.`
+                        ? `Maya, tenemos ${incompleteCount} partida(s) abierta(s) en ${incompleteClub} buscando el 4º jugador para cerrar pista.`
+                        : `Maya, tengo la lista de Suplentes SOS al día por si falla algún jugador en "${ev1Name}".`
                 },
                 {
-                    from: 'app_pulse', to: 'coord_orion',
-                    taskFrom: 'SOS QUEUE', taskTo: 'PRIORITIZING',
-                    text: `Orion, enlacé la tarjeta operativa con Partidas Abiertas y Suplentes SOS para resolverlo en dos toques.`
+                    from: 'gr_maya', to: 'ops_sergio',
+                    taskFrom: 'BANQUILLO SOS', taskTo: 'SINCRONÍA PISTAS',
+                    text: `Sergio, si hace falta un comodín de última hora en ${incompleteClub}, ${sug3} suele confirmar en menos de 10 minutos.`
+                },
+                {
+                    from: 'ops_sergio', to: 'coord_orion',
+                    taskFrom: 'CONTROL PISTAS', taskTo: 'AGENDA DÍA',
+                    text: `Orion, pistas ajustadas para "${ev2Name}" (${ev2Free} huecos en ${ev2Club}); la rotación entre pistas queda equilibrada.`
+                }
+            ]);
+
+            // Escenario 3: Bienvenida a nuevos jugadores y nivelado inicial
+            threads.push([
+                {
+                    from: 'app_nora', to: 'gr_atlas',
+                    taskFrom: 'BIENVENIDA', taskTo: 'NIVELADO',
+                    text: noLvl > 0
+                        ? `Atlas, veo ${noLvl} jugadores recién llegados sin nivel aún (como ${missingSample}). Sin eso les cuesta apuntarse a su primera americana.`
+                        : `Atlas, ${recentPlayer} se acaba de registrar en SomosPadel. ¿Le recomendamos ya su nivel de entrada?`
+                },
+                {
+                    from: 'gr_atlas', to: 'ig_spark',
+                    taskFrom: 'FICHA NIVEL', taskTo: 'PRIMER CONTACTO',
+                    text: `Spark, envíale un saludo cercano a ${missingSample} con enlace directo para marcar su nivel y evitar partidos descompensados.`
+                },
+                {
+                    from: 'ig_spark', to: 'app_nora',
+                    taskFrom: 'ACOGIDA', taskTo: 'SEGUIMIENTO',
+                    text: `Listo Nora: cuando un jugador nuevo estrena americana la primera semana, repite el triple el mes siguiente.`
+                }
+            ]);
+
+            // Escenario 4: Partido 2vs2 en vivo en la pista azul de la Sede HQ
+            threads.push([
+                {
+                    from: 'ops_bruno', to: 'app_vera',
+                    taskFrom: 'EN PISTA · RED', taskTo: 'VOLEA CRUZADA',
+                    text: `¡Buena bajada de pared, Vera! Presionamos en la red a Paula y Diego para probar el nuevo marcador de parejas.`
+                },
+                {
+                    from: 'ops_paula', to: 'app_diego',
+                    taskFrom: 'GLOBO ALTO', taskTo: 'BANDEJA DEFENSA',
+                    text: `Diego, nos están apretando en volea; en la siguiente tiro globo largo al revés de Bruno para recuperar la red.`
+                },
+                {
+                    from: 'app_diego', to: 'ops_bruno',
+                    taskFrom: 'RESTANDO PROFUNDO', taskTo: 'TEST PISTA',
+                    text: `¡Punto largo en la azul! Este test de ritmo en pista viene genial antes de abrir "${ev1Name}" en ${ev1Club}.`
+                },
+                {
+                    from: 'app_vera', to: 'ops_mateo',
+                    taskFrom: 'SET EN JUEGO', taskTo: 'ACTA PISTA',
+                    text: `Mateo, apúntanos este parcial en pruebas; el equilibrio por nivel ELO en 2vs2 ha salido clavado.`
+                }
+            ]);
+
+            // Escenario 5: Duelo en el Ranking ELO y crónica semanal
+            threads.push([
+                {
+                    from: 'app_chrono', to: 'pb_aura',
+                    taskFrom: 'CRÓNICA ELO', taskTo: 'PORTADA APP',
+                    text: `Aura, ${top1} y ${top2} se están jugando el liderato del ranking esta semana. Da para una buena crónica en portada.`
+                },
+                {
+                    from: 'pb_aura', to: 'ig_luna',
+                    taskFrom: 'TITULAR BLOG', taskTo: 'GUION REEL',
+                    text: `Luna, combinamos el resumen del duelo ${top1} vs ${top2} con vídeo corto de mejores puntos y saque en redes.`
+                },
+                {
+                    from: 'ig_luna', to: 'app_chrono',
+                    taskFrom: 'REEL PÁDEL', taskTo: 'DIFUSIÓN',
+                    text: `Genial, incluiré consejo rápido de bandeja y el enlace a los próximos partidos para que la comunidad comente.`
+                }
+            ]);
+
+            // Escenario 6: Tienda del club, overgrips, bolas y pedidos pendientes
+            threads.push([
+                {
+                    from: 'gr_solar', to: 'gr_ivan',
+                    taskFrom: 'TIENDA CLUB', taskTo: 'ENTREGAS PISTA',
+                    text: ordersCount > 0
+                        ? `Iván, tenemos ${ordersCount} pedido(s) esperando entrega (ej. ${orderClient}). Aprovechemos su próximo partido en ${ev1Club} para dárselo en mano.`
+                        : `Iván, esta semana suben los torneos de tarde: conviene llevar botes de bolas y overgrips extra al club.`
+                },
+                {
+                    from: 'gr_ivan', to: 'gr_solar',
+                    taskFrom: 'STOCK PISTAS', taskTo: 'PACK JUGADOR',
+                    text: `Bolsas preparadas con overgrips y muñequeras. Si alguien rompe grip en calentamiento, lo resolvemos al momento en pista.`
+                },
+                {
+                    from: 'gr_solar', to: 'coord_orion',
+                    taskFrom: 'FIDELIZACIÓN', taskTo: 'EXPERIENCIA CLUB',
+                    text: `Orion, cuidar estos detalles físicos en pista fideliza mucho más que un descuento frío por correo.`
+                }
+            ]);
+
+            // Escenario 7: Cierre de actas pasadas e higiene deportiva
+            threads.push([
+                {
+                    from: 'ops_mateo', to: 'coord_orion',
+                    taskFrom: 'REVISIÓN ACTAS', taskTo: 'ORDEN AGENDA',
+                    text: staleCount > 0
+                        ? `Orion, "${staleName}" sigue abierto aunque ya se jugó (${staleCount} en total). Conviene cerrar acta para actualizar el ELO.`
+                        : `Orion, todas las americanas jugadas tienen acta cerrada y puntos repartidos sin incidencias.`
                 },
                 {
                     from: 'coord_orion', to: 'ceo_nexus',
-                    taskFrom: 'QA PASSED', taskTo: 'MONITORING',
-                    text: `Nexus, bandeja diaria depurada: solo acciones reales que Alex puede ejecutar hoy en menos de 3 minutos.`
+                    taskFrom: 'CALIDAD ELO', taskTo: 'BALANCE SEMANA',
+                    text: `Nexus, al cerrar actas puntualmente los jugadores ven su subida de puntos esa misma noche y vuelven a apuntarse antes.`
                 }
             ]);
 
-            // Hilo 3: Tienda, portada y fidelización
+            // Escenario 8: Crecimiento comunidad y acuerdos con clubes de Barcelona
             threads.push([
                 {
-                    from: 'gr_solar', to: 'app_chrono',
-                    taskFrom: 'STORE OPS', taskTo: 'CONTENT SYNC',
-                    text: ordersCount > 0
-                        ? `Chrono, tenemos ${ordersCount} pedido(s) pendiente(s) en Tienda (ej. ${orderClient}). Coordinemos entrega en pista.`
-                        : `Chrono, la Tienda está al día. Podemos destacar packs de overgrips y bolas en la próxima crónica.`
+                    from: 'ceo_nexus', to: 'gr_vortex',
+                    taskFrom: 'ESTRATEGIA', taskTo: 'NUEVOS CLUBES',
+                    text: `Vortex, con ${totalPlayers} jugadores en la comunidad, las franjas de viernes tarde y domingo mañana se llenan solas.`
                 },
                 {
-                    from: 'app_chrono', to: 'ig_spark',
-                    taskFrom: 'RANKING CHECK', taskTo: 'COMMUNITY PING',
-                    text: `Perfecto, estoy preparando mención para ${top1} y el Top Ranking ELO para enganchar a la comunidad esta semana.`
+                    from: 'gr_vortex', to: 'gr_ivan',
+                    taskFrom: 'EXPANSIÓN', taskTo: 'ALIANZAS CLUB',
+                    text: `Si ampliamos 2 pistas más los jueves en Barcelona, damos salida a la lista de espera de nivel intermedio sin saturar fines de semana.`
                 },
                 {
-                    from: 'ig_spark', to: 'gr_vortex',
-                    taskFrom: 'WELCOME FLOW', taskTo: 'CONVERSION',
-                    text: `Y tengo listos los saludos de bienvenida por WhatsApp para los recién llegados; el primer mensaje es clave.`
-                },
-                {
-                    from: 'ceo_nexus', to: 'coord_orion',
-                    taskFrom: 'SUPERVISING', taskTo: 'KEEP LIVE',
-                    text: `Buen ritmo equipo. Seguid vigilando Firestore en caché sin quemar cuota de API innecesaria.`
+                    from: 'gr_ivan', to: 'ceo_nexus',
+                    taskFrom: 'ACUERDO PISTAS', taskTo: 'APROBACIÓN',
+                    text: `Ya sondeé disponibilidad con el coordinador de pistas; en cuanto Alex dé el visto bueno, abrimos cuadro en la App.`
                 }
             ]);
 
-            // Hilo 4: Operaciones en Pista, Playtomic y Suplentes SOS
+            // Escenario 9: Consejos tácticos para jugadores y contenido útil
             threads.push([
                 {
-                    from: 'ops_sergio', to: 'ops_bruno',
-                    taskFrom: 'PLAYTOMIC SYNC', taskTo: 'COURT PLAN',
-                    text: `Bruno, sincronización revisada: "${evName}" en ${evClub} tiene ${evFree} huecos abiertos para cerrar pista.`
+                    from: 'app_kira', to: 'ig_luna',
+                    taskFrom: 'HÁBITO JUEGO', taskTo: 'TIP SEMANAL',
+                    text: `Luna, muchos jugadores intermedios pierden puntos gratis por precipitarse desde el fondo en vez de jugar un globo sólido.`
                 },
                 {
-                    from: 'ops_bruno', to: 'gr_maya',
-                    taskFrom: 'ROUNDS READY', taskTo: 'SOS BACKUP',
-                    text: `Maya, ten preparados suplentes compatibles (${cand1}) por si hay bajas de última hora antes del inicio.`
+                    from: 'ig_luna', to: 'pb_aura',
+                    taskFrom: 'CARRUSEL TÁCTICO', taskTo: 'GUÍA RÁPIDA',
+                    text: `Preparamos mini-guía visual: "3 momentos clave para tirar el globo y ganar la red" con clip de pista real.`
                 },
                 {
-                    from: 'gr_maya', to: 'ops_mateo',
-                    taskFrom: 'SOS STANDBY', taskTo: 'CLOSE CHECK',
-                    text: staleCount > 0
-                        ? `Mateo, recuerda también cerrar los ${staleCount} evento(s) de fecha pasada (${staleName}) para limpiar actas.`
-                        : `Mateo, las partidas de hoy están cubiertas. Listos para registrar marcadores en vivo.`
-                },
-                {
-                    from: 'ops_mateo', to: 'ceo_nexus',
-                    taskFrom: 'RESULTS LOG', taskTo: 'HQ REVIEW',
-                    text: `Nexus, equipo de Pistas & Torneos sincronizado al 100% con el Plan Operativo de Hoy.`
+                    from: 'pb_aura', to: 'app_kira',
+                    taskFrom: 'COMUNIDAD PRO', taskTo: 'RETENCIÓN',
+                    text: `Publicado en el rincón del jugador. Quienes mejoran su juego con nuestros consejos se convierten en embajadores del club.`
                 }
             ]);
 
-            // Hilo 5: Producto App, Onboarding, Stock y Redes
+            // Escenario 10: Mejoras de producto en la App para capitanes y parejas
             threads.push([
                 {
-                    from: 'tech_axel', to: 'tech_nova',
-                    taskFrom: 'CACHE OPT', taskTo: 'PRODUCT KPI',
-                    text: `Nova, consultas de Firestore cacheadas en memoria: latencia mínima y consumo extra €0 en oficina.`
+                    from: 'tech_nova', to: 'tech_axel',
+                    taskFrom: 'UX EN PISTA', taskTo: 'MEJORA RÁPIDA',
+                    text: `Axel, los jugadores que llegan al club desde el móvil quieren ver en dos toques quién juega en su pista y el marcador actual.`
                 },
                 {
-                    from: 'tech_nova', to: 'app_nora',
-                    taskFrom: 'UX FLOW', taskTo: 'ONBOARDING',
-                    text: `Nora, tenemos ${noLvl} jugadores sin nivel (${missingSample}). Prioricemos su bienvenida y nivelado hoy.`
+                    from: 'tech_axel', to: 'app_pulse',
+                    taskFrom: 'TARJETA PISTA', taskTo: 'PRUEBA CAMPO',
+                    text: `Pulse, hagamos más claro el aviso de "Tu pista asignada hoy" 30 minutos antes de entrar a calentar.`
                 },
                 {
-                    from: 'app_nora', to: 'gr_ivan',
-                    taskFrom: 'PLAYER CARE', taskTo: 'STOCK CHECK',
-                    text: `Iván, los nuevos inscritos suelen pedir bolas y grip en su primer día. ¿Cómo vamos de stock en club?`
-                },
-                {
-                    from: 'gr_ivan', to: 'ig_luna',
-                    taskFrom: 'INVENTORY OK', taskTo: 'REEL SCRIPT',
-                    text: `Stock revisado y pedidos en ruta. Luna, puedes sacar vídeo corto del ambiente de esta semana en ${evClub}.`
+                    from: 'app_pulse', to: 'tech_nova',
+                    taskFrom: 'FEEDBACK REAL', taskTo: 'ROADMAP APP',
+                    text: `Gran acierto, reduce consultas de última hora en el chat de WhatsApp y hace la llegada al club mucho más fluida.`
                 }
             ]);
 
+            // Barajar aleatoriamente los escenarios para evitar secuencias fijas repetitivas
+            for (let i = threads.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = threads[i];
+                threads[i] = threads[j];
+                threads[j] = tmp;
+            }
             return threads;
         }
 
         stepAutonomousOfficeDialogue(force = false) {
             if (this.officePaused && !force) return null;
-            if (!this._officeQueue || this._officeQueue.length === 0) {
+            if (!Array.isArray(this._recentOfficeTexts)) this._recentOfficeTexts = [];
+
+            const buildNonRepeatingQueue = () => {
                 const threads = this.buildAutonomousDialogueThreads(this.livePulse);
-                const idx = this._officeThreadCursor % threads.length;
+                if (!threads.length) return [];
+                const freshIdx = threads.findIndex(th =>
+                    th.some(item => !this._recentOfficeTexts.includes(item.text))
+                );
+                const idx = freshIdx >= 0 ? freshIdx : (this._officeThreadCursor % threads.length);
                 this._officeThreadCursor = idx + 1;
-                this._officeQueue = [...threads[idx]];
+                return [...threads[idx]];
+            };
+
+            if (!this._officeQueue || this._officeQueue.length === 0) {
+                this._officeQueue = buildNonRepeatingQueue();
             }
 
-            const turn = this._officeQueue.shift();
+            let turn = this._officeQueue.shift();
+            let guard = 0;
+            while (turn && this._recentOfficeTexts.includes(turn.text) && guard < 12) {
+                guard++;
+                if (this._officeQueue.length === 0) {
+                    this._officeQueue = buildNonRepeatingQueue();
+                }
+                const candidate = this._officeQueue.shift();
+                if (!candidate) break;
+                turn = candidate;
+            }
             if (!turn) return null;
+
+            this._recentOfficeTexts.push(turn.text);
+            if (this._recentOfficeTexts.length > 24) {
+                this._recentOfficeTexts = this._recentOfficeTexts.slice(-24);
+            }
 
             const now = Date.now();
             const fromAgent = this.getAgentById(turn.from);
             const toAgent = this.getAgentById(turn.to);
+
+            // Garantizar que como máximo 1 agente esté hablando a la vez
+            Object.keys(this.officeAgentTasks || {}).forEach(k => {
+                if (this.officeAgentTasks[k] && this.officeAgentTasks[k].state === 'talking') {
+                    this.officeAgentTasks[k] = {
+                        ...this.officeAgentTasks[k],
+                        state: 'idle'
+                    };
+                } else if (this.officeAgentTasks[k] && k !== turn.to) {
+                    this.officeAgentTasks[k] = {
+                        ...this.officeAgentTasks[k],
+                        state: 'idle'
+                    };
+                }
+            });
 
             this.officeAgentTasks[turn.from] = {
                 state: 'talking',
@@ -1647,10 +1820,309 @@
             };
 
             this.officeFeed.unshift(entry);
-            if (this.officeFeed.length > 30) this.officeFeed = this.officeFeed.slice(0, 30);
+            if (this.officeFeed.length > 40) this.officeFeed = this.officeFeed.slice(0, 40);
+            this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
 
             this._emitOfficeEvent({ type: 'dialogue', entry });
             return entry;
+        }
+
+        _routeFounderTarget(text, explicitTargetId = 'all') {
+            if (explicitTargetId && explicitTargetId !== 'all') {
+                const found = this.getAgentById(explicitTargetId);
+                if (found) return found;
+            }
+            const low = String(text || '').toLowerCase();
+            if (/americana|entreno|llenar|plaza|hueco|ocupaci/.test(low)) return this.getAgentById('gr_vortex') || this.getAgentById('ceo_nexus');
+            if (/whatsapp|grupo|mensaje|invita|bienvenida/.test(low)) return this.getAgentById('ig_spark') || this.getAgentById('gr_vortex');
+            if (/nivel|dato|jugador|firestore|sin nivel/.test(low)) return this.getAgentById('gr_atlas') || this.getAgentById('ceo_nexus');
+            if (/cerrar|torneo|playtomic|pista|acta/.test(low)) return this.getAgentById('ops_bruno') || this.getAgentById('coord_orion');
+            if (/tienda|pedido|stock|bola|pala|overgrip/.test(low)) return this.getAgentById('gr_solar') || this.getAgentById('ceo_nexus');
+            if (/push|campana|partida|sos|suplente/.test(low)) return this.getAgentById('app_pulse') || this.getAgentById('gr_maya');
+            if (/blog|noticia|cr[oó]nica|ranking|elo/.test(low)) return this.getAgentById('app_chrono') || this.getAgentById('app_trophy');
+            if (/reel|instagram|story|redes|tiktok/.test(low)) return this.getAgentById('ig_luna') || this.getAgentById('ceo_nexus');
+            return this.getAgentById('ceo_nexus');
+        }
+
+        _buildLocalFounderReply(targetAgent, text, pulse) {
+            const p = pulse || {};
+            const ev = (p.lowFillEvents && p.lowFillEvents[0]) || p.featuredEvent || null;
+            const stale = p.eventsNeedingClosure || [];
+            const noLvl = p.playersWithoutLevel || 0;
+            const orders = p.pendingOrders || [];
+            const incomplete = p.incompleteOpenMatches || [];
+            const low = String(text || '').toLowerCase();
+
+            // Caso 1: llenar plazas / americanas / whatsapp
+            if (targetAgent.id === 'gr_vortex' || targetAgent.id === 'ig_spark' || /plaza|americana|llenar|whatsapp|hueco/.test(low)) {
+                if (ev) {
+                    const cands = (ev.suggestedPlayers || []).slice(0, 3);
+                    const namesTxt = cands.length > 0 ? cands.map(c => c.name).join(', ') : 'jugadores compatibles de tu base';
+                    const firstCand = cands[0] || null;
+                    const waMsg = `¡Hola${firstCand ? ' ' + firstCand.name.split(' ')[0] : ''}! 🎾 Quedan ${ev.free} plaza(s) para ${ev.kind} "${ev.name}" en ${ev.club}${ev.date ? ` (${ev.date})` : ''}. ¿Te apuntas en somospadel.eu?`;
+                    return {
+                        reply: `Alex, "${ev.name}" en ${ev.club} está al ${ev.fillPct}% (${ev.free} plazas libres). Candidatos listos: ${namesTxt}.`,
+                        helperAgentId: targetAgent.id === 'gr_vortex' ? 'ig_spark' : 'gr_vortex',
+                        helperReply: `He dejado preparado el mensaje de WhatsApp para invitarlos en 1 clic.`,
+                        action: firstCand
+                            ? { type: 'whatsapp', label: `WhatsApp a ${firstCand.name.split(' ')[0]}`, phone: firstCand.phone || '', text: waMsg }
+                            : { type: 'admin_view', label: ev.kind === 'Entreno' ? 'Abrir Entrenos' : 'Abrir Americanas', view: ev.kind === 'Entreno' ? 'entrenos_mgmt' : 'americanas_mgmt' },
+                        suggestedPlayers: ev.suggestedPlayers || []
+                    };
+                }
+                return {
+                    reply: `Alex, ahora mismo tienes ${p.openAmericanas?.length || 0} americanas y ${p.openEntrenos?.length || 0} entrenos abiertos con buena ocupación.`,
+                    helperAgentId: 'ig_spark',
+                    helperReply: `Si quieres empujar más registros desde grupos de WhatsApp, abre el módulo de Americanas o lanza una campaña.`,
+                    action: { type: 'admin_view', label: 'Abrir Americanas', view: 'americanas_mgmt' }
+                };
+            }
+
+            // Caso 2: cerrar eventos pasados / torneos / playtomic
+            if (targetAgent.id === 'ops_bruno' || targetAgent.id === 'ops_mateo' || targetAgent.id === 'coord_orion' || /cerrar|acta|torneo|playtomic|pendiente/.test(low)) {
+                if (stale.length > 0) {
+                    const first = stale[0];
+                    const view = first.kind === 'Entreno' ? 'entrenos_mgmt' : 'americanas_mgmt';
+                    return {
+                        reply: `Alex, tienes ${stale.length} evento(s) de fecha pasada aún en estado "open": ${stale.slice(0, 2).map(e => `${e.name} (${e.date})`).join(', ')}.`,
+                        helperAgentId: 'ops_mateo',
+                        helperReply: `Puedo llevarte directo al gestor para cerrar actas y limpiar el listado.`,
+                        action: { type: 'admin_view', label: first.kind === 'Entreno' ? 'Revisar Entrenos' : 'Revisar Americanas', view }
+                    };
+                }
+                return {
+                    reply: `Alex, no hay eventos pasados bloqueados en "open". Tienes ${p.tournamentsCount || 0} torneos registrados y todo al día.`,
+                    helperAgentId: 'ops_sergio',
+                    helperReply: `Sincronización Playtomic lista por si quieres importar nuevos cuadros.`,
+                    action: { type: 'admin_view', label: 'Abrir Playtomic Sync', view: 'playtomic' }
+                };
+            }
+
+            // Caso 3: jugadores / nivel / datos
+            if (targetAgent.id === 'gr_atlas' || targetAgent.id === 'app_nora' || /nivel|jugador|dato|perfil/.test(low)) {
+                const sample = (p.playersMissingLevelList || []).slice(0, 3);
+                return {
+                    reply: `Alex, hay ${p.totalPlayers || 0} jugadores en Firestore y ${noLvl} todavía no tienen nivel asignado${sample.length ? ` (ej. ${sample.map(s => s.name).join(', ')})` : ''}.`,
+                    helperAgentId: 'app_nora',
+                    helperReply: `Asignándoles nivel mejoramos el matchmaking automático de las próximas americanas.`,
+                    action: { type: 'admin_view', label: 'Ver Jugadores', view: 'users' },
+                    suggestedPlayers: sample.map(s => ({
+                        ...s,
+                        waText: `¡Hola ${s.name.split(' ')[0]}! 🎾 Soy Alex de SomosPadel BCN. ¿Qué nivel aproximado juegas para cuadrarte en próximas americanas?`
+                    }))
+                };
+            }
+
+            // Caso 4: tienda / pedidos
+            if (targetAgent.id === 'gr_solar' || targetAgent.id === 'gr_ivan' || /tienda|pedido|stock|venta/.test(low)) {
+                return {
+                    reply: orders.length > 0
+                        ? `Alex, tienes ${orders.length} pedido(s) pendiente(s) en Tienda (ej. ${orders[0].customerName}) y ${p.lowStockProducts?.length || 0} producto(s) con stock bajo.`
+                        : `Alex, la Tienda tiene ${p.storeProductsCount || 0} productos activos y 0 pedidos pendientes ahora mismo.`,
+                    helperAgentId: 'gr_ivan',
+                    helperReply: `Puedes revisar entregas en pista o actualizar stock en 1 clic.`,
+                    action: { type: 'admin_view', label: 'Abrir Tienda', view: 'tienda_admin' }
+                };
+            }
+
+            // Caso 5: partidas abiertas / SOS / push
+            if (targetAgent.id === 'app_pulse' || targetAgent.id === 'gr_maya' || /partida|sos|suplente|push|campana/.test(low)) {
+                return {
+                    reply: incomplete.length > 0
+                        ? `Alex, hay ${incomplete.length} partida(s) abierta(s) incompleta(s) (ej. ${incomplete[0].club}, faltan ${incomplete[0].missing}).`
+                        : `Alex, ${p.openMatchesCount || 0} partidas abiertas activas y ${p.broadcastsCount || 0} avisos Push enviados en total.`,
+                    helperAgentId: 'gr_maya',
+                    helperReply: `Suplentes SOS disponible si necesitas cubrir una baja rápida hoy.`,
+                    action: { type: 'admin_view', label: incomplete.length > 0 ? 'Abrir Partidas' : 'Suplentes SOS', view: incomplete.length > 0 ? 'open_matches_mgmt' : 'sos_substitutes' }
+                };
+            }
+
+            // Default ejecutivo (NEXUS / otros)
+            const priorityTxt = ev
+                ? `Prioridad nº1 ahora: cubrir ${ev.free} plaza(s) en "${ev.name}" (${ev.club}).`
+                : (stale.length > 0 ? `Prioridad nº1 ahora: cerrar ${stale.length} evento(s) pasado(s).` : `Tu comunidad (${p.totalPlayers || 0} jugadores) está estable.`);
+            return {
+                reply: `Recibido, Alex. ${priorityTxt} También detectamos ${noLvl} jugadores sin nivel y ${orders.length} pedidos pendientes.`,
+                helperAgentId: 'gr_vortex',
+                helperReply: `Equipo sincronizado. ¿Quieres abrir Americanas o lanzar el Plan Operativo de Hoy?`,
+                action: { type: 'admin_view', label: ev ? 'Abrir Americanas' : 'Ver Jugadores', view: ev ? 'americanas_mgmt' : 'users' }
+            };
+        }
+
+        async sendFounderOfficeMessage(rawText, targetAgentId = 'all') {
+            const text = String(rawText || '').trim();
+            if (!text) return null;
+
+            const target = this._routeFounderTarget(text, targetAgentId) || { id: 'ceo_nexus', name: 'NEXUS', role: 'CEO' };
+            const now = Date.now();
+
+            // 1. Registrar y emitir mensaje del Fundador
+            const founderEntry = {
+                id: 'off_f_' + now + '_' + Math.random().toString(36).slice(2, 5),
+                ts: new Date(now).toISOString(),
+                from: 'founder_alex',
+                fromName: '👑 ALEX (FUNDADOR)',
+                to: target.id,
+                toName: target.name,
+                isFounder: true,
+                text
+            };
+            this.officeFeed.unshift(founderEntry);
+            if (this.officeFeed.length > 40) this.officeFeed = this.officeFeed.slice(0, 40);
+            this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
+
+            Object.keys(this.officeAgentTasks || {}).forEach(k => {
+                this.officeAgentTasks[k] = { ...this.officeAgentTasks[k], state: 'idle' };
+            });
+            this.officeAgentTasks[target.id] = { state: 'working', label: 'LEYENDO ORDEN', updatedAt: now };
+            this._emitOfficeEvent({ type: 'dialogue', entry: founderEntry });
+
+            // 2. Generar respuesta real (1 sola llamada Gemini si hay clave, o motor local Firestore)
+            const p = this.livePulse || {};
+            let usedGemini = false;
+            let replyObj = null;
+
+            const hasKey = Boolean((localStorage.getItem(STORAGE_GEMINI_KEY) || '').trim());
+            if (hasKey) {
+                const ev = (p.lowFillEvents && p.lowFillEvents[0]) || null;
+                const summary = [
+                    `Jugadores: ${p.totalPlayers || 0}`,
+                    `Sin nivel: ${p.playersWithoutLevel || 0}`,
+                    ev ? `Evento prioritario: "${ev.name}" en ${ev.club} (${ev.fillPct}%, ${ev.free} libres)` : 'Sin huecos críticos',
+                    `Eventos pasados sin cerrar: ${(p.eventsNeedingClosure || []).length}`,
+                    `Pedidos tienda pendientes: ${(p.pendingOrders || []).length}`,
+                    `Partidas incompletas: ${(p.incompleteOpenMatches || []).length}`
+                ].join(' | ');
+                const prompt = `Eres ${target.name} (${target.role}) de SomosPadel Barcelona respondiendo a Alex (fundador).
+Mensaje de Alex: "${text}"
+Datos reales Firestore: ${summary}
+Responde en JSON estricto sin markdown:
+{"reply":"respuesta práctica máx 175 chars","helperAgentId":"ig_spark","helperReply":"apoyo breve máx 120 chars","actionLabel":"Abrir Americanas","adminView":"americanas_mgmt"}
+Usa solo adminView válido entre: americanas_mgmt, entrenos_mgmt, users, tienda_admin, open_matches_mgmt, sos_substitutes, blog_posts, playtomic.`;
+                try {
+                    const raw = await this._callGemini(prompt, { maxOutputTokens: 260, temperature: 0.55, timeoutMs: 8000 });
+                    if (raw) {
+                        const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+                        const m = cleaned.match(/\{[\s\S]*\}/);
+                        const parsed = JSON.parse(m ? m[0] : cleaned);
+                        if (parsed && parsed.reply) {
+                            const allowedViews = new Set(['americanas_mgmt', 'entrenos_mgmt', 'users', 'tienda_admin', 'open_matches_mgmt', 'sos_substitutes', 'blog_posts', 'playtomic']);
+                            const helperValid = parsed.helperAgentId && this.getAgentById(parsed.helperAgentId);
+                            replyObj = {
+                                reply: String(parsed.reply).slice(0, 220),
+                                helperAgentId: helperValid ? parsed.helperAgentId : null,
+                                helperReply: parsed.helperReply ? String(parsed.helperReply).slice(0, 160) : null,
+                                action: parsed.adminView && allowedViews.has(parsed.adminView)
+                                    ? { type: 'admin_view', label: String(parsed.actionLabel || 'Abrir módulo').slice(0, 32), view: parsed.adminView }
+                                    : null
+                            };
+                            usedGemini = true;
+                            this.officeCostMode = 'GEMINI LIVE (RESPUESTA)';
+                        }
+                    }
+                } catch (_) { /* fallback local */ }
+            }
+
+            if (!replyObj) {
+                replyObj = this._buildLocalFounderReply(target, text, p);
+            }
+
+            // 3. Registrar y emitir respuesta del agente hacia Alex
+            const replyTs = Date.now();
+            Object.keys(this.officeAgentTasks || {}).forEach(k => {
+                this.officeAgentTasks[k] = { ...this.officeAgentTasks[k], state: 'idle' };
+            });
+            this.officeAgentTasks[target.id] = { state: 'talking', label: 'RESPONDIENDO', updatedAt: replyTs };
+
+            const replyEntry = {
+                id: 'off_r_' + replyTs + '_' + Math.random().toString(36).slice(2, 5),
+                ts: new Date(replyTs).toISOString(),
+                from: target.id,
+                fromName: target.name,
+                to: 'founder_alex',
+                toName: 'ALEX',
+                taskFrom: 'RESPONDIENDO',
+                text: replyObj.reply,
+                action: replyObj.action || null,
+                suggestedPlayers: replyObj.suggestedPlayers || null
+            };
+            this.officeFeed.unshift(replyEntry);
+            if (this.officeFeed.length > 40) this.officeFeed = this.officeFeed.slice(0, 40);
+            this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
+            this._emitOfficeEvent({ type: 'dialogue', entry: replyEntry });
+
+            // 4. Coordinación en cadena con compañero si procede
+            let helperEntry = null;
+            if (replyObj.helperAgentId && replyObj.helperReply) {
+                const helperAgent = this.getAgentById(replyObj.helperAgentId);
+                if (helperAgent && helperAgent.id !== target.id) {
+                    const hTs = Date.now() + 1;
+                    helperEntry = {
+                        id: 'off_h_' + hTs + '_' + Math.random().toString(36).slice(2, 5),
+                        ts: new Date(hTs).toISOString(),
+                        from: helperAgent.id,
+                        fromName: helperAgent.name,
+                        to: target.id,
+                        toName: target.name,
+                        taskFrom: 'APOYO HQ',
+                        text: replyObj.helperReply,
+                        action: replyObj.action || null
+                    };
+                    setTimeout(() => {
+                        Object.keys(this.officeAgentTasks || {}).forEach(k => {
+                            this.officeAgentTasks[k] = { ...this.officeAgentTasks[k], state: 'idle' };
+                        });
+                        this.officeAgentTasks[helperAgent.id] = { state: 'talking', label: 'APOYO HQ', updatedAt: Date.now() };
+                        this.officeFeed.unshift(helperEntry);
+                        if (this.officeFeed.length > 40) this.officeFeed = this.officeFeed.slice(0, 40);
+                        this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
+                        this._emitOfficeEvent({ type: 'dialogue', entry: helperEntry });
+                    }, 1500);
+                }
+            }
+
+            this._saveConfigToFirestore();
+            return { founderEntry, replyEntry, helperEntry, usedGemini };
+        }
+
+        promoteOfficeMessageToDailyOp(entryId) {
+            const entry = (this.officeFeed || []).find(e => e && e.id === entryId);
+            if (!entry) return null;
+            const customId = 'op_custom_' + entry.id;
+            const existing = (this.customDailyOps || []).find(op => op && op.id === customId);
+            if (existing) return existing;
+
+            this._customOpsDirty = true;
+            const agent = this.getAgentById(entry.from);
+            const act = entry.action || {};
+            const newOp = {
+                id: customId,
+                priority: 'today',
+                agentId: agent ? agent.id : 'ceo_nexus',
+                title: `Orden desde Sede 3D (${entry.fromName || 'Equipo IA'})`,
+                detail: entry.text,
+                hint: 'Añadida directamente desde la conversación de la Sede 3D.',
+                suggestedPlayers: Array.isArray(entry.suggestedPlayers) ? entry.suggestedPlayers : [],
+                adminView: act.type === 'admin_view' ? act.view : 'americanas_mgmt',
+                adminBtnLabel: act.type === 'admin_view' ? act.label : 'Abrir Americanas'
+            };
+
+            this.customDailyOps.unshift(newOp);
+            if (this.customDailyOps.length > 15) this.customDailyOps = this.customDailyOps.slice(0, 15);
+            this._saveLocal(STORAGE_CUSTOM_DAILY_OPS_KEY, this.customDailyOps);
+            this.completedDailyOps = (this.completedDailyOps || []).filter(id => id !== customId);
+            this._saveDailyOpsDoneToday();
+            this.dailyOps = this.buildDailyOperations(this.livePulse);
+            this._notify();
+            this._saveConfigToFirestore();
+            return newOp;
+        }
+
+        clearOfficeFeed() {
+            this.officeFeed = [];
+            this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
+            this._emitOfficeEvent({ type: 'status' });
+            this._saveConfigToFirestore();
         }
 
         async triggerGeminiOfficeDebate() {

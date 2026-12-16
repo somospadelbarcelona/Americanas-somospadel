@@ -1805,10 +1805,15 @@
                         </p>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:9px;">
-                        <label style="display:inline-flex; align-items:center; gap:9px; background:rgba(255,255,255,0.08); border:1px solid rgba(204,255,0,0.4); padding:6px 12px; border-radius:999px; cursor:pointer; font-size:0.74rem; font-weight:800;">
-                            <span style="color:${isAutopilotOn ? '#ccff00' : '#cbd5e1'} !important;">🤖 AUTOPILOTO 100%: ${isAutopilotOn ? 'ACTIVADO' : 'PAUSADO'}</span>
-                            <input type="checkbox" ${isAutopilotOn ? 'checked' : ''} onchange="window.Community20UI.toggleAutopilot(this.checked)" style="accent-color:#ccff00; width:16px; height:16px; cursor:pointer;">
-                        </label>
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px;">
+                            <a href="dossier_community_somos_20.html" target="_blank" class="c20-btn-mini" style="text-decoration:none; background:rgba(255,255,255,0.1); border-color:rgba(204,255,0,0.45); color:#ccff00 !important;">
+                                <i class="fas fa-book-open" style="color:#ccff00 !important;"></i> Ver Mini-Dossier IA ↗
+                            </a>
+                            <label style="display:inline-flex; align-items:center; gap:9px; background:rgba(255,255,255,0.08); border:1px solid rgba(204,255,0,0.4); padding:6px 12px; border-radius:999px; cursor:pointer; font-size:0.74rem; font-weight:800;">
+                                <span style="color:${isAutopilotOn ? '#ccff00' : '#cbd5e1'} !important;">🤖 AUTOPILOTO 100%: ${isAutopilotOn ? 'ACTIVADO' : 'PAUSADO'}</span>
+                                <input type="checkbox" ${isAutopilotOn ? 'checked' : ''} onchange="window.Community20UI.toggleAutopilot(this.checked)" style="accent-color:#ccff00; width:16px; height:16px; cursor:pointer;">
+                            </label>
+                        </div>
                         <button type="button" class="c20-btn-neon" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.runFullAutopilot()">
                             <i class="fas ${engine.isRunning ? 'fa-spinner fa-spin' : 'fa-bolt'}"></i>
                             ${engine.isRunning ? 'AUTOPILOTO EN MARCHA...' : 'MODO AUTÓNOMO: DECIDIR Y EJECUTAR SOLO'}

@@ -9,33 +9,31 @@
     const CANVAS_H = 700;
     const HQ_BG_FILE = 'hq_office_padel_3d.png';
 
-    // 16 puestos calibrados sobre el render 3D (14 en oficina/entreplanta/café + 2 en zona pista de pádel)
+    const PADEL_MATCH_PLAYER_IDS = ['app_vera', 'ops_bruno', 'ops_paula', 'app_diego'];
+    const PADEL_MATCH_PLAYER_SET = new Set(PADEL_MATCH_PLAYER_IDS);
+
+    // 12 puestos bien espaciados sobre la oficina 3D y terraza (0 solapamientos)
     const STATION_SLOTS = [
         // 0-1: Entreplanta ejecutiva (Dirección)
-        { x: 385, y: 232, isCeo: true, zone: 'exec' },
-        { x: 452, y: 262, zone: 'exec' },
+        { x: 350, y: 218, isCeo: true, zone: 'exec' },
+        { x: 440, y: 255, zone: 'exec' },
         // 2-4: Barra Espresso, Lounge y Árbol
-        { x: 205, y: 392, zone: 'cafe' },
-        { x: 468, y: 344, zone: 'lounge' },
-        { x: 325, y: 468, zone: 'lounge' },
-        // 5-7: Isla central-superior
-        { x: 530, y: 418, zone: 'desk' },
-        { x: 605, y: 398, zone: 'desk' },
-        { x: 572, y: 465, zone: 'desk' },
-        // 8-10: Isla derecha junto al ventanal de la pista
-        { x: 646, y: 482, zone: 'desk' },
-        { x: 712, y: 462, zone: 'desk' },
-        { x: 678, y: 536, zone: 'desk' },
-        // 11-13: Isla inferior-izquierda
-        { x: 444, y: 538, zone: 'desk' },
-        { x: 522, y: 514, zone: 'desk' },
-        { x: 500, y: 586, zone: 'desk' },
-        // 14-15: Pie de Pista de Pádel (grada madera y terraza panorámica)
-        { x: 785, y: 356, zone: 'padel' },
-        { x: 938, y: 518, zone: 'padel' }
+        { x: 175, y: 385, zone: 'cafe' },
+        { x: 445, y: 336, zone: 'lounge' },
+        { x: 295, y: 462, zone: 'lounge' },
+        // 5-7: Isla central-derecha
+        { x: 520, y: 405, zone: 'desk' },
+        { x: 612, y: 378, zone: 'desk' },
+        { x: 668, y: 446, zone: 'desk' },
+        // 8-10: Isla inferior
+        { x: 410, y: 538, zone: 'desk' },
+        { x: 508, y: 578, zone: 'desk' },
+        { x: 635, y: 535, zone: 'desk' },
+        // 11: Terraza panorámica exterior
+        { x: 965, y: 535, zone: 'terrace' }
     ];
 
-    // 16 puestos prioritarios para la vista global de Sede
+    // 12 puestos prioritarios en oficina (los 4 jugadores en pista van aparte en la pista azul)
     const ALL_HQ_STATION_IDS = [
         'ceo_nexus',
         'coord_orion',
@@ -44,14 +42,10 @@
         'app_kira',
         'gr_atlas',
         'app_chrono',
-        'app_pulse',
         'gr_vortex',
         'ig_luna',
         'tech_nova',
         'gr_solar',
-        'app_vera',
-        'tech_axel',
-        'ops_bruno',
         'gr_maya'
     ];
 
@@ -85,11 +79,13 @@
         coord_orion: { portrait: 'coord_orion.png', suitTop: '#4338ca', suitBot: '#1e1b4b', accent: '#38bdf8', task: 'QA & CONTROL' },
         gr_vortex:   { portrait: 'gr_vortex.png',   suitTop: '#1e293b', suitBot: '#0f172a', accent: '#ccff00', task: 'LLENAR PISTAS' },
         ig_luna:     { portrait: 'ig_luna.png',     suitTop: '#be185d', suitBot: '#4c0519', accent: '#f472b6', task: 'REELS VIRALES' },
-        ops_bruno:   { portrait: 'ops_bruno.png',   suitTop: '#0369a1', suitBot: '#0c4a6e', accent: '#38bdf8', task: 'TORNEOS PISTA' },
+        ops_bruno:   { portrait: 'ops_bruno.png',   suitTop: '#0369a1', suitBot: '#0c4a6e', accent: '#ccff00', task: 'EN PISTA 2VS2' },
+        ops_paula:   { portrait: 'ig_luna.png',     suitTop: '#db2777', suitBot: '#831843', accent: '#38bdf8', task: 'EN PISTA 2VS2' },
+        app_diego:   { portrait: 'gr_vortex.png',   suitTop: '#2563eb', suitBot: '#1e3a8a', accent: '#38bdf8', task: 'EN PISTA 2VS2' },
         tech_nova:   { portrait: 'tech_nova.png',   suitTop: '#047857', suitBot: '#064e3b', accent: '#34d399', task: 'PRODUCTO & IA' },
         gr_solar:    { portrait: 'gr_solar.png',    suitTop: '#c2410c', suitBot: '#431407', accent: '#fb923c', task: 'TIENDA & B2B' },
         app_chrono:  { portrait: 'app_chrono.png',  suitTop: '#6d28d9', suitBot: '#2e1065', accent: '#c084fc', task: 'PORTADA & ELO' },
-        app_vera:    { portrait: 'app_vera.png',    suitTop: '#059669', suitBot: '#064e3b', accent: '#ccff00', task: 'TÁCTICA PÁDEL' },
+        app_vera:    { portrait: 'app_vera.png',    suitTop: '#059669', suitBot: '#064e3b', accent: '#ccff00', task: 'EN PISTA 2VS2' },
         app_kira:    { portrait: 'app_kira.png',    suitTop: '#0f766e', suitBot: '#134e4a', accent: '#2dd4bf', task: 'SALUD & FÍSICO' },
         gr_atlas:    { portrait: 'coord_orion.png', suitTop: '#0284c7', suitBot: '#0c4a6e', accent: '#60a5fa', task: 'DATOS FIRESTORE' },
         app_pulse:   { portrait: 'gr_vortex.png',   suitTop: '#0d9488', suitBot: '#134e4a', accent: '#34d399', task: 'CAMPANA & SOS' },
@@ -160,6 +156,7 @@
         packets: [],
         pulses: {},
         walkers: [],
+        padelMatchPlayers: [],
         images: {},
         renderedStations: [],
         activityHistory: [24, 30, 27, 36, 32, 41, 38, 46, 43, 50, 47, 54],
@@ -394,17 +391,21 @@
 
         let stationIds = [];
         if (state.activeZone === 'all') {
-            stationIds = ALL_HQ_STATION_IDS.filter(id => byId.has(id));
+            stationIds = ALL_HQ_STATION_IDS.filter(id => byId.has(id) && !PADEL_MATCH_PLAYER_SET.has(id));
             for (const ag of allAgents) {
                 if (stationIds.length >= STATION_SLOTS.length) break;
-                if (!stationIds.includes(ag.id)) stationIds.push(ag.id);
+                if (!stationIds.includes(ag.id) && !PADEL_MATCH_PLAYER_SET.has(ag.id)) {
+                    stationIds.push(ag.id);
+                }
             }
         } else {
             const dept = (org.departments || []).find(d => d.id === state.activeZone);
-            const deptIds = dept ? dept.agents.map(a => a.id) : [];
+            const deptIds = dept ? dept.agents.map(a => a.id).filter(id => !PADEL_MATCH_PLAYER_SET.has(id)) : [];
             const priorityIds = ['ceo_nexus', 'coord_orion', ...deptIds];
-            const restIds = ALL_HQ_STATION_IDS.filter(id => !priorityIds.includes(id));
-            stationIds = [...priorityIds, ...restIds].filter(id => byId.has(id)).slice(0, STATION_SLOTS.length);
+            const restIds = ALL_HQ_STATION_IDS.filter(id => !priorityIds.includes(id) && !PADEL_MATCH_PLAYER_SET.has(id));
+            stationIds = [...priorityIds, ...restIds]
+                .filter(id => byId.has(id) && !PADEL_MATCH_PLAYER_SET.has(id))
+                .slice(0, STATION_SLOTS.length);
         }
 
         state.renderedStations = stationIds.slice(0, STATION_SLOTS.length).map((id, idx) => {
@@ -416,9 +417,30 @@
             };
         });
 
+        const courtBases = [
+            { id: 'app_vera',  baseX: 765, baseY: 305, team: 'A', side: 'left',  defaultName: 'VERA' },
+            { id: 'ops_bruno', baseX: 852, baseY: 275, team: 'A', side: 'left',  defaultName: 'BRUNO' },
+            { id: 'ops_paula', baseX: 892, baseY: 412, team: 'B', side: 'right', defaultName: 'PAULA' },
+            { id: 'app_diego', baseX: 988, baseY: 372, team: 'B', side: 'right', defaultName: 'DIEGO' }
+        ];
+        state.padelMatchPlayers = courtBases.map(cfg => {
+            const ag = byId.get(cfg.id) || {
+                id: cfg.id,
+                name: cfg.defaultName,
+                role: 'Jugador/a en Pista HQ'
+            };
+            return {
+                ...cfg,
+                x: cfg.baseX,
+                y: cfg.baseY,
+                agent: ag,
+                profile: getVisualProfile(ag)
+            };
+        });
+
         const seatedSet = new Set(stationIds);
-        const walkerPool = allAgents.filter(a => !seatedSet.has(a.id));
-        const picked = walkerPool.slice(0, 3);
+        const walkerPool = allAgents.filter(a => !seatedSet.has(a.id) && !PADEL_MATCH_PLAYER_SET.has(a.id));
+        const picked = walkerPool.slice(0, 2);
         state.walkers = picked.map((ag, i) => {
             const startWp = WALK_WAYPOINTS[(i * 2) % WALK_WAYPOINTS.length];
             const nextWp = WALK_WAYPOINTS[(i * 2 + 1) % WALK_WAYPOINTS.length];
@@ -440,6 +462,14 @@
     function resolveVisibleStation(agentId) {
         const direct = state.renderedStations.find(s => s.agent.id === agentId);
         if (direct) return direct;
+        const courtPlayer = (state.padelMatchPlayers || []).find(p => p.agent.id === agentId);
+        if (courtPlayer) {
+            return {
+                slot: { x: courtPlayer.x, y: courtPlayer.y, zone: 'padel' },
+                agent: courtPlayer.agent,
+                profile: courtPlayer.profile
+            };
+        }
         const engine = state.engine;
         const ag = engine ? engine.getAgentById(agentId) : null;
         if (ag && ag.departmentId) {
@@ -491,35 +521,6 @@
             drawFallback3DBackground(ctx);
         }
 
-        // Pelota de pádel luminosa botando y cruzando la red de la pista azul
-        const cycle = (now % 2800) / 2800; // 0..1 ida y vuelta
-        const pingPong = cycle < 0.5 ? cycle * 2 : (1 - cycle) * 2;
-        const p1x = 735, p1y = 335;
-        const p2x = 982, p2y = 385;
-        const bx = p1x + (p2x - p1x) * pingPong;
-        const baseY = p1y + (p2y - p1y) * pingPong;
-        const arcHeight = Math.sin(pingPong * Math.PI) * 58;
-        const bounce = Math.abs(Math.sin(pingPong * Math.PI * 2)) * 12;
-        const by = baseY - arcHeight - bounce;
-
-        // Sombra de pelota sobre el césped azul
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
-        ctx.beginPath();
-        ctx.arc(bx, baseY + 4, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Pelota verde neón con glow
-        ctx.save();
-        ctx.fillStyle = 'rgba(204, 255, 0, 0.35)';
-        ctx.beginPath();
-        ctx.arc(bx, by, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ccff00';
-        ctx.beginPath();
-        ctx.arc(bx, by, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
         // Marcador flotante de Club Pro en esquina superior derecha
         const pulse = engine && engine.livePulse;
         const totalPlayers = pulse ? (pulse.totalPlayers || 0) : 0;
@@ -543,6 +544,305 @@
         ctx.fillText(hudText, hx + 13, hy + 20);
     }
 
+    const PADEL_RALLY_SHOTS = [
+        { from: 'app_vera',  to: 'app_diego', fromX: 774, fromY: 300, toX: 980, toY: 368, arc: 44, shotType: 'VOLEA CRUZADA' },
+        { from: 'app_diego', to: 'ops_bruno', fromX: 980, fromY: 368, toX: 856, toY: 274, arc: 48, shotType: 'BANDEJA' },
+        { from: 'ops_bruno', to: 'ops_paula', fromX: 856, fromY: 274, toX: 896, toY: 408, arc: 42, shotType: 'REMATE SUAVE' },
+        { from: 'ops_paula', to: 'app_vera',  fromX: 896, fromY: 408, toX: 774, toY: 300, arc: 76, shotType: 'GLOBO TÁCTICO' }
+    ];
+
+    function drawPadelRacket(ctx, handX, handY, angleRad, accentColor) {
+        ctx.save();
+        if (typeof ctx.translate === 'function') {
+            ctx.translate(handX, handY);
+        }
+        if (typeof ctx.rotate === 'function') {
+            ctx.rotate(angleRad);
+        }
+
+        // Mango de la pala
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-1.5, -1, 3, 9);
+
+        // Corazón / puente
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-2.5, -5, 5, 5);
+
+        // Cabeza lágrima de la pala
+        ctx.beginPath();
+        ctx.arc(0, -13, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+        ctx.strokeStyle = accentColor || '#ccff00';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Núcleo interior y puntos de perforación
+        ctx.fillStyle = accentColor || '#ccff00';
+        ctx.beginPath();
+        ctx.arc(0, -13, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        [[-3.2, -15.5], [3.2, -15.5], [-3.2, -10.5], [3.2, -10.5]].forEach(([hx, hy]) => {
+            ctx.beginPath();
+            ctx.arc(hx, hy, 1, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.restore();
+    }
+
+    function drawCourtPlayer(ctx, player, now, isHitter, isReceiver, shotProgress, shotType) {
+        const isPaused = Boolean(state.engine && state.engine.officePaused);
+        const isSelected = state.selectedAgentId === player.agent.id;
+        const isCurrentSpeaker = Boolean(
+            state.activeSpeech &&
+            state.activeSpeech.from === player.agent.id &&
+            (now - state.activeSpeech.startedAt) <= state.activeSpeech.durationMs
+        );
+
+        const swingAmt = isHitter
+            ? Math.sin(Math.min(1, shotProgress * 3.5) * Math.PI)
+            : (isReceiver && shotProgress > 0.72 ? Math.sin(((shotProgress - 0.72) / 0.28) * Math.PI) * 0.55 : 0);
+        const footStep = isPaused ? 0 : Math.sin(now / 150 + player.baseX) * (isHitter || isReceiver ? 2.8 : 1.4);
+        const bounceBody = isPaused ? 0 : Math.abs(Math.sin(now / 180 + player.baseY)) * (isHitter || isReceiver ? 2.4 : 1.1);
+
+        const x = Math.round(player.x);
+        const y = Math.round(player.y - bounceBody);
+        const headR = 16;
+
+        // Sombra deportiva en la pista azul
+        ctx.save();
+        ctx.fillStyle = isSelected || isHitter ? 'rgba(204, 255, 0, 0.24)' : 'rgba(15, 23, 42, 0.45)';
+        ctx.beginPath();
+        ctx.arc(x, Math.round(player.y) + 21, isHitter ? 20 : 16, 0, Math.PI * 2);
+        ctx.fill();
+        if (isSelected || isCurrentSpeaker) {
+            ctx.strokeStyle = '#ccff00';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // Piernas en split-step de pádel
+        ctx.fillStyle = '#0f172a';
+        drawRoundedRect(ctx, x - 7, y + 12, 5, 11 + footStep * 0.4, 2);
+        ctx.fill();
+        drawRoundedRect(ctx, x + 2, y + 12, 5, 11 - footStep * 0.4, 2);
+        ctx.fill();
+
+        // Camiseta técnica de equipo (Verde Lima vs Azul Cian)
+        ctx.save();
+        ctx.fillStyle = player.profile.suitTop;
+        drawRoundedRect(ctx, x - 14, y - 4, 28, 18, 8);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Ribete dorsal de equipo
+        ctx.fillStyle = player.team === 'A' ? '#ccff00' : '#38bdf8';
+        drawRoundedRect(ctx, x - 5, y - 4, 10, 3, 1.5);
+        ctx.fill();
+
+        // Brazo libre + brazo con pala de pádel
+        const handSide = player.team === 'A' ? 1 : -1;
+        ctx.fillStyle = player.profile.suitTop;
+        drawRoundedRect(ctx, x - handSide * 17, y, 5, 10, 2.5);
+        ctx.fill();
+
+        const racketArmX = x + handSide * (14 + swingAmt * 5);
+        const racketArmY = y + 2 - swingAmt * 6;
+        drawRoundedRect(ctx, x + handSide * 11, y - 1, 6, 10, 3);
+        ctx.fill();
+        const racketAngle = player.team === 'A'
+            ? (0.45 - swingAmt * 1.45)
+            : (-0.45 + swingAmt * 1.45);
+        drawPadelRacket(ctx, racketArmX, racketArmY, racketAngle, player.team === 'A' ? '#ccff00' : '#38bdf8');
+        ctx.restore();
+
+        // Cabeza / Retrato 3D
+        const headCx = x;
+        const headCy = y - headR + 1;
+        const img = state.images[player.profile.portrait];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(headCx, headCy, headR, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        if (img && img.complete && img.naturalWidth > 0 && typeof ctx.drawImage === 'function') {
+            ctx.drawImage(img, headCx - headR * 1.15, headCy - headR * 1.05, headR * 2.3, headR * 2.3);
+        } else {
+            ctx.fillStyle = player.profile.suitTop;
+            ctx.fillRect(headCx - headR, headCy - headR, headR * 2, headR * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(player.profile.name.slice(0, 2), headCx, headCy + 4);
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = isCurrentSpeaker || isHitter ? '#ccff00' : (player.team === 'A' ? '#a3e635' : '#38bdf8');
+        ctx.lineWidth = isCurrentSpeaker || isSelected ? 2.4 : 1.8;
+        ctx.beginPath();
+        ctx.arc(headCx, headCy, headR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Etiqueta compacta de nombre
+        ctx.font = '800 9px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const nw = ctx.measureText(player.profile.name).width + 12;
+        const ny = Math.round(player.y) + 24;
+        ctx.fillStyle = isSelected ? '#ccff00' : 'rgba(15, 23, 42, 0.9)';
+        drawRoundedRect(ctx, x - nw / 2, ny, nw, 15, 7);
+        ctx.fill();
+        ctx.fillStyle = isSelected ? '#0f172a' : '#f8fafc';
+        ctx.fillText(player.profile.name, x, ny + 10.5);
+
+        // Pill de golpeo activo o seleccionado
+        if (isSelected || isCurrentSpeaker || (isHitter && shotProgress < 0.34)) {
+            const pillTxt = isCurrentSpeaker
+                ? `⚡ ${player.profile.name}`
+                : (isHitter && shotProgress < 0.34 ? `🎾 ${shotType}` : '🟢 SELECCIONADO');
+            ctx.font = '800 9px Inter, system-ui, sans-serif';
+            const pw = ctx.measureText(pillTxt).width + 12;
+            const px = Math.max(660, Math.min(CANVAS_W - pw - 14, x - pw / 2));
+            const py = Math.max(54, headCy - headR - 22);
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+            drawRoundedRect(ctx, px, py, pw, 17, 8);
+            ctx.fill();
+            ctx.strokeStyle = isHitter || isCurrentSpeaker ? '#ccff00' : '#34d399';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.fillStyle = isHitter || isCurrentSpeaker ? '#ccff00' : '#6ee7b7';
+            ctx.fillText(pillTxt, px + pw / 2, py + 11.5);
+        }
+    }
+
+    function updateAndDrawPadelMatch(ctx, now, engine) {
+        const players = state.padelMatchPlayers || [];
+        if (!players.length) return;
+
+        const shotDuration = 1450;
+        const totalCycle = PADEL_RALLY_SHOTS.length * shotDuration;
+        const matchTime = (engine && engine.officePaused) ? 450 : now;
+        const cyclePos = matchTime % totalCycle;
+        const shotIdx = Math.floor(cyclePos / shotDuration);
+        const shotP = (cyclePos % shotDuration) / shotDuration;
+        const shot = PADEL_RALLY_SHOTS[shotIdx];
+
+        // Desplazamiento reactivo en pista para los 4 trabajadores
+        players.forEach(p => {
+            let targetX = p.baseX;
+            let targetY = p.baseY;
+            if (p.agent.id === shot.from) {
+                const lunge = Math.sin(Math.min(1, shotP * 2.2) * Math.PI);
+                targetX += (shot.fromX - p.baseX) * lunge + (p.team === 'A' ? 10 : -10) * lunge;
+                targetY += (shot.fromY - p.baseY) * lunge;
+            } else if (p.agent.id === shot.to) {
+                const prep = Math.sin(shotP * Math.PI);
+                targetX += (shot.toX - p.baseX) * (0.35 + prep * 0.45) + (p.team === 'A' ? -8 : 8) * prep;
+                targetY += (shot.toY - p.baseY) * (0.35 + prep * 0.45) + Math.sin(shotP * Math.PI * 2) * 5;
+            } else {
+                const shift = Math.sin(shotP * Math.PI);
+                targetX += (p.team === 'A' ? 7 : -7) * shift;
+                targetY += Math.cos(shotP * Math.PI * 2 + p.baseX) * 5;
+            }
+            p.x += (targetX - p.x) * 0.16;
+            p.y += (targetY - p.y) * 0.16;
+        });
+
+        // Dibujar primero jugadores del fondo (Y menor) y después cercanos
+        const orderedPlayers = [...players].sort((a, b) => a.y - b.y);
+        orderedPlayers.forEach(p => {
+            drawCourtPlayer(
+                ctx,
+                p,
+                now,
+                p.agent.id === shot.from,
+                p.agent.id === shot.to,
+                shotP,
+                shot.shotType
+            );
+        });
+
+        // Trayectoria parabólica realista + bote en el campo contrario (t ~ 0.74)
+        const bx = shot.fromX + (shot.toX - shot.fromX) * shotP;
+        const groundY = shot.fromY + (shot.toY - shot.fromY) * shotP;
+        const bouncePhase = 0.74;
+        let lift = 0;
+        if (shotP <= bouncePhase) {
+            lift = Math.sin((shotP / bouncePhase) * Math.PI) * shot.arc;
+        } else {
+            lift = Math.sin(((shotP - bouncePhase) / (1 - bouncePhase)) * Math.PI) * 16;
+        }
+        const by = groundY - lift;
+
+        // Sombra de pelota sobre la pista
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+        const shR = Math.max(2.4, 5 - lift * 0.03);
+        ctx.beginPath();
+        ctx.arc(bx, groundY + 4, shR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Estela de movimiento de la pelota
+        for (let s = 1; s <= 4; s++) {
+            const sp = Math.max(0, shotP - s * 0.04);
+            const sx = shot.fromX + (shot.toX - shot.fromX) * sp;
+            const sg = shot.fromY + (shot.toY - shot.fromY) * sp;
+            const sl = sp <= bouncePhase
+                ? Math.sin((sp / bouncePhase) * Math.PI) * shot.arc
+                : Math.sin(((sp - bouncePhase) / (1 - bouncePhase)) * Math.PI) * 16;
+            ctx.globalAlpha = 0.45 - s * 0.1;
+            ctx.fillStyle = '#ccff00';
+            ctx.beginPath();
+            ctx.arc(sx, sg - sl, Math.max(1.5, 4.5 - s * 0.7), 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Destello breve en impacto de pala o bote
+        if (shotP < 0.12 || Math.abs(shotP - bouncePhase) < 0.05) {
+            ctx.strokeStyle = 'rgba(204, 255, 0, 0.75)';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(bx, by, 9, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        // Pelota verde neón
+        ctx.fillStyle = 'rgba(204, 255, 0, 0.35)';
+        ctx.beginPath();
+        ctx.arc(bx, by, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ccff00';
+        ctx.beginPath();
+        ctx.arc(bx, by, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Marcador en vivo del partido HQ en pista azul
+        const scoreStates = ['4-3 · 30-15', '4-3 · 40-15', '5-3 · 15-0', '5-3 · 30-30'];
+        const scoreStr = scoreStates[Math.floor(now / 18000) % scoreStates.length];
+        const sbText = `🎾 PARTIDO HQ · VERA/BRUNO vs PAULA/DIEGO · ${scoreStr}`;
+        ctx.font = '800 10.5px Inter, system-ui, sans-serif';
+        const sw = ctx.measureText(sbText).width + 20;
+        const sx = Math.min(CANVAS_W - sw - 16, 750);
+        const sy = 56;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        drawRoundedRect(ctx, sx, sy, sw, 24, 12);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(sbText, sx + 10, sy + 15.5);
+    }
+
     // Dibuja personaje 3D moderno con silueta estilizada, cara 3D nítida y animaciones de voz/movimiento
     function drawModern3DAgent(ctx, profile, cx, cy, taskInfo, isSelected, isPulsing, now, idx, isWalking = false) {
         const isTalking = Boolean(taskInfo && taskInfo.state === 'talking');
@@ -553,7 +853,12 @@
 
         const x = Math.round(cx);
         const y = Math.round(cy + bob);
-        const headR = profile.id === 'ceo_nexus' ? 25 : 22;
+        const headR = profile.id === 'ceo_nexus' ? 23 : 20;
+        const isCurrentSpeaker = Boolean(
+            state.activeSpeech &&
+            state.activeSpeech.from === profile.id &&
+            (now - state.activeSpeech.startedAt) <= state.activeSpeech.durationMs
+        );
 
         // 1. Halo suelo si está activo, hablando o seleccionado
         if (isSelected || isTalking || isPulsing) {
@@ -696,9 +1001,9 @@
         ctx.fillStyle = isSelected ? '#0f172a' : '#f8fafc';
         ctx.fillText(profile.name, cx, ny + 12);
 
-        // 8. Pill de estado moderna encima solo para activos / hablando / seleccionado
-        if (isWorking || isSelected) {
-            const labelTxt = `${isTalking ? '⚡ HABLANDO' : '🟢 ACTIVO'} · ${(taskInfo && taskInfo.label) ? taskInfo.label : profile.task}`;
+        // 8. Pill de estado moderna encima solo para el hablante activo o el agente seleccionado
+        if (isCurrentSpeaker || isSelected) {
+            const labelTxt = `${isCurrentSpeaker ? '⚡ HABLANDO' : '🟢 SELECCIONADO'} · ${(taskInfo && taskInfo.label) ? taskInfo.label : profile.task}`;
             ctx.font = '800 10px Inter, system-ui, sans-serif';
             const pw = ctx.measureText(labelTxt).width + 16;
             const px = Math.max(14, Math.min(CANVAS_W - pw - 14, cx - pw / 2));
@@ -707,12 +1012,12 @@
             ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
             drawRoundedRect(ctx, px, py, pw, 20, 10);
             ctx.fill();
-            ctx.strokeStyle = isTalking ? '#ccff00' : '#34d399';
+            ctx.strokeStyle = isCurrentSpeaker ? '#ccff00' : '#34d399';
             ctx.lineWidth = 1.4;
             ctx.stroke();
 
             ctx.textAlign = 'center';
-            ctx.fillStyle = isTalking ? '#ccff00' : '#6ee7b7';
+            ctx.fillStyle = isCurrentSpeaker ? '#ccff00' : '#6ee7b7';
             ctx.fillText(labelTxt, px + pw / 2, py + 13.5);
         }
     }
@@ -801,14 +1106,21 @@
             state.activeSpeech = null;
             return;
         }
-        const stObj = resolveVisibleStation(sp.from);
-        const toObj = resolveVisibleStation(sp.to);
+        const isFounderMsg = sp.from === 'founder_alex';
+        const stObj = isFounderMsg ? { slot: { x: 255, y: 155 }, agent: { id: 'founder_alex', name: '👑 ALEX (FUNDADOR)' } } : resolveVisibleStation(sp.from);
+        const toObj = sp.to === 'founder_alex' ? { agent: { id: 'founder_alex', name: 'ALEX' } } : resolveVisibleStation(sp.to);
         if (!stObj) return;
 
         const engine = state.engine;
-        const fromAgent = (engine && engine.getAgentById(sp.from)) || stObj.agent;
-        const toAgent = (engine && engine.getAgentById(sp.to)) || (toObj && toObj.agent) || { name: 'EQUIPO' };
-        const fromProf = getVisualProfile(fromAgent);
+        const fromAgent = isFounderMsg
+            ? { id: 'founder_alex', name: '👑 ALEX' }
+            : ((engine && engine.getAgentById(sp.from)) || stObj.agent);
+        const toAgent = sp.to === 'founder_alex'
+            ? { id: 'founder_alex', name: 'ALEX' }
+            : ((engine && engine.getAgentById(sp.to)) || (toObj && toObj.agent) || { name: 'EQUIPO' });
+        const fromProf = isFounderMsg
+            ? { portrait: 'ceo_nexus.png', accent: '#facc15' }
+            : getVisualProfile(fromAgent);
 
         const charsVisible = Math.min(sp.text.length, Math.max(12, Math.floor(elapsed / 18)));
         const shownText = sp.text.slice(0, charsVisible);
@@ -922,6 +1234,7 @@
         const tasks = (engine && engine.officeAgentTasks) || {};
 
         draw3DBackgroundAndCourtOverlay(ctx, now, engine);
+        updateAndDrawPadelMatch(ctx, now, engine);
 
         const sorted = [...state.renderedStations].sort((a, b) => a.slot.y - b.slot.y);
         sorted.forEach((item, idx) => {
@@ -958,17 +1271,50 @@
             if (list.length === 0) {
                 feedEl.innerHTML = `<div style="color:#94a3b8;">Conectando ${engine.getAllAgentsFlat().length} agentes 3D con Firestore en vivo...</div>`;
             } else {
-                feedEl.innerHTML = list.slice(0, 16).map(item => {
-                    const prof = getVisualProfile(item.from);
+                feedEl.innerHTML = list.slice(0, 20).map(item => {
+                    const isFounder = item.isFounder || item.from === 'founder_alex';
+                    const prof = isFounder
+                        ? { portrait: 'ceo_nexus.png', name: 'ALEX', accent: '#facc15' }
+                        : getVisualProfile(item.from);
                     const timeStr = new Date(item.ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    const act = item.action || null;
+                    let actBtnHtml = '';
+                    if (act && act.type === 'admin_view' && act.view) {
+                        actBtnHtml = `
+                            <button type="button" class="c20-po-btn neon" style="padding:3px 8px; font-size:0.66rem;" onclick="window.Community20UI.openAdminModule('${esc(act.view)}')">
+                                ⚡ ${esc(act.label || 'Abrir')}
+                            </button>
+                        `;
+                    } else if (act && act.type === 'whatsapp') {
+                        const ep = encodeURIComponent(act.phone || '');
+                        const et = encodeURIComponent(act.text || '');
+                        actBtnHtml = `
+                            <button type="button" class="c20-po-btn neon" style="padding:3px 8px; font-size:0.66rem;" onclick="window.Community20UI.openDirectWhatsApp('${ep}', '${et}')">
+                                💬 ${esc(act.label || 'WhatsApp')}
+                            </button>
+                        `;
+                    }
+                    const rowBorder = isFounder ? 'border-left:3px solid #facc15; background:rgba(250,204,21,0.08); padding:5px 7px; border-radius:8px;' : '';
                     return `
-                        <div style="display:flex; align-items:flex-start; gap:8px;">
+                        <div style="display:flex; align-items:flex-start; gap:8px; ${rowBorder}">
                             <img src="img/agents_3d/${esc(prof.portrait)}?v=2" alt="${esc(prof.name)}" style="width:24px; height:24px; border-radius:50%; object-fit:cover; border:1.5px solid ${prof.accent}; flex-shrink:0; margin-top:2px;" onerror="this.style.display='none'">
-                            <div style="min-width:0;">
-                                <span style="color:#64748b; font-size:0.68rem;">[${timeStr}]</span>
-                                <strong style="color:${prof.accent};">${esc(item.fromName)}</strong>
-                                <span style="color:#94a3b8;">→ ${esc(item.toName)}:</span>
-                                <span>${esc(item.text)}</span>
+                            <div style="min-width:0; flex:1;">
+                                <div>
+                                    <span style="color:#64748b; font-size:0.68rem;">[${timeStr}]</span>
+                                    <strong style="color:${prof.accent};">${esc(item.fromName)}</strong>
+                                    <span style="color:#94a3b8;">→ ${esc(item.toName)}:</span>
+                                    <span>${esc(item.text)}</span>
+                                </div>
+                                ${(!isFounder || actBtnHtml) ? `
+                                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px;">
+                                        ${actBtnHtml}
+                                        ${!isFounder ? `
+                                            <button type="button" class="c20-po-btn" style="padding:2px 7px; font-size:0.65rem;" onclick="window.CommunityPixelOffice.promoteMessage('${esc(item.id)}')" title="Guardar este punto en Tu Plan Operativo de Hoy">
+                                                ➕ Plan de Hoy
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                ` : ''}
                             </div>
                         </div>
                     `;
@@ -1033,8 +1379,10 @@
     function handleOfficeEvent(evt) {
         if (!evt) return;
         if (evt.type === 'dialogue' && evt.entry) {
-            const fromVis = resolveVisibleStation(evt.entry.from);
-            const toVis = resolveVisibleStation(evt.entry.to);
+            const isFounderFrom = evt.entry.from === 'founder_alex';
+            const isFounderTo = evt.entry.to === 'founder_alex';
+            const fromVis = isFounderFrom ? { slot: { x: 255, y: 155 }, profile: { accent: '#facc15' } } : resolveVisibleStation(evt.entry.from);
+            const toVis = isFounderTo ? { slot: { x: 255, y: 155 }, agent: { id: 'founder_alex' } } : resolveVisibleStation(evt.entry.to);
             const now = Date.now();
 
             state.activeSpeech = {
@@ -1084,6 +1432,15 @@
             }
         }
         if (!nearest) {
+            for (const p of (state.padelMatchPlayers || [])) {
+                const dist = Math.hypot(mx - p.x, my - (p.y - 8));
+                if (dist < 42) {
+                    nearest = p.agent.id;
+                    break;
+                }
+            }
+        }
+        if (!nearest) {
             for (const w of state.walkers) {
                 const dist = Math.hypot(mx - w.x, my - (w.y - 10));
                 if (dist < 44) {
@@ -1094,6 +1451,8 @@
         }
         if (nearest) {
             state.selectedAgentId = nearest;
+            const selEl = document.getElementById('c20-po-chat-target');
+            if (selEl) selEl.value = nearest;
             updateInspectorDom();
             playRetroBlip(720);
         }
@@ -1125,7 +1484,7 @@
         const org = (typeof window !== 'undefined' && window.COMMUNITY_20_ORG) || { departments: [] };
         const total = engine ? engine.getAllAgentsFlat().length : 42;
         const buttons = [
-            `<button type="button" class="c20-po-zone-btn ${state.activeZone === 'all' ? 'active' : ''}" onclick="window.CommunityPixelOffice.setZone('all')">🏢 Toda la Sede + Pista (${total} agentes · ${STATION_SLOTS.length} puestos)</button>`
+            `<button type="button" class="c20-po-zone-btn ${state.activeZone === 'all' ? 'active' : ''}" onclick="window.CommunityPixelOffice.setZone('all')">🏢 Toda la Sede + Pista (${total} agentes · ${STATION_SLOTS.length} puestos + 4 en pista)</button>`
         ];
         (org.departments || []).forEach(dep => {
             buttons.push(`
@@ -1188,15 +1547,55 @@
                     <div class="c20-hud-panel">
                         <div class="c20-hud-head">
                             <span>💬 COMUNICACIÓN INTERNA · EN VIVO</span>
-                            <span style="color:#4ade80 !important;">● AUTÓNOMO</span>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                <span style="color:#4ade80 !important;">● AUTÓNOMO</span>
+                                <button type="button" class="c20-po-btn" style="padding:2px 7px; font-size:0.64rem;" onclick="window.CommunityPixelOffice.clearFeed()" title="Limpiar historial de chat">
+                                    🗑️ Limpiar
+                                </button>
+                            </div>
                         </div>
                         <div id="c20-po-terminal-feed" class="c20-retro-feed"></div>
+                        <div style="padding:8px 10px; border-top:1px solid #334155; background:rgba(15,23,42,0.96); display:flex; flex-direction:column; gap:6px;">
+                            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                                <button type="button" class="c20-po-btn" style="padding:3px 8px; font-size:0.66rem;" onclick="window.CommunityPixelOffice.quickFounderPrompt('¿Qué plazas faltan hoy?')">
+                                    🎾 ¿Qué plazas faltan hoy?
+                                </button>
+                                <button type="button" class="c20-po-btn" style="padding:3px 8px; font-size:0.66rem;" onclick="window.CommunityPixelOffice.quickFounderPrompt('Dame un WhatsApp para llenar pista hoy')">
+                                    💬 WhatsApp para llenar pista
+                                </button>
+                                <button type="button" class="c20-po-btn" style="padding:3px 8px; font-size:0.66rem;" onclick="window.CommunityPixelOffice.quickFounderPrompt('¿Qué eventos o actas faltan cerrar?')">
+                                    📋 ¿Qué eventos faltan cerrar?
+                                </button>
+                            </div>
+                            <form onsubmit="window.CommunityPixelOffice.sendFounderMessage(event)" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                                <select id="c20-po-chat-target" style="background:#1e293b; color:#f8fafc !important; border:1px solid #475569; border-radius:8px; padding:6px 8px; font-size:0.72rem; font-weight:700; max-width:170px;">
+                                    <option value="all">📢 Toda la Sede (auto)</option>
+                                    <option value="ceo_nexus">👑 NEXUS (CEO)</option>
+                                    <option value="coord_orion">🧠 ORION (QA)</option>
+                                    <option value="gr_vortex">⚡ VORTEX (Pistas)</option>
+                                    <option value="ig_spark">💬 SPARK (WhatsApp)</option>
+                                    <option value="gr_atlas">📊 ATLAS (Datos)</option>
+                                    <option value="ops_bruno">🏟️ BRUNO (En Pista)</option>
+                                    <option value="app_vera">🎾 VERA (En Pista)</option>
+                                    <option value="ops_paula">🎾 PAULA (En Pista)</option>
+                                    <option value="app_diego">🎾 DIEGO (En Pista)</option>
+                                    <option value="app_pulse">📣 PULSE (Push/SOS)</option>
+                                    <option value="gr_solar">🛍️ SOLAR (Tienda)</option>
+                                    <option value="ig_luna">🎬 LUNA (Reels)</option>
+                                    <option value="tech_nova">🚀 NOVA (Producto)</option>
+                                </select>
+                                <input id="c20-po-chat-input" type="text" placeholder="Habla con tu equipo IA (ej: Vortex, ayúdame a llenar la americana)..." style="flex:1; min-width:180px; background:#0f172a; color:#ffffff !important; border:1.5px solid #475569; border-radius:8px; padding:6px 10px; font-size:0.74rem; font-weight:600;">
+                                <button type="submit" class="c20-po-btn neon" style="padding:6px 12px;">
+                                    <i class="fas fa-paper-plane"></i> Enviar
+                                </button>
+                            </form>
+                        </div>
                     </div>
 
                     <div class="c20-hud-panel">
                         <div class="c20-hud-head">
                             <span>📊 TABLERO DE CONTROL</span>
-                            <span style="color:#ccff00 !important;">${totalAgentsCount} AGENTES · ${STATION_SLOTS.length} PUESTOS + 3 EN RUTA</span>
+                            <span style="color:#ccff00 !important;">${totalAgentsCount} AGENTES · ${STATION_SLOTS.length} PUESTOS + 4 EN PISTA + 2 EN RUTA</span>
                         </div>
                         <div style="padding:10px 12px; display:flex; flex-direction:column; gap:8px; flex:1; justify-content:space-between;">
                             <canvas id="c20-po-sparkline" width="380" height="84" style="width:100%; height:84px; display:block; border-radius:8px; border:1px solid #334155;"></canvas>
@@ -1295,6 +1694,38 @@
             if (window.Community20UI && typeof window.Community20UI.runSingleAgent === 'function') {
                 await window.Community20UI.runSingleAgent(agentId);
             }
+        },
+        async sendFounderMessage(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+            if (!state.engine) return;
+            const input = document.getElementById('c20-po-chat-input');
+            const select = document.getElementById('c20-po-chat-target');
+            const text = input ? input.value.trim() : '';
+            if (!text) return;
+            const target = select ? select.value : 'all';
+            if (input) input.value = '';
+            await state.engine.sendFounderOfficeMessage(text, target);
+            updateTerminalDom();
+        },
+        async quickFounderPrompt(text) {
+            if (!state.engine || !text) return;
+            const select = document.getElementById('c20-po-chat-target');
+            const target = select ? select.value : 'all';
+            await state.engine.sendFounderOfficeMessage(text, target);
+            updateTerminalDom();
+        },
+        promoteMessage(entryId) {
+            if (!state.engine || !entryId) return;
+            const op = state.engine.promoteOfficeMessageToDailyOp(entryId);
+            if (op && window.Community20UI && typeof window.Community20UI.notifyToast === 'function') {
+                window.Community20UI.notifyToast('📌 Añadido a Tu Plan Operativo de Hoy.');
+            }
+        },
+        clearFeed() {
+            if (!state.engine) return;
+            state.activeSpeech = null;
+            state.engine.clearOfficeFeed();
+            updateTerminalDom();
         }
     };
 })();
