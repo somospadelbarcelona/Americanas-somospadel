@@ -1,5 +1,45 @@
 console.log("🔥 [v99] Initializing Firebase...");
 
+let _reinitPromise = null;
+let _recoveryAppSeq = 0;
+let _lastEnableNetworkTs = 0;
+
+function isFirestoreStateError(err) {
+    const msg = (err && (err.message || err.code || (typeof err === 'string' ? err : String(err)))) || '';
+    const lower = String(msg).toLowerCase();
+    return (
+        lower.includes('internal assertion failed') ||
+        lower.includes('unexpected state') ||
+        lower.includes('assertion failed') ||
+        lower.includes('the client has already been terminated') ||
+        lower.includes('client has already been terminated') ||
+        lower.includes('failed-precondition')
+    );
+}
+window.isFirestoreStateError = isFirestoreStateError;
+
+function withTimeout(promise, ms, label = 'operation') {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) =>
+            setTimeout(() => reject(new Error(`${label} timed out (${ms}ms)`)), ms)
+        )
+    ]);
+}
+
+function shouldSkipFirestorePersistence() {
+    try {
+        if (typeof firebase !== 'undefined' && firebase.SDK_VERSION && !String(firebase.SDK_VERSION).startsWith('8.')) {
+            return true;
+        }
+        const pathname = (window.location && window.location.pathname) ? window.location.pathname : '';
+        if (/admin|organizacion/i.test(pathname)) {
+            return true;
+        }
+    } catch (_) {}
+    return false;
+}
+
 // GLOBAL ERROR DIAGNOSTIC
 window.onerror = function (msg, url, line, col, error) {
     const errorDetail = error ? error.stack : 'No stack trace';
@@ -12,17 +52,17 @@ window.onerror = function (msg, url, line, col, error) {
 
     // Suprimir errores benignos de aserción interna de Firestore / IndexedDB y RangeErrors en background
     if (
-        lowerDetail.includes('internal assertion failed') ||
-        lowerDetail.includes('unexpected state') ||
-        lowerDetail.includes('assertion failed') ||
+        isFirestoreStateError(msg) ||
+        isFirestoreStateError(errorDetail) ||
         lowerDetail.includes('maximum call stack size exceeded') ||
         lowerDetail.includes('rangeerror')
     ) {
         console.warn("⚠️ [onerror] Error interceptado y suprimido para proteger la UI:", msg);
-        try {
-            window.indexedDB?.deleteDatabase?.('firestore/[DEFAULT]/americanas-somospadel/main');
-            window.indexedDB?.deleteDatabase?.('firestore/[DEFAULT]');
-        } catch (_) {}
+        if (isFirestoreStateError(msg) || isFirestoreStateError(errorDetail)) {
+            if (!_reinitPromise) {
+                reinitializeFirestore().catch(() => {});
+            }
+        }
         return true; // Prevents default handling and error dialogs
     }
 
@@ -50,20 +90,19 @@ window.addEventListener('unhandledrejection', function (event) {
 
     // 1. Manejo específico y recuperación ante aserciones internas de Firestore/IndexedDB y RangeErrors
     if (
-        lowerMsg.includes('internal assertion failed') ||
-        lowerMsg.includes('unexpected state') ||
-        lowerMsg.includes('assertion failed') ||
+        isFirestoreStateError(reason) ||
+        isFirestoreStateError(lowerMsg) ||
         lowerMsg.includes('maximum call stack size exceeded') ||
         lowerMsg.includes('rangeerror')
     ) {
         console.warn("⚠️ [unhandledrejection] Error interceptado y auto-recuperado de forma silenciosa.");
         if (typeof event.preventDefault === 'function') event.preventDefault();
 
-        // Purgar de forma segura la base de datos IndexedDB local de Firestore si existe
-        try {
-            window.indexedDB?.deleteDatabase?.('firestore/[DEFAULT]/americanas-somospadel/main');
-            window.indexedDB?.deleteDatabase?.('firestore/[DEFAULT]');
-        } catch (_) {}
+        if (isFirestoreStateError(reason) || isFirestoreStateError(lowerMsg)) {
+            if (!_reinitPromise) {
+                reinitializeFirestore().catch(() => {});
+            }
+        }
 
         // No mostrar en ningún caso el modal por este error benigno de sincronización local
         return;
@@ -114,36 +153,92 @@ window.addEventListener('unhandledrejection', function (event) {
 
 // Recuperación automática de Firestore si el cliente queda terminado o desincronizado
 async function reinitializeFirestore() {
-    console.warn("🔄 [FirebaseInit] Re-inicializando cliente de Firestore ante desconexión o cliente terminado...");
-    try {
-        if (window.db && typeof window.db.terminate === 'function') {
-            await window.db.terminate().catch(() => {});
+    if (_reinitPromise) {
+        return _reinitPromise;
+    }
+
+    _reinitPromise = (async () => {
+        console.warn("🔄 [FirebaseInit] Re-inicializando cliente de Firestore ante desconexión o cliente terminado...");
+        try {
+            const currentDb = window.db || db;
+            const currentApp = (currentDb && currentDb.app) ||
+                (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 ? firebase.app() : null);
+
+            if (currentDb && typeof currentDb.terminate === 'function') {
+                await withTimeout(currentDb.terminate(), 2500, 'terminate').catch(() => {});
+            }
+
+            if (!shouldSkipFirestorePersistence() && currentDb && typeof currentDb.clearPersistence === 'function') {
+                await withTimeout(currentDb.clearPersistence(), 2000, 'clearPersistence').catch(() => {});
+            }
+
+            if (currentApp && typeof currentApp.delete === 'function') {
+                await withTimeout(currentApp.delete(), 2500, 'app.delete').catch((delErr) => {
+                    console.warn("⚠️ [FirebaseInit] firebase.app().delete() fallback:", delErr?.message || delErr);
+                });
+            }
+
+            if (typeof firebase !== 'undefined' && window.FIREBASE_CONFIG) {
+                const hasDefault = Array.isArray(firebase.apps) && firebase.apps.some(a => a.name === '[DEFAULT]');
+                const app = !hasDefault
+                    ? firebase.initializeApp(window.FIREBASE_CONFIG)
+                    : firebase.initializeApp(window.FIREBASE_CONFIG, 'sp_recovery_' + (++_recoveryAppSeq) + '_' + Date.now());
+
+                db = app.firestore();
+                try {
+                    db.settings({ experimentalAutoDetectLongPolling: true });
+                } catch (_) {}
+
+                auth = app.auth();
+                window.db = db;
+                window.auth = auth;
+
+                if (auth && !auth.currentUser && typeof auth.onAuthStateChanged === 'function') {
+                    await new Promise((resolve) => {
+                        let done = false;
+                        const finish = () => { if (!done) { done = true; resolve(); } };
+                        const unsub = auth.onAuthStateChanged(() => { try { unsub(); } catch (_) {} finish(); });
+                        setTimeout(() => { try { unsub(); } catch (_) {} finish(); }, 1500);
+                    });
+                }
+
+                if (auth && !auth.currentUser && window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
+                    await withTimeout(window.AdminAuth.ensureFirebaseAdminSession(), 3000, 're-auth').catch(() => {});
+                }
+
+                console.log("✅ [FirebaseInit] Firestore y Auth re-inicializados correctamente.");
+                return db;
+            }
+        } catch (err) {
+            console.error("❌ [FirebaseInit] Fallo crítico al re-inicializar Firebase:", err);
         }
-    } catch (_) {}
+        return window.db || db;
+    })();
 
     try {
-        if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {
-            try {
-                await firebase.app().delete();
-            } catch (delErr) {
-                console.warn("⚠️ [FirebaseInit] firebase.app().delete() fallback:", delErr?.message);
-            }
-        }
-        if (typeof firebase !== 'undefined' && window.FIREBASE_CONFIG) {
-            const app = firebase.initializeApp(window.FIREBASE_CONFIG);
-            db = app.firestore();
-            auth = app.auth();
-            window.db = db;
-            window.auth = auth;
-            console.log("✅ [FirebaseInit] Firestore y Auth re-inicializados correctamente.");
-            return db;
-        }
-    } catch (err) {
-        console.error("❌ [FirebaseInit] Fallo crítico al re-inicializar Firebase:", err);
+        return await _reinitPromise;
+    } finally {
+        _reinitPromise = null;
     }
-    return window.db || db;
 }
 window.reinitializeFirestore = reinitializeFirestore;
+
+async function safeFirestoreWrite(operationFn, label = 'write') {
+    const currentDb = window.db || db;
+    if (!currentDb) throw new Error("Firebase DB not initialized yet");
+
+    try {
+        return await operationFn(currentDb);
+    } catch (err) {
+        if (isFirestoreStateError(err)) {
+            console.warn(`⚠️ [safeFirestoreWrite:${label}] Estado inestable de Firestore detectado. Re-inicializando y reintentando...`, err?.message || err);
+            const freshDb = await reinitializeFirestore();
+            return await operationFn(freshDb);
+        }
+        throw err;
+    }
+}
+window.safeFirestoreWrite = safeFirestoreWrite;
 
 // Helper seguro para consultas Firestore con auto-recuperación ante aserciones corruptas o terminaciones y timeout de seguridad
 async function safeFirestoreGet(ref, options, timeoutMs = 8000) {
@@ -157,14 +252,8 @@ async function safeFirestoreGet(ref, options, timeoutMs = 8000) {
         return await Promise.race([getPromise, timeoutPromise]);
     } catch (err) {
         const msg = (err && (err.message || String(err))) || '';
-        const lowerMsg = msg.toLowerCase();
-        
-        if (
-            lowerMsg.includes('the client has already been terminated') ||
-            lowerMsg.includes('internal assertion failed') ||
-            lowerMsg.includes('unexpected state') ||
-            lowerMsg.includes('assertion failed')
-        ) {
+
+        if (isFirestoreStateError(err)) {
             console.warn("⚠️ [safeFirestoreGet] Fallo de persistencia/terminación detectado. Auto-recuperando...", msg);
             try {
                 const freshDb = await reinitializeFirestore();
@@ -184,24 +273,22 @@ async function safeFirestoreGet(ref, options, timeoutMs = 8000) {
 }
 window.safeFirestoreGet = safeFirestoreGet;
 
-// Proactive startup cleanup of stale Firestore target entries in LocalStorage to prevent QuotaExceededError
-try {
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-        const key = localStorage.key(i);
-        if (key && (key.startsWith('firestore_targets_') || key.startsWith('firestore_mutations_') || key.startsWith('firestore_clients_'))) {
-            localStorage.removeItem(key);
-        }
-    }
-} catch (e) { }
-
 // Auto-recuperación de Firestore si la pestaña vuelve del segundo plano (ej: tras abrir WhatsApp)
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+        const now = Date.now();
+        if (_reinitPromise || (now - _lastEnableNetworkTs) < 10000) {
+            return;
+        }
+        _lastEnableNetworkTs = now;
         if (window.db) {
             try {
                 if (typeof window.db.enableNetwork === 'function') {
                     window.db.enableNetwork().catch(err => {
                         console.warn("⚠️ [FirebaseInit] enableNetwork al volver del segundo plano:", err?.message || err);
+                        if (isFirestoreStateError(err)) {
+                            reinitializeFirestore().catch(() => {});
+                        }
                     });
                 }
             } catch (e) {
@@ -224,50 +311,68 @@ if (typeof window.FIREBASE_CONFIG === 'undefined') {
             console.log("✅ Firebase initialized successfully");
         }
         db = firebase.firestore();
+        try {
+            db.settings({ experimentalAutoDetectLongPolling: true });
+        } catch (_) {}
 
-        // Enable multi-tab offline persistence with automatic fallback to memory
-        // Debe ser llamado INMEDIATAMENTE después de crear la instancia db y ANTES de cualquier consulta.
-        const initPersistencePromise = (typeof db.enableMultiTabIndexedDbPersistence === 'function')
-            ? db.enableMultiTabIndexedDbPersistence()
-            : db.enablePersistence({ synchronizeTabs: true });
+        if (shouldSkipFirestorePersistence()) {
+            console.log("🧠 [FirebaseInit] Firestore iniciado en modo memoria/red (sin persistencia IndexedDB para evitar colisiones multi-SDK/multi-pestaña).");
+            safeFirestoreGet(db.collection('players').limit(1))
+                .then(snapshot => {
+                    if (snapshot) console.log(`✅ Conexión Firestore OK, ${snapshot.size} documentos en 'players'`);
+                })
+                .catch(connErr => {
+                    const isPermissionError = connErr.code === 'permission-denied' ||
+                        (connErr.message && connErr.message.toLowerCase().includes('permission-denied')) ||
+                        (connErr.message && connErr.message.toLowerCase().includes('missing or insufficient permissions'));
+                    if (isPermissionError) {
+                        console.log("ℹ️ Firestore connection requires authentication (normal behavior before login).");
+                    } else {
+                        console.warn('⚠️ Nota de conexión con Firestore al iniciar:', connErr.message || connErr);
+                    }
+                });
+        } else {
+            // Enable multi-tab offline persistence with automatic fallback to memory
+            // Debe ser llamado INMEDIATAMENTE después de crear la instancia db y ANTES de cualquier consulta.
+            const initPersistencePromise = (typeof db.enableMultiTabIndexedDbPersistence === 'function')
+                ? db.enableMultiTabIndexedDbPersistence()
+                : db.enablePersistence({ synchronizeTabs: true });
 
-        initPersistencePromise
-            .then(() => {
-                console.log("📦 Firestore multi-tab persistence enabled successfully.");
-                return safeFirestoreGet(db.collection('players').limit(1));
-            })
-            .then(snapshot => {
-                if (snapshot) console.log(`✅ Conexión Firestore OK, ${snapshot.size} documentos en 'players'`);
-            })
-            .catch(err => {
-                const code = err.code || '';
-                const msg = (err.message || String(err)).toLowerCase();
-                console.warn("⚠️ Firestore persistence fallback:", code, err.message);
+            initPersistencePromise
+                .then(() => {
+                    console.log("📦 Firestore multi-tab persistence enabled successfully.");
+                    return safeFirestoreGet(db.collection('players').limit(1));
+                })
+                .then(snapshot => {
+                    if (snapshot) console.log(`✅ Conexión Firestore OK, ${snapshot.size} documentos en 'players'`);
+                })
+                .catch(async err => {
+                    const code = err.code || '';
+                    console.warn("⚠️ Firestore persistence fallback:", code, err.message);
 
-                if (msg.includes('internal assertion failed') || msg.includes('unexpected state') || msg.includes('assertion failed')) {
-                    console.warn("🚨 [FirebaseInit] Cache corrupta en IndexedDB detectada en inicio. Purgando base de datos local...");
-                    try {
-                        window.indexedDB?.deleteDatabase?.('firestore/[DEFAULT]/americanas-somospadel/main');
-                        window.indexedDB?.deleteDatabase?.('firestore/[DEFAULT]');
-                    } catch (_) {}
-                }
+                    if (isFirestoreStateError(err)) {
+                        console.warn("🚨 [FirebaseInit] Cache corrupta en IndexedDB detectada en inicio. Re-inicializando en modo seguro...");
+                        await reinitializeFirestore().catch(() => {});
+                    }
 
-                // Verify connection even if persistence falls back to memory
-                return safeFirestoreGet(db.collection('players').limit(1))
-                    .then(snapshot => {
-                        if (snapshot) console.log(`✅ Conexión Firestore OK (fallback en memoria), ${snapshot.size} documentos en 'players'`);
-                    })
-                    .catch(connErr => {
-                        const isPermissionError = connErr.code === 'permission-denied' ||
-                            (connErr.message && connErr.message.toLowerCase().includes('permission-denied')) ||
-                            (connErr.message && connErr.message.toLowerCase().includes('missing or insufficient permissions'));
-                        if (isPermissionError) {
-                            console.log("ℹ️ Firestore connection requires authentication (normal behavior before login).");
-                        } else {
-                            console.warn('⚠️ Nota de conexión con Firestore al iniciar:', connErr.message || connErr);
-                        }
-                    });
-            });
+                    const activeDb = window.db || db;
+                    // Verify connection even if persistence falls back to memory
+                    return safeFirestoreGet(activeDb.collection('players').limit(1))
+                        .then(snapshot => {
+                            if (snapshot) console.log(`✅ Conexión Firestore OK (fallback en memoria), ${snapshot.size} documentos en 'players'`);
+                        })
+                        .catch(connErr => {
+                            const isPermissionError = connErr.code === 'permission-denied' ||
+                                (connErr.message && connErr.message.toLowerCase().includes('permission-denied')) ||
+                                (connErr.message && connErr.message.toLowerCase().includes('missing or insufficient permissions'));
+                            if (isPermissionError) {
+                                console.log("ℹ️ Firestore connection requires authentication (normal behavior before login).");
+                            } else {
+                                console.warn('⚠️ Nota de conexión con Firestore al iniciar:', connErr.message || connErr);
+                            }
+                        });
+                });
+        }
 
         auth = firebase.auth();
 
@@ -339,11 +444,15 @@ if (typeof firebase === 'undefined') {
 // ============================================
 
 async function _updatePlayersSyncToken() {
-    if (!db) return;
+    const currentDb = window.db || db;
+    if (!currentDb) return;
     try {
-        await db.collection('metadata').doc('players').set({
-            last_updated: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        await safeFirestoreWrite(
+            (targetDb) => targetDb.collection('metadata').doc('players').set({
+                last_updated: firebase.firestore.FieldValue.serverTimestamp()
+            }),
+            'metadata.players'
+        );
         console.log("🔄 [Sync Token] Server sync token updated successfully.");
     } catch (err) {
         console.warn("⚠️ [Sync Token] Failed to update server sync token:", err);
@@ -354,7 +463,7 @@ const FirebaseDB = {
     // Players Collection
     players: {
         async getAll(force = false) {
-            if (!db) throw new Error("Firebase DB not initialized yet");
+            if (!(window.db || db)) throw new Error("Firebase DB not initialized yet");
 
             const fetchFn = async () => {
                 const currentDb = window.db || db;
@@ -400,7 +509,8 @@ const FirebaseDB = {
             if (window.CacheService && !force) {
                 try {
                     // 1. Obtener el Sync Token más reciente del servidor (1 sola lectura ligera)
-                    const serverMeta = await safeFirestoreGet(db.collection('metadata').doc('players'));
+                    const currentDb = window.db || db;
+                    const serverMeta = await safeFirestoreGet(currentDb.collection('metadata').doc('players'));
                     if (serverMeta.exists) {
                         const serverTime = serverMeta.data().last_updated?.toDate?.()?.getTime() || 0;
                         const localTime = parseInt(localStorage.getItem('players_sync_token') || '0');
@@ -451,7 +561,8 @@ const FirebaseDB = {
         },
 
         async getById(id) {
-            const doc = await safeFirestoreGet(db.collection('players').doc(id));
+            const currentDb = window.db || db;
+            const doc = await safeFirestoreGet(currentDb.collection('players').doc(id));
             if (!doc.exists) return null;
             return { id: doc.id, ...doc.data() };
         },
@@ -658,13 +769,7 @@ const FirebaseDB = {
                 const currentDb = window.db || db;
                 return await performCreate(currentDb);
             } catch (err) {
-                const msg = (err?.message || String(err)).toLowerCase();
-                if (
-                    msg.includes('client has already been terminated') ||
-                    msg.includes('failed-precondition') ||
-                    msg.includes('internal assertion') ||
-                    msg.includes('unexpected state')
-                ) {
+                if (isFirestoreStateError(err)) {
                     console.warn("⚠️ [players.create] Cliente Firestore terminado/inestable. Re-inicializando y reintentando...", err);
                     const freshDb = await reinitializeFirestore();
                     return await performCreate(freshDb);
@@ -699,13 +804,7 @@ const FirebaseDB = {
                 const currentDb = window.db || db;
                 return await performUpdate(currentDb);
             } catch (err) {
-                const msg = (err?.message || String(err)).toLowerCase();
-                if (
-                    msg.includes('client has already been terminated') ||
-                    msg.includes('failed-precondition') ||
-                    msg.includes('internal assertion') ||
-                    msg.includes('unexpected state')
-                ) {
+                if (isFirestoreStateError(err)) {
                     console.warn("⚠️ [players.update] Cliente Firestore terminado/inestable. Re-inicializando y reintentando...", err);
                     const freshDb = await reinitializeFirestore();
                     return await performUpdate(freshDb);
@@ -734,12 +833,7 @@ const FirebaseDB = {
                 const currentDb = window.db || db;
                 await performDelete(currentDb);
             } catch (err) {
-                const msg = (err?.message || String(err)).toLowerCase();
-                if (
-                    msg.includes('client has already been terminated') ||
-                    msg.includes('failed-precondition') ||
-                    msg.includes('internal assertion')
-                ) {
+                if (isFirestoreStateError(err)) {
                     console.warn("⚠️ [players.delete] Cliente Firestore terminado. Re-inicializando y reintentando...", err);
                     const freshDb = await reinitializeFirestore();
                     await performDelete(freshDb);
@@ -751,7 +845,8 @@ const FirebaseDB = {
         },
 
         async cleanupFictional() {
-            const snapshot = await safeFirestoreGet(db.collection('players'));
+            const currentDb = window.db || db;
+            const snapshot = await safeFirestoreGet(currentDb.collection('players'));
             let deletedCount = 0;
             for (const doc of snapshot.docs) {
                 const data = doc.data();
@@ -824,7 +919,8 @@ const FirebaseDB = {
         async getById(id) {
             if (!id) return null;
             try {
-                const doc = await safeFirestoreGet(db.collection('americanas').doc(id));
+                const currentDb = window.db || db;
+                const doc = await safeFirestoreGet(currentDb.collection('americanas').doc(id));
                 if (doc && doc.exists) {
                     const data = { id: doc.id, ...doc.data() };
                     if (window.CacheService) window.CacheService.set('americanas', id, data);
@@ -854,7 +950,7 @@ const FirebaseDB = {
         },
 
         async create(data) {
-            const docRef = await db.collection('americanas').add({
+            const payload = {
                 name: data.name || "Nueva Americana",
                 date: data.date || new Date().toISOString().split('T')[0],
                 time: data.time || "10:00",
@@ -868,41 +964,70 @@ const FirebaseDB = {
                 registeredPlayers: data.registeredPlayers || data.players || [],
                 ...data,
                 created_at: firebase.firestore.FieldValue.serverTimestamp()
-            });
+            };
+
+            const docRef = await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('americanas').add(payload),
+                'americanas.create'
+            );
 
             // Invalidate cache
             if (window.CacheService) window.CacheService.remove('americanas', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('americanas');
             window.dispatchEvent(new CustomEvent('eventModified', { detail: { type: 'americana', id: docRef.id } }));
 
-            const doc = await safeFirestoreGet(docRef);
-            return { id: doc.id, ...doc.data() };
+            try {
+                const doc = await safeFirestoreGet(docRef);
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [americanas.create] Post-create read falló benignamente, devolviendo payload:", getErr?.message || getErr);
+            }
+            return { id: docRef.id, ...payload };
         },
 
         async update(id, data) {
-            await db.collection('americanas').doc(id).update(data);
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('americanas').doc(id).update(data),
+                'americanas.update'
+            );
             // Invalidate cache
             if (window.CacheService) window.CacheService.remove('americanas', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('americanas');
             window.dispatchEvent(new CustomEvent('eventModified', { detail: { type: 'americana', id } }));
 
-            const doc = await safeFirestoreGet(db.collection('americanas').doc(id));
-            return { id: doc.id, ...doc.data() };
+            try {
+                const currentDb = window.db || db;
+                const doc = await safeFirestoreGet(currentDb.collection('americanas').doc(id));
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [americanas.update] Post-update read falló benignamente:", getErr?.message || getErr);
+            }
+            return { id, ...data };
         },
 
         async addPlayer(americanaId, playerId) {
-            await db.collection('americanas').doc(americanaId).update({
-                players: firebase.firestore.FieldValue.arrayUnion(playerId)
-            });
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('americanas').doc(americanaId).update({
+                    players: firebase.firestore.FieldValue.arrayUnion(playerId)
+                }),
+                'americanas.addPlayer'
+            );
             if (window.CacheService) window.CacheService.remove('americanas', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('americanas');
             window.dispatchEvent(new CustomEvent('eventModified', { detail: { type: 'americana', id: americanaId } }));
         },
 
         async removePlayer(americanaId, playerId) {
-            await db.collection('americanas').doc(americanaId).update({
-                players: firebase.firestore.FieldValue.arrayRemove(playerId)
-            });
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('americanas').doc(americanaId).update({
+                    players: firebase.firestore.FieldValue.arrayRemove(playerId)
+                }),
+                'americanas.removePlayer'
+            );
             if (window.CacheService) window.CacheService.remove('americanas', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('americanas');
             window.dispatchEvent(new CustomEvent('eventModified', { detail: { type: 'americana', id: americanaId } }));
@@ -910,17 +1035,15 @@ const FirebaseDB = {
 
         async delete(id) {
             console.log(`🗑️ [Telemetry] Purging Americana data: ${id}`);
-            const batch = db.batch();
-
-            // Delete the event itself
-            batch.delete(db.collection('americanas').doc(id));
-
-            // Scan and delete associated matches to avoid orphan data noise
-            const matchesSnap = await safeFirestoreGet(db.collection('matches').where('americana_id', '==', id));
-            matchesSnap.forEach(doc => batch.delete(doc.ref));
-
-            await batch.commit();
-            console.log(`✅ [Telemetry] Cleanup successful. ${matchesSnap.size} matches purged.`);
+            const purgedMatches = await safeFirestoreWrite(async (targetDb) => {
+                const batch = targetDb.batch();
+                batch.delete(targetDb.collection('americanas').doc(id));
+                const matchesSnap = await safeFirestoreGet(targetDb.collection('matches').where('americana_id', '==', id));
+                matchesSnap.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+                return matchesSnap.size;
+            }, 'americanas.delete');
+            console.log(`✅ [Telemetry] Cleanup successful. ${purgedMatches} matches purged.`);
 
             if (window.CacheService) window.CacheService.remove('americanas', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('americanas');
@@ -988,7 +1111,8 @@ const FirebaseDB = {
     matches: {
         async getAll() {
             const fetchFn = async () => {
-                const snapshot = await safeFirestoreGet(db.collection('matches'));
+                const currentDb = window.db || db;
+                const snapshot = await safeFirestoreGet(currentDb.collection('matches'));
                 return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             };
 
@@ -998,8 +1122,9 @@ const FirebaseDB = {
             return await fetchFn();
         },
         async getByAmericana(americanaId) {
+            const currentDb = window.db || db;
             const snapshot = await safeFirestoreGet(
-                db.collection('matches').where('americana_id', '==', americanaId)
+                currentDb.collection('matches').where('americana_id', '==', americanaId)
             );
             return snapshot.docs
                 .map(doc => ({ id: doc.id, ...doc.data() }))
@@ -1011,10 +1136,11 @@ const FirebaseDB = {
             console.log(`📡 [Telemetry] Initiating deep scan for player: ${playerId}`);
 
             try {
+                const currentDb = window.db || db;
                 // Optimized Query Array
                 const fetchPromises = collections.flatMap(coll => [
-                    safeFirestoreGet(db.collection(coll).where('team_a_ids', 'array-contains', playerId)),
-                    safeFirestoreGet(db.collection(coll).where('team_b_ids', 'array-contains', playerId))
+                    safeFirestoreGet(currentDb.collection(coll).where('team_a_ids', 'array-contains', playerId)),
+                    safeFirestoreGet(currentDb.collection(coll).where('team_b_ids', 'array-contains', playerId))
                 ]);
 
                 const snapshots = await Promise.all(fetchPromises);
@@ -1037,9 +1163,10 @@ const FirebaseDB = {
                 if (matchesMap.size === 0) {
                     console.warn("⚠️ [Telemetry] Standard range scan returned 0. Deploying legacy sonar...");
                     // Simplified exhaustive scan for better battery/data performance
+                    const activeDb = window.db || db;
                     const legacyPromises = collections.flatMap(coll => [
-                        safeFirestoreGet(db.collection(coll).where('players', 'array-contains', playerId)),
-                        safeFirestoreGet(db.collection(coll).where('player1', '==', playerId))
+                        safeFirestoreGet(activeDb.collection(coll).where('players', 'array-contains', playerId)),
+                        safeFirestoreGet(activeDb.collection(coll).where('player1', '==', playerId))
                     ]);
                     const legacySnaps = await Promise.all(legacyPromises);
                     legacySnaps.forEach(snap => snap.docs.forEach(doc => {
@@ -1061,22 +1188,47 @@ const FirebaseDB = {
         },
 
         async create(data) {
-            const docRef = await db.collection('matches').add({
+            const payload = {
                 ...data,
                 created_at: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            const doc = await safeFirestoreGet(docRef);
-            return { id: doc.id, ...doc.data() };
+            };
+            const docRef = await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('matches').add(payload),
+                'matches.create'
+            );
+            try {
+                const doc = await safeFirestoreGet(docRef);
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [matches.create] Post-create read falló benignamente:", getErr?.message || getErr);
+            }
+            return { id: docRef.id, ...payload };
         },
 
         async update(id, data) {
-            await db.collection('matches').doc(id).update(data);
-            const doc = await safeFirestoreGet(db.collection('matches').doc(id));
-            return { id: doc.id, ...doc.data() };
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('matches').doc(id).update(data),
+                'matches.update'
+            );
+            try {
+                const currentDb = window.db || db;
+                const doc = await safeFirestoreGet(currentDb.collection('matches').doc(id));
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [matches.update] Post-update read falló benignamente:", getErr?.message || getErr);
+            }
+            return { id, ...data };
         },
 
         async delete(id) {
-            await db.collection('matches').doc(id).delete();
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('matches').doc(id).delete(),
+                'matches.delete'
+            );
         }
     },
 
@@ -1125,7 +1277,8 @@ const FirebaseDB = {
         async getById(id) {
             if (!id) return null;
             try {
-                const doc = await safeFirestoreGet(db.collection('entrenos').doc(id));
+                const currentDb = window.db || db;
+                const doc = await safeFirestoreGet(currentDb.collection('entrenos').doc(id));
                 if (doc && doc.exists) {
                     const data = { id: doc.id, ...doc.data() };
                     if (window.CacheService) window.CacheService.set('entrenos', id, data);
@@ -1154,42 +1307,63 @@ const FirebaseDB = {
             return null;
         },
         async create(data) {
-            const docRef = await db.collection('entrenos').add({
+            const payload = {
                 name: data.name || "Nuevo Entreno",
                 date: data.date || new Date().toISOString().split('T')[0],
                 status: data.status || 'open',
                 ...data,
                 created_at: firebase.firestore.FieldValue.serverTimestamp()
-            });
+            };
+
+            const docRef = await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('entrenos').add(payload),
+                'entrenos.create'
+            );
 
             if (window.CacheService) window.CacheService.remove('entrenos', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('entrenos');
             window.dispatchEvent(new CustomEvent('eventModified', { detail: { type: 'entreno', id: docRef.id } }));
 
-            const doc = await safeFirestoreGet(docRef);
-            return { id: doc.id, ...doc.data() };
+            try {
+                const doc = await safeFirestoreGet(docRef);
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [entrenos.create] Post-create read falló benignamente, devolviendo payload:", getErr?.message || getErr);
+            }
+            return { id: docRef.id, ...payload };
         },
         async update(id, data) {
-            await db.collection('entrenos').doc(id).update(data);
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('entrenos').doc(id).update(data),
+                'entrenos.update'
+            );
             if (window.CacheService) window.CacheService.remove('entrenos', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('entrenos');
             window.dispatchEvent(new CustomEvent('eventModified', { detail: { type: 'entreno', id } }));
-            const doc = await safeFirestoreGet(db.collection('entrenos').doc(id));
-            return { id: doc.id, ...doc.data() };
+            try {
+                const currentDb = window.db || db;
+                const doc = await safeFirestoreGet(currentDb.collection('entrenos').doc(id));
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [entrenos.update] Post-update read falló benignamente:", getErr?.message || getErr);
+            }
+            return { id, ...data };
         },
         async delete(id) {
             console.log(`🗑️ [Telemetry] Purging Entreno data: ${id}`);
-            const batch = db.batch();
-
-            // Delete the event itself
-            batch.delete(db.collection('entrenos').doc(id));
-
-            // Purge matches
-            const matchesSnap = await safeFirestoreGet(db.collection('entrenos_matches').where('americana_id', '==', id));
-            matchesSnap.forEach(doc => batch.delete(doc.ref));
-
-            await batch.commit();
-            console.log(`✅ [Telemetry] Cleanup successful. ${matchesSnap.size} matches purged.`);
+            const purgedMatches = await safeFirestoreWrite(async (targetDb) => {
+                const batch = targetDb.batch();
+                batch.delete(targetDb.collection('entrenos').doc(id));
+                const matchesSnap = await safeFirestoreGet(targetDb.collection('entrenos_matches').where('americana_id', '==', id));
+                matchesSnap.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+                return matchesSnap.size;
+            }, 'entrenos.delete');
+            console.log(`✅ [Telemetry] Cleanup successful. ${purgedMatches} matches purged.`);
 
             if (window.CacheService) window.CacheService.remove('entrenos', 'all');
             if (window.clearDatabaseCache) window.clearDatabaseCache('entrenos');
@@ -1262,64 +1436,103 @@ const FirebaseDB = {
     // Entrenos Matches
     entrenos_matches: {
         async getAll() {
-            const snapshot = await safeFirestoreGet(db.collection('entrenos_matches'));
+            const currentDb = window.db || db;
+            const snapshot = await safeFirestoreGet(currentDb.collection('entrenos_matches'));
             return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         },
         async getByPlayer(playerId) {
+            const currentDb = window.db || db;
             const [snapshotA, snapshotB] = await Promise.all([
-                safeFirestoreGet(db.collection('entrenos_matches').where('team_a_ids', 'array-contains', playerId)),
-                safeFirestoreGet(db.collection('entrenos_matches').where('team_b_ids', 'array-contains', playerId))
+                safeFirestoreGet(currentDb.collection('entrenos_matches').where('team_a_ids', 'array-contains', playerId)),
+                safeFirestoreGet(currentDb.collection('entrenos_matches').where('team_b_ids', 'array-contains', playerId))
             ]);
             const matchesA = snapshotA.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             const matchesB = snapshotB.docs.map(doc => ({ id: doc.id, ...doc.data() }));
             return [...matchesA, ...matchesB];
         },
         async getByAmericana(entrenoId) {
+            const currentDb = window.db || db;
             const snapshot = await safeFirestoreGet(
-                db.collection('entrenos_matches').where('americana_id', '==', entrenoId)
+                currentDb.collection('entrenos_matches').where('americana_id', '==', entrenoId)
             );
             return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => (a.round || 0) - (b.round || 0));
         },
         async create(data) {
-            const docRef = await db.collection('entrenos_matches').add({
+            const payload = {
                 ...data,
                 created_at: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            const doc = await safeFirestoreGet(docRef);
-            return { id: doc.id, ...doc.data() };
+            };
+            const docRef = await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('entrenos_matches').add(payload),
+                'entrenos_matches.create'
+            );
+            try {
+                const doc = await safeFirestoreGet(docRef);
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [entrenos_matches.create] Post-create read falló benignamente:", getErr?.message || getErr);
+            }
+            return { id: docRef.id, ...payload };
         },
         async update(id, data) {
-            await db.collection('entrenos_matches').doc(id).update(data);
-            const doc = await safeFirestoreGet(db.collection('entrenos_matches').doc(id));
-            return { id: doc.id, ...doc.data() };
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('entrenos_matches').doc(id).update(data),
+                'entrenos_matches.update'
+            );
+            try {
+                const currentDb = window.db || db;
+                const doc = await safeFirestoreGet(currentDb.collection('entrenos_matches').doc(id));
+                if (doc && doc.exists) {
+                    return { id: doc.id, ...doc.data() };
+                }
+            } catch (getErr) {
+                console.warn("⚠️ [entrenos_matches.update] Post-update read falló benignamente:", getErr?.message || getErr);
+            }
+            return { id, ...data };
         },
         async delete(id) {
-            await db.collection('entrenos_matches').doc(id).delete();
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('entrenos_matches').doc(id).delete(),
+                'entrenos_matches.delete'
+            );
         }
     },
 
     // Menu Collection
     menu: {
         async getAll() {
-            const snapshot = await safeFirestoreGet(db.collection('menu_items').orderBy('order', 'asc'));
+            const currentDb = window.db || db;
+            const snapshot = await safeFirestoreGet(currentDb.collection('menu_items').orderBy('order', 'asc'));
             return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         },
         async create(data) {
-            const docRef = await db.collection('menu_items').add({
+            const payload = {
                 ...data,
                 order: parseInt(data.order || 10),
                 active: data.active === 'true' || data.active === true
-            });
+            };
+            const docRef = await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('menu_items').add(payload),
+                'menu.create'
+            );
             return { id: docRef.id, ...data };
         },
         async update(id, data) {
             const updateData = { ...data };
             if (updateData.order) updateData.order = parseInt(updateData.order);
             if (updateData.active) updateData.active = (updateData.active === 'true' || updateData.active === true);
-            await db.collection('menu_items').doc(id).update(updateData);
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('menu_items').doc(id).update(updateData),
+                'menu.update'
+            );
         },
         async delete(id) {
-            await db.collection('menu_items').doc(id).delete();
+            await safeFirestoreWrite(
+                (targetDb) => targetDb.collection('menu_items').doc(id).delete(),
+                'menu.delete'
+            );
         }
     }
 };

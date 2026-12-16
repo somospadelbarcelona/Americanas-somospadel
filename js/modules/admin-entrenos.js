@@ -640,6 +640,16 @@ function setupCreateForm() {
 
     form.onsubmit = async (e) => {
         e.preventDefault();
+        if (form.dataset.submitting === '1') return;
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+        form.dataset.submitting = '1';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '⏳ PUBLICANDO...';
+        }
+
         const fd = new FormData(form);
         const data = Object.fromEntries(fd.entries());
 
@@ -648,7 +658,7 @@ function setupCreateForm() {
             if (!data.name) throw new Error("El nombre es obligatorio");
             if (!data.date) throw new Error("La fecha es obligatoria");
 
-            const newEventId = await EventService.createEvent('entreno', data);
+            await EventService.createEvent('entreno', data);
 
             // Notify
             if (window.NotificationService) window.NotificationService.showToast("Entreno Creado Correctamente", "success");
@@ -656,7 +666,15 @@ function setupCreateForm() {
             // Reload
             window.loadAdminView('entrenos_mgmt');
 
-        } catch (err) { alert("Error al crear: " + err.message); }
+        } catch (err) {
+            alert("Error al crear: " + err.message);
+        } finally {
+            form.dataset.submitting = '0';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+            }
+        }
     };
 }
 

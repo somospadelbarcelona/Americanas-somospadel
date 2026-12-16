@@ -2099,53 +2099,46 @@ function setupCreateAmericanaForm() {
 
 
     form.onsubmit = async (e) => {
-
         e.preventDefault();
+        if (form.dataset.submitting === '1') return;
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+        form.dataset.submitting = '1';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '⏳ PUBLICANDO...';
+        }
 
         const fd = new FormData(form);
-
         const data = Object.fromEntries(fd.entries());
 
-
-
         try {
-
             if (!data.name) throw new Error("El nombre es obligatorio");
-
             if (!data.date) throw new Error("La fecha es obligatoria");
 
-
-
             // Normalización booleana y privacidad
-
             data.is_external = (data.is_external === 'true');
-
             data.is_private = (data.is_private === 'true');
-
             data.access_pin = (data.access_pin || '').trim();
-
             data.max_players = (parseInt(data.max_courts) || 4) * 4;
-
-
 
             await EventService.createEvent('americana', data);
 
-
-
             if (window.NotificationService) {
-
                 window.NotificationService.showToast("Americana Creada Correctamente", "success");
-
             }
 
-
-
             window.loadAdminView('americanas_mgmt');
-
-
-
-        } catch (err) { alert("Error al crear: " + err.message); }
-
+        } catch (err) {
+            alert("Error al crear: " + err.message);
+        } finally {
+            form.dataset.submitting = '0';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+            }
+        }
     };
 
 }

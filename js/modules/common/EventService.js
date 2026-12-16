@@ -17,11 +17,13 @@ window.EventService = {
 
         // normalizing inputs
         const courts = parseInt(data.max_courts || data.courts) || AppConstants.DEFAULTS.MAX_COURTS;
+        const parsedMembers = parseFloat(data.price_members);
+        const parsedExternal = parseFloat(data.price_external);
         const payload = {
             ...data,
             name: (data.name || '').toUpperCase(),
-            price_members: parseFloat(data.price_members) || AppConstants.DEFAULTS.PRICE_MEMBERS,
-            price_external: parseFloat(data.price_external) || AppConstants.DEFAULTS.PRICE_EXTERNAL,
+            price_members: Number.isFinite(parsedMembers) ? parsedMembers : AppConstants.DEFAULTS.PRICE_MEMBERS,
+            price_external: Number.isFinite(parsedExternal) ? parsedExternal : AppConstants.DEFAULTS.PRICE_EXTERNAL,
             max_courts: courts,
             courts: courts,
             max_players: courts * 4,

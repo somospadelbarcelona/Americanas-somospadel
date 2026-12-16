@@ -76,16 +76,17 @@ window.AdminAuth = {
             return false;
         }
 
-        if (!window.firebase || !firebase.auth) {
+        const authInstance = window.auth || (window.firebase && typeof firebase.auth === 'function' ? firebase.auth() : null);
+        if (!authInstance) {
             console.warn("⚠️ [AdminAuth] Firebase Auth SDK no está listo.");
             return false;
         }
 
         try {
-            let currentFirebaseUser = firebase.auth().currentUser;
+            let currentFirebaseUser = authInstance.currentUser;
             if (!currentFirebaseUser) {
                 console.log("🔐 [AdminAuth] Conectando infraestructura Firebase Auth (anónimo)...");
-                const creds = await firebase.auth().signInAnonymously();
+                const creds = await authInstance.signInAnonymously();
                 currentFirebaseUser = creds.user;
             }
 
@@ -93,17 +94,25 @@ window.AdminAuth = {
                 const uid = currentFirebaseUser.uid;
                 const adminRole = adminData.role || 'super_admin';
                 const adminName = adminData.name || 'Admin';
+                const sessionPayload = {
+                    id: uid,
+                    uid: uid,
+                    name: `[Session] ${adminName}`,
+                    role: adminRole,
+                    status: 'active',
+                    isSessionAdmin: true,
+                    createdAt: new Date().toISOString()
+                };
 
                 try {
-                    await window.db.collection('players').doc(uid).set({
-                        id: uid,
-                        uid: uid,
-                        name: `[Session] ${adminName}`,
-                        role: adminRole,
-                        status: 'active',
-                        isSessionAdmin: true,
-                        createdAt: new Date().toISOString()
-                    }, { merge: true });
+                    if (typeof window.safeFirestoreWrite === 'function') {
+                        await window.safeFirestoreWrite(
+                            (targetDb) => targetDb.collection('players').doc(uid).set(sessionPayload, { merge: true }),
+                            'AdminAuth.session'
+                        );
+                    } else {
+                        await window.db.collection('players').doc(uid).set(sessionPayload, { merge: true });
+                    }
                     console.log(`🛡️ [AdminAuth] Privilegios elevados en Firestore para sesión UID ${uid} con rol ${adminRole}`);
                     return true;
                 } catch (elevErr) {
