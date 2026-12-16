@@ -86,7 +86,7 @@
         return 'social';
     }
 
-    function audienceMeta(aud) {
+    function audienceMeta(aud, channel = '') {
         if (aud === 'flyer') {
             return { label: '🖼️ FLYER HD DESCARGABLE', bg: '#fef3c7', fg: '#b45309', border: '#fcd34d', hint: 'Imagen PNG 1080x1350 lista para WhatsApp y Stories' };
         }
@@ -98,6 +98,15 @@
         }
         if (aud === 'social') {
             return { label: '📱 WHATSAPP / REDES (1 CLIC)', bg: '#fce7f3', fg: '#be185d', border: '#fbcfe8', hint: 'Listo para enviar por WhatsApp o publicar en Instagram' };
+        }
+        if (channel === 'producto_ux') {
+            return { label: '🛠️ PRODUCTO & UX (PRIVADO)', bg: '#ecfdf5', fg: '#047857', border: '#6ee7b7', hint: 'Blueprint interno de diseño/UX para mejorar la App' };
+        }
+        if (channel === 'arquitectura') {
+            return { label: '⚙️ ARQUITECTURA DEV (PRIVADO)', bg: '#eef2ff', fg: '#4338ca', border: '#a5b4fc', hint: 'Especificación técnica Firestore / código para desarrollo' };
+        }
+        if (channel === 'operacion_club') {
+            return { label: '🏟️ OPERACIÓN CLUB (PRIVADO)', bg: '#f0f9ff', fg: '#0369a1', border: '#7dd3fc', hint: 'Modelo operativo de pistas, tarifas y monitores' };
         }
         return { label: '🔒 DIRECCIÓN INTERNA', bg: '#f1f5f9', fg: '#475569', border: '#cbd5e1', hint: 'Solo uso interno, nunca visible a jugadores' };
     }
@@ -916,11 +925,154 @@
         const br = engine.boardroom || { campaign: null, messages: [] };
 
         const quickMissions = [
+            { label: '🛠️ Mejorar sección Entrenos (UX + Club)', prompt: 'Como podemos mejorar la seccion de entrenos en la App y en los clubes para conseguir alumnos recurrentes y cero pistas cojas' },
+            { label: '💡 Diseñar nuevo formato / Liga VIP', prompt: 'Quiero diseñar y montar una liga nocturna por niveles para parejas y empresas en Barcelona con seguimiento en la App' },
             { label: '📲 Captar jugadores desde grupos WhatsApp', prompt: 'Dar a conocer la app a todos los jugadores que tengo en grupos de WhatsApp, necesito subir el número de jugadores registrados en la app.' },
             { label: '⚡ Llenar próxima Americana / Entreno', prompt: 'Llenar las plazas de nuestra próxima americana en Barcelona usando Campana App, WhatsApp y Reels.' },
             { label: '💼 Captar Clubes & Patrocinadores B2B', prompt: 'Preparar campaña comercial B2B para enviar el dossier a nuevos clubes y patrocinadores en Barcelona.' },
             { label: '🎾 Retener jugadores dentro de la App', prompt: 'Crear contenido de alto valor dentro de la App: táctica pro, salud física, destacado de ranking ELO y Tienda.' }
         ];
+
+        const renderBriefReviewerPanel = () => {
+            if (engine.isReviewingBrief) {
+                return `
+                    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%); border:2px solid #ccff00; border-radius:16px; padding:1.1rem; color:#f8fafc !important; box-shadow:0 16px 32px rgba(15,23,42,0.28);">
+                        <div style="display:flex; align-items:center; gap:10px; font-weight:900; font-size:0.9rem; color:#ccff00 !important;">
+                            <i class="fas fa-spinner fa-spin" style="color:#ccff00 !important;"></i>
+                            <span>🏛️ JEFE DE GABINETE REVISANDO TU DIRECTRIZ EN SITUATION ROOM...</span>
+                        </div>
+                        <div style="font-size:0.76rem; color:#cbd5e1 !important; margin-top:6px;">
+                            Analizando intención real, puntos ciegos Red-Team, rentabilidad en pista y arquitectura en App antes de producir nada.
+                        </div>
+                    </div>
+                `;
+            }
+            const brf = engine.pendingBriefReview;
+            if (!brf) return '';
+            const modes = [
+                { id: 'product_innovation', label: '🛠️ Arquitectura Producto, UX & Mejora App' },
+                { id: 'padel_event_engineering', label: '🏟️ Ingeniería de Eventos & Formatos Pádel' },
+                { id: 'growth_marketing', label: '🚀 Marketing, Captación WhatsApp & Ocupación' },
+                { id: 'club_b2b_strategy', label: '💼 Dirección Club, Alianzas & B2B' },
+                { id: 'retention_community', label: '💎 Fidelización, Comunidad & Ranking ELO' },
+                { id: 'hybrid_executive', label: '🏛️ Plan Maestro Integral (Producto + Club + Mkt)' }
+            ];
+            const selectedCount = (brf.plannedDeliverables || []).filter(d => d && d.selected !== false).length;
+
+            return `
+                <div id="c20-brief-reviewer-panel" style="background:linear-gradient(145deg,#0b1120 0%,#0f172a 55%,#172554 100%); border:2px solid #ccff00; border-radius:18px; padding:1.15rem; color:#f8fafc !important; box-shadow:0 20px 40px rgba(15,23,42,0.35); display:flex; flex-direction:column; gap:0.95rem;">
+                    <div style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:10px; border-bottom:1px solid rgba(255,255,255,0.12); padding-bottom:0.8rem;">
+                        <div>
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">
+                                <span style="font-size:0.64rem; font-weight:900; padding:3px 9px; border-radius:999px; background:#ccff00; color:#0f172a !important; letter-spacing:0.6px;">
+                                    🏛️ REVISOR ESTRATÉGICO PRE-COMITÉ · CHIEF OF STAFF
+                                </span>
+                                <span style="font-size:0.64rem; font-weight:800; padding:3px 9px; border-radius:999px; background:rgba(56,189,248,0.18); color:#7dd3fc !important; border:1px solid rgba(56,189,248,0.4);">
+                                    ${esc(brf.engineUsed || 'Motor Estratégico Somos 5.0')}
+                                </span>
+                            </div>
+                            <h4 style="margin:7px 0 2px; font-size:1.05rem; font-weight:900; color:#ffffff !important;">${esc(brf.codename)}</h4>
+                            <div style="font-size:0.74rem; color:#94a3b8 !important;">Foco detectado: <strong style="color:#e2e8f0 !important;">${esc(brf.targetTopicLabel)}</strong></div>
+                        </div>
+                        <div style="text-align:right; background:rgba(15,23,42,0.75); border:1px solid rgba(204,255,0,0.45); border-radius:12px; padding:7px 12px;">
+                            <div style="font-size:0.62rem; font-weight:800; color:#94a3b8 !important;">PRECISIÓN BRIEF</div>
+                            <div style="font-size:1.15rem; font-weight:900; color:#ccff00 !important;">${brf.clarityScore || 85}/100</div>
+                            <div style="font-size:0.61rem; font-weight:800; color:#4ade80 !important;">${esc(brf.impactVerdict || '')}</div>
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:0.85rem;">
+                        <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:0.85rem;">
+                            <div style="font-size:0.68rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.5px;">🎯 INTERPRETACIÓN REAL DE TU PETICIÓN</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#ffffff !important; margin-top:5px; line-height:1.45;">${esc(brf.understoodGoal)}</div>
+                            <div style="font-size:0.74rem; color:#cbd5e1 !important; margin-top:6px; line-height:1.42;">${esc(brf.executiveThesis)}</div>
+                            <div style="margin-top:9px;">
+                                <label style="display:block; font-size:0.65rem; font-weight:800; color:#94a3b8 !important; margin-bottom:4px;">MODO ESTRATÉGICO (puedes cambiarlo):</label>
+                                <select onchange="window.Community20UI.setBriefMissionMode(this.value)" style="width:100%; background:#0f172a; color:#ffffff !important; border:1px solid #475569; border-radius:9px; padding:6px 9px; font-size:0.74rem; font-weight:700;">
+                                    ${modes.map(m => `<option value="${m.id}" ${brf.missionMode === m.id ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.4); border-radius:12px; padding:0.85rem;">
+                            <div style="font-size:0.68rem; font-weight:900; color:#fbbf24 !important; letter-spacing:0.5px;">⚠️ AUDITORÍA CRÍTICA · PUNTOS CIEGOS (RED-TEAM)</div>
+                            <ul style="margin:7px 0 0; padding-left:1.1rem; display:flex; flex-direction:column; gap:6px;">
+                                ${(brf.blindSpots || []).map(bs => `<li style="font-size:0.75rem; color:#fde68a !important; line-height:1.4;">${esc(bs)}</li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="font-size:0.7rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.5px; margin-bottom:7px;">
+                            🧭 ELIGE EL ENFOQUE ESTRATÉGICO ANTES DE PRODUCIR (3 PROPUESTAS):
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px;">
+                            ${(brf.strategicAngles || []).map(ang => {
+                                const isSel = brf.selectedAngleId === ang.id;
+                                return `
+                                    <button type="button" onclick="window.Community20UI.selectBriefAngle('${esc(ang.id)}')" style="text-align:left; cursor:pointer; background:${isSel ? 'rgba(204,255,0,0.14)' : 'rgba(255,255,255,0.04)'}; border:${isSel ? '2px solid #ccff00' : '1px solid rgba(255,255,255,0.16)'}; border-radius:12px; padding:10px 11px; color:#ffffff !important; transition:all 0.15s;">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                                            <span style="font-size:0.62rem; font-weight:900; padding:2px 7px; border-radius:999px; background:${isSel ? '#ccff00' : 'rgba(255,255,255,0.12)'}; color:${isSel ? '#0f172a' : '#e2e8f0'} !important;">
+                                                ${esc(ang.impactTag || 'ENFOQUE')}
+                                            </span>
+                                            <span style="font-size:0.7rem; font-weight:900; color:${isSel ? '#ccff00' : '#94a3b8'} !important;">${isSel ? '● ACTIVO' : 'Elegir'}</span>
+                                        </div>
+                                        <div style="font-size:0.79rem; font-weight:900; color:#ffffff !important; line-height:1.3;">${esc(ang.title)}</div>
+                                        <div style="font-size:0.71rem; color:#cbd5e1 !important; margin-top:4px; line-height:1.38;">${esc(ang.summary)}</div>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <span style="font-size:0.7rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.5px;">
+                                📦 ENTREGABLES EXACTOS QUE PRODUCIRÁ EL COMITÉ (${selectedCount}/${(brf.plannedDeliverables || []).length} ACTIVOS):
+                            </span>
+                            <span style="font-size:0.66rem; color:#94a3b8 !important;">Desmarca lo que no necesites hoy</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:7px;">
+                            ${(brf.plannedDeliverables || []).map((del, idx) => {
+                                const ag = engine.getAgentById(del.agentId) || { name: del.agentId, avatar: '🤖' };
+                                const checked = del.selected !== false;
+                                return `
+                                    <label style="display:flex; align-items:flex-start; gap:9px; cursor:pointer; background:${checked ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.5)'}; border:1px solid ${checked ? 'rgba(204,255,0,0.45)' : 'rgba(255,255,255,0.1)'}; opacity:${checked ? '1' : '0.55'}; border-radius:11px; padding:8px 10px;">
+                                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.Community20UI.toggleBriefDeliverable(${idx})" style="margin-top:4px; accent-color:#ccff00; width:15px; height:15px; flex-shrink:0;">
+                                        ${render3DAgentFace(del.agentId, false, 36)}
+                                        <div style="min-width:0; flex:1;">
+                                            <div style="font-size:0.74rem; font-weight:900; color:#ffffff !important; line-height:1.25;">${esc(del.title)}</div>
+                                            <div style="font-size:0.65rem; font-weight:800; color:#ccff00 !important; margin-top:2px;">${esc(ag.name)} · ${esc(del.format)}</div>
+                                            <div style="font-size:0.68rem; color:#cbd5e1 !important; margin-top:2px; line-height:1.3;">${esc(del.mandate)}</div>
+                                        </div>
+                                    </label>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.12);">
+                        <div>
+                            <label style="display:block; font-size:0.66rem; font-weight:800; color:#94a3b8 !important; margin-bottom:4px;">✏️ MATIZ O INSTRUCCIÓN EXTRA ANTES DE LANZAR (opcional):</label>
+                            <input type="text" value="${esc(brf.founderAdjustments || '')}" oninput="window.Community20UI.setBriefFounderAdjustments(this.value)" placeholder="Ej: prioriza grupos de martes/jueves noche, ticket máximo 18€ y conecta con Suplentes SOS..." style="width:100%; background:#0f172a; color:#ffffff !important; border:1.5px solid #475569; border-radius:10px; padding:8px 11px; font-size:0.78rem; font-weight:600;">
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                                <button type="button" class="c20-btn-mini" style="background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.22); color:#f8fafc !important;" onclick="window.Community20UI.reReviewMission()">
+                                    🔄 Re-analizar con mis ajustes
+                                </button>
+                                <button type="button" class="c20-btn-mini" style="background:transparent; border-color:rgba(248,113,113,0.45); color:#fca5a5 !important;" onclick="window.Community20UI.cancelBriefReview()">
+                                    ✖️ Cancelar
+                                </button>
+                            </div>
+                            <button type="button" class="c20-btn-neon" ${engine.isRunning || selectedCount === 0 ? 'disabled' : ''} onclick="window.Community20UI.approveAndLaunchBrief()">
+                                <i class="fas fa-rocket"></i> 🚀 APROBAR BRIEF Y CONVOCAR COMITÉ (${selectedCount})
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
 
         return `
             <div style="display:flex; flex-direction:column; gap:1.1rem;">
@@ -943,26 +1095,26 @@
                 ${renderDailyOpsSection(engine)}
 
                 <!-- 3. SALA DE JUNTAS & GENERADOR MANUAL DE CAMPAÑAS -->
-                <details class="c20-card" ${br.messages.length > 0 ? 'open' : ''}>
+                <details class="c20-card" ${(br.messages.length > 0 || engine.isReviewingBrief || engine.pendingBriefReview) ? 'open' : ''}>
                     <summary style="cursor:pointer; font-weight:900; font-size:0.95rem; color:#0f172a !important; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px;">
                         <span>👑 Directriz Manual al Comité & Sala de Juntas (Campañas, Flyers & Contenido)</span>
                         <span style="font-size:0.72rem; font-weight:800; color:#64748b !important;">Pulsa para expandir / ocultar ▾</span>
                     </summary>
                     <div style="margin-top:1rem;">
                 <div class="c20-command-grid">
-                <!-- Izquierda: Directriz al Comité + Pulso Real Firestore -->
+                <!-- Izquierda: Directriz al Comité + Revisor Pre-Envío + Pulso Real Firestore -->
                 <div style="display:flex; flex-direction:column; gap:1rem;">
                     <div class="c20-card">
                         <div style="margin-bottom:10px;">
                             <h3 style="margin:0; font-size:1rem; font-weight:900; color:#0f172a !important;">👑 Convocar Comité de Dirección (NEXUS CEO)</h3>
                             <div style="font-size:0.78rem; color:#64748b !important; margin-top:2px;">
-                                Los 6 Jefes de Departamento analizan los datos reales, debaten en la Sala de Juntas, deciden <strong>UNA campaña común</strong> y cada equipo produce su pieza filtrada por destino.
+                                <strong>Jefe de Gabinete (Revisor Pre-Envío)</strong> + 8 Departamentos · 42 Agentes IA. Primero valida qué has pedido y qué van a construir antes de generar nada.
                             </div>
                         </div>
 
                         <textarea id="c20-mission-input" rows="3"
                             oninput="window.Community20UI.setMissionInput(this.value)"
-                            placeholder="Opcional: dale una directriz específica al CEO (o déjalo vacío para que el Comité decida automáticamente según los datos reales de la App)..."
+                            placeholder="Escribe tu petición real (ej: 'cómo podemos mejorar la sección de entrenos', 'diseña una liga nocturna para empresas', 'captar jugadores por WhatsApp')..."
                             style="width:100%; padding:11px 13px; border:1.5px solid #cbd5e1; border-radius:12px; font-size:0.84rem; font-weight:600; font-family:Inter, sans-serif; resize:vertical;">${esc(uiState.missionInput)}</textarea>
 
                         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
@@ -977,14 +1129,21 @@
                             <div style="font-size:0.75rem; font-weight:700; color:#475569 !important;">
                                 ${engine.isRunning
                                     ? `<span style="color:#0284c7 !important; font-weight:900;">⚡ ${esc(engine.activeStepLabel)}</span>`
-                                    : `Listo para convocar a los 6 departamentos`}
+                                    : `Listo · Pasa primero por el Revisor Pre-Comité`}
                             </div>
-                            <button type="button" class="c20-btn-neon" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.launchMission()">
-                                <i class="fas ${engine.isRunning ? 'fa-spinner fa-spin' : 'fa-users-gear'}"></i>
-                                ${engine.isRunning ? 'COMITÉ TRABAJANDO...' : 'REUNIR COMITÉ Y GENERAR CAMPAÑA'}
-                            </button>
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
+                                <button type="button" class="c20-btn-mini" ${engine.isRunning || engine.isReviewingBrief ? 'disabled' : ''} onclick="window.Community20UI.launchMission()" title="Generar sin pasar por el Revisor">
+                                    ⚡ Lanzar directo
+                                </button>
+                                <button type="button" class="c20-btn-neon" ${engine.isRunning || engine.isReviewingBrief ? 'disabled' : ''} onclick="window.Community20UI.reviewMission()">
+                                    <i class="fas ${engine.isReviewingBrief ? 'fa-spinner fa-spin' : 'fa-landmark'}"></i>
+                                    ${engine.isReviewingBrief ? 'REVISANDO BRIEF...' : '🏛️ REVISAR BRIEF CON JEFE DE GABINETE'}
+                                </button>
+                            </div>
                         </div>
                     </div>
+
+                    ${renderBriefReviewerPanel()}
 
                     <!-- Pulso Real de Firestore -->
                     <div class="c20-card">
@@ -1205,7 +1364,7 @@
     // ========================================================
     function renderContentCard(it, isApprovedView = false) {
         const aud = resolveAudience(it);
-        const am = audienceMeta(aud);
+        const am = audienceMeta(aud, it.channel || '');
         const isInternal = aud === 'internal';
         const isAppBlog = aud === 'app_blog';
         const isAppPush = aud === 'app_push';
@@ -1316,6 +1475,10 @@
                             <i class="fas fa-rotate-left"></i>
                         </button>
                     ` : ''}
+
+                    <button type="button" class="c20-btn-mini" style="border-color:#fde68a; background:#fffbeb; color:#b45309 !important;" onclick="window.Community20UI.promoteContentToDailyOp('${it.id}')" title="Enviar esta pieza a Tu Plan Operativo de Hoy">
+                        📌 Plan de Hoy
+                    </button>
 
                     <button type="button" class="c20-btn-mini" style="margin-left:auto; color:#dc2626 !important; border-color:#fecaca;" onclick="window.Community20UI.deleteContent('${it.id}')" title="Eliminar">
                         <i class="fas fa-trash"></i>
@@ -1904,6 +2067,8 @@
     }
 
     const QUICK_MISSION_PROMPTS = [
+        'Como podemos mejorar la seccion de entrenos en la App y en los clubes para conseguir alumnos recurrentes y cero pistas cojas',
+        'Quiero diseñar y montar una liga nocturna por niveles para parejas y empresas en Barcelona con seguimiento en la App',
         'Dar a conocer la app a todos los jugadores que tengo en grupos de WhatsApp, necesito subir el número de jugadores registrados en la app.',
         'Llenar las plazas de nuestra próxima americana en Barcelona usando Campana App, WhatsApp y Reels.',
         'Preparar campaña comercial B2B para enviar el dossier a nuevos clubes y patrocinadores en Barcelona.',
@@ -1971,6 +2136,70 @@
         useQuickMission(idx) {
             uiState.missionInput = QUICK_MISSION_PROMPTS[idx] || '';
             renderView();
+        },
+        async reviewMission() {
+            try {
+                const prompt = uiState.missionInput || '';
+                const brief = await window.CommunitySomos20.reviewMissionBrief(prompt);
+                renderView();
+                if (brief) {
+                    showToast(`🏛️ Brief revisado: "${brief.codename}". Elige enfoque y aprueba para convocar el Comité.`);
+                }
+            } catch (e) {
+                renderView();
+                showToast('Error al revisar brief: ' + (e && e.message ? e.message : 'reintenta'), 'error');
+            }
+        },
+        async reReviewMission() {
+            try {
+                const brf = window.CommunitySomos20.pendingBriefReview;
+                const prompt = (brf && brf.rawDirective) || uiState.missionInput || '';
+                const brief = await window.CommunitySomos20.reviewMissionBrief(prompt, {
+                    missionMode: brf ? brf.missionMode : undefined,
+                    founderAdjustments: brf ? brf.founderAdjustments : ''
+                });
+                renderView();
+                if (brief) {
+                    showToast('🔄 Brief re-analizado con tus ajustes.');
+                }
+            } catch (e) {
+                renderView();
+                showToast('Error al re-analizar brief: ' + (e && e.message ? e.message : 'reintenta'), 'error');
+            }
+        },
+        selectBriefAngle(angleId) {
+            window.CommunitySomos20.selectBriefAngle(angleId);
+            renderView();
+        },
+        toggleBriefDeliverable(idx) {
+            window.CommunitySomos20.toggleBriefDeliverable(idx);
+            renderView();
+        },
+        setBriefMissionMode(modeId) {
+            window.CommunitySomos20.setBriefMissionMode(modeId);
+            renderView();
+        },
+        setBriefFounderAdjustments(val) {
+            window.CommunitySomos20.setBriefFounderAdjustments(val);
+        },
+        cancelBriefReview() {
+            window.CommunitySomos20.clearPendingBriefReview();
+            renderView();
+            showToast('Revisión de brief descartada.', 'info');
+        },
+        async approveAndLaunchBrief() {
+            try {
+                const brf = window.CommunitySomos20.pendingBriefReview;
+                if (!brf) return;
+                const res = await window.CommunitySomos20.runAutonomousCycle(brf.rawDirective || uiState.missionInput || '', null, brf);
+                renderView();
+                if (res && res.length) {
+                    showToast(`🚀 "${brf.codename}": ${res.length} entregables a medida listos en la Fábrica de Contenido.`);
+                }
+            } catch (e) {
+                renderView();
+                showToast('Error al ejecutar brief aprobado: ' + (e && e.message ? e.message : 'reintenta'), 'error');
+            }
         },
         async launchMission() {
             try {
@@ -2121,6 +2350,13 @@
                 showToast('Contenido copiado al portapapeles.');
             } catch (e) {
                 showToast('No se pudo copiar automáticamente.', 'error');
+            }
+        },
+        promoteContentToDailyOp(itemId) {
+            const op = window.CommunitySomos20.promoteContentToDailyOp(itemId);
+            if (op) {
+                renderView();
+                showToast('📌 Añadido a Tu Plan Operativo de Hoy.');
             }
         },
         async approveContent(id) {
