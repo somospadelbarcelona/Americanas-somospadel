@@ -19,6 +19,7 @@
     const STORAGE_DELETED_KEY = 'sp_c20_deleted_ids_v4';
     const STORAGE_DIAGNOSIS_KEY = 'sp_c20_diagnosis_v5';
     const STORAGE_DECISION_KEY = 'sp_c20_decision_v5';
+    const STORAGE_DISMISSED_RECS_KEY = 'sp_c20_dismissed_recs_v1';
     const STORAGE_GEMINI_KEY = 'somospadel_gemini_api_key';
     const STORAGE_GEMINI_MODEL_KEY = 'somospadel_gemini_model';
     const GEMINI_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
@@ -365,7 +366,19 @@
             this.logs = this._loadLocal(STORAGE_LOGS_KEY, []);
             this.agentStates = this._loadLocal(STORAGE_AGENTS_KEY, this._buildDefaultAgentStates());
             this.boardroom = this._loadLocal(STORAGE_BOARDROOM_KEY, { campaign: null, messages: [], updatedAt: null });
+            const savedDismissed = this._loadLocal(STORAGE_DISMISSED_RECS_KEY, []);
+            this.dismissedRecommendationIds = Array.isArray(savedDismissed) ? savedDismissed.filter(Boolean) : [];
+            this._dismissedDirty = false;
             this.diagnosis = this._loadLocal(STORAGE_DIAGNOSIS_KEY, null);
+            if (this.diagnosis && Array.isArray(this.diagnosis.recommendations) && this.dismissedRecommendationIds.length > 0) {
+                const dismissedSet = new Set(this.dismissedRecommendationIds);
+                const total = typeof this.diagnosis.totalDetectedRecommendations === 'number'
+                    ? this.diagnosis.totalDetectedRecommendations
+                    : this.diagnosis.recommendations.length;
+                this.diagnosis.recommendations = this.diagnosis.recommendations.filter(r => r && !dismissedSet.has(r.id));
+                this.diagnosis.totalDetectedRecommendations = total;
+                this.diagnosis.dismissedCount = Math.max(0, total - this.diagnosis.recommendations.length);
+            }
             this.lastAutonomousDecision = this._loadLocal(STORAGE_DECISION_KEY, null);
             this.livePulse = null;
             this.lastGeminiMeta = null;
@@ -505,6 +518,23 @@
                         this.boardroom = data.boardroom;
                         this._saveLocal(STORAGE_BOARDROOM_KEY, this.boardroom);
                     }
+                    if (!this._dismissedDirty && Array.isArray(data.dismissedRecommendationIds)) {
+                        this.dismissedRecommendationIds = data.dismissedRecommendationIds.filter(Boolean);
+                        this._saveLocal(STORAGE_DISMISSED_RECS_KEY, this.dismissedRecommendationIds);
+                        if (this.livePulse) {
+                            this.diagnosis = this.buildAppDiagnosis(this.livePulse);
+                            this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
+                        } else if (this.diagnosis && Array.isArray(this.diagnosis.recommendations)) {
+                            const dismissedSet = new Set(this.dismissedRecommendationIds);
+                            const total = typeof this.diagnosis.totalDetectedRecommendations === 'number'
+                                ? this.diagnosis.totalDetectedRecommendations
+                                : this.diagnosis.recommendations.length;
+                            this.diagnosis.recommendations = this.diagnosis.recommendations.filter(r => r && !dismissedSet.has(r.id));
+                            this.diagnosis.totalDetectedRecommendations = total;
+                            this.diagnosis.dismissedCount = Math.max(0, total - this.diagnosis.recommendations.length);
+                            this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
+                        }
+                    }
                 }
 
                 const contentSnap = await window.db.collection('community_20_content')
@@ -539,6 +569,7 @@
                         brandDNA: this.brandDNA,
                         agentStates: this.agentStates,
                         boardroom: this.boardroom,
+                        dismissedRecommendationIds: this.dismissedRecommendationIds,
                         updatedAt: new Date().toISOString()
                     }, { merge: true }),
                     3000
@@ -940,10 +971,17 @@
                 });
             }
 
+            const totalDetectedRecommendations = recommendations.length;
+            const dismissedSet = new Set(Array.isArray(this.dismissedRecommendationIds) ? this.dismissedRecommendationIds : []);
+            const visibleRecommendations = recommendations.filter(r => !dismissedSet.has(r.id));
+            const dismissedCount = totalDetectedRecommendations - visibleRecommendations.length;
+
             return {
                 healthScore,
                 pillars,
-                recommendations,
+                recommendations: visibleRecommendations,
+                totalDetectedRecommendations,
+                dismissedCount,
                 snapshot: {
                     totalPlayers: p.totalPlayers || 0,
                     playersWithoutLevel: p.playersWithoutLevel || 0,
@@ -1940,6 +1978,70 @@ ${isPlayerFacing
                 await Promise.all(ids.map(id => this._deleteDocInFirestore(id)));
             }
             return ids.length;
+        }
+
+        async deleteRecommendation(recId) {
+            if (!recId) return false;
+            this._dismissedDirty = true;
+            if (!this.dismissedRecommendationIds.includes(recId)) {
+                this.dismissedRecommendationIds.push(recId);
+                this._saveLocal(STORAGE_DISMISSED_RECS_KEY, this.dismissedRecommendationIds);
+            }
+            let removed = false;
+            if (this.diagnosis && Array.isArray(this.diagnosis.recommendations)) {
+                const prevLen = this.diagnosis.recommendations.length;
+                this.diagnosis.recommendations = this.diagnosis.recommendations.filter(r => r && r.id !== recId);
+                removed = this.diagnosis.recommendations.length < prevLen;
+                if (typeof this.diagnosis.totalDetectedRecommendations === 'number') {
+                    this.diagnosis.dismissedCount = Math.max(0, this.diagnosis.totalDetectedRecommendations - this.diagnosis.recommendations.length);
+                } else {
+                    this.diagnosis.dismissedCount = this.dismissedRecommendationIds.length;
+                }
+                this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
+            }
+            this._notify();
+            await this._saveConfigToFirestore();
+            return removed;
+        }
+
+        async clearAllRecommendations() {
+            const recs = (this.diagnosis && Array.isArray(this.diagnosis.recommendations)) ? this.diagnosis.recommendations : [];
+            if (recs.length === 0) return 0;
+            this._dismissedDirty = true;
+            const idsToAdd = recs.map(r => r && r.id).filter(Boolean);
+            const merged = new Set([...this.dismissedRecommendationIds, ...idsToAdd]);
+            this.dismissedRecommendationIds = Array.from(merged);
+            this._saveLocal(STORAGE_DISMISSED_RECS_KEY, this.dismissedRecommendationIds);
+
+            const count = recs.length;
+            this.diagnosis.recommendations = [];
+            if (typeof this.diagnosis.totalDetectedRecommendations === 'number') {
+                this.diagnosis.dismissedCount = this.diagnosis.totalDetectedRecommendations;
+            } else {
+                this.diagnosis.dismissedCount = (this.diagnosis.dismissedCount || 0) + count;
+            }
+            this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
+            this._notify();
+            await this._saveConfigToFirestore();
+            return count;
+        }
+
+        async restoreRecommendations() {
+            this._dismissedDirty = true;
+            this.dismissedRecommendationIds = [];
+            this._saveLocal(STORAGE_DISMISSED_RECS_KEY, this.dismissedRecommendationIds);
+
+            if (this.livePulse) {
+                this.diagnosis = this.buildAppDiagnosis(this.livePulse);
+                this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
+                this._notify();
+            } else {
+                await this.fetchLiveAppPulse();
+            }
+            await this._saveConfigToFirestore();
+            return (this.diagnosis && Array.isArray(this.diagnosis.recommendations))
+                ? this.diagnosis.recommendations.length
+                : 0;
         }
 
         async updateContentStatus(itemId, newStatus) {

@@ -1365,6 +1365,9 @@
         const scoreBg = score >= 75 ? '#dcfce7' : (score >= 45 ? '#fef3c7' : '#fee2e2');
         const snap = diag.snapshot || {};
         const recs = diag.recommendations || [];
+        const dismissedCount = typeof diag.dismissedCount === 'number'
+            ? diag.dismissedCount
+            : (Array.isArray(engine.dismissedRecommendationIds) ? engine.dismissedRecommendationIds.length : 0);
 
         const sevBadge = (sev) => {
             if (sev === 'critical') return '<span class="c20-status-badge" style="background:#fee2e2; color:#dc2626 !important; border:1px solid #fca5a5;">🔴 CRÍTICO</span>';
@@ -1444,9 +1447,42 @@
 
                 <!-- Tarjetas de Qué Necesita la App y Cómo lo Desarrollamos -->
                 <div>
-                    <h3 style="margin:0 0 10px; font-size:1rem; font-weight:900; color:#0f172a !important;">
-                        🛠️ Qué necesita tu App hoy y cómo lo podemos desarrollar (${recs.length} mejoras detectadas)
-                    </h3>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                        <h3 style="margin:0; font-size:1rem; font-weight:900; color:#0f172a !important;">
+                            🛠️ Qué necesita tu App hoy y cómo lo podemos desarrollar (${recs.length} mejoras detectadas)
+                        </h3>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                            ${dismissedCount > 0 ? `
+                                <button type="button" class="c20-btn-mini" onclick="window.Community20UI.restoreRecommendations()" title="Volver a mostrar las propuestas eliminadas">
+                                    <i class="fas fa-rotate-left"></i> Restaurar eliminadas (${dismissedCount})
+                                </button>
+                            ` : ''}
+                            ${recs.length > 0 ? `
+                                <button type="button" class="c20-btn-mini" style="background:#fef2f2; border-color:#fca5a5; color:#dc2626 !important;" onclick="window.Community20UI.clearAllRecommendations()" title="Borrar todas las propuestas detectadas">
+                                    <i class="fas fa-trash" style="color:#dc2626 !important;"></i> Borrar todo (${recs.length})
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                    ${recs.length === 0 ? `
+                        <div class="c20-card" style="text-align:center; padding:2.5rem 1.5rem;">
+                            <div style="font-size:2rem; margin-bottom:8px;">🧹</div>
+                            <h4 style="margin:0 0 6px; font-weight:900; color:#0f172a !important;">No hay propuestas pendientes en el diagnóstico</h4>
+                            <p style="margin:0 0 14px; font-size:0.83rem; color:#64748b !important;">
+                                Has limpiado las tarjetas de propuestas. Puedes restaurarlas en cualquier momento o volver a escanear la App.
+                            </p>
+                            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:8px;">
+                                ${dismissedCount > 0 ? `
+                                    <button type="button" class="c20-btn-mini" onclick="window.Community20UI.restoreRecommendations()">
+                                        <i class="fas fa-rotate-left"></i> Restaurar eliminadas (${dismissedCount})
+                                    </button>
+                                ` : ''}
+                                <button type="button" class="c20-btn-neon" style="padding:8px 14px; font-size:0.78rem;" onclick="window.Community20UI.runAppAudit()">
+                                    <i class="fas fa-sync-alt"></i> Re-escanear App ahora
+                                </button>
+                            </div>
+                        </div>
+                    ` : `
                     <div class="c20-content-grid">
                         ${recs.map((rec, idx) => {
                             const owner = engine.getAgentById(rec.ownerAgentId);
@@ -1454,7 +1490,12 @@
                                 <div class="c20-content-card" style="border-top:4px solid ${rec.severity === 'critical' ? '#ef4444' : (rec.severity === 'opportunity' ? '#f59e0b' : '#10b981')};">
                                     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
                                         <span style="font-size:0.68rem; font-weight:900; color:#475569 !important; background:#f1f5f9; padding:3px 9px; border-radius:999px;">${esc(rec.area)}</span>
-                                        ${sevBadge(rec.severity)}
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            ${sevBadge(rec.severity)}
+                                            <button type="button" class="c20-btn-mini" style="padding:4px 8px; background:#fef2f2; color:#dc2626 !important; border-color:#fca5a5;" onclick="window.Community20UI.deleteRecommendation('${esc(rec.id)}')" title="Borrar esta propuesta" aria-label="Borrar esta propuesta">
+                                                <i class="fas fa-trash" style="color:#dc2626 !important;"></i>
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <div style="display:flex; align-items:center; gap:11px;">
@@ -1496,11 +1537,15 @@
                                         <button type="button" class="c20-btn-mini" onclick="window.Community20UI.copyDevSpec(${idx})" title="Copia el prompt técnico exacto para desarrollarlo en la App">
                                             <i class="fas fa-code"></i> Copiar Plan Técnico
                                         </button>
+                                        <button type="button" class="c20-btn-mini" style="margin-left:auto; background:#fef2f2; color:#dc2626 !important; border-color:#fca5a5;" onclick="window.Community20UI.deleteRecommendation('${esc(rec.id)}')" title="Eliminar propuesta">
+                                            <i class="fas fa-trash" style="color:#dc2626 !important;"></i> Borrar
+                                        </button>
                                     </div>
                                 </div>
                             `;
                         }).join('')}
                     </div>
+                    `}
                 </div>
             </div>
         `;
@@ -1703,6 +1748,33 @@
                 showToast('Spec técnico copiado. Pégalo en el chat para desarrollarlo en la App.');
             } catch (e) {
                 showToast('No se pudo copiar automáticamente.', 'error');
+            }
+        },
+        async deleteRecommendation(recId) {
+            try {
+                await window.CommunitySomos20.deleteRecommendation(recId);
+                renderView();
+                showToast('Propuesta eliminada del diagnóstico.', 'info');
+            } catch (e) {
+                showToast('Error al eliminar propuesta: ' + (e && e.message ? e.message : 'desconocido'), 'error');
+            }
+        },
+        async clearAllRecommendations() {
+            try {
+                const n = await window.CommunitySomos20.clearAllRecommendations();
+                renderView();
+                showToast(n > 0 ? `Limpieza completada: ${n} propuestas eliminadas.` : 'No hay propuestas para eliminar.', 'info');
+            } catch (e) {
+                showToast('Error al borrar propuestas: ' + (e && e.message ? e.message : 'desconocido'), 'error');
+            }
+        },
+        async restoreRecommendations() {
+            try {
+                const n = await window.CommunitySomos20.restoreRecommendations();
+                renderView();
+                showToast(`Propuestas restauradas (${n} disponibles en diagnóstico).`);
+            } catch (e) {
+                showToast('Error al restaurar propuestas: ' + (e && e.message ? e.message : 'desconocido'), 'error');
             }
         },
         async executeAutonomousPlan() {
