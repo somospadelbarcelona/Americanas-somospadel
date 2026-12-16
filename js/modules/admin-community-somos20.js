@@ -535,6 +535,79 @@
                 .c20-content-grid { grid-template-columns: 1fr; }
             }
 
+            /* === SITUATION ROOM · REVISOR PRE-COMITÉ (AISLADO CONTRA CSS GLOBAL) === */
+            #c20-brief-reviewer-panel,
+            #c20-brief-reviewer-panel * {
+                box-sizing: border-box !important;
+            }
+            #c20-brief-reviewer-panel {
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow: hidden !important;
+                margin-bottom: 1rem !important;
+            }
+            .c20-rev-split {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 0.9rem !important;
+                width: 100% !important;
+            }
+            .c20-rev-angles {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                gap: 0.75rem !important;
+                width: 100% !important;
+            }
+            .c20-rev-dels {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 0.75rem !important;
+                width: 100% !important;
+            }
+            .c20-del-card {
+                display: flex !important;
+                align-items: flex-start !important;
+                gap: 11px !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                padding: 11px 13px !important;
+                border-radius: 12px !important;
+                cursor: pointer !important;
+                overflow: hidden !important;
+                transition: all 0.15s ease !important;
+                text-align: left !important;
+                user-select: none;
+            }
+            .c20-del-card:hover {
+                transform: translateY(-1px);
+            }
+            .c20-del-check {
+                width: 22px !important;
+                height: 22px !important;
+                min-width: 22px !important;
+                border-radius: 6px !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                font-size: 0.78rem !important;
+                font-weight: 900 !important;
+                flex-shrink: 0 !important;
+                margin-top: 2px !important;
+            }
+            #c20-brief-reviewer-panel select,
+            #c20-brief-reviewer-panel input[type="text"] {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+            }
+            @media (max-width: 960px) {
+                .c20-rev-split,
+                .c20-rev-angles,
+                .c20-rev-dels {
+                    grid-template-columns: 1fr !important;
+                }
+            }
+
             /* === AVATARES 3D EN MOVIMIENTO + MONITOR EN VIVO === */
             .c20-3d-stage {
                 position: relative;
@@ -981,11 +1054,11 @@
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:0.85rem;">
-                        <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:0.85rem;">
+                    <div class="c20-rev-split">
+                        <div style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:0.85rem; min-width:0;">
                             <div style="font-size:0.68rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.5px;">🎯 INTERPRETACIÓN REAL DE TU PETICIÓN</div>
-                            <div style="font-size:0.8rem; font-weight:700; color:#ffffff !important; margin-top:5px; line-height:1.45;">${esc(brf.understoodGoal)}</div>
-                            <div style="font-size:0.74rem; color:#cbd5e1 !important; margin-top:6px; line-height:1.42;">${esc(brf.executiveThesis)}</div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#ffffff !important; margin-top:5px; line-height:1.45; overflow-wrap:anywhere;">${esc(brf.understoodGoal)}</div>
+                            <div style="font-size:0.74rem; color:#cbd5e1 !important; margin-top:6px; line-height:1.42; overflow-wrap:anywhere;">${esc(brf.executiveThesis)}</div>
                             <div style="margin-top:9px;">
                                 <label style="display:block; font-size:0.65rem; font-weight:800; color:#94a3b8 !important; margin-bottom:4px;">MODO ESTRATÉGICO (puedes cambiarlo):</label>
                                 <select onchange="window.Community20UI.setBriefMissionMode(this.value)" style="width:100%; background:#0f172a; color:#ffffff !important; border:1px solid #475569; border-radius:9px; padding:6px 9px; font-size:0.74rem; font-weight:700;">
@@ -994,10 +1067,10 @@
                             </div>
                         </div>
 
-                        <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.4); border-radius:12px; padding:0.85rem;">
+                        <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.4); border-radius:12px; padding:0.85rem; min-width:0;">
                             <div style="font-size:0.68rem; font-weight:900; color:#fbbf24 !important; letter-spacing:0.5px;">⚠️ AUDITORÍA CRÍTICA · PUNTOS CIEGOS (RED-TEAM)</div>
                             <ul style="margin:7px 0 0; padding-left:1.1rem; display:flex; flex-direction:column; gap:6px;">
-                                ${(brf.blindSpots || []).map(bs => `<li style="font-size:0.75rem; color:#fde68a !important; line-height:1.4;">${esc(bs)}</li>`).join('')}
+                                ${(brf.blindSpots || []).map(bs => `<li style="font-size:0.75rem; color:#fde68a !important; line-height:1.4; overflow-wrap:anywhere;">${esc(bs)}</li>`).join('')}
                             </ul>
                         </div>
                     </div>
@@ -1006,19 +1079,19 @@
                         <div style="font-size:0.7rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.5px; margin-bottom:7px;">
                             🧭 ELIGE EL ENFOQUE ESTRATÉGICO ANTES DE PRODUCIR (3 PROPUESTAS):
                         </div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:8px;">
+                        <div class="c20-rev-angles">
                             ${(brf.strategicAngles || []).map(ang => {
                                 const isSel = brf.selectedAngleId === ang.id;
                                 return `
-                                    <button type="button" onclick="window.Community20UI.selectBriefAngle('${esc(ang.id)}')" style="text-align:left; cursor:pointer; background:${isSel ? 'rgba(204,255,0,0.14)' : 'rgba(255,255,255,0.04)'}; border:${isSel ? '2px solid #ccff00' : '1px solid rgba(255,255,255,0.16)'}; border-radius:12px; padding:10px 11px; color:#ffffff !important; transition:all 0.15s;">
+                                    <button type="button" onclick="window.Community20UI.selectBriefAngle('${esc(ang.id)}')" style="text-align:left; cursor:pointer; background:${isSel ? 'rgba(204,255,0,0.14)' : 'rgba(255,255,255,0.04)'}; border:${isSel ? '2px solid #ccff00' : '1px solid rgba(255,255,255,0.16)'}; border-radius:12px; padding:10px 11px; color:#ffffff !important; transition:all 0.15s; min-width:0; width:100%;">
                                         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
                                             <span style="font-size:0.62rem; font-weight:900; padding:2px 7px; border-radius:999px; background:${isSel ? '#ccff00' : 'rgba(255,255,255,0.12)'}; color:${isSel ? '#0f172a' : '#e2e8f0'} !important;">
                                                 ${esc(ang.impactTag || 'ENFOQUE')}
                                             </span>
                                             <span style="font-size:0.7rem; font-weight:900; color:${isSel ? '#ccff00' : '#94a3b8'} !important;">${isSel ? '● ACTIVO' : 'Elegir'}</span>
                                         </div>
-                                        <div style="font-size:0.79rem; font-weight:900; color:#ffffff !important; line-height:1.3;">${esc(ang.title)}</div>
-                                        <div style="font-size:0.71rem; color:#cbd5e1 !important; margin-top:4px; line-height:1.38;">${esc(ang.summary)}</div>
+                                        <div style="font-size:0.79rem; font-weight:900; color:#ffffff !important; line-height:1.3; overflow-wrap:anywhere;">${esc(ang.title)}</div>
+                                        <div style="font-size:0.71rem; color:#cbd5e1 !important; margin-top:4px; line-height:1.38; overflow-wrap:anywhere;">${esc(ang.summary)}</div>
                                     </button>
                                 `;
                             }).join('')}
@@ -1026,26 +1099,31 @@
                     </div>
 
                     <div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px;">
                             <span style="font-size:0.7rem; font-weight:900; color:#ccff00 !important; letter-spacing:0.5px;">
                                 📦 ENTREGABLES EXACTOS QUE PRODUCIRÁ EL COMITÉ (${selectedCount}/${(brf.plannedDeliverables || []).length} ACTIVOS):
                             </span>
-                            <span style="font-size:0.66rem; color:#94a3b8 !important;">Desmarca lo que no necesites hoy</span>
+                            <span style="font-size:0.66rem; color:#94a3b8 !important;">Haz clic en cualquier tarjeta para activar / desactivar</span>
                         </div>
-                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:7px;">
+                        <div class="c20-rev-dels">
                             ${(brf.plannedDeliverables || []).map((del, idx) => {
                                 const ag = engine.getAgentById(del.agentId) || { name: del.agentId, avatar: '🤖' };
                                 const checked = del.selected !== false;
                                 return `
-                                    <label style="display:flex; align-items:flex-start; gap:9px; cursor:pointer; background:${checked ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.5)'}; border:1px solid ${checked ? 'rgba(204,255,0,0.45)' : 'rgba(255,255,255,0.1)'}; opacity:${checked ? '1' : '0.55'}; border-radius:11px; padding:8px 10px;">
-                                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.Community20UI.toggleBriefDeliverable(${idx})" style="margin-top:4px; accent-color:#ccff00; width:15px; height:15px; flex-shrink:0;">
-                                        ${render3DAgentFace(del.agentId, false, 36)}
-                                        <div style="min-width:0; flex:1;">
-                                            <div style="font-size:0.74rem; font-weight:900; color:#ffffff !important; line-height:1.25;">${esc(del.title)}</div>
-                                            <div style="font-size:0.65rem; font-weight:800; color:#ccff00 !important; margin-top:2px;">${esc(ag.name)} · ${esc(del.format)}</div>
-                                            <div style="font-size:0.68rem; color:#cbd5e1 !important; margin-top:2px; line-height:1.3;">${esc(del.mandate)}</div>
+                                    <div role="checkbox" tabindex="0" aria-checked="${checked ? 'true' : 'false'}" class="c20-del-card"
+                                        onclick="window.Community20UI.toggleBriefDeliverable(${idx})"
+                                        onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();window.Community20UI.toggleBriefDeliverable(${idx});}"
+                                        style="background:${checked ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.5)'}; border:1.5px solid ${checked ? 'rgba(204,255,0,0.55)' : 'rgba(255,255,255,0.12)'}; opacity:${checked ? '1' : '0.55'};">
+                                        <span class="c20-del-check" style="background:${checked ? '#ccff00' : 'rgba(15,23,42,0.9)'}; color:${checked ? '#0f172a' : 'transparent'} !important; border:1.5px solid ${checked ? '#ccff00' : '#475569'};">
+                                            ${checked ? '✓' : ''}
+                                        </span>
+                                        ${render3DAgentFace(del.agentId, false, 40)}
+                                        <div style="min-width:0; flex:1; overflow-wrap:anywhere;">
+                                            <div style="font-size:0.77rem; font-weight:900; color:#ffffff !important; line-height:1.3;">${esc(del.title)}</div>
+                                            <div style="font-size:0.66rem; font-weight:800; color:#ccff00 !important; margin-top:3px;">${esc(ag.name)} · ${esc(del.format)}</div>
+                                            <div style="font-size:0.71rem; color:#cbd5e1 !important; margin-top:3px; line-height:1.38;">${esc(del.mandate)}</div>
                                         </div>
-                                    </label>
+                                    </div>
                                 `;
                             }).join('')}
                         </div>
@@ -1101,6 +1179,7 @@
                         <span style="font-size:0.72rem; font-weight:800; color:#64748b !important;">Pulsa para expandir / ocultar ▾</span>
                     </summary>
                     <div style="margin-top:1rem;">
+                ${renderBriefReviewerPanel()}
                 <div class="c20-command-grid">
                 <!-- Izquierda: Directriz al Comité + Revisor Pre-Envío + Pulso Real Firestore -->
                 <div style="display:flex; flex-direction:column; gap:1rem;">
@@ -1142,8 +1221,6 @@
                             </div>
                         </div>
                     </div>
-
-                    ${renderBriefReviewerPanel()}
 
                     <!-- Pulso Real de Firestore -->
                     <div class="c20-card">
