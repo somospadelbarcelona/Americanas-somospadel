@@ -475,6 +475,9 @@ window.NotificationServiceClass = class NotificationService {
 
                 snapshot.docs.forEach(doc => {
                     const data = doc.data() || {};
+                    if (data.status === 'pending_approval' || data.status === 'blocked_paused' || data.pushBlockedReason) {
+                        return;
+                    }
                     const bId = doc.id;
                     const item = {
                         id: bId,
@@ -500,6 +503,9 @@ window.NotificationServiceClass = class NotificationService {
                     snapshot.docChanges().forEach(change => {
                         if (change.type === 'added') {
                             const data = change.doc.data() || {};
+                            if (data.status === 'pending_approval' || data.status === 'blocked_paused' || data.pushBlockedReason) {
+                                return;
+                            }
                             const bItem = {
                                 id: change.doc.id,
                                 title: data.title || '📢 Comunicado Oficial',
@@ -527,7 +533,13 @@ window.NotificationServiceClass = class NotificationService {
                                 if (window.NotificationUi && typeof window.NotificationUi.playNotificationSound === 'function') {
                                     window.NotificationUi.playNotificationSound();
                                 }
-                                this.showNativeNotification(title, body, { id: change.doc.id, broadcastId: change.doc.id, url: targetUrl });
+                                const dedupeKey = 'sp_pushed_bc_' + change.doc.id;
+                                let alreadyNativePushed = false;
+                                try { alreadyNativePushed = localStorage.getItem(dedupeKey) === 'true'; } catch (_) {}
+                                if (!alreadyNativePushed) {
+                                    try { localStorage.setItem(dedupeKey, 'true'); } catch (_) {}
+                                    this.showNativeNotification(title, body, { id: change.doc.id, broadcastId: change.doc.id, url: targetUrl });
+                                }
                             }
                         }
                     });
@@ -1429,13 +1441,8 @@ window.NotificationServiceClass = class NotificationService {
             }
         };
 
-        // Guardar persistentemente en sp_cancelled_events_log
+        // Guardar persistentemente en sp_cancelled_events_log (sin auto-push cliente en Opción A)
         this._saveCancelledEvent(notif);
-
-        // Disparar push nativo fuera de la app SOLO si no es un evento pasado y no está borrado
-        if (!isDeleted && !isPast) {
-            this._checkAndTriggerPush(notif);
-        }
 
         if (!this._isInsideSnapshotBatch && this._hasInitialEventsLoaded && !this._isProcessingEventsFeed) {
             this._processEventsFeed();
@@ -1501,13 +1508,8 @@ window.NotificationServiceClass = class NotificationService {
             }
         };
 
-        // Guardar persistentemente en sp_cancelled_events_log
+        // Guardar persistentemente en sp_cancelled_events_log (sin auto-push cliente en Opción A)
         this._saveCancelledEvent(notif);
-
-        // Disparar push nativo fuera de la app mediante el gestor unificado y deduplicado
-        if (!isDeleted && !skipPush) {
-            this._checkAndTriggerPush(notif);
-        }
 
         if (!this._isInsideSnapshotBatch && this._hasInitialEventsLoaded && !this._isProcessingEventsFeed) {
             this._processEventsFeed();
@@ -1756,7 +1758,6 @@ window.NotificationServiceClass = class NotificationService {
                         };
 
                         generated.push(newNotif);
-                        this._checkAndTriggerPush(newNotif);
                     }
                 }
 
@@ -1785,7 +1786,6 @@ window.NotificationServiceClass = class NotificationService {
                         };
 
                         generated.push(spotNotif);
-                        this._checkAndTriggerPush(spotNotif);
                     }
                 }
             });
@@ -1934,8 +1934,18 @@ window.NotificationServiceClass = class NotificationService {
                                     window.NotificationUi.playNotificationSound();
                                 }
 
-                                // 3. Emisión de notificación nativa / Web Push del navegador
-                                this.showNativeNotification(data.title, data.body, { ...data.data, id: change.doc.id, url: targetUrl });
+                                // 3. Emisión de notificación nativa / Web Push del navegador (solo si no viene marcada skipPush ni ya fue notificada por broadcast)
+                                const bcId = data.data?.broadcastId || data.broadcastId || '';
+                                let alreadyBcPushed = false;
+                                if (bcId) {
+                                    try { alreadyBcPushed = localStorage.getItem('sp_pushed_bc_' + bcId) === 'true'; } catch (_) {}
+                                }
+                                if (data.skipPush !== true && !alreadyBcPushed) {
+                                    if (bcId) {
+                                        try { localStorage.setItem('sp_pushed_bc_' + bcId, 'true'); } catch (_) {}
+                                    }
+                                    this.showNativeNotification(data.title, data.body, { ...data.data, id: change.doc.id, url: targetUrl });
+                                }
                             }
                         }
                     });
@@ -4215,25 +4225,37 @@ window.NotificationServiceClass = class NotificationService {
     async sendDailyNewsPushNow(options = {}) {
         const force = options?.force !== false;
         const requestedArticleId = options?.articleId || null;
+        const approvedBySuperAdmin = options?.approvedBySuperAdmin === true;
+        const queueOnly = options?.queueOnly === true;
 
         // 1. Intentar Cloud Function si el SDK de Functions está disponible
         if (window.firebase && typeof window.firebase.functions === 'function') {
             try {
                 console.log("☁️ [NotificationService] Invocando Cloud Function 'sendDailyNewsPushNow'...");
                 const sendCallable = window.firebase.functions().httpsCallable('sendDailyNewsPushNow');
-                const res = await sendCallable({ articleId: requestedArticleId, force: true });
+                const res = await sendCallable({
+                    articleId: requestedArticleId,
+                    force: true,
+                    approvedBySuperAdmin,
+                    queueOnly
+                });
                 const data = res && res.data ? res.data : res;
                 if (data && data.success) {
                     console.log("✅ [NotificationService] Cloud Function 'sendDailyNewsPushNow' ejecutada con éxito:", data);
                     return data;
                 }
             } catch (cloudErr) {
-                console.warn("⚠️ [NotificationService] Falló Cloud Function 'sendDailyNewsPushNow', activando emisión directa en Firestore:", cloudErr.message);
+                console.warn("⚠️ [NotificationService] Falló Cloud Function 'sendDailyNewsPushNow', activando flujo directo en Firestore:", cloudErr.message);
             }
         }
 
-        // 2. Emisión directa en Firestore (Garantizada)
-        return await this.emitDailyNewsToFirestoreDirectly({ articleId: requestedArticleId, force });
+        // 2. Flujo directo en Firestore (Opción A: encola si no está aprobado por SuperAdmin)
+        return await this.emitDailyNewsToFirestoreDirectly({
+            articleId: requestedArticleId,
+            force,
+            approvedBySuperAdmin,
+            queueOnly
+        });
     }
 
     /**
@@ -4314,15 +4336,61 @@ window.NotificationServiceClass = class NotificationService {
 
         const timestamp = (window.firebase?.firestore?.FieldValue?.serverTimestamp?.()) || new Date();
 
-        // 1. Guardar en broadcasts (dispara push Cloud Function en segundo plano)
+        // Opción A: si no viene aprobado explícitamente por SuperAdmin (o es queueOnly), encolar en pending_push_queue sin notificar a jugadores
+        if (options?.approvedBySuperAdmin !== true || options?.queueOnly === true) {
+            const queueRef = window.db.collection('pending_push_queue').doc();
+            await queueRef.set({
+                id: queueRef.id,
+                title: title,
+                body: body,
+                url: targetUrl,
+                topic: 'all_players',
+                icon: 'newspaper',
+                source: 'manual_daily_news',
+                sourceLabel: '📰 Noticia del Día',
+                sourceId: article.id,
+                dedupeKey: `daily_news_${todayStr}_${article.id}`,
+                status: 'pending',
+                createdAt: new Date().toISOString(),
+                timestamp: timestamp,
+                createdBy: window.auth?.currentUser?.uid || 'super_admin',
+                createdByName: 'SomosPadel Journal',
+                extraData: {
+                    articleId: article.id,
+                    type: 'daily_news',
+                    category: article.category || 'SOMOSPADEL JOURNAL'
+                }
+            });
+
+            return {
+                success: true,
+                queued: true,
+                queueId: queueRef.id,
+                title: title,
+                article: {
+                    id: article.id,
+                    title: article.title,
+                    category: article.category,
+                    summary: body
+                },
+                date: todayStr,
+                inAppPlayersCount: 0,
+                timestamp: new Date().toISOString()
+            };
+        }
+
+        // 1. Guardar UNA sola vez en broadcasts (sin fan-out duplicado desde cliente; Cloud Function envía por Topic)
         const broadcastPayload = {
             title: title,
             body: body,
             url: targetUrl,
+            topic: 'all_players',
             timestamp: timestamp,
             createdAt: new Date().toISOString(),
             authorName: 'SomosPadel Journal',
             createdBy: window.auth?.currentUser?.uid || 'admin',
+            approvedBySuperAdmin: true,
+            approvedByUid: window.auth?.currentUser?.uid || 'admin',
             status: 'published',
             type: 'daily_news',
             articleId: article.id,
@@ -4333,56 +4401,12 @@ window.NotificationServiceClass = class NotificationService {
         try {
             const bRef = await window.db.collection('broadcasts').add(broadcastPayload);
             if (bRef && bRef.id) broadcastId = bRef.id;
-            console.log("📢 [NotificationService] Noticia guardada en 'broadcasts':", broadcastId);
+            console.log("📢 [NotificationService] Noticia aprobada guardada en 'broadcasts':", broadcastId);
         } catch (bErr) {
             console.warn("⚠️ [NotificationService] Aviso guardando en 'broadcasts':", bErr.message);
         }
 
-        // 2. Replicar a subcolección 'notifications' de jugadores para bandeja in-app inmediata
-        let inAppPlayersCount = 0;
-        try {
-            const playersSnap = await window.db.collection('players').get();
-            if (!playersSnap.empty) {
-                const batches = [];
-                let currentBatch = window.db.batch();
-                let opCount = 0;
-
-                playersSnap.docs.forEach(pDoc => {
-                    const notifRef = window.db.collection('players').doc(pDoc.id).collection('notifications').doc();
-                    currentBatch.set(notifRef, {
-                        title: title,
-                        body: body,
-                        read: false,
-                        timestamp: timestamp,
-                        icon: 'newspaper',
-                        type: 'daily_news',
-                        articleId: article.id,
-                        data: {
-                            url: targetUrl,
-                            broadcastId: broadcastId,
-                            articleId: article.id,
-                            type: 'daily_news'
-                        }
-                    });
-                    opCount++;
-                    inAppPlayersCount++;
-                    if (opCount >= 450) {
-                        batches.push(currentBatch.commit());
-                        currentBatch = window.db.batch();
-                        opCount = 0;
-                    }
-                });
-
-                if (opCount > 0) {
-                    batches.push(currentBatch.commit());
-                }
-                await Promise.all(batches);
-            }
-        } catch (repErr) {
-            console.warn("⚠️ [NotificationService] Aviso en réplica a jugadores:", repErr.message);
-        }
-
-        // 3. Registrar estado en system_config/daily_news_state
+        // 2. Registrar estado en system_config/daily_news_state
         try {
             await window.db.collection('system_config').doc('daily_news_state').set({
                 lastSentDate: todayStr,
@@ -4392,8 +4416,7 @@ window.NotificationServiceClass = class NotificationService {
                 category: article.category || 'SOMOSPADEL JOURNAL',
                 sentAt: timestamp,
                 sentVia: 'manual_admin_console',
-                targetUrl: targetUrl,
-                inAppPlayersCount
+                targetUrl: targetUrl
             }, { merge: true });
         } catch (stateErr) {
             console.warn("⚠️ [NotificationService] Aviso registrando daily_news_state:", stateErr.message);
@@ -4401,6 +4424,7 @@ window.NotificationServiceClass = class NotificationService {
 
         return {
             success: true,
+            queued: false,
             title: title,
             article: {
                 id: article.id,
@@ -4410,7 +4434,7 @@ window.NotificationServiceClass = class NotificationService {
             },
             broadcastId: broadcastId,
             date: todayStr,
-            inAppPlayersCount,
+            inAppPlayersCount: 0,
             timestamp: new Date().toISOString()
         };
     }

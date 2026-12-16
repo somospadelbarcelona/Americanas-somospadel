@@ -262,8 +262,16 @@ service cloud.firestore {
     // ==========================================
     match /broadcasts/{broadcastId} {
       allow read: if true;
-      // Solo el staff/administración puede emitir comunicados oficiales del club
-      allow create, update, delete: if isStaff();
+      // Solo SuperAdmin puede crear, editar o borrar comunicados oficiales en producción
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    // ==========================================
+    // BANDEJA DE VALIDACIÓN FINAL DE PUSH (OPCIÓN A)
+    // ==========================================
+    match /pending_push_queue/{queueId} {
+      allow read, create: if isStaff();
+      allow update, delete: if isSuperAdmin();
     }
 
     match /blog_posts/{postId} {
@@ -287,11 +295,11 @@ service cloud.firestore {
     // ==========================================
     match /system_config/{configId} {
       allow read: if configId != 'ai_settings' || isStaff();
-      // Purgado de notificaciones permitido para usuarios autenticados; el resto de configs son exclusivas de Staff
-      allow update, create: if isStaff() || (
-        isAuthenticated() && configId == 'purged_notifications'
-      );
-      allow delete: if isStaff();
+      // push_gate_config solo modificable por SuperAdmin; purged_notifications por autenticados; resto Staff
+      allow create, update: if (configId == 'push_gate_config' && isSuperAdmin()) ||
+        (configId != 'push_gate_config' && (isStaff() || (isAuthenticated() && configId == 'purged_notifications')));
+      allow delete: if (configId == 'push_gate_config' && isSuperAdmin()) ||
+        (configId != 'push_gate_config' && isStaff());
     }
 
     // ==========================================

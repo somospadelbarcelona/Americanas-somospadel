@@ -45,6 +45,14 @@
             this.selectedCategory = 'all';
             this.isLoading = false;
             this.deletingId = null;
+            this.gateConfig = {
+                approvalRequired: true,
+                globalPaused: false,
+                maxBroadcastsPerDay: 2
+            };
+            this.pendingQueue = [];
+            this.sentTodayCount = 0;
+            this.processingQueueId = null;
             this.testDailyNewsPush = this.testDailyNewsPush.bind(this);
             this.triggerDailyNewsPush = this.triggerDailyNewsPush.bind(this);
         }
@@ -101,6 +109,13 @@
         async loadData() {
             this.isLoading = true;
             try {
+                // 0. Asegurar sesión Firebase si existe helper de AdminAuth
+                try {
+                    if (window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
+                        await window.AdminAuth.ensureFirebaseAdminSession();
+                    }
+                } catch (_) {}
+
                 // 1. Obtener lista consolidada de notificaciones globales
                 if (window.AdminNotifications && typeof window.AdminNotifications.fetchGlobalList === 'function') {
                     this.items = await window.AdminNotifications.fetchGlobalList();
@@ -112,12 +127,384 @@
 
                 // 2. Obtener conteo de purgas realizadas
                 this.purgedCount = await this.fetchPurgedCount();
+
+                // 3. Cargar configuración maestra de PushGate y Bandeja Pendiente (Opción A)
+                await Promise.all([
+                    this.fetchPushGateConfig(),
+                    this.fetchPendingPushQueue()
+                ]);
+
+                // 4. Calcular cuántos comunicados reales se enviaron hoy
+                const todayPrefix = new Date().toISOString().slice(0, 10);
+                this.sentTodayCount = this.items.filter(it => {
+                    if (!it || it.type !== 'broadcast') return false;
+                    if (it.status === 'pending_approval' || it.status === 'blocked_paused' || it.pushBlockedReason) return false;
+                    const rawDate = it.createdAt || it.timestamp;
+                    if (!rawDate) return false;
+                    try {
+                        const iso = typeof rawDate === 'string'
+                            ? rawDate
+                            : (typeof rawDate.toDate === 'function' ? rawDate.toDate().toISOString() : new Date(rawDate).toISOString());
+                        return iso.slice(0, 10) === todayPrefix;
+                    } catch (_) {
+                        return false;
+                    }
+                }).length;
             } catch (err) {
                 console.error("❌ [AdminNotificationsManager] Error al cargar datos:", err);
                 this.items = [];
             } finally {
                 this.isLoading = false;
                 this.applyFilters();
+            }
+        }
+
+        async fetchPushGateConfig() {
+            const defaults = { approvalRequired: true, globalPaused: false, maxBroadcastsPerDay: 2 };
+            try {
+                if (!window.db) {
+                    this.gateConfig = defaults;
+                    return;
+                }
+                const snap = await window.db.collection('system_config').doc('push_gate_config').get();
+                if (!snap.exists) {
+                    this.gateConfig = defaults;
+                    return;
+                }
+                const d = snap.data() || {};
+                this.gateConfig = {
+                    approvalRequired: d.approvalRequired !== false,
+                    globalPaused: d.globalPaused === true,
+                    maxBroadcastsPerDay: Number(d.maxBroadcastsPerDay) > 0 ? Number(d.maxBroadcastsPerDay) : 2
+                };
+            } catch (e) {
+                console.warn("⚠️ [AdminNotificationsManager] No se pudo leer push_gate_config (usando fail-closed):", e.message);
+                this.gateConfig = defaults;
+            }
+        }
+
+        async fetchPendingPushQueue() {
+            try {
+                if (!window.db) {
+                    this.pendingQueue = [];
+                    return;
+                }
+                const snap = await window.db.collection('pending_push_queue')
+                    .where('status', '==', 'pending')
+                    .get();
+                const list = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+                list.sort((a, b) => {
+                    const ta = Date.parse(a.createdAt || '') || (a.timestamp?.toMillis ? a.timestamp.toMillis() : 0);
+                    const tb = Date.parse(b.createdAt || '') || (b.timestamp?.toMillis ? b.timestamp.toMillis() : 0);
+                    return tb - ta;
+                });
+                this.pendingQueue = list;
+            } catch (e) {
+                console.warn("⚠️ [AdminNotificationsManager] Error leyendo pending_push_queue:", e.message);
+                this.pendingQueue = [];
+            }
+        }
+
+        async _savePushGatePatch(patch) {
+            if (!window.db) throw new Error("Firestore no disponible.");
+            const uid = window.auth?.currentUser?.uid || window.AdminAuth?.user?.uid || 'super_admin';
+            const next = {
+                ...this.gateConfig,
+                ...patch,
+                updatedBy: uid,
+                updatedAt: new Date().toISOString()
+            };
+            await window.db.collection('system_config').doc('push_gate_config').set(next, { merge: true });
+            this.gateConfig = {
+                approvalRequired: next.approvalRequired !== false,
+                globalPaused: next.globalPaused === true,
+                maxBroadcastsPerDay: Number(next.maxBroadcastsPerDay) > 0 ? Number(next.maxBroadcastsPerDay) : 2
+            };
+        }
+
+        async toggleGlobalPause() {
+            const nextPaused = !this.gateConfig.globalPaused;
+            try {
+                await this._savePushGatePatch({ globalPaused: nextPaused });
+                this.render();
+                if (window.NotificationService?.showToast) {
+                    window.NotificationService.showToast(
+                        nextPaused
+                            ? "⏸️ PAUSA GLOBAL ACTIVADA: Ninguna notificación push saldrá a los jugadores."
+                            : "▶️ Envíos Push reanudados (siguen requiriendo tu validación manual).",
+                        nextPaused ? "warning" : "success"
+                    );
+                }
+            } catch (err) {
+                alert("Error cambiando Pausa Global: " + (err.message || err));
+            }
+        }
+
+        async toggleApprovalRequired() {
+            const nextRequired = !this.gateConfig.approvalRequired;
+            if (!nextRequired) {
+                const ok = window.confirm("⚠️ ¿Seguro que quieres DESACTIVAR la validación manual obligatoria?\n\nSi la desactivas, las automatizaciones volverían a enviar push sin preguntarte.");
+                if (!ok) return;
+            }
+            try {
+                await this._savePushGatePatch({ approvalRequired: nextRequired });
+                this.render();
+                if (window.NotificationService?.showToast) {
+                    window.NotificationService.showToast(
+                        nextRequired
+                            ? "🛡️ Validación Final Obligatoria ACTIVADA (Opción A)."
+                            : "⚠️ Validación manual desactivada.",
+                        nextRequired ? "success" : "warning"
+                    );
+                }
+            } catch (err) {
+                alert("Error actualizando modo de validación: " + (err.message || err));
+            }
+        }
+
+        updatePendingField(queueId, field, value) {
+            const item = this.pendingQueue.find(q => String(q.id) === String(queueId));
+            if (!item) return;
+            item[field] = value;
+            const prevTitleEl = document.getElementById(`pq-preview-title-${queueId}`);
+            const prevBodyEl = document.getElementById(`pq-preview-body-${queueId}`);
+            if (field === 'title' && prevTitleEl) prevTitleEl.textContent = value || 'Sin título';
+            if (field === 'body' && prevBodyEl) prevBodyEl.textContent = value || '';
+        }
+
+        async testPendingInMyPhone(queueId) {
+            const item = this.pendingQueue.find(q => String(q.id) === String(queueId));
+            if (!item) return;
+
+            const titleEl = document.getElementById(`pq-title-${queueId}`);
+            const bodyEl = document.getElementById(`pq-body-${queueId}`);
+            const title = (titleEl ? titleEl.value : item.title || '').trim();
+            const body = (bodyEl ? bodyEl.value : item.body || '').trim();
+            const url = item.url || 'dashboard';
+
+            if (!title || !body) {
+                alert("Escribe título y mensaje antes de probar.");
+                return;
+            }
+
+            this.processingQueueId = queueId;
+            this.render();
+
+            try {
+                const myUid = window.auth?.currentUser?.uid || window.AdminAuth?.user?.uid || window.Store?.getState('currentUser')?.uid;
+                let sentViaCloud = false;
+
+                if (window.firebase && typeof window.firebase.functions === 'function') {
+                    try {
+                        const fn = window.firebase.functions().httpsCallable('sendTestPushToSelf');
+                        const res = await fn({ title, body, url, targetUserId: myUid });
+                        if (res?.data?.success) {
+                            sentViaCloud = true;
+                        }
+                    } catch (fnErr) {
+                        console.warn("⚠️ [PushTestSelf] Callable no disponible, usando prueba local/privada:", fnErr.message);
+                    }
+                }
+
+                if (!sentViaCloud) {
+                    if (myUid && window.db) {
+                        await window.db.collection('players').doc(myUid).collection('notifications').add({
+                            title: `[PRUEBA] ${title}`,
+                            body,
+                            read: false,
+                            isSuperAdminTest: true,
+                            type: 'superadmin_test',
+                            timestamp: (window.firebase?.firestore?.FieldValue?.serverTimestamp?.()) || new Date(),
+                            data: { url, type: 'superadmin_test' }
+                        });
+                    }
+                    if (window.NotificationService?.showNativeNotification) {
+                        window.NotificationService.showNativeNotification(`[PRUEBA] ${title}`, body, { url, id: 'test_' + queueId });
+                    }
+                    if (window.NotificationService?.showInAppToast) {
+                        window.NotificationService.showInAppToast(`[PRUEBA] ${title}`, body, 'info', url);
+                    }
+                }
+
+                if (window.PremiumModal?.alert) {
+                    await window.PremiumModal.alert({
+                        title: "📱 PRUEBA ENVIADA SOLO A TU MÓVIL",
+                        message: `Se ha enviado una vista previa únicamente a tu dispositivo/cuenta (${sentViaCloud ? 'vía Push FCM directo' : 'vía notificación privada'}).<br><br><strong>Ningún jugador ha recibido nada.</strong>`,
+                        type: 'success'
+                    });
+                } else {
+                    alert("📱 Prueba enviada únicamente a tu móvil/dispositivo (0 jugadores notificados).");
+                }
+            } catch (err) {
+                alert("Error enviando prueba a tu móvil: " + (err.message || err));
+            } finally {
+                this.processingQueueId = null;
+                this.render();
+            }
+        }
+
+        async approveAndSendPending(queueId) {
+            if (this.gateConfig.globalPaused) {
+                alert("⏸️ La Pausa Global de Push está activada. Pulsa 'Reanudar Push' primero si quieres enviar un aviso.");
+                return;
+            }
+
+            const item = this.pendingQueue.find(q => String(q.id) === String(queueId));
+            if (!item) return;
+
+            const titleEl = document.getElementById(`pq-title-${queueId}`);
+            const bodyEl = document.getElementById(`pq-body-${queueId}`);
+            const title = (titleEl ? titleEl.value : item.title || '').trim();
+            const body = (bodyEl ? bodyEl.value : item.body || '').trim();
+            const url = item.url || 'dashboard';
+            const topic = item.topic || 'all_players';
+
+            if (!title || !body) {
+                alert("El título y el mensaje no pueden estar vacíos.");
+                return;
+            }
+
+            const limitWarning = this.sentTodayCount >= this.gateConfig.maxBroadcastsPerDay
+                ? `<div style="margin-top:10px; padding:8px 10px; border-radius:8px; background:#fef2f2; color:#b91c1c; font-weight:800; font-size:0.82rem;">⚠️ AVISO ANTI-SATURACIÓN: Ya has enviado ${this.sentTodayCount} comunicados hoy (límite recomendado: ${this.gateConfig.maxBroadcastsPerDay}/día).</div>`
+                : '';
+
+            let confirmed = false;
+            if (window.PremiumModal?.confirm) {
+                confirmed = await window.PremiumModal.confirm({
+                    title: "✅ ¿APROBAR Y ENVIAR A TODOS LOS JUGADORES?",
+                    message: `Este aviso se enviará <strong>UNA SOLA VEZ</strong> al móvil de los jugadores (topic: <code>${escapeHtml(topic)}</code>):<br><br><strong>${escapeHtml(title)}</strong><br><span style="color:#475569;">${escapeHtml(body)}</span>${limitWarning}`,
+                    confirmText: "SÍ, ENVIAR AHORA",
+                    cancelText: "CANCELAR",
+                    type: 'info'
+                });
+            } else {
+                confirmed = window.confirm(`¿Enviar este aviso UNA sola vez a los jugadores?\n\n${title}\n\n${body}`);
+            }
+
+            if (!confirmed) return;
+
+            this.processingQueueId = queueId;
+            this.render();
+
+            try {
+                let sentViaCallable = false;
+                if (window.firebase && typeof window.firebase.functions === 'function') {
+                    try {
+                        const fn = window.firebase.functions().httpsCallable('approveAndSendPendingPush');
+                        const res = await fn({ queueId, title, body, url, topic });
+                        if (res?.data?.success) sentViaCallable = true;
+                    } catch (fnErr) {
+                        console.warn("⚠️ [ApprovePush] Callable no disponible aún, usando flujo SuperAdmin directo en Firestore:", fnErr.message);
+                    }
+                }
+
+                if (!sentViaCallable) {
+                    if (!window.db) throw new Error("Firestore no disponible.");
+                    const uid = window.auth?.currentUser?.uid || window.AdminAuth?.user?.uid || 'super_admin';
+                    const reviewerName = window.AdminAuth?.user?.name || 'SuperAdmin';
+                    const ts = (window.firebase?.firestore?.FieldValue?.serverTimestamp?.()) || new Date();
+
+                    const bRef = await window.db.collection('broadcasts').add({
+                        title,
+                        body,
+                        message: body,
+                        url,
+                        topic,
+                        icon: item.icon || 'bullhorn',
+                        authorName: reviewerName,
+                        author_name: reviewerName,
+                        createdBy: uid,
+                        approvedBySuperAdmin: true,
+                        approvedByUid: uid,
+                        fromQueueId: queueId,
+                        source: item.source || 'pending_queue',
+                        type: (item.extraData && item.extraData.type) || 'broadcast',
+                        status: 'published',
+                        createdAt: new Date().toISOString(),
+                        timestamp: ts
+                    });
+
+                    await window.db.collection('pending_push_queue').doc(queueId).set({
+                        status: 'approved_sent',
+                        title,
+                        body,
+                        url,
+                        topic,
+                        sentBroadcastId: bRef.id,
+                        reviewedBy: uid,
+                        reviewedByName: reviewerName,
+                        reviewedAt: ts
+                    }, { merge: true });
+                }
+
+                this.pendingQueue = this.pendingQueue.filter(q => String(q.id) !== String(queueId));
+                if (window.PremiumModal?.alert) {
+                    await window.PremiumModal.alert({
+                        title: "✅ PUSH APROBADA Y ENVIADA",
+                        message: `El aviso <strong>${escapeHtml(title)}</strong> se ha emitido 1 sola vez por canal oficial.`,
+                        type: 'success'
+                    });
+                }
+                await this.loadData();
+                this.render();
+            } catch (err) {
+                alert("Error al aprobar y enviar: " + (err.message || err));
+            } finally {
+                this.processingQueueId = null;
+                this.render();
+            }
+        }
+
+        async rejectPending(queueId) {
+            this.processingQueueId = queueId;
+            this.render();
+            try {
+                if (window.db) {
+                    const uid = window.auth?.currentUser?.uid || window.AdminAuth?.user?.uid || 'super_admin';
+                    await window.db.collection('pending_push_queue').doc(queueId).set({
+                        status: 'rejected',
+                        reviewedBy: uid,
+                        reviewedAt: (window.firebase?.firestore?.FieldValue?.serverTimestamp?.()) || new Date()
+                    }, { merge: true });
+                }
+                this.pendingQueue = this.pendingQueue.filter(q => String(q.id) !== String(queueId));
+                if (window.NotificationService?.showToast) {
+                    window.NotificationService.showToast("🗑️ Aviso descartado (no se envió a ningún jugador).", "info");
+                }
+            } catch (err) {
+                alert("Error al descartar: " + (err.message || err));
+            } finally {
+                this.processingQueueId = null;
+                this.render();
+            }
+        }
+
+        async rejectAllPending() {
+            if (this.pendingQueue.length === 0) return;
+            const ok = window.confirm(`¿Descartar los ${this.pendingQueue.length} avisos pendientes de tu bandeja? Ningún jugador recibirá notificación.`);
+            if (!ok) return;
+
+            try {
+                if (window.db) {
+                    const uid = window.auth?.currentUser?.uid || window.AdminAuth?.user?.uid || 'super_admin';
+                    const ts = (window.firebase?.firestore?.FieldValue?.serverTimestamp?.()) || new Date();
+                    const batch = window.db.batch();
+                    this.pendingQueue.forEach(q => {
+                        batch.set(window.db.collection('pending_push_queue').doc(q.id), {
+                            status: 'rejected',
+                            reviewedBy: uid,
+                            reviewedAt: ts
+                        }, { merge: true });
+                    });
+                    await batch.commit();
+                }
+                this.pendingQueue = [];
+                this.render();
+                if (window.NotificationService?.showToast) {
+                    window.NotificationService.showToast("🧹 Bandeja de validación vaciada sin enviar nada a jugadores.", "info");
+                }
+            } catch (err) {
+                alert("Error vaciando bandeja: " + (err.message || err));
             }
         }
 
@@ -530,63 +917,40 @@
 
         async testDailyNewsPush() {
             const btn = document.getElementById('notif-manager-test-daily-news-btn');
-            let confirmed = false;
-            try {
-                if (window.PremiumModal && typeof window.PremiumModal.confirm === 'function') {
-                    confirmed = await window.PremiumModal.confirm({
-                        title: "📰 EMITIR NOTICIA DEL DÍA AHORA",
-                        message: "¿Deseas lanzar manualmente el push de la Noticia del Día a todos los dispositivos registrados en SomosPadel?",
-                        confirmText: "ENVIAR AHORA",
-                        cancelText: "CANCELAR",
-                        type: 'info'
-                    });
-                } else if (typeof window.confirm === 'function') {
-                    confirmed = window.confirm("¿Deseas lanzar manualmente el push de la Noticia del Día a todos los jugadores ahora?");
-                } else {
-                    confirmed = true;
-                }
-            } catch (confirmErr) {
-                console.warn("⚠️ Aviso en confirmación modal:", confirmErr);
-                confirmed = true;
-            }
-
-            if (!confirmed) return;
-
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Enviando push...';
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparando en bandeja...';
                 btn.style.opacity = '0.7';
             }
 
             try {
                 let result = null;
-                // 1. Delegar en NotificationService (gestiona Cloud Functions y fallback con emisión real en Firestore)
                 if (window.NotificationService && typeof window.NotificationService.sendDailyNewsPushNow === 'function') {
                     try {
-                        result = await window.NotificationService.sendDailyNewsPushNow({ force: true });
+                        result = await window.NotificationService.sendDailyNewsPushNow({ force: true, queueOnly: true });
                     } catch (nsErr) {
                         console.warn("⚠️ NotificationService.sendDailyNewsPushNow falló, intentando directo:", nsErr);
                     }
                 }
-                
+
                 if (!result && window.NotificationServiceClass && typeof window.NotificationServiceClass.sendDailyNewsPushNow === 'function') {
                     try {
-                        result = await window.NotificationServiceClass.sendDailyNewsPushNow({ force: true });
+                        result = await window.NotificationServiceClass.sendDailyNewsPushNow({ force: true, queueOnly: true });
                     } catch (nscErr) {
                         console.warn("⚠️ NotificationServiceClass.sendDailyNewsPushNow falló:", nscErr);
                     }
                 }
-                
+
                 if (!result && window.firebase && typeof window.firebase.functions === 'function') {
                     try {
                         const sendCallable = window.firebase.functions().httpsCallable('sendDailyNewsPushNow');
-                        const res = await sendCallable({ force: true });
+                        const res = await sendCallable({ force: true, queueOnly: true });
                         result = res && res.data ? res.data : res;
                     } catch (funcErr) {
-                        console.warn("⚠️ Cloud Function no disponible, usando emisión directa:", funcErr.message);
+                        console.warn("⚠️ Cloud Function no disponible, usando encolado directo:", funcErr.message);
                     }
                 }
-                
+
                 if (!result) {
                     result = await this.emitDailyNewsDirectly();
                 }
@@ -595,13 +959,12 @@
 
                 if (window.PremiumModal && typeof window.PremiumModal.alert === 'function') {
                     await window.PremiumModal.alert({
-                        title: "📰 NOTICIA DEL DÍA EMITIDA",
-                        message: `Noticia del día emitida a todos los móviles apagados: <strong>${escapeHtml(articleTitle)}</strong>`,
+                        title: "🛡️ NOTICIA PREPARADA EN BANDEJA",
+                        message: `Se ha añadido a tu Bandeja de Validación Final: <strong>${escapeHtml(articleTitle)}</strong>.<br><br>Ningún jugador ha recibido notificación todavía. Revísala arriba, pruébala en tu móvil si quieres o apruébala cuando decidas.`,
                         type: 'success'
                     });
                 } else {
-                    const fallbackAlert = window.alert || console.log;
-                    fallbackAlert(`Noticia del día emitida a todos los móviles apagados: ${articleTitle}`);
+                    alert(`Noticia preparada en tu Bandeja de Validación Final: ${articleTitle}`);
                 }
 
                 try {
@@ -610,32 +973,31 @@
                     console.warn("⚠️ [AdminNotificationsManager] Aviso al refrescar vista:", refreshErr);
                 }
             } catch (err) {
-                console.error("❌ Error enviando noticia del día:", err);
+                console.error("❌ Error preparando noticia del día:", err);
                 if (window.PremiumModal && typeof window.PremiumModal.alert === 'function') {
                     await window.PremiumModal.alert({
-                        title: "❌ ERROR AL ENVIAR NOTICIA DEL DÍA",
-                        message: "Ocurrió un error al emitir la noticia: " + (err.message || err),
+                        title: "❌ ERROR AL PREPARAR NOTICIA",
+                        message: "Ocurrió un error al preparar la noticia: " + (err.message || err),
                         type: 'danger'
                     });
                 } else {
-                    const fallbackAlert = window.alert || console.error;
-                    fallbackAlert("Error al emitir noticia: " + (err.message || err));
+                    alert("Error al preparar noticia: " + (err.message || err));
                 }
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-newspaper"></i> 📰 Probar Noticia Diaria';
+                    btn.innerHTML = '<i class="fas fa-newspaper"></i> 📰 Preparar Noticia del Día';
                     btn.style.opacity = '1';
                 }
             }
         }
 
         /**
-         * Emisión directa cliente a Firestore en caso de que Cloud Functions o NotificationService fallen
+         * Encolado directo en 'pending_push_queue' (Opción A: jamás envía push directo a jugadores)
          */
         async emitDailyNewsDirectly() {
             if (!window.db) {
-                return { success: true, title: '¡Notificaciones Push en Vivo a SomosPadel Barcelona!', articleTitle: '¡Llegan las Notificaciones Push en Vivo a SomosPadel Barcelona!' };
+                return { success: true, queued: true, title: '¡Llegan las Notificaciones Push en Vivo a SomosPadel Barcelona!', articleTitle: '¡Llegan las Notificaciones Push en Vivo a SomosPadel Barcelona!' };
             }
 
             const curated = [
@@ -667,102 +1029,34 @@
             const todayStr = new Date().toISOString().split('T')[0];
             const timestamp = (window.firebase?.firestore?.FieldValue?.serverTimestamp?.()) || new Date();
 
-            const broadcastPayload = {
+            const queueRef = window.db.collection('pending_push_queue').doc();
+            await queueRef.set({
+                id: queueRef.id,
                 title: title,
                 body: body,
                 url: targetUrl,
-                timestamp: timestamp,
+                topic: 'all_players',
+                icon: 'newspaper',
+                source: 'manual_daily_news',
+                sourceLabel: '📰 Noticia del Día',
+                sourceId: article.id,
+                dedupeKey: `daily_news_${todayStr}_${article.id}`,
+                status: 'pending',
                 createdAt: new Date().toISOString(),
-                authorName: 'SomosPadel Journal',
-                createdBy: window.auth?.currentUser?.uid || 'admin',
-                status: 'published',
-                type: 'daily_news',
-                articleId: article.id,
-                category: article.category
-            };
-
-            let broadcastId = 'bc_daily_' + Date.now();
-            try {
-                const bRef = await window.db.collection('broadcasts').add(broadcastPayload);
-                if (bRef && bRef.id) broadcastId = bRef.id;
-                console.log("📢 [AdminNotificationsManager] Noticia guardada en 'broadcasts':", broadcastId);
-            } catch (bErr) {
-                console.warn("⚠️ [AdminNotificationsManager] Aviso guardando en 'broadcasts':", bErr.message);
-            }
-
-            try {
-                const playersSnap = await window.db.collection('players').get();
-                if (!playersSnap.empty) {
-                    const batches = [];
-                    let currentBatch = window.db.batch();
-                    let opCount = 0;
-
-                    playersSnap.docs.forEach(pDoc => {
-                        const notifRef = window.db.collection('players').doc(pDoc.id).collection('notifications').doc();
-                        currentBatch.set(notifRef, {
-                            title: title,
-                            body: body,
-                            read: false,
-                            timestamp: timestamp,
-                            icon: 'newspaper',
-                            type: 'daily_news',
-                            articleId: article.id,
-                            data: {
-                                url: targetUrl,
-                                broadcastId: broadcastId,
-                                articleId: article.id,
-                                type: 'daily_news'
-                            }
-                        });
-                        opCount++;
-                        if (opCount >= 450) {
-                            batches.push(currentBatch.commit());
-                            currentBatch = window.db.batch();
-                            opCount = 0;
-                        }
-                    });
-
-                    if (opCount > 0) batches.push(currentBatch.commit());
-                    await Promise.all(batches);
-                }
-            } catch (err) {
-                console.warn("⚠️ [AdminNotificationsManager] Aviso en réplica a jugadores:", err);
-            }
-
-            try {
-                await window.db.collection('system_config').doc('daily_news_state').set({
-                    lastSentDate: todayStr,
+                timestamp: timestamp,
+                createdBy: window.auth?.currentUser?.uid || 'super_admin',
+                createdByName: 'SomosPadel Journal',
+                extraData: {
                     articleId: article.id,
-                    title: article.title,
-                    summary: body,
-                    category: article.category,
-                    sentAt: timestamp,
-                    sentVia: 'manual_admin_console',
-                    targetUrl: targetUrl
-                }, { merge: true });
-            } catch (_) {}
-
-            try {
-                if (window.NotificationService && typeof window.NotificationService.recordInboundNotification === 'function') {
-                    window.NotificationService.recordInboundNotification({
-                        id: broadcastId,
-                        title: title,
-                        body: body,
-                        timestamp: new Date().toISOString(),
-                        type: 'daily_news',
-                        category: 'broadcast',
-                        read: false,
-                        data: {
-                            broadcastId: broadcastId,
-                            articleId: article.id,
-                            url: targetUrl
-                        }
-                    });
+                    type: 'daily_news',
+                    category: article.category
                 }
-            } catch (_) {}
+            });
 
             return {
                 success: true,
+                queued: true,
+                queueId: queueRef.id,
                 title: title,
                 articleTitle: article.title,
                 article: article
@@ -912,13 +1206,13 @@
                                     onclick="window.AdminNotificationsManagerCtrl.triggerDailyNewsPush ? window.AdminNotificationsManagerCtrl.triggerDailyNewsPush() : window.AdminNotificationsManagerCtrl.testDailyNewsPush()" 
                                     class="btn-secondary-pro" 
                                     style="background: #0284c7 !important; color: #ffffff !important; border: 1px solid #0369a1 !important; font-weight: 900 !important; font-size: 0.88rem !important; padding: 11px 18px !important; border-radius: 12px !important; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3); cursor: pointer; transition: transform 0.15s ease;"
-                                    title="Lanzar prueba manual de la Noticia del Día automática vía Push">
-                                <i class="fas fa-newspaper"></i> 📰 Probar Noticia Diaria
+                                    title="Prepara la Noticia del Día en tu Bandeja de Validación Final (sin enviar a jugadores)">
+                                <i class="fas fa-newspaper"></i> 📰 Preparar Noticia del Día
                             </button>
                             <button onclick="window.emitAdminBroadcast ? window.emitAdminBroadcast() : (window.AdminNotifications && window.AdminNotifications.openBroadcastModal())" 
                                     class="btn-primary-pro" 
                                     style="background: #CCFF00 !important; color: #000000 !important; border: 1px solid #99cc00 !important; font-weight: 900 !important; font-size: 0.88rem !important; padding: 11px 18px !important; border-radius: 12px !important; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px rgba(204, 255, 0, 0.35); cursor: pointer; transition: transform 0.15s ease;">
-                                <i class="fas fa-bullhorn"></i> 📢 Emitir Comunicado Push
+                                <i class="fas fa-bullhorn"></i> 📢 Redactar Comunicado
                             </button>
                             <button id="notif-manager-refresh-btn" 
                                     onclick="window.AdminNotificationsManagerCtrl.refresh()" 
@@ -927,6 +1221,9 @@
                             </button>
                         </div>
                     </div>
+
+                    <!-- 1.5 PANEL MAESTRO DE CONTROL PUSH & BANDEJA DE VALIDACIÓN FINAL (OPCIÓN A) -->
+                    ${this.renderPushGateAndQueueHTML()}
 
                     <!-- 2. TARJETAS DE MÉTRICAS -->
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
@@ -1030,6 +1327,158 @@
                         ${this.renderListHTML()}
                     </div>
 
+                </div>
+            `;
+        }
+
+        renderPushGateAndQueueHTML() {
+            const gate = this.gateConfig || { approvalRequired: true, globalPaused: false, maxBroadcastsPerDay: 2 };
+            const isPaused = gate.globalPaused === true;
+            const isApprovalOn = gate.approvalRequired !== false;
+            const queue = Array.isArray(this.pendingQueue) ? this.pendingQueue : [];
+            const overDailyLimit = this.sentTodayCount >= (gate.maxBroadcastsPerDay || 2);
+
+            return `
+                <div style="margin-bottom: 2rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                    <!-- Barra Maestra de Control -->
+                    <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff; border-radius: 20px; padding: 1.4rem 1.6rem; border: 1px solid ${isPaused ? '#ef4444' : 'rgba(204, 255, 0, 0.35)'}; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                            <div style="max-width: 680px;">
+                                <div style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: ${isPaused ? 'rgba(239,68,68,0.22)' : 'rgba(204,255,0,0.16)'}; color: ${isPaused ? '#fca5a5' : '#CCFF00'}; margin-bottom: 8px;">
+                                    <i class="fas ${isPaused ? 'fa-circle-pause' : 'fa-shield-halved'}"></i>
+                                    ${isPaused ? 'PAUSA GLOBAL ACTIVA (NADA SALE A JUGADORES)' : 'CONTROL TOTAL OPCIÓN A · VALIDACIÓN FINAL DE ÁLEX'}
+                                </div>
+                                <h3 style="margin: 0 0 4px 0; font-size: 1.18rem; font-weight: 900; color: #ffffff;">
+                                    🛡️ Cerrojo Maestro de Notificaciones Push
+                                </h3>
+                                <p style="margin: 0; font-size: 0.84rem; color: #cbd5e1; line-height: 1.45;">
+                                    ${isApprovalOn
+                                        ? 'Ninguna IA, noticia diaria de las 11:00h, comunicado ni creación/borrado de eventos llega al móvil de los jugadores sin tu clic final.'
+                                        : '⚠️ ATENCIÓN: La validación obligatoria está desactivada. Actívala para retener todo en esta bandeja.'}
+                                </p>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                                <div style="background: rgba(255,255,255,0.08); border: 1px solid ${overDailyLimit ? '#fca5a5' : 'rgba(255,255,255,0.16)'}; border-radius: 12px; padding: 8px 14px; text-align: center;">
+                                    <div style="font-size: 0.65rem; font-weight: 800; color: #94a3b8; text-transform: uppercase;">Enviados hoy</div>
+                                    <div style="font-size: 1.1rem; font-weight: 950; color: ${overDailyLimit ? '#fca5a5' : '#CCFF00'};">${this.sentTodayCount} / ${gate.maxBroadcastsPerDay || 2}</div>
+                                </div>
+                                <button onclick="window.AdminNotificationsManagerCtrl.toggleApprovalRequired()"
+                                        style="background: ${isApprovalOn ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)'}; color: ${isApprovalOn ? '#6ee7b7' : '#fcd34d'}; border: 1px solid ${isApprovalOn ? '#10b981' : '#f59e0b'}; padding: 10px 14px; border-radius: 12px; font-weight: 900; font-size: 0.8rem; cursor: pointer;">
+                                    ${isApprovalOn ? '🔒 Validación Obligatoria: ON' : '🔓 Validación Obligatoria: OFF'}
+                                </button>
+                                <button onclick="window.AdminNotificationsManagerCtrl.toggleGlobalPause()"
+                                        style="background: ${isPaused ? '#16a34a' : '#dc2626'}; color: #ffffff; border: none; padding: 10px 16px; border-radius: 12px; font-weight: 900; font-size: 0.82rem; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.25);">
+                                    ${isPaused ? '▶️ Reanudar Push' : '⏸️ PAUSA GLOBAL PUSH'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bandeja de Pendientes -->
+                    <div style="background: #fffbeb; border: 2px solid ${queue.length > 0 ? '#f59e0b' : '#e2e8f0'}; border-radius: 20px; padding: 1.4rem 1.6rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: ${queue.length > 0 ? '1rem' : '0'};">
+                            <div>
+                                <h3 style="margin: 0; font-size: 1.12rem; font-weight: 950; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                                    📥 Bandeja «Pendientes de mi validación»
+                                    <span style="background: ${queue.length > 0 ? '#f59e0b' : '#cbd5e1'}; color: #0f172a; font-size: 0.78rem; font-weight: 950; padding: 2px 10px; border-radius: 999px;">${queue.length}</span>
+                                </h3>
+                                <div style="font-size: 0.82rem; color: #64748b; margin-top: 2px;">
+                                    Edita el texto, pruébalo solo en tu móvil o descártalo. Solo sale a jugadores cuando tú pulsas <strong>Aprobar y enviar</strong>.
+                                </div>
+                            </div>
+                            ${queue.length > 1 ? `
+                                <button onclick="window.AdminNotificationsManagerCtrl.rejectAllPending()"
+                                        style="background: #ffffff; color: #dc2626; border: 1px solid #fca5a5; padding: 8px 14px; border-radius: 10px; font-weight: 850; font-size: 0.78rem; cursor: pointer;">
+                                    🧹 Descartar toda la bandeja
+                                </button>
+                            ` : ''}
+                        </div>
+
+                        ${queue.length === 0 ? `
+                            <div style="margin-top: 0.85rem; padding: 1.1rem; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 14px; color: #64748b; font-size: 0.85rem; font-weight: 600; text-align: center;">
+                                ✅ Bandeja limpia. No hay ningún aviso pendiente de aprobación.
+                            </div>
+                        ` : `
+                            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                                ${queue.map(q => {
+                                    const isBusy = this.processingQueueId === q.id;
+                                    return `
+                                        <div style="background: #ffffff; border: 1px solid #fde68a; border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 14px rgba(0,0,0,0.04);">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                                    <span style="background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; font-size: 0.72rem; font-weight: 900; padding: 3px 10px; border-radius: 8px;">
+                                                        ${escapeHtml(q.sourceLabel || q.source || 'Pendiente')}
+                                                    </span>
+                                                    <span style="font-size: 0.76rem; color: #64748b; font-weight: 700;">
+                                                        <i class="far fa-clock"></i> ${formatDate(q.createdAt)}
+                                                    </span>
+                                                    <span style="font-size: 0.72rem; background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 6px; font-weight: 800;">
+                                                        Canal: ${escapeHtml(q.topic || 'all_players')}
+                                                    </span>
+                                                </div>
+                                                <span style="font-size: 0.72rem; font-weight: 900; color: #c2410c;">
+                                                    🔒 0 jugadores notificados aún
+                                                </span>
+                                            </div>
+
+                                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                                                <div style="display: flex; flex-direction: column; gap: 8px;">
+                                                    <div>
+                                                        <label style="display: block; font-size: 0.68rem; font-weight: 900; color: #475569; margin-bottom: 4px;">TÍTULO EN EL MÓVIL (EDITABLE)</label>
+                                                        <input id="pq-title-${escapeHtml(q.id)}" type="text" value="${escapeHtml(q.title || '')}"
+                                                               oninput="window.AdminNotificationsManagerCtrl.updatePendingField('${escapeHtml(q.id)}', 'title', this.value)"
+                                                               style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-weight: 800; font-size: 0.88rem; color: #0f172a; background: #ffffff;">
+                                                    </div>
+                                                    <div>
+                                                        <label style="display: block; font-size: 0.68rem; font-weight: 900; color: #475569; margin-bottom: 4px;">MENSAJE EN EL MÓVIL (EDITABLE)</label>
+                                                        <textarea id="pq-body-${escapeHtml(q.id)}" rows="3"
+                                                                  oninput="window.AdminNotificationsManagerCtrl.updatePendingField('${escapeHtml(q.id)}', 'body', this.value)"
+                                                                  style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font-weight: 600; font-size: 0.84rem; color: #334155; background: #ffffff; resize: vertical;">${escapeHtml(q.body || '')}</textarea>
+                                                    </div>
+                                                </div>
+
+                                                <!-- Vista previa estilo notificación móvil -->
+                                                <div style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; justify-content: center;">
+                                                    <div style="font-size: 0.65rem; font-weight: 900; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+                                                        📱 Vista previa real en pantalla bloqueada
+                                                    </div>
+                                                    <div style="background: #ffffff; border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); display: flex; align-items: flex-start; gap: 10px;">
+                                                        <img src="img/logo_somospadel.png" alt="SomosPadel" style="width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #CCFF00;">
+                                                        <div style="min-width: 0; flex: 1;">
+                                                            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #64748b; font-weight: 700;">
+                                                                <span>Somospadel</span>
+                                                                <span>ahora</span>
+                                                            </div>
+                                                            <div id="pq-preview-title-${escapeHtml(q.id)}" style="font-weight: 900; font-size: 0.86rem; color: #0f172a; margin-top: 2px; word-break: break-word;">${escapeHtml(q.title || '')}</div>
+                                                            <div id="pq-preview-body-${escapeHtml(q.id)}" style="font-size: 0.78rem; color: #475569; margin-top: 2px; line-height: 1.35; white-space: pre-line; word-break: break-word;">${escapeHtml(q.body || '')}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; border-top: 1px solid #f1f5f9; padding-top: 10px;">
+                                                <button type="button" ${isBusy ? 'disabled' : ''}
+                                                        onclick="window.AdminNotificationsManagerCtrl.rejectPending('${escapeHtml(q.id)}')"
+                                                        style="background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; padding: 9px 14px; border-radius: 10px; font-weight: 850; font-size: 0.8rem; cursor: pointer;">
+                                                    🗑️ Descartar
+                                                </button>
+                                                <button type="button" ${isBusy ? 'disabled' : ''}
+                                                        onclick="window.AdminNotificationsManagerCtrl.testPendingInMyPhone('${escapeHtml(q.id)}')"
+                                                        style="background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; padding: 9px 14px; border-radius: 10px; font-weight: 850; font-size: 0.8rem; cursor: pointer;">
+                                                    📱 Probar solo en MI móvil
+                                                </button>
+                                                <button type="button" ${isBusy || isPaused ? 'disabled' : ''}
+                                                        onclick="window.AdminNotificationsManagerCtrl.approveAndSendPending('${escapeHtml(q.id)}')"
+                                                        style="background: ${isPaused ? '#94a3b8' : '#16a34a'}; color: #ffffff; border: none; padding: 9px 18px; border-radius: 10px; font-weight: 900; font-size: 0.82rem; cursor: ${isPaused ? 'not-allowed' : 'pointer'}; box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25);">
+                                                    ${isBusy ? '<i class="fas fa-spinner fa-spin"></i> Enviando...' : '✅ Aprobar y enviar a jugadores'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        `}
+                    </div>
                 </div>
             `;
         }

@@ -20,6 +20,7 @@
     const STORAGE_DIAGNOSIS_KEY = 'sp_c20_diagnosis_v5';
     const STORAGE_DECISION_KEY = 'sp_c20_decision_v5';
     const STORAGE_DISMISSED_RECS_KEY = 'sp_c20_dismissed_recs_v1';
+    const STORAGE_DAILY_OPS_DONE_KEY = 'sp_c20_daily_ops_done_v1';
     const STORAGE_GEMINI_KEY = 'somospadel_gemini_api_key';
     const STORAGE_GEMINI_MODEL_KEY = 'somospadel_gemini_model';
     const GEMINI_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
@@ -91,6 +92,28 @@
                         audience: 'app_blog',
                         specialty: 'Calentamientos exprés de 5 min, prevención de lesiones e hidratación en pista',
                         defaultActive: true
+                    },
+                    {
+                        id: 'app_marco',
+                        name: 'MARCO',
+                        role: 'Analista de Partidos & Crónicas Live',
+                        isLead: false,
+                        avatar: '📝',
+                        channel: 'app_blog',
+                        audience: 'app_blog',
+                        specialty: 'Resúmenes de resultados, rachas de victorias y estadísticas de pista en vivo',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'app_elena',
+                        name: 'ELENA',
+                        role: 'Curadora de Vídeos & Tips Pádel',
+                        isLead: false,
+                        avatar: '🎥',
+                        channel: 'app_blog',
+                        audience: 'app_blog',
+                        specialty: 'Guías visuales rápidas de técnica y reglamento para jugadores amateurs',
+                        defaultActive: true
                     }
                 ]
             },
@@ -133,6 +156,28 @@
                         channel: 'app_push',
                         audience: 'app_push',
                         specialty: 'Mensajes cercanos de bienvenida, ambiente de club y recordatorios de jornada',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'app_nora',
+                        name: 'NORA',
+                        role: 'Onboarding & Retención Nuevos',
+                        isLead: false,
+                        avatar: '👋',
+                        channel: 'app_push',
+                        audience: 'app_push',
+                        specialty: 'Acompañamiento a recién registrados hasta completar su primer partido en la App',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'app_diego',
+                        name: 'DIEGO',
+                        role: 'Arbitraje ELO & Emparejamientos',
+                        isLead: false,
+                        avatar: '⚖️',
+                        channel: 'app_blog',
+                        audience: 'app_blog',
+                        specialty: 'Equilibrio de niveles en pistas y resolución de dudas de puntuación ELO',
                         defaultActive: true
                     }
                 ]
@@ -177,6 +222,28 @@
                         audience: 'social',
                         specialty: 'Carruseles de 5 diapositivas guardables (táctica, ELO y vida de club)',
                         defaultActive: true
+                    },
+                    {
+                        id: 'ig_sofia',
+                        name: 'SOFÍA',
+                        role: 'TikTok & Shorts Pádel',
+                        isLead: false,
+                        avatar: '🎵',
+                        channel: 'instagram',
+                        audience: 'social',
+                        specialty: 'Clips verticales cortos de puntos épicos, humor de pista y tendencias BCN',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'ig_leo',
+                        name: 'LEO',
+                        role: 'Community Manager DM & Comentarios',
+                        isLead: false,
+                        avatar: '💭',
+                        channel: 'instagram',
+                        audience: 'social',
+                        specialty: 'Respuestas rápidas a DMs, menciones y captación de jugadores desde comentarios',
+                        defaultActive: true
                     }
                 ]
             },
@@ -219,6 +286,28 @@
                         channel: 'marca_personal',
                         audience: 'social',
                         specialty: 'Publicaciones profesionales para LinkedIn (gestión deportiva, App y comunidad)',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'pb_hugo',
+                        name: 'HUGO',
+                        role: 'PR, Prensa & Podcasts',
+                        isLead: false,
+                        avatar: '📰',
+                        channel: 'marca_personal',
+                        audience: 'social',
+                        specialty: 'Notas de prensa, entrevistas locales y visibilidad en medios deportivos catalanes',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'pb_clara',
+                        name: 'CLARA',
+                        role: 'Storytelling & Casos de Éxito',
+                        isLead: false,
+                        avatar: '🌟',
+                        channel: 'marca_personal',
+                        audience: 'social',
+                        specialty: 'Historias reales de clubes llenos y evolución de jugadores en la comunidad',
                         defaultActive: true
                     }
                 ]
@@ -263,6 +352,28 @@
                         audience: 'social',
                         specialty: 'Mensajes breves 1-a-1 para cerrar las últimas 2-4 plazas o reactivar jugadores',
                         defaultActive: true
+                    },
+                    {
+                        id: 'gr_maya',
+                        name: 'MAYA',
+                        role: 'Coordinadora Suplentes SOS',
+                        isLead: false,
+                        avatar: '🆘',
+                        channel: 'whatsapp',
+                        audience: 'social',
+                        specialty: 'Cubre bajas de última hora en menos de 15 minutos con suplentes compatibles',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'gr_raul',
+                        name: 'RAÚL',
+                        role: 'Reactivación Jugadores Inactivos',
+                        isLead: false,
+                        avatar: '🔄',
+                        channel: 'whatsapp',
+                        audience: 'social',
+                        specialty: 'Recupera jugadores que llevan más de 21 días sin apuntarse a un evento',
+                        defaultActive: true
                     }
                 ]
             },
@@ -306,6 +417,158 @@
                         audience: 'internal',
                         specialty: 'Informe ejecutivo interno con métricas reales de App, ocupación y foco semanal',
                         defaultActive: true
+                    },
+                    {
+                        id: 'gr_ivan',
+                        name: 'IVÁN',
+                        role: 'Logística & Stock Pista',
+                        isLead: false,
+                        avatar: '📦',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Controla stock bajo de pelotas/overgrips y entregas de pedidos en club',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'gr_valeria',
+                        name: 'VALERIA',
+                        role: 'Fidelización VIP & Cupones',
+                        isLead: false,
+                        avatar: '🎟️',
+                        channel: 'app_push',
+                        audience: 'app_push',
+                        specialty: 'Campañas de cupones para jugadores frecuentes y packs de tienda',
+                        defaultActive: true
+                    }
+                ]
+            },
+            {
+                id: 'court_ops',
+                name: '7. Operaciones en Pista & Torneos',
+                shortName: 'Pistas & Torneos',
+                icon: 'fas fa-trophy',
+                color: '#0ea5e9',
+                description: 'Gestión diaria de americanas, entrenos, horarios, Playtomic y cierre de actas.',
+                agents: [
+                    {
+                        id: 'ops_bruno',
+                        name: 'BRUNO',
+                        role: 'Jefe de Torneos & Americanas',
+                        isLead: true,
+                        avatar: '🏟️',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Supervisa cuadros, rotaciones Twister/Pozo y calidad de cada jornada',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'ops_alba',
+                        name: 'ALBA',
+                        role: 'Control de Pistas & Horarios',
+                        isLead: false,
+                        avatar: '🗓️',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Cuadra disponibilidad de pistas y evita solapamientos entre clubes',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'ops_sergio',
+                        name: 'SERGIO',
+                        role: 'Sincronización Playtomic',
+                        isLead: false,
+                        avatar: '📡',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Vigila sincronización de inscritos, niveles y plazas en Playtomic',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'ops_paula',
+                        name: 'PAULA',
+                        role: 'Experiencia del Jugador en Sede',
+                        isLead: false,
+                        avatar: '🎾',
+                        channel: 'app_push',
+                        audience: 'app_push',
+                        specialty: 'Avisos de pista asignada, bienvenida presencial y ambiente en club',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'ops_mateo',
+                        name: 'MATEO',
+                        role: 'Cierre de Actas & Resultados',
+                        isLead: false,
+                        avatar: '📋',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Detecta eventos pasados pendientes de cierre y valida marcadores finales',
+                        defaultActive: true
+                    }
+                ]
+            },
+            {
+                id: 'product_ai',
+                name: '8. Producto App, IA & Automatización',
+                shortName: 'Producto & IA',
+                icon: 'fas fa-microchip',
+                color: '#10b981',
+                description: 'Evolución continua de la App, rendimiento Firestore, UX móvil y alertas inteligentes.',
+                agents: [
+                    {
+                        id: 'tech_nova',
+                        name: 'NOVA',
+                        role: 'Directora de Producto App',
+                        isLead: true,
+                        avatar: '🚀',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Prioriza mejoras de producto según cuellos de botella reales de uso',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'tech_axel',
+                        name: 'AXEL',
+                        role: 'Arquitecto Firestore & Rendimiento',
+                        isLead: false,
+                        avatar: '⚙️',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Optimiza consultas en caché, tiempos de carga y reglas de seguridad',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'tech_iris',
+                        name: 'IRIS',
+                        role: 'UX Móvil & Conversión',
+                        isLead: false,
+                        avatar: '📱',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Reduce clics en inscripción y mejora la claridad visual en móvil',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'tech_lucas',
+                        name: 'LUCAS',
+                        role: 'Automatización Alertas & Bots',
+                        isLead: false,
+                        avatar: '🤖',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Conecta avisos automáticos, recordatorios 48h y flujos sin intervención',
+                        defaultActive: true
+                    },
+                    {
+                        id: 'tech_carmen',
+                        name: 'CARMEN',
+                        role: 'QA & Prevención de Fallos',
+                        isLead: false,
+                        avatar: '🛡️',
+                        channel: 'estrategia',
+                        audience: 'internal',
+                        specialty: 'Verifica integridad de datos, duplicados y validaciones pre-partido',
+                        defaultActive: true
                     }
                 ]
             }
@@ -326,8 +589,8 @@
         ],
         ctaMain: 'Apúntate en 1 clic desde la App SomosPadel BCN',
         hashtags: '#SomosPadelBarcelona #PadelBarcelona #PadelBCN #AmericanaPadel #ComunidadPadel',
-        autopilotEnabled: true,
-        autopilotMode: 'daily',
+        autopilotEnabled: false,
+        autopilotMode: 'manual',
         lastAutopilotRun: null
     };
 
@@ -388,6 +651,35 @@
             this.activePhase = '';
             this.progressPct = 0;
             this.listeners = [];
+            this.officeListeners = [];
+            this.officeFeed = [];
+            this.officePaused = false;
+            this.officeCostMode = 'BAJO (CACHEADO €0)';
+            this.officeAgentTasks = {};
+            this._officeQueue = [];
+            this._officeThreadCursor = 0;
+            this.dailyOps = [];
+            this.completedDailyOps = this._loadDailyOpsDoneToday();
+        }
+
+        _todayIso() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        _loadDailyOpsDoneToday() {
+            const saved = this._loadLocal(STORAGE_DAILY_OPS_DONE_KEY, null);
+            const today = this._todayIso();
+            if (saved && saved.date === today && Array.isArray(saved.ids)) {
+                return saved.ids.filter(Boolean);
+            }
+            return [];
+        }
+
+        _saveDailyOpsDoneToday() {
+            this._saveLocal(STORAGE_DAILY_OPS_DONE_KEY, {
+                date: this._todayIso(),
+                ids: this.completedDailyOps
+            });
         }
 
         _buildDefaultAgentStates() {
@@ -690,9 +982,12 @@
             const pulse = {
                 totalPlayers: 0,
                 playersWithoutLevel: 0,
+                playersMissingLevelList: [],
+                recentPlayers: [],
                 topPlayers: [],
                 openAmericanas: [],
                 openEntrenos: [],
+                eventsNeedingClosure: [],
                 totalAmericanas: 0,
                 totalEntrenos: 0,
                 avgFillPct: 0,
@@ -704,12 +999,17 @@
                 broadcastsCount: 0,
                 daysSinceLastBroadcast: null,
                 storeProductsCount: 0,
+                lowStockProducts: [],
                 storeOrdersCount: 0,
+                pendingOrders: [],
                 openMatchesCount: 0,
+                incompleteOpenMatches: [],
                 tournamentsCount: 0,
                 hasGeminiKey: Boolean((localStorage.getItem(STORAGE_GEMINI_KEY) || '').trim()),
                 fetchedAt: new Date().toISOString()
             };
+
+            let allPlayersLite = [];
 
             if (!window.db) {
                 const localKey = await this.getGeminiApiKey();
@@ -740,12 +1040,51 @@
                     this._withTimeout(window.db.collection('tournaments').get(), 3500, { docs: [] })
                 ]);
 
+                const parseTs = (d) => {
+                    if (!d) return 0;
+                    if (typeof d.timestamp === 'number') return d.timestamp;
+                    if (d.timestamp && typeof d.timestamp.toMillis === 'function') return d.timestamp.toMillis();
+                    if (d.createdAt) {
+                        const parsed = Date.parse(d.createdAt);
+                        if (!isNaN(parsed)) return parsed;
+                    }
+                    return 0;
+                };
+
                 const realPlayers = (playersSnap.docs || [])
                     .map(d => ({ id: d.id, ...(d.data() || {}) }))
                     .filter(p => !p.isSessionAdmin && p.name);
 
+                const extractPhone = (p) => String(p.phone || p.telefono || p.whatsapp || p.movil || '').trim();
+                const extractLevel = (p) => String(p.level || p.self_rate_level || p.category || '').trim();
+
+                allPlayersLite = realPlayers.map(p => ({
+                    id: p.id,
+                    name: String(p.name || '').trim(),
+                    phone: extractPhone(p),
+                    level: extractLevel(p),
+                    points: Number(p.points || p.ranking_points || p.elo || 0)
+                }));
+
                 pulse.totalPlayers = realPlayers.length;
-                pulse.playersWithoutLevel = realPlayers.filter(p => !p.level && !p.self_rate_level).length;
+                const missingLvl = realPlayers.filter(p => !p.level && !p.self_rate_level);
+                pulse.playersWithoutLevel = missingLvl.length;
+                pulse.playersMissingLevelList = missingLvl.slice(0, 8).map(p => ({
+                    id: p.id,
+                    name: String(p.name || 'Jugador').trim(),
+                    phone: extractPhone(p),
+                    club: String(p.favoriteClub || p.club || '').trim()
+                }));
+                pulse.recentPlayers = realPlayers
+                    .map(p => ({
+                        id: p.id,
+                        name: String(p.name || 'Jugador').trim(),
+                        phone: extractPhone(p),
+                        level: extractLevel(p),
+                        ts: parseTs(p)
+                    }))
+                    .sort((a, b) => b.ts - a.ts)
+                    .slice(0, 6);
                 pulse.topPlayers = realPlayers
                     .map(p => ({
                         name: p.name,
@@ -757,8 +1096,14 @@
 
                 const mapEvent = (doc, kind) => {
                     const d = doc.data() || {};
+                    const rawList = Array.isArray(d.players) ? d.players : (Array.isArray(d.registeredPlayers) ? d.registeredPlayers : []);
+                    const playerIds = rawList.map(item => {
+                        if (typeof item === 'string') return item.trim();
+                        if (item && typeof item === 'object') return String(item.uid || item.id || item.playerId || item.name || '').trim();
+                        return '';
+                    }).filter(Boolean);
                     const max = parseInt(d.max_players || d.maxPlayers || (parseInt(d.courts || 4) * 4), 10) || 16;
-                    const reg = Array.isArray(d.players) ? d.players.length : (Array.isArray(d.registeredPlayers) ? d.registeredPlayers.length : 0);
+                    const reg = rawList.length;
                     const free = Math.max(0, max - reg);
                     const fillPct = max > 0 ? Math.round((reg / max) * 100) : 0;
                     return {
@@ -766,10 +1111,12 @@
                         kind,
                         status: d.status || 'open',
                         name: d.name || d.title || 'Evento SomosPadel',
-                        date: d.date || '',
-                        time: d.time || d.startTime || '',
+                        date: String(d.date || '').trim(),
+                        time: String(d.time || d.startTime || '').trim(),
                         club: d.location || d.club || d.sede || 'Barcelona',
                         category: d.category || d.gender || 'Todos los niveles',
+                        level: String(d.level || d.level_range || d.category || '').trim(),
+                        playerIds,
                         registered: reg,
                         max,
                         free,
@@ -785,24 +1132,53 @@
                 pulse.openEntrenos = allEnt.filter(e => e.status === 'open');
 
                 const openEvents = [...pulse.openAmericanas, ...pulse.openEntrenos];
+                const todayIso = this._todayIso();
+                pulse.eventsNeedingClosure = openEvents
+                    .filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.date < todayIso)
+                    .sort((a, b) => a.date.localeCompare(b.date))
+                    .slice(0, 6);
+
                 pulse.avgFillPct = openEvents.length > 0
                     ? Math.round(openEvents.reduce((acc, e) => acc + e.fillPct, 0) / openEvents.length)
                     : 0;
                 pulse.lowFillEvents = openEvents
                     .filter(e => e.free > 0)
                     .sort((a, b) => b.free - a.free);
-                pulse.featuredEvent = pulse.lowFillEvents[0] || pulse.openAmericanas[0] || pulse.openEntrenos[0] || null;
 
-                const parseTs = (d) => {
-                    if (!d) return 0;
-                    if (typeof d.timestamp === 'number') return d.timestamp;
-                    if (d.timestamp && typeof d.timestamp.toMillis === 'function') return d.timestamp.toMillis();
-                    if (d.createdAt) {
-                        const parsed = Date.parse(d.createdAt);
-                        if (!isNaN(parsed)) return parsed;
-                    }
-                    return 0;
+                const parseLevelNum = (txt) => {
+                    const m = String(txt || '').match(/(\d+(?:[.,]\d+)?)/);
+                    return m ? parseFloat(m[1].replace(',', '.')) : null;
                 };
+
+                pulse.lowFillEvents.slice(0, 2).forEach(ev => {
+                    const enrolledSet = new Set(ev.playerIds.map(x => String(x).toLowerCase()));
+                    const evLvl = parseLevelNum(ev.level || ev.category);
+                    const candidates = allPlayersLite
+                        .filter(pl => {
+                            if (!pl.name) return false;
+                            if (enrolledSet.has(String(pl.id).toLowerCase()) || enrolledSet.has(pl.name.toLowerCase())) return false;
+                            return true;
+                        })
+                        .map(pl => {
+                            let score = pl.phone ? 10 : 0;
+                            const plLvl = parseLevelNum(pl.level);
+                            if (evLvl !== null && plLvl !== null) {
+                                const diff = Math.abs(evLvl - plLvl);
+                                if (diff <= 0.6) score += 8;
+                                else if (diff <= 1.2) score += 4;
+                            } else if (pl.level) {
+                                score += 2;
+                            }
+                            if (pl.points > 0) score += 1;
+                            return { ...pl, _score: score };
+                        })
+                        .sort((a, b) => b._score - a._score || b.points - a.points)
+                        .slice(0, 5)
+                        .map(({ _score, ...rest }) => rest);
+                    ev.suggestedPlayers = candidates;
+                });
+
+                pulse.featuredEvent = pulse.lowFillEvents[0] || pulse.openAmericanas[0] || pulse.openEntrenos[0] || null;
 
                 const blogs = (blogSnap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
                 pulse.blogPostsCount = blogs.length;
@@ -825,9 +1201,43 @@
                     }
                 }
 
-                pulse.storeProductsCount = (storeSnap.docs || []).length;
-                pulse.storeOrdersCount = (ordersSnap.docs || []).length;
-                pulse.openMatchesCount = (omSnap.docs || []).length;
+                const storeProducts = (storeSnap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
+                pulse.storeProductsCount = storeProducts.length;
+                pulse.lowStockProducts = storeProducts
+                    .filter(pr => pr.stock !== undefined && pr.stock !== null && Number(pr.stock) <= 2)
+                    .slice(0, 5)
+                    .map(pr => ({ id: pr.id, name: pr.name || pr.title || 'Producto', stock: Number(pr.stock) }));
+
+                const orders = (ordersSnap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
+                pulse.storeOrdersCount = orders.length;
+                const doneStatuses = new Set(['delivered', 'completed', 'entregado', 'completado', 'cancelled', 'cancelado']);
+                pulse.pendingOrders = orders
+                    .filter(o => !doneStatuses.has(String(o.status || 'pending').toLowerCase()))
+                    .slice(0, 6)
+                    .map(o => ({
+                        id: o.id,
+                        customerName: o.playerName || o.customerName || o.userName || o.email || 'Cliente',
+                        total: o.total || o.amount || 0,
+                        status: o.status || 'pending'
+                    }));
+
+                const openMatches = (omSnap.docs || []).map(d => ({ id: d.id, ...(d.data() || {}) }));
+                pulse.openMatchesCount = openMatches.length;
+                pulse.incompleteOpenMatches = openMatches
+                    .map(m => {
+                        const cnt = Array.isArray(m.players) ? m.players.length : (Array.isArray(m.playerIds) ? m.playerIds.length : Number(m.playersCount || 0));
+                        return {
+                            id: m.id,
+                            club: m.club || m.location || m.sede || 'Club BCN',
+                            date: m.date || '',
+                            time: m.time || '',
+                            missing: Math.max(0, 4 - cnt),
+                            status: m.status || 'open'
+                        };
+                    })
+                    .filter(m => m.missing > 0 && String(m.status).toLowerCase() !== 'closed' && String(m.status).toLowerCase() !== 'cancelled')
+                    .slice(0, 5);
+
                 pulse.tournamentsCount = (tournSnap.docs || []).length;
             } catch (err) {
                 console.warn('⚠️ [Community 2.0] Error leyendo pulso real:', err.message);
@@ -835,9 +1245,467 @@
 
             this.livePulse = pulse;
             this.diagnosis = this.buildAppDiagnosis(pulse);
+            this.dailyOps = this.buildDailyOperations(pulse);
+            if (!this._officeQueue || this._officeQueue.length === 0) {
+                const threads = this.buildAutonomousDialogueThreads(pulse);
+                this._officeQueue = threads[0] ? [...threads[0]] : [];
+                this._officeThreadCursor = 1;
+            }
             this._saveLocal(STORAGE_DIAGNOSIS_KEY, this.diagnosis);
             this._notify();
             return pulse;
+        }
+
+        // ========================================================
+        // 2A-BIS. OPERACIONES DIARIAS ACCIONABLES (VALOR REAL HOY)
+        // ========================================================
+        buildDailyOperations(pulse) {
+            const p = pulse || this.livePulse || {};
+            const doneSet = new Set(Array.isArray(this.completedDailyOps) ? this.completedDailyOps : []);
+            const ops = [];
+
+            // 1. Llenar plazas libres reales con candidatos no inscritos
+            (p.lowFillEvents || []).slice(0, 2).forEach(ev => {
+                const id = `op_fill_${ev.id}`;
+                if (doneSet.has(id)) return;
+                const players = (ev.suggestedPlayers || []).map(pl => ({
+                    ...pl,
+                    waText: `¡Hola ${pl.name.split(' ')[0]}! 🎾 Nos faltan ${ev.free} plaza(s) para ${ev.kind} "${ev.name}" en ${ev.club}${ev.date ? ` (${ev.date}${ev.time ? ' ' + ev.time : ''})` : ''}. ¿Te apuntas? Entra en somospadel.eu`
+                }));
+                ops.push({
+                    id,
+                    priority: ev.fillPct < 60 ? 'urgent' : 'today',
+                    agentId: 'gr_vortex',
+                    title: `Llenar ${ev.free} plaza${ev.free === 1 ? '' : 's'} en "${ev.name}"`,
+                    detail: `${ev.kind} en ${ev.club}${ev.date ? ` · ${ev.date} ${ev.time}` : ''} · Ocupación actual: ${ev.registered}/${ev.max} (${ev.fillPct}%).`,
+                    hint: players.length > 0
+                        ? `Jugadores reales compatibles aún sin apuntar (${players.length}): toca uno para escribirle por WhatsApp en 1 clic.`
+                        : 'Abre el gestor del evento para revisar inscripciones o compartir el enlace.',
+                    suggestedPlayers: players,
+                    adminView: ev.kind === 'Entreno' ? 'entrenos_mgmt' : 'americanas_mgmt',
+                    adminBtnLabel: ev.kind === 'Entreno' ? 'Abrir Entrenos' : 'Abrir Americanas'
+                });
+            });
+
+            // 2. Eventos pasados pendientes de cierre
+            if (p.eventsNeedingClosure && p.eventsNeedingClosure.length > 0) {
+                const id = 'op_close_stale_events';
+                if (!doneSet.has(id)) {
+                    const listTxt = p.eventsNeedingClosure.slice(0, 3).map(e => `${e.name} (${e.date})`).join(', ');
+                    const firstEntreno = p.eventsNeedingClosure[0].kind === 'Entreno';
+                    ops.push({
+                        id,
+                        priority: 'urgent',
+                        agentId: 'coord_orion',
+                        title: `Cerrar ${p.eventsNeedingClosure.length} evento(s) pasado(s) aún abierto(s)`,
+                        detail: `Siguen en estado "open": ${listTxt}.`,
+                        hint: 'Cierra los resultados o márcalos como finalizados para mantener limpio el listado de jugadores.',
+                        adminView: firstEntreno ? 'entrenos_mgmt' : 'americanas_mgmt',
+                        adminBtnLabel: firstEntreno ? 'Revisar Entrenos' : 'Revisar Americanas'
+                    });
+                }
+            }
+
+            // 3. Partidas abiertas incompletas (<4 jugadores)
+            if (p.incompleteOpenMatches && p.incompleteOpenMatches.length > 0) {
+                const id = 'op_open_matches';
+                if (!doneSet.has(id)) {
+                    const m0 = p.incompleteOpenMatches[0];
+                    ops.push({
+                        id,
+                        priority: 'urgent',
+                        agentId: 'app_pulse',
+                        title: `Completar ${p.incompleteOpenMatches.length} partida(s) abierta(s) sin cerrar`,
+                        detail: `Ej: ${m0.club}${m0.date ? ` (${m0.date} ${m0.time})` : ''} — faltan ${m0.missing} jugador(es).`,
+                        hint: 'Puedes asignar suplentes SOS o gestionar las partidas abiertas directamente.',
+                        adminView: 'open_matches_mgmt',
+                        adminBtnLabel: 'Abrir Partidas',
+                        secondaryView: 'sos_substitutes',
+                        secondaryBtnLabel: 'Buscar Suplente SOS'
+                    });
+                }
+            }
+
+            // 4. Jugadores registrados sin nivel asignado
+            if ((p.playersWithoutLevel || 0) > 0) {
+                const id = 'op_players_no_level';
+                if (!doneSet.has(id)) {
+                    const sample = (p.playersMissingLevelList || []).slice(0, 4).map(pl => ({
+                        ...pl,
+                        waText: `¡Hola ${pl.name.split(' ')[0]}! 🎾 Soy Alex de SomosPadel BCN. Para emparejarte bien en tu nivel en las próximas americanas, ¿qué nivel aproximado juegas (ej. 2.5 - 4.0)?`
+                    }));
+                    ops.push({
+                        id,
+                        priority: p.playersWithoutLevel > 10 ? 'today' : 'optimize',
+                        agentId: 'gr_atlas',
+                        title: `Asignar nivel a ${p.playersWithoutLevel} jugador(es) sin nivel`,
+                        detail: sample.length > 0
+                            ? `Detectados sin nivel/self-rate: ${sample.map(s => s.name).join(', ')}${p.playersWithoutLevel > sample.length ? '...' : ''}.`
+                            : `${p.playersWithoutLevel} jugadores sin nivel en Firestore.`,
+                        hint: 'Sin nivel no reciben emparejamientos ni recomendaciones óptimas.',
+                        suggestedPlayers: sample,
+                        adminView: 'users',
+                        adminBtnLabel: 'Ver Jugadores'
+                    });
+                }
+            }
+
+            // 5. Pedidos pendientes en Tienda
+            if (p.pendingOrders && p.pendingOrders.length > 0) {
+                const id = 'op_pending_orders';
+                if (!doneSet.has(id)) {
+                    ops.push({
+                        id,
+                        priority: 'today',
+                        agentId: 'gr_solar',
+                        title: `Gestionar ${p.pendingOrders.length} pedido(s) pendiente(s) en Tienda`,
+                        detail: `Pedidos activos: ${p.pendingOrders.slice(0, 3).map(o => `${o.customerName} (${o.status})`).join(', ')}.`,
+                        hint: 'Revisa preparación o entrega en pista desde el módulo de Tienda.',
+                        adminView: 'tienda_admin',
+                        adminBtnLabel: 'Abrir Tienda'
+                    });
+                }
+            }
+
+            // 6. Bienvenida a últimos registros
+            if (p.recentPlayers && p.recentPlayers.length > 0) {
+                const id = 'op_welcome_recent';
+                if (!doneSet.has(id)) {
+                    const recentWithWa = p.recentPlayers.slice(0, 4).map(pl => ({
+                        ...pl,
+                        waText: `¡Bienvenido a SomosPadel BCN, ${pl.name.split(' ')[0]}! 🎾 Ya tienes tu ficha lista en somospadel.eu. Si te apetece jugar esta semana dime tu zona/horario y te cuadro en una americana de tu nivel.`
+                    }));
+                    ops.push({
+                        id,
+                        priority: 'optimize',
+                        agentId: 'ig_spark',
+                        title: `Dar bienvenida y activar a los últimos ${recentWithWa.length} jugadores`,
+                        detail: `Registros recientes: ${recentWithWa.map(r => r.name).join(', ')}.`,
+                        hint: 'Un WhatsApp rápido el primer día multiplica la primera inscripción.',
+                        suggestedPlayers: recentWithWa,
+                        adminView: 'users',
+                        adminBtnLabel: 'Ficha Jugadores'
+                    });
+                }
+            }
+
+            // 7. Frescura de portada/blog
+            if ((p.blogPostsCount || 0) === 0 || (p.daysSinceLastBlogPost !== null && p.daysSinceLastBlogPost >= 4)) {
+                const id = 'op_blog_freshness';
+                if (!doneSet.has(id)) {
+                    ops.push({
+                        id,
+                        priority: 'optimize',
+                        agentId: 'app_chrono',
+                        title: 'Publicar novedad en Portada / Blog de la App',
+                        detail: (p.blogPostsCount || 0) === 0
+                            ? 'Actualmente hay 0 noticias en blog_posts.'
+                            : `Última noticia hace ${p.daysSinceLastBlogPost} día(s) ("${p.lastBlogTitle || 'Sin título'}").`,
+                        hint: 'Mantén viva la portada semanal para retener a los jugadores.',
+                        adminView: 'blog_posts',
+                        adminBtnLabel: 'Abrir Blog App'
+                    });
+                }
+            }
+
+            return ops;
+        }
+
+        completeDailyOp(opId) {
+            if (!opId) return false;
+            if (!this.completedDailyOps.includes(opId)) {
+                this.completedDailyOps.push(opId);
+                this._saveDailyOpsDoneToday();
+            }
+            this.dailyOps = this.buildDailyOperations(this.livePulse);
+            this._notify();
+            return true;
+        }
+
+        resetDailyOps() {
+            this.completedDailyOps = [];
+            this._saveDailyOpsDoneToday();
+            this.dailyOps = this.buildDailyOperations(this.livePulse);
+            this._notify();
+            return this.dailyOps.length;
+        }
+
+        // ========================================================
+        // 2A-TER. DIÁLOGO AUTÓNOMO EN VIVO PARA LA OFICINA PIXEL
+        // ========================================================
+        subscribeOffice(fn) {
+            if (typeof fn !== 'function') return () => {};
+            this.officeListeners.push(fn);
+            return () => {
+                this.officeListeners = this.officeListeners.filter(x => x !== fn);
+            };
+        }
+
+        _emitOfficeEvent(evt) {
+            this.officeListeners.forEach(fn => {
+                try { fn(evt); } catch (e) { console.error(e); }
+            });
+        }
+
+        setOfficePaused(paused) {
+            this.officePaused = Boolean(paused);
+            this._emitOfficeEvent({ type: 'status', paused: this.officePaused });
+        }
+
+        buildAutonomousDialogueThreads(pulse) {
+            const p = pulse || this.livePulse || {};
+            const totalPlayers = p.totalPlayers || 0;
+            const noLvl = p.playersWithoutLevel || 0;
+            const ev = (p.lowFillEvents && p.lowFillEvents[0]) || p.featuredEvent || null;
+            const evName = ev ? ev.name : 'la próxima Americana BCN';
+            const evClub = ev ? ev.club : 'Barcelona';
+            const evFree = ev ? ev.free : 4;
+            const evPct = ev ? ev.fillPct : 72;
+            const cand1 = ev && ev.suggestedPlayers && ev.suggestedPlayers[0] ? ev.suggestedPlayers[0].name : 'jugadores compatibles';
+            const cand2 = ev && ev.suggestedPlayers && ev.suggestedPlayers[1] ? ev.suggestedPlayers[1].name : 'grupo de nivel medio';
+            const staleCount = (p.eventsNeedingClosure || []).length;
+            const staleName = staleCount > 0 ? p.eventsNeedingClosure[0].name : '';
+            const incompleteCount = (p.incompleteOpenMatches || []).length;
+            const incompleteClub = incompleteCount > 0 ? p.incompleteOpenMatches[0].club : 'pista abierta';
+            const ordersCount = (p.pendingOrders || []).length;
+            const orderClient = ordersCount > 0 ? p.pendingOrders[0].customerName : 'un jugador';
+            const top1 = p.topPlayers && p.topPlayers[0] ? p.topPlayers[0].name : 'nuestro nº1 ELO';
+            const missingSample = p.playersMissingLevelList && p.playersMissingLevelList[0] ? p.playersMissingLevelList[0].name : 'nuevos registros';
+
+            const threads = [];
+
+            // Hilo 1: Ocupación y captación directa desde datos reales
+            threads.push([
+                {
+                    from: 'gr_atlas', to: 'gr_vortex',
+                    taskFrom: 'DATA SCAN', taskTo: 'FILL ANALYSIS',
+                    text: `Vortex, acabo de leer Firestore: ${totalPlayers} jugadores activos y "${evName}" en ${evClub} va al ${evPct}% (${evFree} huecos).`
+                },
+                {
+                    from: 'gr_vortex', to: 'ig_spark',
+                    taskFrom: 'MATCHMAKING', taskTo: 'WHATSAPP LIST',
+                    text: `Spark, he cruzado inscritos vs base real: ${cand1} y ${cand2} están libres y encajan por nivel para "${evName}".`
+                },
+                {
+                    from: 'ig_spark', to: 'app_pulse',
+                    taskFrom: 'WA DRAFTING', taskTo: 'PUSH TARGETING',
+                    text: `Ya dejé listos los WhatsApp de 1 clic en el Plan Operativo de Hoy. ¿Apoyas con aviso por nivel en Campana App?`
+                },
+                {
+                    from: 'app_pulse', to: 'ceo_nexus',
+                    taskFrom: 'ALERT READY', taskTo: 'COORDINATING',
+                    text: `Nexus, todo preparado para cerrar las ${evFree} plazas de "${evName}" sin spamear a jugadores de otro nivel.`
+                }
+            ]);
+
+            // Hilo 2: Higiene operativa, cierres y partidas abiertas
+            threads.push([
+                {
+                    from: 'coord_orion', to: 'gr_atlas',
+                    taskFrom: 'OPS AUDIT', taskTo: 'DB CHECK',
+                    text: staleCount > 0
+                        ? `Atlas, detecté ${staleCount} evento(s) de fecha pasada aún en "open" (ej. ${staleName}). ¿Lo subimos a urgente?`
+                        : `Atlas, revisando calidad de datos: hay ${noLvl} jugadores sin nivel asignado (ej. ${missingSample}).`
+                },
+                {
+                    from: 'gr_atlas', to: 'app_pulse',
+                    taskFrom: 'LEVEL AUDIT', taskTo: 'MATCH CHECK',
+                    text: incompleteCount > 0
+                        ? `Además veo ${incompleteCount} partida(s) abierta(s) en ${incompleteClub} a falta de jugadores para cerrar el 4º.`
+                        : `Confirmado, sin nivel no podemos sugerirles partidos equilibrados. Añadido acceso directo en su ficha.`
+                },
+                {
+                    from: 'app_pulse', to: 'coord_orion',
+                    taskFrom: 'SOS QUEUE', taskTo: 'PRIORITIZING',
+                    text: `Orion, enlacé la tarjeta operativa con Partidas Abiertas y Suplentes SOS para resolverlo en dos toques.`
+                },
+                {
+                    from: 'coord_orion', to: 'ceo_nexus',
+                    taskFrom: 'QA PASSED', taskTo: 'MONITORING',
+                    text: `Nexus, bandeja diaria depurada: solo acciones reales que Alex puede ejecutar hoy en menos de 3 minutos.`
+                }
+            ]);
+
+            // Hilo 3: Tienda, portada y fidelización
+            threads.push([
+                {
+                    from: 'gr_solar', to: 'app_chrono',
+                    taskFrom: 'STORE OPS', taskTo: 'CONTENT SYNC',
+                    text: ordersCount > 0
+                        ? `Chrono, tenemos ${ordersCount} pedido(s) pendiente(s) en Tienda (ej. ${orderClient}). Coordinemos entrega en pista.`
+                        : `Chrono, la Tienda está al día. Podemos destacar packs de overgrips y bolas en la próxima crónica.`
+                },
+                {
+                    from: 'app_chrono', to: 'ig_spark',
+                    taskFrom: 'RANKING CHECK', taskTo: 'COMMUNITY PING',
+                    text: `Perfecto, estoy preparando mención para ${top1} y el Top Ranking ELO para enganchar a la comunidad esta semana.`
+                },
+                {
+                    from: 'ig_spark', to: 'gr_vortex',
+                    taskFrom: 'WELCOME FLOW', taskTo: 'CONVERSION',
+                    text: `Y tengo listos los saludos de bienvenida por WhatsApp para los recién llegados; el primer mensaje es clave.`
+                },
+                {
+                    from: 'ceo_nexus', to: 'coord_orion',
+                    taskFrom: 'SUPERVISING', taskTo: 'KEEP LIVE',
+                    text: `Buen ritmo equipo. Seguid vigilando Firestore en caché sin quemar cuota de API innecesaria.`
+                }
+            ]);
+
+            // Hilo 4: Operaciones en Pista, Playtomic y Suplentes SOS
+            threads.push([
+                {
+                    from: 'ops_sergio', to: 'ops_bruno',
+                    taskFrom: 'PLAYTOMIC SYNC', taskTo: 'COURT PLAN',
+                    text: `Bruno, sincronización revisada: "${evName}" en ${evClub} tiene ${evFree} huecos abiertos para cerrar pista.`
+                },
+                {
+                    from: 'ops_bruno', to: 'gr_maya',
+                    taskFrom: 'ROUNDS READY', taskTo: 'SOS BACKUP',
+                    text: `Maya, ten preparados suplentes compatibles (${cand1}) por si hay bajas de última hora antes del inicio.`
+                },
+                {
+                    from: 'gr_maya', to: 'ops_mateo',
+                    taskFrom: 'SOS STANDBY', taskTo: 'CLOSE CHECK',
+                    text: staleCount > 0
+                        ? `Mateo, recuerda también cerrar los ${staleCount} evento(s) de fecha pasada (${staleName}) para limpiar actas.`
+                        : `Mateo, las partidas de hoy están cubiertas. Listos para registrar marcadores en vivo.`
+                },
+                {
+                    from: 'ops_mateo', to: 'ceo_nexus',
+                    taskFrom: 'RESULTS LOG', taskTo: 'HQ REVIEW',
+                    text: `Nexus, equipo de Pistas & Torneos sincronizado al 100% con el Plan Operativo de Hoy.`
+                }
+            ]);
+
+            // Hilo 5: Producto App, Onboarding, Stock y Redes
+            threads.push([
+                {
+                    from: 'tech_axel', to: 'tech_nova',
+                    taskFrom: 'CACHE OPT', taskTo: 'PRODUCT KPI',
+                    text: `Nova, consultas de Firestore cacheadas en memoria: latencia mínima y consumo extra €0 en oficina.`
+                },
+                {
+                    from: 'tech_nova', to: 'app_nora',
+                    taskFrom: 'UX FLOW', taskTo: 'ONBOARDING',
+                    text: `Nora, tenemos ${noLvl} jugadores sin nivel (${missingSample}). Prioricemos su bienvenida y nivelado hoy.`
+                },
+                {
+                    from: 'app_nora', to: 'gr_ivan',
+                    taskFrom: 'PLAYER CARE', taskTo: 'STOCK CHECK',
+                    text: `Iván, los nuevos inscritos suelen pedir bolas y grip en su primer día. ¿Cómo vamos de stock en club?`
+                },
+                {
+                    from: 'gr_ivan', to: 'ig_luna',
+                    taskFrom: 'INVENTORY OK', taskTo: 'REEL SCRIPT',
+                    text: `Stock revisado y pedidos en ruta. Luna, puedes sacar vídeo corto del ambiente de esta semana en ${evClub}.`
+                }
+            ]);
+
+            return threads;
+        }
+
+        stepAutonomousOfficeDialogue(force = false) {
+            if (this.officePaused && !force) return null;
+            if (!this._officeQueue || this._officeQueue.length === 0) {
+                const threads = this.buildAutonomousDialogueThreads(this.livePulse);
+                const idx = this._officeThreadCursor % threads.length;
+                this._officeThreadCursor = idx + 1;
+                this._officeQueue = [...threads[idx]];
+            }
+
+            const turn = this._officeQueue.shift();
+            if (!turn) return null;
+
+            const now = Date.now();
+            const fromAgent = this.getAgentById(turn.from);
+            const toAgent = this.getAgentById(turn.to);
+
+            this.officeAgentTasks[turn.from] = {
+                state: 'talking',
+                label: turn.taskFrom || 'HABLANDO',
+                updatedAt: now
+            };
+            if (turn.to) {
+                this.officeAgentTasks[turn.to] = {
+                    state: 'working',
+                    label: turn.taskTo || 'PROCESANDO',
+                    updatedAt: now
+                };
+            }
+
+            const entry = {
+                id: 'off_' + now + '_' + Math.random().toString(36).slice(2, 6),
+                ts: new Date(now).toISOString(),
+                from: turn.from,
+                fromName: fromAgent ? fromAgent.name : turn.from,
+                to: turn.to,
+                toName: toAgent ? toAgent.name : (turn.to || 'EQUIPO'),
+                taskFrom: turn.taskFrom || 'TRABAJANDO',
+                taskTo: turn.taskTo || 'RECIBIENDO',
+                text: turn.text
+            };
+
+            this.officeFeed.unshift(entry);
+            if (this.officeFeed.length > 30) this.officeFeed = this.officeFeed.slice(0, 30);
+
+            this._emitOfficeEvent({ type: 'dialogue', entry });
+            return entry;
+        }
+
+        async triggerGeminiOfficeDebate() {
+            const p = this.livePulse || {};
+            const ev = (p.lowFillEvents && p.lowFillEvents[0]) || null;
+            const summary = [
+                `Jugadores: ${p.totalPlayers || 0}`,
+                `Sin nivel: ${p.playersWithoutLevel || 0}`,
+                ev ? `Evento prioritario: "${ev.name}" en ${ev.club} (${ev.fillPct}% lleno, ${ev.free} huecos)` : 'Sin eventos con huecos',
+                `Eventos pasados por cerrar: ${(p.eventsNeedingClosure || []).length}`,
+                `Partidas abiertas incompletas: ${(p.incompleteOpenMatches || []).length}`,
+                `Pedidos tienda pendientes: ${(p.pendingOrders || []).length}`
+            ].join(' | ');
+
+            const prompt = `Eres el coordinador de SomosPadel BCN. Datos reales ahora: ${summary}.
+Genera un JSON estricto (array de 4 objetos, sin markdown) con una conversación breve, natural y útil entre estos IDs de agentes: ceo_nexus, coord_orion, gr_atlas, gr_vortex, app_pulse, ig_spark, gr_solar, app_chrono, ops_bruno, ops_sergio, gr_maya, tech_nova, app_nora, ig_luna.
+Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DATA SCAN","taskTo":"FILL PLAN","text":"frase corta max 140 chars con datos reales"}`;
+
+            try {
+                const raw = await this._callGemini(prompt, { maxOutputTokens: 480, temperature: 0.7, timeoutMs: 9000 });
+                if (raw) {
+                    const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+                    const match = cleaned.match(/\[[\s\S]*\]/);
+                    const parsed = JSON.parse(match ? match[0] : cleaned);
+                    const validIds = new Set(this.getAllAgentsFlat().map(a => a.id));
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        const turns = parsed
+                            .filter(t => t && validIds.has(t.from) && validIds.has(t.to) && t.text)
+                            .slice(0, 5)
+                            .map(t => ({
+                                from: t.from,
+                                to: t.to,
+                                taskFrom: String(t.taskFrom || 'GEMINI IA').toUpperCase().slice(0, 18),
+                                taskTo: String(t.taskTo || 'ANALIZANDO').toUpperCase().slice(0, 18),
+                                text: String(t.text).slice(0, 170)
+                            }));
+                        if (turns.length > 0) {
+                            this._officeQueue = [...turns, ...(this._officeQueue || [])];
+                            this.officeCostMode = 'GEMINI LIVE (1 LLAMADA)';
+                            const first = this.stepAutonomousOfficeDialogue(true);
+                            return { usedGemini: true, turns: turns.length, first };
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('⚠️ [Community 2.0] Fallback a debate local en oficina:', e.message);
+            }
+
+            this.officeCostMode = 'BAJO (CACHEADO €0)';
+            const threads = this.buildAutonomousDialogueThreads(this.livePulse);
+            const idx = this._officeThreadCursor % threads.length;
+            this._officeThreadCursor = idx + 1;
+            this._officeQueue = [...threads[idx]];
+            const first = this.stepAutonomousOfficeDialogue(true);
+            return { usedGemini: false, turns: this._officeQueue.length + 1, first };
         }
 
         // ========================================================
@@ -1486,25 +2354,45 @@
             };
         }
 
+        sanitizePushContent(rawTitle, rawBody) {
+            let cleanTitle = String(rawTitle || 'SomosPadel Barcelona 🎾')
+                .replace(/^(?:T[ÍI]TULO\s*PUSH|TITLE\s*PUSH|ASUNTO)\s*:\s*/i, '')
+                .replace(/\*\*/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            let cleanBody = String(rawBody || '')
+                .replace(/^(?:🎯\s*(?:MISI[ÓO]N|TEMA|FOCO|OBJETIVO)\s*:.*\n*)/gim, '')
+                .replace(/^(?:📊\s*DIAGN[ÓO]STICO.*:\n[\s\S]*?\n\n)/gim, '')
+                .replace(/^(?:T[ÍI]TULO\s*PUSH|CUERPO\s*PUSH|MENSAJE\s*PUSH)\s*:\s*/gim, '')
+                .replace(/quedan\s+\d+\s+plazas/gi, 'plazas limitadas')
+                .replace(/\*\*/g, '')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+
+            if (!cleanTitle) cleanTitle = 'SomosPadel Barcelona 🎾';
+            if (!cleanBody) cleanBody = 'Nueva actualización disponible en la App SomosPadel Barcelona.';
+            return { title: cleanTitle, body: cleanBody };
+        }
+
         _runOrionQA(agent, title, body) {
             let cleanBody = String(body || '').trim();
+            let cleanTitle = String(title || '').trim();
             const isPlayerFacing = agent.audience === 'app_blog' || agent.audience === 'app_push';
 
             if (isPlayerFacing) {
-                cleanBody = cleanBody
-                    .replace(/^(🎯\s*(MISIÓN|TEMA|FOCO|OBJETIVO)\s*:.*\n+)/gim, '')
-                    .replace(/^(📊\s*DIAGNÓSTICO.*:\n[\s\S]*?\n\n)/gim, '')
-                    .replace(/quedan\s+\d+\s+plazas/gi, 'plazas limitadas')
-                    .trim();
+                const sanitized = this.sanitizePushContent(cleanTitle, cleanBody);
+                cleanTitle = sanitized.title;
+                cleanBody = sanitized.body;
             }
 
             const qaNote = isPlayerFacing
-                ? '✅ Validado por ORION: 100% orientado al jugador, sin texto interno.'
+                ? '✅ Validado por ORION: 100% orientado al jugador (requiere validación final de SuperAdmin para Push).'
                 : (agent.audience === 'social'
                     ? '✅ Validado por ORION: Listo para copiar y subir a tus redes/WhatsApp.'
                     : '🔒 Validado por ORION: Uso interno de dirección (oculto a jugadores).');
 
-            return { title, body: cleanBody, qaNote, qaApproved: true };
+            return { title: cleanTitle, body: cleanBody, qaNote, qaApproved: true };
         }
 
         _buildProfessionalDeliverable(agent, campaign, pulse) {
@@ -2068,83 +2956,67 @@ ${isPlayerFacing
             }
         }
 
-        async publishAsAppBroadcast(itemId) {
+        async queuePushForApproval(itemId) {
             const item = this.contentItems.find(i => i.id === itemId);
             if (!item || !window.db) throw new Error('Firestore no disponible');
 
             await this._ensureWriteSession();
 
+            const clean = this.sanitizePushContent(item.title, item.body);
             const timestamp = (window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.serverTimestamp)
                 ? firebase.firestore.FieldValue.serverTimestamp()
                 : new Date();
 
-            const broadcastPayload = {
-                title: item.title,
-                body: item.body,
-                message: item.body,
+            const currentUid = (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid) || 'super_admin';
+
+            const queueRef = window.db.collection('pending_push_queue').doc();
+            await this._withTimeout(queueRef.set({
+                id: queueRef.id,
+                title: clean.title,
+                body: clean.body,
                 url: 'dashboard',
-                timestamp,
-                createdAt: new Date().toISOString(),
-                authorName: 'SomosPadel Barcelona',
-                createdBy: (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid) || 'super_admin',
-                status: 'published',
-                type: 'broadcast',
+                topic: 'all_players',
+                icon: 'bullhorn',
                 source: 'community_somos_20',
-                active: true
-            };
-
-            const bRef = await this._withTimeout(window.db.collection('broadcasts').add(broadcastPayload), 2800, null);
-            const broadcastId = bRef ? bRef.id : ('bc_' + Date.now());
-
-            let notifiedCount = 0;
-            try {
-                const playersSnap = await this._withTimeout(window.db.collection('players').get(), 2800, { empty: true, docs: [] });
-                if (playersSnap && !playersSnap.empty) {
-                    const batches = [];
-                    let batch = window.db.batch();
-                    let count = 0;
-                    playersSnap.docs.forEach(pDoc => {
-                        if (pDoc.data() && pDoc.data().isSessionAdmin) return;
-                        const nRef = window.db.collection('players').doc(pDoc.id).collection('notifications').doc();
-                        batch.set(nRef, {
-                            title: item.title,
-                            body: item.body,
-                            read: false,
-                            timestamp,
-                            icon: 'bullhorn',
-                            type: 'broadcast',
-                            data: { url: 'dashboard', broadcastId, type: 'broadcast' }
-                        });
-                        count++;
-                        notifiedCount++;
-                        if (count >= 450) {
-                            batches.push(this._withTimeout(batch.commit(), 2800, null));
-                            batch = window.db.batch();
-                            count = 0;
-                        }
-                    });
-                    if (count > 0) batches.push(this._withTimeout(batch.commit(), 2800, null));
-                    await Promise.all(batches);
+                sourceLabel: `🤖 Community 2.0 (${item.agentName || 'IA'})`,
+                sourceId: itemId,
+                dedupeKey: `c20_${itemId}`,
+                status: 'pending',
+                createdAt: new Date().toISOString(),
+                timestamp,
+                createdBy: currentUid,
+                createdByName: 'Comité Community 2.0',
+                extraData: {
+                    contentItemId: itemId,
+                    agentId: item.agentId || null,
+                    campaignId: item.campaignId || null,
+                    type: 'broadcast'
                 }
-            } catch (fanErr) {
-                console.warn('⚠️ [Community 2.0] Aviso en fan-out de notificaciones:', fanErr.message);
-            }
+            }), 3000, null);
 
             const idx = this.contentItems.findIndex(i => i.id === itemId);
             if (idx !== -1) {
-                this.contentItems[idx].publishedBroadcastId = broadcastId;
-                this.contentItems[idx].status = 'published';
+                this.contentItems[idx].queuedPushId = queueRef.id;
+                this.contentItems[idx].status = 'pending_approval';
                 this._saveLocal(STORAGE_CONTENT_KEY, this.contentItems);
             }
             if (window.db) {
                 this._withTimeout(
-                    window.db.collection('community_20_content').doc(itemId).set({ status: 'published', publishedBroadcastId: broadcastId }, { merge: true }),
+                    window.db.collection('community_20_content').doc(itemId).set({
+                        status: 'pending_approval',
+                        queuedPushId: queueRef.id
+                    }, { merge: true }),
                     2000, null
                 ).catch(() => {});
             }
             this._notify();
-            this.addLog('app_pulse', `Comunicado enviado a la campana 🔔 (${notifiedCount} jugadores): "${item.title}".`, 'success');
-            return { broadcastId, notifiedCount };
+            this.addLog('app_pulse', `🛡️ Aviso enviado a tu Bandeja de Validación Final (0 jugadores notificados): "${clean.title}".`, 'info');
+            return { queued: true, queueId: queueRef.id, notifiedCount: 0 };
+        }
+
+        async publishAsAppBroadcast(itemId) {
+            // Opción A: jamás enviar push directo a jugadores; encolar siempre para validación final del SuperAdmin
+            return await this.queuePushForApproval(itemId);
         }
 
         async publishAsBlogPost(itemId) {
@@ -2366,18 +3238,13 @@ ${isPlayerFacing
                     const item = candidates[idx];
                     this.progressPct = Math.round(45 + ((idx + 1) / Math.max(1, candidates.length)) * 50);
                     if (item.actionType === 'auto_push') {
-                        if (skipPushAntiSpam) {
-                            this.addLog('app_pulse', `Anti-spam activo: ya hubo comunicado Push hace <24h, dejo "${item.title}" aprobado para envío manual si lo deseas.`, 'info');
-                            item.status = 'approved';
-                            continue;
-                        }
                         this.activeAgentId = 'app_pulse';
-                        this.activeStepLabel = `📣 PULSE enviando aviso automático a la Campana 🔔...`;
+                        this.activeStepLabel = `🛡️ PULSE enviando propuesta a tu Bandeja de Validación Final...`;
                         this._notify();
-                        await this._withTimeout(this.publishAsAppBroadcast(item.id), 3500, null);
+                        await this._withTimeout(this.queuePushForApproval(item.id), 3500, null);
                         item.executedByAI = true;
-                        item.status = 'published';
-                        executed.push(`🔔 Campana App enviada: "${item.title}"`);
+                        item.status = 'pending_approval';
+                        executed.push(`🛡️ Encolado en Bandeja de Validación (0 jugadores notificados): "${item.title}"`);
                     } else if (item.actionType === 'auto_blog' && this.boardroom?.campaign?.intent !== 'acquisition_whatsapp' && this.boardroom?.campaign?.intent !== 'b2b_clubs') {
                         this.activeAgentId = 'app_chrono';
                         this.activeStepLabel = `📰 CHRONO publicando pieza de valor en Portada App...`;

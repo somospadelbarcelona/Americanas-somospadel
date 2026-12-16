@@ -403,7 +403,7 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
             ]
         },
         notifications_mgr: {
-            scripts: ['js/modules/admin-notifications-manager.js?v=20260926_V2']
+            scripts: ['js/modules/admin-notifications-manager.js?v=20261216_PUSH_GATE_V1']
         },
         playtomic: {
             scripts: ['js/modules/admin-playtomic.js?v=20261103_V2']

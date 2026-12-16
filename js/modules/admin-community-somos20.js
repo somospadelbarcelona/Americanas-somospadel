@@ -103,7 +103,7 @@
     }
 
     // ========================================================
-    // PERFILES VISUALES 3D EN MOVIMIENTO PARA LOS 20 AGENTES IA
+    // PERFILES VISUALES 3D EN MOVIMIENTO PARA LOS 42 AGENTES IA
     // ========================================================
     const AGENT_3D_PROFILES = {
         ceo_nexus:   { photo: 'ceo_nexus.png',   flip: false, glow: '#f59e0b', delay: '0.0s' },
@@ -111,21 +111,43 @@
         app_chrono:  { photo: 'app_chrono.png',  flip: false, glow: '#10b981', delay: '0.8s' },
         app_vera:    { photo: 'app_vera.png',    flip: false, glow: '#ccff00', delay: '1.1s' },
         app_kira:    { photo: 'app_kira.png',    flip: false, glow: '#14b8a6', delay: '1.5s' },
-        app_pulse:   { photo: 'app_chrono.png',  flip: true,  glow: '#60a5fa', delay: '0.3s' },
-        app_trophy:  { photo: 'ceo_nexus.png',   flip: true,  glow: '#facc15', delay: '0.9s' },
-        app_vibe:    { photo: 'app_kira.png',    flip: true,  glow: '#22d3ee', delay: '1.7s' },
-        ig_luna:     { photo: 'app_vera.png',    flip: true,  glow: '#f43f5e', delay: '0.2s' },
+        app_pulse:   { photo: 'gr_vortex.png',   flip: true,  glow: '#60a5fa', delay: '0.3s' },
+        app_trophy:  { photo: 'ops_bruno.png',   flip: true,  glow: '#facc15', delay: '0.9s' },
+        app_vibe:    { photo: 'ig_luna.png',     flip: true,  glow: '#22d3ee', delay: '1.7s' },
+        ig_luna:     { photo: 'ig_luna.png',     flip: false, glow: '#f43f5e', delay: '0.2s' },
         ig_kai:      { photo: 'app_chrono.png',  flip: false, glow: '#e879f9', delay: '1.3s' },
         ig_prism:    { photo: 'coord_orion.png', flip: true,  glow: '#fb7185', delay: '0.6s' },
-        pb_aura:     { photo: 'app_kira.png',    flip: false, glow: '#a855f7', delay: '0.5s' },
-        pb_echo:     { photo: 'coord_orion.png', flip: false, glow: '#8b5cf6', delay: '1.4s' },
+        pb_aura:     { photo: 'tech_nova.png',   flip: true,  glow: '#a855f7', delay: '0.5s' },
+        pb_echo:     { photo: 'gr_solar.png',    flip: false, glow: '#8b5cf6', delay: '1.4s' },
         pb_mentor:   { photo: 'ceo_nexus.png',   flip: false, glow: '#818cf8', delay: '1.8s' },
-        gr_vortex:   { photo: 'ceo_nexus.png',   flip: true,  glow: '#f97316', delay: '0.7s' },
-        ig_spark:    { photo: 'app_chrono.png',  flip: true,  glow: '#22c55e', delay: '1.2s' },
+        gr_vortex:   { photo: 'gr_vortex.png',   flip: false, glow: '#f97316', delay: '0.7s' },
+        ig_spark:    { photo: 'gr_solar.png',    flip: true,  glow: '#22c55e', delay: '1.2s' },
         gr_closer:   { photo: 'app_vera.png',    flip: false, glow: '#ef4444', delay: '1.6s' },
-        gr_solar:    { photo: 'coord_orion.png', flip: true,  glow: '#f59e0b', delay: '0.1s' },
-        gr_titan:    { photo: 'ceo_nexus.png',   flip: false, glow: '#94a3b8', delay: '1.0s' },
-        gr_atlas:    { photo: 'app_kira.png',    flip: true,  glow: '#38bdf8', delay: '1.9s' }
+        gr_solar:    { photo: 'gr_solar.png',    flip: false, glow: '#f59e0b', delay: '0.1s' },
+        gr_titan:    { photo: 'ops_bruno.png',   flip: false, glow: '#94a3b8', delay: '1.0s' },
+        gr_atlas:    { photo: 'coord_orion.png', flip: true,  glow: '#38bdf8', delay: '1.9s' },
+        app_marco:   { photo: 'app_chrono.png',  flip: true,  glow: '#10b981', delay: '0.2s' },
+        app_elena:   { photo: 'ig_luna.png',     flip: false, glow: '#34d399', delay: '0.7s' },
+        app_nora:    { photo: 'app_kira.png',    flip: true,  glow: '#38bdf8', delay: '1.1s' },
+        app_diego:   { photo: 'ops_bruno.png',   flip: true,  glow: '#0284c7', delay: '1.5s' },
+        ig_sofia:    { photo: 'app_vera.png',    flip: true,  glow: '#f43f5e', delay: '0.4s' },
+        ig_leo:      { photo: 'gr_vortex.png',   flip: true,  glow: '#fb7185', delay: '0.9s' },
+        pb_hugo:     { photo: 'ceo_nexus.png',   flip: true,  glow: '#a855f7', delay: '1.3s' },
+        pb_clara:    { photo: 'tech_nova.png',   flip: false, glow: '#c084fc', delay: '1.8s' },
+        gr_maya:     { photo: 'app_vera.png',    flip: false, glow: '#fb923c', delay: '0.3s' },
+        gr_raul:     { photo: 'gr_solar.png',    flip: true,  glow: '#f97316', delay: '0.8s' },
+        gr_ivan:     { photo: 'app_chrono.png',  flip: false, glow: '#f59e0b', delay: '1.2s' },
+        gr_valeria:  { photo: 'ig_luna.png',     flip: true,  glow: '#fbbf24', delay: '1.6s' },
+        ops_bruno:   { photo: 'ops_bruno.png',   flip: false, glow: '#0ea5e9', delay: '0.1s' },
+        ops_alba:    { photo: 'tech_nova.png',   flip: true,  glow: '#38bdf8', delay: '0.6s' },
+        ops_sergio:  { photo: 'gr_vortex.png',   flip: false, glow: '#0284c7', delay: '1.0s' },
+        ops_paula:   { photo: 'app_kira.png',    flip: false, glow: '#22d3ee', delay: '1.4s' },
+        ops_mateo:   { photo: 'gr_solar.png',    flip: false, glow: '#7dd3fc', delay: '1.9s' },
+        tech_nova:   { photo: 'tech_nova.png',   flip: false, glow: '#10b981', delay: '0.2s' },
+        tech_axel:   { photo: 'ops_bruno.png',   flip: true,  glow: '#059669', delay: '0.7s' },
+        tech_iris:   { photo: 'ig_luna.png',     flip: true,  glow: '#34d399', delay: '1.1s' },
+        tech_lucas:  { photo: 'gr_vortex.png',   flip: true,  glow: '#ccff00', delay: '1.5s' },
+        tech_carmen: { photo: 'app_vera.png',    flip: true,  glow: '#4ade80', delay: '1.8s' }
     };
 
     function render3DAgentFace(agentId, isWorking = false, size = 54) {
@@ -211,16 +233,63 @@
             .c20-btn-neon:hover { transform: translateY(-1px); box-shadow: 0 12px 26px rgba(204, 255, 0, 0.4); }
             .c20-btn-neon:disabled { opacity: 0.6; cursor: wait; }
 
+            .c20-tabs-wrap {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                width: 100%;
+            }
+            .c20-tabs-arrow {
+                width: 34px;
+                height: 38px;
+                border-radius: 11px;
+                border: 1.5px solid #cbd5e1;
+                background: #ffffff;
+                color: #0f172a !important;
+                cursor: pointer;
+                flex-shrink: 0;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 900;
+                transition: all 0.14s ease;
+            }
+            .c20-tabs-arrow:hover {
+                background: #0f172a;
+                border-color: #0f172a;
+                color: #ccff00 !important;
+            }
+            .c20-tabs-arrow:hover * { color: #ccff00 !important; }
             .c20-tabs {
+                flex: 1;
+                min-width: 0;
                 display: flex;
                 gap: 6px;
                 background: #e2e8f0;
-                padding: 5px;
+                padding: 6px 6px 8px;
                 border-radius: 15px;
                 overflow-x: auto;
-                scrollbar-width: none;
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: thin;
+                scrollbar-color: #475569 #cbd5e1;
+                scroll-behavior: smooth;
             }
-            .c20-tabs::-webkit-scrollbar { display: none; }
+            .c20-tabs::-webkit-scrollbar {
+                height: 8px;
+            }
+            .c20-tabs::-webkit-scrollbar-track {
+                background: #cbd5e1;
+                border-radius: 999px;
+                margin: 0 8px;
+            }
+            .c20-tabs::-webkit-scrollbar-thumb {
+                background: #475569;
+                border-radius: 999px;
+            }
+            .c20-tabs::-webkit-scrollbar-thumb:hover {
+                background: #0f172a;
+            }
             .c20-tab {
                 border: none;
                 background: transparent;
@@ -718,8 +787,130 @@
     }
 
     // ========================================================
-    // TAB 1: CENTRO DE MANDO + SALA DE JUNTAS EN VIVO
+    // TAB 1: OFICINA PIXEL LIVE + PLAN OPERATIVO DIARIO REAL
     // ========================================================
+    function renderDailyOpsSection(engine) {
+        const ops = Array.isArray(engine.dailyOps) ? engine.dailyOps : [];
+        const doneCount = Array.isArray(engine.completedDailyOps) ? engine.completedDailyOps.length : 0;
+
+        const prioBadge = (prio) => {
+            if (prio === 'urgent') {
+                return '<span class="c20-status-badge" style="background:#fee2e2; color:#dc2626 !important; border:1px solid #fca5a5;">🔴 URGENTE HOY</span>';
+            }
+            if (prio === 'today') {
+                return '<span class="c20-status-badge" style="background:#fef3c7; color:#b45309 !important; border:1px solid #fcd34d;">🟠 PARA HOY</span>';
+            }
+            return '<span class="c20-status-badge" style="background:#dcfce7; color:#15803d !important; border:1px solid #86efac;">🟢 MEJORA RÁPIDA</span>';
+        };
+
+        return `
+            <div class="c20-card" style="border-top:4px solid #ccff00; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
+                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+                    <div>
+                        <h3 style="margin:0; font-size:1.02rem; font-weight:900; color:#0f172a !important;">
+                            🎯 Tu Plan Operativo de Hoy (${ops.length} tareas reales detectadas)
+                        </h3>
+                        <div style="font-size:0.78rem; color:#64748b !important; margin-top:2px;">
+                            Acciones reales extraídas de tu base de Firestore para resolver en 1 clic: jugadores compatibles para llenar pistas, cierres pendientes, pedidos y WhatsApp directos.
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                        ${doneCount > 0 ? `
+                            <button type="button" class="c20-btn-mini" onclick="window.Community20UI.resetDailyOps()" title="Volver a mostrar las tareas marcadas hoy">
+                                <i class="fas fa-rotate-left"></i> Restaurar tareas (${doneCount})
+                            </button>
+                        ` : ''}
+                        <button type="button" class="c20-btn-mini" onclick="window.Community20UI.refreshPulse()">
+                            <i class="fas fa-sync-alt"></i> Escanear ahora
+                        </button>
+                    </div>
+                </div>
+
+                ${!engine.livePulse ? `
+                    <div style="padding:1.2rem; text-align:center; font-size:0.82rem; color:#64748b !important;">
+                        ⏳ Analizando jugadores, eventos y pedidos en vivo desde Firestore...
+                    </div>
+                ` : ops.length === 0 ? `
+                    <div style="text-align:center; padding:1.8rem 1rem; background:#f0fdf4; border:1.5px dashed #86efac; border-radius:14px;">
+                        <div style="font-size:1.8rem; margin-bottom:6px;">✅</div>
+                        <div style="font-weight:900; font-size:0.94rem; color:#166534 !important;">¡Día al día! No quedan tareas operativas pendientes hoy.</div>
+                        <div style="font-size:0.78rem; color:#15803d !important; margin-top:4px;">
+                            Tus eventos, partidas abiertas, perfiles y pedidos están bajo control.
+                        </div>
+                    </div>
+                ` : `
+                    <div class="c20-content-grid">
+                        ${ops.map(op => {
+                            const ag = engine.getAgentById(op.agentId);
+                            const borderTop = op.priority === 'urgent' ? '#ef4444' : (op.priority === 'today' ? '#f59e0b' : '#10b981');
+                            const players = Array.isArray(op.suggestedPlayers) ? op.suggestedPlayers : [];
+                            return `
+                                <div class="c20-content-card" style="border-top:4px solid ${borderTop};">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                                        <span style="font-size:0.68rem; font-weight:900; color:#475569 !important; background:#f1f5f9; padding:3px 9px; border-radius:999px;">
+                                            ${esc(ag ? ag.avatar + ' ' + ag.name : '🤖 EQUIPO')}
+                                        </span>
+                                        <div style="display:flex; align-items:center; gap:6px;">
+                                            ${prioBadge(op.priority)}
+                                            <button type="button" class="c20-btn-mini" style="padding:4px 8px; background:#fef2f2; color:#dc2626 !important; border-color:#fca5a5;" onclick="window.Community20UI.completeDailyOp('${esc(op.id)}')" title="Descartar / marcar como hecha">
+                                                <i class="fas fa-trash" style="color:#dc2626 !important;"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div style="font-weight:900; font-size:0.94rem; color:#0f172a !important; line-height:1.3;">
+                                        ${esc(op.title)}
+                                    </div>
+
+                                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:8px 10px; font-size:0.77rem; line-height:1.45; color:#1e293b !important;">
+                                        <div><strong>Dato real:</strong> ${esc(op.detail)}</div>
+                                        <div style="color:#475569 !important; margin-top:4px;">💡 ${esc(op.hint)}</div>
+                                    </div>
+
+                                    ${players.length > 0 ? `
+                                        <div style="display:flex; flex-direction:column; gap:5px;">
+                                            <div style="font-size:0.68rem; font-weight:900; color:#0f172a !important; text-transform:uppercase; letter-spacing:0.4px;">
+                                                📲 Contacto directo en 1 clic:
+                                            </div>
+                                            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                                                ${players.map(pl => {
+                                                    const encText = encodeURIComponent(pl.waText || '');
+                                                    const encPhone = encodeURIComponent(pl.phone || '');
+                                                    return `
+                                                        <button type="button" class="c20-btn-mini" style="border-color:#86efac; background:#ecfdf5; color:#047857 !important; font-size:0.71rem; padding:5px 8px;" onclick="window.Community20UI.openDirectWhatsApp('${encPhone}', '${encText}')" title="${pl.phone ? 'Abrir WhatsApp con ' + esc(pl.name) : 'Abrir WhatsApp para reenviar a ' + esc(pl.name)}">
+                                                            <i class="fab fa-whatsapp" style="color:#059669 !important;"></i>
+                                                            ${esc(pl.name.split(' ').slice(0, 2).join(' '))}${pl.level ? ` (${esc(pl.level)})` : ''}
+                                                        </button>
+                                                    `;
+                                                }).join('')}
+                                            </div>
+                                        </div>
+                                    ` : ''}
+
+                                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:auto; padding-top:4px;">
+                                        ${op.adminView ? `
+                                            <button type="button" class="c20-btn-mini" style="background:#0f172a; color:#ccff00 !important; border-color:#0f172a;" onclick="window.Community20UI.openAdminModule('${esc(op.adminView)}')">
+                                                <i class="fas fa-arrow-up-right-from-square" style="color:#ccff00 !important;"></i> ${esc(op.adminBtnLabel || 'Abrir módulo')}
+                                            </button>
+                                        ` : ''}
+                                        ${op.secondaryView ? `
+                                            <button type="button" class="c20-btn-mini" onclick="window.Community20UI.openAdminModule('${esc(op.secondaryView)}')">
+                                                <i class="fas fa-life-ring"></i> ${esc(op.secondaryBtnLabel || 'Acción extra')}
+                                            </button>
+                                        ` : ''}
+                                        <button type="button" class="c20-btn-mini" style="margin-left:auto; border-color:#86efac; background:#f0fdf4; color:#15803d !important;" onclick="window.Community20UI.completeDailyOp('${esc(op.id)}')">
+                                            <i class="fas fa-check" style="color:#15803d !important;"></i> Hecho
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `}
+            </div>
+        `;
+    }
+
     function renderCommandTab(engine) {
         const pulse = engine.livePulse;
         const br = engine.boardroom || { campaign: null, messages: [] };
@@ -733,7 +924,31 @@
 
         return `
             <div style="display:flex; flex-direction:column; gap:1.1rem;">
-                ${renderLiveOfficeStage(engine)}
+                <!-- 1. OFICINA VIRTUAL PIXEL ART ISOMÉTRICA EN VIVO -->
+                <div id="c20-pixel-office-mount"></div>
+
+                ${engine.isRunning ? `
+                    <div class="c20-live-monitor" style="padding:0.9rem 1.1rem;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+                            <strong style="color:#ccff00 !important; font-size:0.82rem;">⚡ ${esc(engine.activePhase || 'EJECUTANDO CAMPAÑA')} · ${esc(engine.activeStepLabel || '')}</strong>
+                            <span style="font-weight:900; color:#ccff00 !important;">${engine.progressPct || 15}%</span>
+                        </div>
+                        <div class="c20-progress-track">
+                            <div class="c20-progress-fill" style="width:${Math.max(8, engine.progressPct || 15)}%;"></div>
+                        </div>
+                    </div>
+                ` : ''}
+
+                <!-- 2. PLAN OPERATIVO DIARIO REAL -->
+                ${renderDailyOpsSection(engine)}
+
+                <!-- 3. SALA DE JUNTAS & GENERADOR MANUAL DE CAMPAÑAS -->
+                <details class="c20-card" ${br.messages.length > 0 ? 'open' : ''}>
+                    <summary style="cursor:pointer; font-weight:900; font-size:0.95rem; color:#0f172a !important; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <span>👑 Directriz Manual al Comité & Sala de Juntas (Campañas, Flyers & Contenido)</span>
+                        <span style="font-size:0.72rem; font-weight:800; color:#64748b !important;">Pulsa para expandir / ocultar ▾</span>
+                    </summary>
+                    <div style="margin-top:1rem;">
                 <div class="c20-command-grid">
                 <!-- Izquierda: Directriz al Comité + Pulso Real Firestore -->
                 <div style="display:flex; flex-direction:column; gap:1rem;">
@@ -872,6 +1087,8 @@
                 </div>
             </div>
             </div>
+            </details>
+            </div>
         `;
     }
 
@@ -998,6 +1215,7 @@
 
         const statusColors = {
             draft: { bg: '#fef3c7', fg: '#b45309', label: 'BORRADOR' },
+            pending_approval: { bg: '#fff7ed', fg: '#c2410c', label: 'PENDIENTE VALIDACIÓN' },
             approved: { bg: '#dcfce7', fg: '#15803d', label: isInternal ? 'REVISADO' : 'LISTO' },
             published: { bg: '#dbeafe', fg: '#1d4ed8', label: it.executedByAI ? 'EJECUTADO IA' : (isInternal ? 'APLICADO' : 'PUBLICADO') }
         };
@@ -1069,9 +1287,9 @@
                         </a>
                     ` : ''}
 
-                    ${(isAppPush || isAppBlog) ? `
-                        <button type="button" class="c20-btn-mini" style="border-color:#93c5fd; background:#eff6ff; color:#1d4ed8 !important;" onclick="window.Community20UI.publishBroadcast('${it.id}')" title="Enviar a la campana 🔔 de todos los jugadores en la App">
-                            <i class="fas fa-bell"></i> ${it.publishedBroadcastId ? 'Re-enviar Campana' : 'Campana App'}
+                    ${isAppPush ? `
+                        <button type="button" class="c20-btn-mini" style="border-color:#93c5fd; background:#eff6ff; color:#1d4ed8 !important;" onclick="window.Community20UI.publishBroadcast('${it.id}')" title="Enviar a la Bandeja de Validación Final de Álex (0 jugadores notificados hasta aprobar)">
+                            <i class="fas fa-shield-halved"></i> ${it.queuedPushId ? 'Re-enviar a Validación Push' : '🛡️ Enviar a Validación Push'}
                         </button>
                     ` : ''}
 
@@ -1569,7 +1787,7 @@
         }).length;
         const approvedCount = engine.contentItems.filter(i => i.status === 'approved').length;
         const diagCount = (engine.diagnosis && Array.isArray(engine.diagnosis.recommendations)) ? engine.diagnosis.recommendations.length : 0;
-        const isAutopilotOn = engine.brandDNA.autopilotEnabled !== false;
+        const isAutopilotOn = engine.brandDNA.autopilotEnabled === true;
 
         content.innerHTML = `
             <div class="c20-root">
@@ -1577,13 +1795,13 @@
                 <div class="c20-hero">
                     <div>
                         <div class="c20-pill-neon">
-                            <i class="fas fa-robot"></i> EMPRESA 100% AUTÓNOMA · AUTO-DIAGNÓSTICO & EJECUCIÓN 5.0
+                            <i class="fas fa-shield-halved"></i> CONTROL TOTAL (OPCIÓN A) · LA IA NUNCA ENVÍA PUSH SIN TU VALIDACIÓN FINAL
                         </div>
                         <h2 style="margin:8px 0 4px; font-size:1.5rem; font-weight:900; letter-spacing:-0.3px;">
                             Community Somos 2.0 🚀
                         </h2>
                         <p style="margin:0; font-size:0.84rem; opacity:0.86; max-width:650px;">
-                            <strong>20 Agentes 3D · 6 Departamentos</strong> que auditan tu App real en Firestore, deciden solos qué prioridad atacar primero, producen el contenido y te dicen <strong>qué desarrollar en la App</strong>.
+                            <strong>${allAgents.length} Agentes IA · ${window.COMMUNITY_20_ORG.departments.length} Departamentos</strong> que auditan tu App real en Firestore y preparan borradores. Cualquier aviso Push pasa primero por tu bandeja en <strong>Control Push & Alertas</strong>.
                         </p>
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:9px;">
@@ -1631,24 +1849,32 @@
                 </div>
 
                 <!-- TABS -->
-                <div class="c20-tabs">
-                    <button type="button" class="c20-tab ${uiState.activeTab === 'command' ? 'active' : ''}" onclick="window.Community20UI.setTab('command')">
-                        <i class="fas fa-building-user"></i> Sala de Juntas & Mando
+                <div class="c20-tabs-wrap">
+                    <button type="button" class="c20-tabs-arrow" onclick="window.Community20UI.scrollTabs(-240)" title="Desplazar pestañas a la izquierda" aria-label="Desplazar pestañas a la izquierda">
+                        <i class="fas fa-chevron-left"></i>
                     </button>
-                    <button type="button" class="c20-tab ${uiState.activeTab === 'diagnosis' ? 'active' : ''}" onclick="window.Community20UI.setTab('diagnosis')">
-                        <i class="fas fa-stethoscope"></i> Diagnóstico App & Desarrollo (${diagCount})
-                    </button>
-                    <button type="button" class="c20-tab ${uiState.activeTab === 'org' ? 'active' : ''}" onclick="window.Community20UI.setTab('org')">
-                        <i class="fas fa-sitemap"></i> Organigrama (${allAgents.length} Agentes)
-                    </button>
-                    <button type="button" class="c20-tab ${uiState.activeTab === 'content' ? 'active' : ''}" onclick="window.Community20UI.setTab('content')">
-                        <i class="fas fa-clapperboard"></i> Fábrica de Contenido (${engine.contentItems.length})
-                    </button>
-                    <button type="button" class="c20-tab ${uiState.activeTab === 'approved' ? 'active' : ''}" onclick="window.Community20UI.setTab('approved')">
-                        <i class="fas fa-circle-check"></i> Aprobados & Publicados (${approvedCount})
-                    </button>
-                    <button type="button" class="c20-tab ${uiState.activeTab === 'brand' ? 'active' : ''}" onclick="window.Community20UI.setTab('brand')">
-                        <i class="fas fa-crown"></i> ADN Marca & IA
+                    <div id="c20-tabs-strip" class="c20-tabs" onwheel="if(Math.abs(event.deltaY)>Math.abs(event.deltaX)){event.preventDefault();this.scrollLeft+=event.deltaY;}">
+                        <button type="button" class="c20-tab ${uiState.activeTab === 'command' ? 'active' : ''}" onclick="window.Community20UI.setTab('command')">
+                            <i class="fas fa-desktop"></i> Oficina IA en Vivo & Día a Día
+                        </button>
+                        <button type="button" class="c20-tab ${uiState.activeTab === 'diagnosis' ? 'active' : ''}" onclick="window.Community20UI.setTab('diagnosis')">
+                            <i class="fas fa-stethoscope"></i> Diagnóstico App & Desarrollo (${diagCount})
+                        </button>
+                        <button type="button" class="c20-tab ${uiState.activeTab === 'org' ? 'active' : ''}" onclick="window.Community20UI.setTab('org')">
+                            <i class="fas fa-sitemap"></i> Organigrama (${allAgents.length} Agentes)
+                        </button>
+                        <button type="button" class="c20-tab ${uiState.activeTab === 'content' ? 'active' : ''}" onclick="window.Community20UI.setTab('content')">
+                            <i class="fas fa-clapperboard"></i> Fábrica de Contenido (${engine.contentItems.length})
+                        </button>
+                        <button type="button" class="c20-tab ${uiState.activeTab === 'approved' ? 'active' : ''}" onclick="window.Community20UI.setTab('approved')">
+                            <i class="fas fa-circle-check"></i> Aprobados & Publicados (${approvedCount})
+                        </button>
+                        <button type="button" class="c20-tab ${uiState.activeTab === 'brand' ? 'active' : ''}" onclick="window.Community20UI.setTab('brand')">
+                            <i class="fas fa-crown"></i> ADN Marca & IA
+                        </button>
+                    </div>
+                    <button type="button" class="c20-tabs-arrow" onclick="window.Community20UI.scrollTabs(240)" title="Desplazar pestañas a la derecha" aria-label="Desplazar pestañas a la derecha">
+                        <i class="fas fa-chevron-right"></i>
                     </button>
                 </div>
 
@@ -1662,6 +1888,14 @@
                 </div>
             </div>
         `;
+
+        if (window.CommunityPixelOffice) {
+            if (uiState.activeTab === 'command') {
+                window.CommunityPixelOffice.mount('c20-pixel-office-mount', engine);
+            } else {
+                window.CommunityPixelOffice.unmount();
+            }
+        }
     }
 
     const QUICK_MISSION_PROMPTS = [
@@ -1672,6 +1906,48 @@
     ];
 
     window.Community20UI = {
+        notifyToast(msg, type = 'success') {
+            showToast(msg, type);
+        },
+        completeDailyOp(opId) {
+            window.CommunitySomos20.completeDailyOp(opId);
+            showToast('Tarea operativa marcada como hecha hoy.', 'info');
+        },
+        resetDailyOps() {
+            const n = window.CommunitySomos20.resetDailyOps();
+            showToast(`Tareas de hoy restauradas (${n} disponibles).`);
+        },
+        openAdminModule(viewName) {
+            if (!viewName) return;
+            if (window.CommunityPixelOffice) window.CommunityPixelOffice.unmount();
+            if (typeof window.loadAdminView === 'function') {
+                window.loadAdminView(viewName);
+            } else {
+                showToast('No se encontró el router del panel Admin.', 'error');
+            }
+        },
+        openDirectWhatsApp(encodedPhone, encodedText) {
+            let phone = '';
+            let text = '';
+            try { phone = decodeURIComponent(encodedPhone || ''); } catch (_) { phone = String(encodedPhone || ''); }
+            try { text = decodeURIComponent(encodedText || ''); } catch (_) { text = String(encodedText || ''); }
+            let digits = phone.replace(/[^\d]/g, '');
+            if (digits.length === 9 && /^[6789]/.test(digits)) {
+                digits = '34' + digits;
+            }
+            const url = digits
+                ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+                : `https://wa.me/?text=${encodeURIComponent(text)}`;
+            window.open(url, '_blank');
+        },
+        scrollTabs(delta) {
+            const el = document.getElementById('c20-tabs-strip');
+            if (el && typeof el.scrollBy === 'function') {
+                el.scrollBy({ left: delta, behavior: 'smooth' });
+            } else if (el) {
+                el.scrollLeft += delta;
+            }
+        },
         setTab(tab) {
             uiState.activeTab = tab;
             renderView();
@@ -1873,10 +2149,11 @@
         },
         async publishBroadcast(id) {
             try {
-                const res = await window.CommunitySomos20.publishAsAppBroadcast(id);
-                showToast(`¡Enviado a ${res?.notifiedCount || 'todos los'} jugadores en la Campana 🔔!`);
+                await window.CommunitySomos20.publishAsAppBroadcast(id);
+                renderView();
+                showToast('🛡️ Enviado a tu Bandeja de Validación Final (0 jugadores notificados). Apruébalo en "Control Push & Alertas".');
             } catch (e) {
-                showToast('Error al enviar a la App: ' + e.message, 'error');
+                showToast('Error al enviar a validación: ' + e.message, 'error');
             }
         },
         async publishBlog(id) {

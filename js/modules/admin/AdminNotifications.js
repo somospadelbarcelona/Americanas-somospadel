@@ -687,10 +687,10 @@
 
                         <!-- AUDIENCE INFO -->
                         <div style="padding: 10px 14px; background: rgba(204, 255, 0, 0.05); border: 1px solid rgba(204, 255, 0, 0.15); border-radius: 12px; display: flex; align-items: center; gap: 10px;">
-                            <i class="fas fa-users" style="color: #CCFF00; font-size: 1.1rem; flex-shrink: 0;"></i>
+                            <i class="fas fa-shield-halved" style="color: #CCFF00; font-size: 1.1rem; flex-shrink: 0;"></i>
                             <div style="font-size: 0.73rem; color: #cbd5e1; line-height: 1.35;">
-                                <strong style="color: #fff;">Audiencia:</strong> Todos los jugadores registrados en SomosPadel.<br>
-                                Se registrará en la colección <code style="color: #CCFF00; background: rgba(0,0,0,0.3); padding: 1px 4px; border-radius: 4px;">broadcasts</code> y se enviará notificación push.
+                                <strong style="color: #fff;">Control Total (Opción A):</strong> Ningún jugador recibirá este aviso todavía.<br>
+                                Se guardará en tu <code style="color: #CCFF00; background: rgba(0,0,0,0.3); padding: 1px 4px; border-radius: 4px;">Bandeja de Validación Final</code> para que lo pruebes en tu móvil y lo apruebes en <strong>Control Push &amp; Alertas</strong>.
                             </div>
                         </div>
 
@@ -700,8 +700,8 @@
                                 CANCELAR
                             </button>
                             <button type="submit" id="sp-broadcast-submit-btn" style="background: #CCFF00; color: #000; border: none; padding: 10px 22px; border-radius: 12px; font-weight: 900; font-size: 0.8rem; cursor: pointer; font-family: 'Outfit', sans-serif; display: flex; align-items: center; gap: 8px; box-shadow: 0 0 18px rgba(204, 255, 0, 0.4); transition: transform 0.15s ease;">
-                                <i class="fas fa-paper-plane"></i>
-                                <span>🚀 EMITIR PUSH AHORA</span>
+                                <i class="fas fa-shield-halved"></i>
+                                <span>🛡️ ENVIAR A BANDEJA DE VALIDACIÓN</span>
                             </button>
                         </div>
                     </form>
@@ -775,36 +775,45 @@
                 if (!title || !body) return;
 
                 submitBtn.disabled = true;
-                submitBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>EMITIENDO PUSH...</span>`;
+                submitBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> <span>GUARDANDO EN BANDEJA...</span>`;
 
                 try {
-                    await this.submitBroadcast(title, body, url);
+                    const res = await this.submitBroadcast(title, body, url);
                     closeModal();
 
+                    const isQueued = Boolean(res && typeof res === 'object' && res.queued);
                     if (window.NotificationService && typeof window.NotificationService.showToast === 'function') {
-                        window.NotificationService.showToast("📢 Comunicado push emitido con éxito a todos los jugadores.", "success");
+                        window.NotificationService.showToast(
+                            isQueued
+                                ? "🛡️ Comunicado guardado en tu Bandeja de Validación Final (0 jugadores notificados)."
+                                : "📢 Comunicado push emitido con éxito a todos los jugadores.",
+                            "success"
+                        );
                     }
 
                     if (window.PremiumModal && typeof window.PremiumModal.alert === 'function') {
                         window.PremiumModal.alert({
-                            title: "📢 COMUNICADO ENVIADO",
-                            message: "El comunicado se ha guardado en 'broadcasts' y enviado a todos los jugadores del club.",
+                            title: isQueued ? "🛡️ EN BANDEJA DE VALIDACIÓN" : "📢 COMUNICADO ENVIADO",
+                            message: isQueued
+                                ? "Ningún jugador ha sido notificado todavía. Ve a <strong>Control Push &amp; Alertas</strong> para probarlo en tu móvil y aprobar el envío final."
+                                : "El comunicado se ha guardado en 'broadcasts' y enviado a todos los jugadores del club.",
                             type: 'success'
                         });
                     }
                 } catch (err) {
                     console.error("❌ [AdminNotifications] Error emitiendo broadcast:", err);
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = `<i class="fas fa-paper-plane"></i> <span>🚀 REINTENTAR ENVÍO</span>`;
-                    alert("Error al emitir el comunicado: " + (err.message || err));
+                    submitBtn.innerHTML = `<i class="fas fa-shield-halved"></i> <span>🛡️ REINTENTAR ENVÍO A BANDEJA</span>`;
+                    alert("Error al preparar el comunicado: " + (err.message || err));
                 }
             });
         }
 
         /**
-         * Guarda el comunicado en la colección 'broadcasts' y activa el fan-out de notificaciones
+         * Encola el comunicado en 'pending_push_queue' (Opción A), o lo publica en 'broadcasts'
+         * únicamente cuando el SuperAdmin lo aprueba explícitamente (sin fan-out duplicado).
          */
-        async submitBroadcast(title, body, url) {
+        async submitBroadcast(title, body, url, options = {}) {
             if (!window.db) {
                 throw new Error("Base de datos Firestore no disponible.");
             }
@@ -817,104 +826,47 @@
                 ? window.firebase.firestore.FieldValue.serverTimestamp()
                 : new Date();
 
-            // 1. Guardar documento en la colección 'broadcasts' (título, cuerpo, url, timestamp)
+            // Por defecto (Opción A): encolar en pending_push_queue sin notificar a ningún jugador
+            if (options.directApprovedBySuperAdmin !== true) {
+                const queueRef = window.db.collection('pending_push_queue').doc();
+                await queueRef.set({
+                    id: queueRef.id,
+                    title: title.trim(),
+                    body: body.trim(),
+                    url: targetUrl,
+                    topic: options.topic || 'all_players',
+                    icon: 'bullhorn',
+                    source: 'admin_broadcast',
+                    sourceLabel: '📢 Comunicado Admin',
+                    status: 'pending',
+                    createdAt: new Date().toISOString(),
+                    timestamp: timestamp,
+                    createdBy: authorId,
+                    createdByName: authorName,
+                    extraData: { type: 'broadcast' }
+                });
+                console.log("🛡️ [AdminNotifications] Comunicado encolado en 'pending_push_queue':", queueRef.id);
+                return { queued: true, queueId: queueRef.id };
+            }
+
+            // Solo tras aprobación explícita de SuperAdmin: escribir 1 vez en 'broadcasts' (sin fan-out manual)
             const broadcastPayload = {
                 title: title.trim(),
                 body: body.trim(),
                 url: targetUrl,
+                topic: options.topic || 'all_players',
                 timestamp: timestamp,
                 createdAt: new Date().toISOString(),
                 authorName: authorName,
                 createdBy: authorId,
+                approvedBySuperAdmin: true,
+                approvedByUid: authorId,
                 status: 'published',
                 type: 'broadcast'
             };
 
             const broadcastRef = await window.db.collection('broadcasts').add(broadcastPayload);
-            console.log("📢 [AdminNotifications] Documento guardado en 'broadcasts':", broadcastRef.id);
-
-            // 2. Replicar a la subcolección de notificaciones de todos los jugadores
-            // para activar tanto el Cloud Function Push (FCM multi-dispositivo) como la bandeja in-app
-            try {
-                const playersSnap = await window.db.collection('players').get();
-                if (!playersSnap.empty) {
-                    const batches = [];
-                    let currentBatch = window.db.batch();
-                    let opCount = 0;
-
-                    playersSnap.docs.forEach(pDoc => {
-                        const notifRef = window.db.collection('players').doc(pDoc.id).collection('notifications').doc();
-                        currentBatch.set(notifRef, {
-                            title: title.trim(),
-                            body: body.trim(),
-                            read: false,
-                            timestamp: timestamp,
-                            icon: 'bullhorn',
-                            data: {
-                                url: targetUrl,
-                                broadcastId: broadcastRef.id
-                            }
-                        });
-                        opCount++;
-                        if (opCount >= 450) {
-                            batches.push(currentBatch.commit());
-                            currentBatch = window.db.batch();
-                            opCount = 0;
-                        }
-                    });
-
-                    if (opCount > 0) {
-                        batches.push(currentBatch.commit());
-                    }
-                    await Promise.all(batches);
-                    console.log(`📢 [AdminNotifications] Replicado a ${playersSnap.size} jugadores con éxito.`);
-                }
-            } catch (err) {
-                console.warn("⚠️ [AdminNotifications] Error en fan-out de jugadores:", err);
-            }
-
-            // 3. Feedback local interactivo inmediato (Toast + Sonido + Push nativo para el emisor + Campana)
-            try {
-                if (window.NotificationService) {
-                    const localItem = {
-                        id: broadcastRef.id,
-                        title: title.trim(),
-                        body: body.trim(),
-                        timestamp: new Date().toISOString(),
-                        type: 'broadcast',
-                        category: 'broadcast',
-                        read: false,
-                        data: {
-                            broadcastId: broadcastRef.id,
-                            url: targetUrl
-                        }
-                    };
-                    if (!window.NotificationService.broadcastNotifications) {
-                        window.NotificationService.broadcastNotifications = [];
-                    }
-                    if (!window.NotificationService.broadcastNotifications.some(b => b && b.id === broadcastRef.id)) {
-                        window.NotificationService.broadcastNotifications.unshift(localItem);
-                    }
-                    if (typeof window.NotificationService.recordInboundNotification === 'function') {
-                        window.NotificationService.recordInboundNotification(localItem);
-                    }
-                    window.NotificationService.unreadCount = window.NotificationService.getMergedNotifications().filter(n => !n.read).length;
-                    window.NotificationService.updateAppBadge();
-                    window.NotificationService.notifySubscribers();
-
-                    if (typeof window.NotificationService.showInAppToast === 'function') {
-                        window.NotificationService.showInAppToast(title.trim(), body.trim(), 'broadcast', targetUrl);
-                    }
-                    if (typeof window.NotificationService.showNativeNotification === 'function') {
-                        window.NotificationService.showNativeNotification(title.trim(), body.trim(), { url: targetUrl, id: broadcastRef.id });
-                    }
-                }
-                if (window.NotificationUi && typeof window.NotificationUi.playNotificationSound === 'function') {
-                    window.NotificationUi.playNotificationSound();
-                }
-            } catch (fbErr) {
-                console.warn("⚠️ [AdminNotifications] Aviso en feedback local:", fbErr);
-            }
+            console.log("📢 [AdminNotifications] Documento aprobado guardado en 'broadcasts':", broadcastRef.id);
 
             return broadcastRef.id;
         }

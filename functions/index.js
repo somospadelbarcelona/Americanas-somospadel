@@ -23,6 +23,8 @@ const STAFF_ROLES = [
     'organizer_bcn'
 ];
 
+const SUPER_ADMIN_ROLES = ['super_admin', 'superadmin'];
+
 /**
  * Helper para verificar si un caller tiene privilegios de Staff vía Claims o Documento
  */
@@ -36,6 +38,110 @@ async function checkCallerIsStaff(context) {
     if (!callerDoc.exists) return false;
     const role = callerDoc.data()?.role;
     return Boolean(role && STAFF_ROLES.includes(role));
+}
+
+/**
+ * Helper para verificar si un caller es SuperAdmin (único autorizado a aprobar/enviar Push masivas)
+ */
+async function checkCallerIsSuperAdmin(context) {
+    if (!context || !context.auth) return false;
+    const tokenRole = context.auth.token ? String(context.auth.token.role || '').toLowerCase().trim() : '';
+    if (tokenRole && SUPER_ADMIN_ROLES.includes(tokenRole)) return true;
+
+    const callerDoc = await db.collection('players').doc(context.auth.uid).get();
+    if (!callerDoc.exists) return false;
+    const role = String(callerDoc.data()?.role || '').toLowerCase().trim();
+    return Boolean(role && SUPER_ADMIN_ROLES.includes(role));
+}
+
+/**
+ * Lee la configuración maestra de control Push (fail-closed: approvalRequired=true por defecto)
+ */
+async function getPushGateConfig() {
+    const defaults = {
+        approvalRequired: true,
+        globalPaused: false,
+        maxBroadcastsPerDay: 2
+    };
+    try {
+        const snap = await db.collection('system_config').doc('push_gate_config').get();
+        if (!snap.exists) return defaults;
+        const data = snap.data() || {};
+        return {
+            approvalRequired: data.approvalRequired !== false,
+            globalPaused: data.globalPaused === true,
+            maxBroadcastsPerDay: Number(data.maxBroadcastsPerDay) > 0 ? Number(data.maxBroadcastsPerDay) : 2
+        };
+    } catch (err) {
+        console.warn('⚠️ [PushGate] Error leyendo push_gate_config, aplicando modo seguro fail-closed:', err.message);
+        return defaults;
+    }
+}
+
+/**
+ * Limpia etiquetas internas de IA o formatos sucios antes de guardar o enviar una notificación a jugadores
+ */
+function sanitizePushText(rawTitle, rawBody) {
+    let title = String(rawTitle || 'SomosPadel BCN 🎾')
+        .replace(/^(?:T[ÍI]TULO\s*PUSH|TITLE\s*PUSH|ASUNTO)\s*:\s*/i, '')
+        .replace(/\*\*/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    let body = String(rawBody || '')
+        .replace(/^(?:🎯\s*(?:MISI[ÓO]N|TEMA|FOCO|OBJETIVO)\s*:.*\n*)/gim, '')
+        .replace(/^(?:📊\s*DIAGN[ÓO]STICO.*:\n[\s\S]*?\n\n)/gim, '')
+        .replace(/^(?:T[ÍI]TULO\s*PUSH|CUERPO\s*PUSH|MENSAJE\s*PUSH)\s*:\s*/gim, '')
+        .replace(/\*\*/g, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+    if (!title) title = 'SomosPadel BCN 🎾';
+    if (!body) body = 'Nueva actualización disponible en SomosPadel Barcelona.';
+
+    return { title, body };
+}
+
+/**
+ * Encola un aviso en 'pending_push_queue' para validación manual final del SuperAdmin (Opción A)
+ */
+async function enqueuePendingPush(entry = {}) {
+    const clean = sanitizePushText(entry.title, entry.body);
+    const dedupeKey = entry.dedupeKey ? String(entry.dedupeKey).trim() : '';
+
+    if (dedupeKey) {
+        const existingSnap = await db.collection('pending_push_queue')
+            .where('dedupeKey', '==', dedupeKey)
+            .limit(10)
+            .get();
+        const existingPending = existingSnap.docs.find(d => d.data()?.status === 'pending');
+        if (existingPending) {
+            return { id: existingPending.id, deduplicated: true };
+        }
+    }
+
+    const docRef = db.collection('pending_push_queue').doc();
+    await docRef.set({
+        id: docRef.id,
+        title: clean.title,
+        body: clean.body,
+        url: String(entry.url || 'dashboard').trim(),
+        topic: String(entry.topic || 'all_players').trim(),
+        icon: String(entry.icon || 'bullhorn').trim(),
+        source: String(entry.source || 'system').trim(),
+        sourceLabel: String(entry.sourceLabel || '⚙️ Sistema').trim(),
+        sourceId: entry.sourceId ? String(entry.sourceId) : null,
+        dedupeKey: dedupeKey || null,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+        createdBy: entry.createdBy ? String(entry.createdBy) : 'system',
+        createdByName: entry.createdByName ? String(entry.createdByName) : 'Sistema Automático',
+        extraData: entry.extraData && typeof entry.extraData === 'object' ? entry.extraData : {}
+    });
+
+    console.log(`🛡️ [PushGate] Aviso encolado en pending_push_queue (${docRef.id}) [${entry.source || 'system'}]: "${clean.title}"`);
+    return { id: docRef.id, deduplicated: false };
 }
 
 // ==========================================
@@ -384,6 +490,25 @@ const sendPushNotificationHandler = async (snapshot, context) => {
     if (notification.skipPush) {
         console.log(`✉️ [Push] Notificación interna con skipPush=true para ${userId}, omitiendo push.`);
         return null;
+    }
+
+    // Blindaje PushGate: si no es prueba privada del SuperAdmin, respetar pausa global y bloquear fan-out masivo duplicado
+    if (notification.isSuperAdminTest !== true) {
+        const gate = await getPushGateConfig();
+        if (gate.globalPaused) {
+            console.log(`⏸️ [Push] Pausa global activa: omitiendo push individual para ${userId}.`);
+            return null;
+        }
+        const notifType = String(notification.type || notification.data?.type || '').toLowerCase();
+        const isMassNotification =
+            notifType === 'broadcast' ||
+            notifType === 'daily_news' ||
+            Boolean(notification.data && notification.data.broadcastId);
+
+        if (isMassNotification) {
+            console.log(`🛡️ [Push] Notificación masiva (${notifType || 'broadcast'}) omitida en trigger individual para ${userId} (solo canal Topic oficial).`);
+            return null;
+        }
     }
 
     // 1. Obtener todos los dispositivos registrados en la subcolección 'devices'
@@ -804,6 +929,23 @@ exports.onNewAmericanaPublished = functions.firestore
         const body = `${data.name || 'Torneo de Pádel'}: Inscripciones abiertas. ¡Reserva tu plaza!`;
         const targetUrl = 'americanas';
 
+        const gate = await getPushGateConfig();
+        if (gate.approvalRequired || gate.globalPaused) {
+            const queued = await enqueuePendingPush({
+                title,
+                body,
+                url: targetUrl,
+                topic: 'americanas',
+                icon: 'trophy',
+                source: 'event_new_americana',
+                sourceLabel: '🎾 Nueva Americana',
+                sourceId: id,
+                dedupeKey: `new_americana_${id}`,
+                extraData: { id: String(id), americanaId: String(id), type: 'new_americana' }
+            });
+            return { success: true, queued: true, queueId: queued.id, id };
+        }
+
         console.log(`🎾 [onNewAmericanaPublished] Notificando nueva americana ${id} - "${data.name || ''}"`);
 
         // 1. Enviar push masiva por topic 'americanas'
@@ -844,6 +986,23 @@ exports.onNewEntrenoPublished = functions.firestore
         const body = `${data.name || 'Sesión de Entrenamiento'}: Plazas abiertas. ¡Mejora tu juego!`;
         const targetUrl = 'entrenos';
 
+        const gate = await getPushGateConfig();
+        if (gate.approvalRequired || gate.globalPaused) {
+            const queued = await enqueuePendingPush({
+                title,
+                body,
+                url: targetUrl,
+                topic: 'entrenos',
+                icon: 'dumbbell',
+                source: 'event_new_entreno',
+                sourceLabel: '💪 Nuevo Entreno',
+                sourceId: id,
+                dedupeKey: `new_entreno_${id}`,
+                extraData: { id: String(id), entrenoId: String(id), type: 'new_entreno' }
+            });
+            return { success: true, queued: true, queueId: queued.id, id };
+        }
+
         console.log(`💪 [onNewEntrenoPublished] Notificando nuevo entreno ${id} - "${data.name || ''}"`);
 
         // 1. Enviar push masiva por topic 'entrenos'
@@ -872,7 +1031,7 @@ exports.onNewEntrenoPublished = functions.firestore
 /**
  * Trigger: onBroadcastNoticeCreated
  * Al crear el administrador un comunicado urgente o noticia ('broadcasts/{id}'),
- * enviar push a todos los jugadores por Topic y registrar en el cajón interno.
+ * verifica el cerrojo de aprobación del SuperAdmin y pausa global antes de enviar Push.
  */
 exports.onBroadcastNoticeCreated = functions.firestore
     .document('broadcasts/{id}')
@@ -880,21 +1039,62 @@ exports.onBroadcastNoticeCreated = functions.firestore
         const { id } = context.params;
         const data = snapshot.data() || {};
 
-        const title = `📢 ${data.title || 'COMUNICADO SOMOSPADEL'}`;
-        const body = `${data.body || data.message || 'Nuevo aviso importante en la app.'}`;
+        const clean = sanitizePushText(
+            data.title || 'COMUNICADO SOMOSPADEL',
+            data.body || data.message || 'Nuevo aviso importante en la app.'
+        );
+        const title = clean.title.startsWith('📢') || clean.title.startsWith('📰') || clean.title.startsWith('🎾') || clean.title.startsWith('💪') || clean.title.startsWith('⛔')
+            ? clean.title
+            : `📢 ${clean.title}`;
+        const body = clean.body;
         const targetUrl = `${data.url || 'dashboard'}`;
         const topic = data.topic || 'all_players';
 
-        console.log(`📢 [onBroadcastNoticeCreated] Publicando aviso oficial ${id}: "${title}"`);
+        const gate = await getPushGateConfig();
 
-        // 1. Enviar push por Topic (por defecto 'all_players' o el configurado)
+        if (gate.globalPaused) {
+            console.warn(`⏸️ [onBroadcastNoticeCreated] Pausa global activa. Bloqueando envío de broadcast ${id}.`);
+            await snapshot.ref.set({
+                status: 'blocked_paused',
+                pushBlockedReason: 'global_paused'
+            }, { merge: true });
+            return { blocked: true, reason: 'global_paused', id };
+        }
+
+        if (gate.approvalRequired && data.approvedBySuperAdmin !== true) {
+            console.warn(`🛡️ [onBroadcastNoticeCreated] Broadcast ${id} sin aprobación SuperAdmin. Moviendo a pending_push_queue.`);
+            const queued = await enqueuePendingPush({
+                title,
+                body,
+                url: targetUrl,
+                topic,
+                icon: data.icon || 'bullhorn',
+                source: data.source || 'admin_broadcast',
+                sourceLabel: '📢 Comunicado pendiente de aprobación',
+                sourceId: id,
+                dedupeKey: `broadcast_${id}`,
+                createdBy: data.createdBy || data.author_uid || 'admin',
+                createdByName: data.authorName || data.author_name || 'Administración',
+                extraData: { originalBroadcastId: id, type: data.type || 'broadcast' }
+            });
+            await snapshot.ref.set({
+                status: 'pending_approval',
+                pushBlockedReason: 'awaiting_superadmin_approval',
+                queuedPushId: queued.id
+            }, { merge: true });
+            return { queued: true, queueId: queued.id, id };
+        }
+
+        console.log(`📢 [onBroadcastNoticeCreated] Publicando aviso oficial aprobado ${id}: "${title}"`);
+
+        // 1. Enviar UNA sola push por Topic (deduplicada por tag broadcast_{id})
         await sendTopicNotification(topic, title, body, targetUrl, {
             id: String(id),
             broadcastId: String(id),
-            type: 'broadcast'
+            type: data.type || 'broadcast'
         }, `broadcast_${id}`);
 
-        // 2. Guardar en subcolección 'notifications' de los jugadores activos
+        // 2. Guardar en subcolección 'notifications' de los jugadores activos (con skipPush=true para no duplicar)
         await saveInAppNotificationForActivePlayers({
             title: title,
             body: body,
@@ -903,7 +1103,7 @@ exports.onBroadcastNoticeCreated = functions.firestore
                 url: targetUrl,
                 id: id,
                 broadcastId: id,
-                type: 'broadcast'
+                type: data.type || 'broadcast'
             }
         });
 
@@ -916,32 +1116,59 @@ exports.onBroadcastNoticeCreated = functions.firestore
 
 /**
  * Callable HTTPS: sendClubBroadcast
- * Permite a organizadores y administradores emitir un aviso global con 1 clic desde el panel de control.
+ * Si el cerrojo Opción A está activo o el caller no es SuperAdmin, encola en pending_push_queue.
  */
 exports.sendClubBroadcast = functions.https.onCall(async (data, context) => {
-    // 1. Validar autenticación
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'Acceso denegado: solo usuarios autenticados.');
     }
 
-    // 2. Validar rol de organizador / administrador
-    const callerDoc = await db.collection('players').doc(context.auth.uid).get();
-    const callerData = callerDoc.exists ? callerDoc.data() : null;
-    const callerRole = callerData ? callerData.role : null;
-    const isAuthorized = ['admin', 'super_admin', 'admin_player', 'organizador', 'captain'].includes(callerRole);
-
-    if (!isAuthorized) {
+    const isStaff = await checkCallerIsStaff(context);
+    if (!isStaff) {
         throw new functions.https.HttpsError('permission-denied', 'No tienes permisos de administrador para emitir comunicados del club.');
     }
 
-    const { title, body, message, url, topic, icon } = data || {};
-    const notifTitle = title ? String(title).trim() : 'COMUNICADO SOMOSPADEL';
-    const notifBody = (body || message) ? String(body || message).trim() : 'Nuevo aviso importante en la app.';
+    const callerDoc = await db.collection('players').doc(context.auth.uid).get();
+    const callerData = callerDoc.exists ? callerDoc.data() : null;
+    const isSuperAdmin = await checkCallerIsSuperAdmin(context);
+    const gate = await getPushGateConfig();
+
+    const { title, body, message, url, topic, icon, approvedBySuperAdmin, queueOnly } = data || {};
+    const clean = sanitizePushText(
+        title ? String(title).trim() : 'COMUNICADO SOMOSPADEL',
+        (body || message) ? String(body || message).trim() : 'Nuevo aviso importante en la app.'
+    );
+    const notifTitle = clean.title;
+    const notifBody = clean.body;
     const targetUrl = url ? String(url).trim() : 'dashboard';
     const targetTopic = topic ? String(topic).trim() : 'all_players';
     const notifIcon = icon ? String(icon).trim() : 'bullhorn';
+    const authorName = callerData ? (callerData.name || callerData.nickname || 'Administración') : 'Administración';
 
-    // 3. Crear documento en 'broadcasts', lo que dispara automáticamente onBroadcastNoticeCreated
+    if (!isSuperAdmin || gate.globalPaused || queueOnly === true || (gate.approvalRequired && approvedBySuperAdmin !== true)) {
+        const queued = await enqueuePendingPush({
+            title: notifTitle,
+            body: notifBody,
+            url: targetUrl,
+            topic: targetTopic,
+            icon: notifIcon,
+            source: 'sendClubBroadcast',
+            sourceLabel: '📢 Comunicado Admin',
+            createdBy: context.auth.uid,
+            createdByName: authorName
+        });
+
+        return {
+            success: true,
+            queued: true,
+            queueId: queued.id,
+            title: notifTitle,
+            body: notifBody,
+            url: targetUrl,
+            topic: targetTopic
+        };
+    }
+
     const broadcastRef = await db.collection('broadcasts').add({
         title: notifTitle,
         body: notifBody,
@@ -949,14 +1176,20 @@ exports.sendClubBroadcast = functions.https.onCall(async (data, context) => {
         topic: targetTopic,
         icon: notifIcon,
         author_uid: context.auth.uid,
-        author_name: callerData ? (callerData.name || callerData.nickname || 'Administración') : 'Administración',
-        created_at: admin.firestore.FieldValue.serverTimestamp()
+        author_name: authorName,
+        approvedBySuperAdmin: true,
+        approvedByUid: context.auth.uid,
+        status: 'published',
+        type: 'broadcast',
+        created_at: admin.firestore.FieldValue.serverTimestamp(),
+        timestamp: admin.firestore.FieldValue.serverTimestamp()
     });
 
-    console.log(`📢 [sendClubBroadcast] Comunicado creado con ID ${broadcastRef.id} por admin ${context.auth.uid}`);
+    console.log(`📢 [sendClubBroadcast] Comunicado aprobado creado con ID ${broadcastRef.id} por SuperAdmin ${context.auth.uid}`);
 
     return {
         success: true,
+        queued: false,
         broadcastId: broadcastRef.id,
         title: notifTitle,
         body: notifBody,
@@ -971,7 +1204,7 @@ exports.sendClubBroadcast = functions.https.onCall(async (data, context) => {
 
 /**
  * Trigger: onAmericanaCancelledOrUpdated
- * Detecta si una americana ha sido cancelada o suspendida y emite push a los móviles apagados.
+ * Detecta si una americana ha sido cancelada o suspendida y encola o emite push según PushGate.
  */
 exports.onAmericanaCancelledOrUpdated = functions.firestore
     .document('americanas/{id}')
@@ -987,6 +1220,23 @@ exports.onAmericanaCancelledOrUpdated = functions.firestore
             const title = '⛔ AMERICANA CANCELADA O SUSPENDIDA';
             const body = `La americana "${afterData.name || beforeData.name || 'Convocatoria'}" prevista para el ${afterData.date || ''} ha sido cancelada.`;
             const targetUrl = 'americanas';
+
+            const gate = await getPushGateConfig();
+            if (gate.approvalRequired || gate.globalPaused) {
+                const queued = await enqueuePendingPush({
+                    title,
+                    body,
+                    url: targetUrl,
+                    topic: 'americanas',
+                    icon: 'calendar-xmark',
+                    source: 'event_cancelled_americana',
+                    sourceLabel: '⛔ Americana Cancelada',
+                    sourceId: id,
+                    dedupeKey: `cancelled_americana_${id}`,
+                    extraData: { id: `evt_cancelled_americana_${id}`, americanaId: String(id), isCancelled: true, type: 'cancelled_americana' }
+                });
+                return { queued: true, queueId: queued.id, id };
+            }
 
             console.log(`⛔ [onAmericanaCancelledOrUpdated] Notificando cancelación de americana ${id}`);
 
@@ -1014,7 +1264,7 @@ exports.onAmericanaCancelledOrUpdated = functions.firestore
 
 /**
  * Trigger: onAmericanaDeleted
- * Detecta si una americana se elimina de Firestore y avisa a los móviles apagados.
+ * Detecta si una americana se elimina de Firestore y encola o avisa según PushGate.
  */
 exports.onAmericanaDeleted = functions.firestore
     .document('americanas/{id}')
@@ -1025,6 +1275,23 @@ exports.onAmericanaDeleted = functions.firestore
         const title = '⛔ AMERICANA ELIMINADA';
         const body = `La americana "${data.name || 'Convocatoria'}" ha sido eliminada por la organización.`;
         const targetUrl = 'americanas';
+
+        const gate = await getPushGateConfig();
+        if (gate.approvalRequired || gate.globalPaused) {
+            const queued = await enqueuePendingPush({
+                title,
+                body,
+                url: targetUrl,
+                topic: 'americanas',
+                icon: 'calendar-xmark',
+                source: 'event_deleted_americana',
+                sourceLabel: '🗑️ Americana Eliminada',
+                sourceId: id,
+                dedupeKey: `deleted_americana_${id}`,
+                extraData: { id: `evt_cancelled_americana_${id}`, americanaId: String(id), isCancelled: true, type: 'deleted_americana' }
+            });
+            return { queued: true, queueId: queued.id, id };
+        }
 
         console.log(`⛔ [onAmericanaDeleted] Notificando eliminación de americana ${id}`);
 
@@ -1040,7 +1307,7 @@ exports.onAmericanaDeleted = functions.firestore
 
 /**
  * Trigger: onEntrenoCancelledOrUpdated
- * Detecta si un entreno ha sido cancelado o suspendido y emite push a los móviles apagados.
+ * Detecta si un entreno ha sido cancelado o suspendido y encola o emite push según PushGate.
  */
 exports.onEntrenoCancelledOrUpdated = functions.firestore
     .document('entrenos/{id}')
@@ -1056,6 +1323,23 @@ exports.onEntrenoCancelledOrUpdated = functions.firestore
             const title = '⛔ ENTRENO CANCELADO O SUSPENDIDO';
             const body = `El entreno "${afterData.name || beforeData.name || 'Entrenamiento'}" previsto para el ${afterData.date || ''} ha sido cancelado.`;
             const targetUrl = 'entrenos';
+
+            const gate = await getPushGateConfig();
+            if (gate.approvalRequired || gate.globalPaused) {
+                const queued = await enqueuePendingPush({
+                    title,
+                    body,
+                    url: targetUrl,
+                    topic: 'entrenos',
+                    icon: 'calendar-xmark',
+                    source: 'event_cancelled_entreno',
+                    sourceLabel: '⛔ Entreno Cancelado',
+                    sourceId: id,
+                    dedupeKey: `cancelled_entreno_${id}`,
+                    extraData: { id: `evt_cancelled_entreno_${id}`, entrenoId: String(id), isCancelled: true, type: 'cancelled_entreno' }
+                });
+                return { queued: true, queueId: queued.id, id };
+            }
 
             console.log(`⛔ [onEntrenoCancelledOrUpdated] Notificando cancelación de entreno ${id}`);
 
@@ -1083,7 +1367,7 @@ exports.onEntrenoCancelledOrUpdated = functions.firestore
 
 /**
  * Trigger: onEntrenoDeleted
- * Detecta si un entreno se elimina de Firestore y avisa a los móviles apagados.
+ * Detecta si un entreno se elimina de Firestore y encola o avisa según PushGate.
  */
 exports.onEntrenoDeleted = functions.firestore
     .document('entrenos/{id}')
@@ -1094,6 +1378,23 @@ exports.onEntrenoDeleted = functions.firestore
         const title = '⛔ ENTRENO ELIMINADO';
         const body = `El entreno "${data.name || 'Entrenamiento'}" ha sido eliminado por la organización.`;
         const targetUrl = 'entrenos';
+
+        const gate = await getPushGateConfig();
+        if (gate.approvalRequired || gate.globalPaused) {
+            const queued = await enqueuePendingPush({
+                title,
+                body,
+                url: targetUrl,
+                topic: 'entrenos',
+                icon: 'calendar-xmark',
+                source: 'event_deleted_entreno',
+                sourceLabel: '🗑️ Entreno Eliminado',
+                sourceId: id,
+                dedupeKey: `deleted_entreno_${id}`,
+                extraData: { id: `evt_cancelled_entreno_${id}`, entrenoId: String(id), isCancelled: true, type: 'deleted_entreno' }
+            });
+            return { queued: true, queueId: queued.id, id };
+        }
 
         console.log(`⛔ [onEntrenoDeleted] Notificando eliminación de entreno ${id}`);
 
@@ -1174,7 +1475,7 @@ function getMadridDayOfYear(date = new Date()) {
  * Invocada automáticamente cada día a las 11:00 AM (Europe/Madrid) o manualmente por un Administrador.
  */
 async function executeDailyNewsPush(options = {}) {
-    const { articleId, force = false, triggeredBy = 'cron' } = options;
+    const { articleId, force = false, triggeredBy = 'cron', approvedBySuperAdmin = false } = options;
     const now = new Date();
     const todayStr = getMadridDateStr(now);
 
@@ -1183,9 +1484,9 @@ async function executeDailyNewsPush(options = {}) {
     const stateDoc = await stateRef.get();
     const stateData = stateDoc.exists ? stateDoc.data() : {};
 
-    // 2. Si es cron automático y ya se envió hoy, evitar envíos repetidos
-    if (!force && stateData.lastSentDate === todayStr) {
-        console.log(`ℹ️ [DailyNewsPush] Noticia del día ya fue enviada hoy (${todayStr}): "${stateData.title}". Omitiendo.`);
+    // 2. Si es cron automático y ya se envió hoy (o ya se encoló hoy), evitar envíos repetidos
+    if (!force && (stateData.lastSentDate === todayStr || stateData.lastQueuedDate === todayStr)) {
+        console.log(`ℹ️ [DailyNewsPush] Noticia del día ya procesada hoy (${todayStr}): "${stateData.title}". Omitiendo.`);
         return {
             skipped: true,
             reason: 'already_sent_today',
@@ -1214,9 +1515,54 @@ async function executeDailyNewsPush(options = {}) {
     const notifId = `news_${todayStr}_${article.id}`;
     const tag = `daily_news_${todayStr}`;
 
+    const gate = await getPushGateConfig();
+    if ((gate.approvalRequired || gate.globalPaused) && approvedBySuperAdmin !== true) {
+        const queued = await enqueuePendingPush({
+            title,
+            body,
+            url: targetUrl,
+            topic: 'all_players',
+            icon: article.icon || 'newspaper',
+            source: triggeredBy === 'cron' ? 'daily_news_cron' : 'daily_news_manual',
+            sourceLabel: '📰 Noticia del Día (11:00)',
+            sourceId: article.id,
+            dedupeKey: `daily_news_${todayStr}_${article.id}`,
+            extraData: {
+                id: notifId,
+                articleId: article.id,
+                type: 'daily_news',
+                category: article.category || 'SOMOSPADEL JOURNAL'
+            }
+        });
+
+        await stateRef.set({
+            lastQueuedDate: todayStr,
+            articleId: article.id,
+            title: article.title,
+            summary: body,
+            queuedAt: admin.firestore.FieldValue.serverTimestamp(),
+            queuedVia: triggeredBy,
+            queueId: queued.id
+        }, { merge: true });
+
+        return {
+            success: true,
+            queued: true,
+            queueId: queued.id,
+            date: todayStr,
+            article: {
+                id: article.id,
+                title: article.title,
+                category: article.category,
+                summary: body
+            },
+            timestamp: new Date().toISOString()
+        };
+    }
+
     console.log(`🚀 [DailyNewsPush] Emitiendo Noticia del Día (${todayStr}): "${title}" [Origen: ${triggeredBy}]`);
 
-    // 4. Emisión FCM Push masiva al Topic principal 'all_players' (teléfonos con app apagada)
+    // 4. Emisión FCM Push única al Topic principal 'all_players' (eliminado envío redundante al topic 'news')
     const pushResult = await sendTopicNotification('all_players', title, body, targetUrl, {
         id: notifId,
         articleId: article.id,
@@ -1225,20 +1571,6 @@ async function executeDailyNewsPush(options = {}) {
         icon: article.icon || 'newspaper',
         category: article.category || 'SOMOSPADEL JOURNAL'
     }, tag);
-
-    // Emisión al Topic secundario 'news' por cobertura adicional
-    try {
-        await sendTopicNotification('news', title, body, targetUrl, {
-            id: notifId,
-            articleId: article.id,
-            type: 'daily_news',
-            url: targetUrl,
-            icon: article.icon || 'newspaper',
-            category: article.category || 'SOMOSPADEL JOURNAL'
-        }, tag);
-    } catch (newsErr) {
-        console.warn('⚠️ [DailyNewsPush] Aviso no crítico en topic news:', newsErr.message);
-    }
 
     // 5. Guardar en el cajón de notificaciones de los jugadores activos
     const inAppCount = await saveInAppNotificationForActivePlayers({
@@ -1273,6 +1605,7 @@ async function executeDailyNewsPush(options = {}) {
 
     return {
         success: true,
+        queued: false,
         date: todayStr,
         article: {
             id: article.id,
@@ -1403,36 +1736,210 @@ exports.sendDailyNewsPushNow = functions.https.onCall(async (data, context) => {
         throw new functions.https.HttpsError('unauthenticated', 'Acceso denegado: solo usuarios autenticados.');
     }
 
-    // 2. Verificar permisos de administrador
-    const callerDoc = await db.collection('players').doc(context.auth.uid).get();
-    const callerRole = callerDoc.exists ? callerDoc.data().role : null;
-    const isAuthorized = ['admin', 'super_admin', 'admin_player'].includes(callerRole);
-
-    if (!isAuthorized) {
-        throw new functions.https.HttpsError('permission-denied', 'No tienes permisos de administrador para emitir noticias del día.');
+    // 2. Exigir permisos de SuperAdmin
+    const isSuperAdmin = await checkCallerIsSuperAdmin(context);
+    if (!isSuperAdmin) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo SuperAdmin puede preparar o emitir la Noticia del Día.');
     }
 
-    const { articleId, force = true } = data || {};
+    const { articleId, force = true, approvedBySuperAdmin = false, queueOnly = false } = data || {};
 
     try {
         const result = await executeDailyNewsPush({
             articleId,
             force: force !== false,
-            triggeredBy: `manual_${context.auth.uid}`
+            triggeredBy: `manual_${context.auth.uid}`,
+            approvedBySuperAdmin: Boolean(approvedBySuperAdmin === true && !queueOnly)
         });
 
         return {
             success: true,
+            queued: Boolean(result.queued),
+            queueId: result.queueId || null,
             article: result.article,
             timestamp: result.timestamp || new Date().toISOString(),
             date: result.date,
-            inAppPlayersCount: result.inAppPlayersCount,
+            inAppPlayersCount: result.inAppPlayersCount || 0,
             skipped: result.skipped || false
         };
     } catch (err) {
         console.error('❌ [sendDailyNewsPushNow] Error en emisión manual:', err);
         throw new functions.https.HttpsError('internal', err.message || 'Error al emitir la noticia del día.');
     }
+});
+
+/**
+ * Callable: sendTestPushToSelf
+ * Envía una notificación push de prueba EXCLUSIVAMENTE a los dispositivos del SuperAdmin solicitante.
+ * No crea documento en broadcasts ni notifica a ningún jugador.
+ */
+exports.sendTestPushToSelf = functions.https.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError('unauthenticated', 'Acceso denegado: solo usuarios autenticados.');
+    }
+    const isSuperAdmin = await checkCallerIsSuperAdmin(context);
+    if (!isSuperAdmin) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo SuperAdmin puede enviar pruebas push.');
+    }
+
+    const targetUid = (data && data.targetUserId) ? String(data.targetUserId).trim() : context.auth.uid;
+    const clean = sanitizePushText(data?.title || 'Prueba Push SomosPadel', data?.body || 'Vista previa en tu dispositivo.');
+    const testTitle = `[PRUEBA] ${clean.title}`;
+    const testBody = clean.body;
+    const targetUrl = String(data?.url || 'dashboard').trim();
+
+    const devicesSnap = await db.collection('players').doc(targetUid).collection('devices').get();
+    const userDoc = await db.collection('players').doc(targetUid).get();
+    const userData = userDoc.exists ? userDoc.data() : null;
+
+    const tokensSet = new Set();
+    devicesSnap.forEach(doc => {
+        const t = doc.data()?.token ? String(doc.data().token).trim() : '';
+        if (t.length > 10 && !t.startsWith('http://') && !t.startsWith('https://')) {
+            tokensSet.add(t);
+        }
+    });
+    if (tokensSet.size === 0 && userData && typeof userData.fcm_token === 'string') {
+        const legacy = userData.fcm_token.trim();
+        if (legacy.length > 10 && !legacy.startsWith('http://') && !legacy.startsWith('https://')) {
+            tokensSet.add(legacy);
+        }
+    }
+
+    const tokens = Array.from(tokensSet);
+    if (tokens.length === 0) {
+        return { success: false, devicesCount: 0, message: 'No tienes tokens FCM registrados en tu perfil de SuperAdmin.' };
+    }
+
+    const fullLink = buildFullLink(targetUrl);
+    const multicast = {
+        tokens,
+        notification: { title: testTitle, body: testBody },
+        data: {
+            url: targetUrl,
+            title: testTitle,
+            body: testBody,
+            type: 'superadmin_test',
+            isSuperAdminTest: 'true'
+        },
+        android: {
+            priority: 'high',
+            notification: {
+                sound: 'default',
+                channelId: 'somospadel_high_priority',
+                tag: `test_self_${Date.now()}`
+            }
+        },
+        apns: {
+            headers: { 'apns-priority': '10', 'apns-push-type': 'alert' },
+            payload: { aps: { alert: { title: testTitle, body: testBody }, sound: 'default', badge: 1 } }
+        },
+        webpush: {
+            headers: { Urgency: 'high', TTL: '3600' },
+            notification: {
+                title: testTitle,
+                body: testBody,
+                icon: '/img/logo_somospadel.png',
+                badge: '/img/badge_somospadel.png',
+                color: '#CCFF00',
+                tag: `test_self_${Date.now()}`,
+                renotify: true
+            },
+            fcmOptions: { link: fullLink }
+        }
+    };
+
+    const response = await admin.messaging().sendEachForMulticast(multicast);
+    console.log(`🧪 [sendTestPushToSelf] Prueba enviada solo a ${targetUid}: ${response.successCount}/${tokens.length} dispositivos.`);
+    return {
+        success: response.successCount > 0,
+        devicesCount: tokens.length,
+        successCount: response.successCount,
+        failureCount: response.failureCount
+    };
+});
+
+/**
+ * Callable: approveAndSendPendingPush
+ * Valida y publica UNA sola vez un elemento de pending_push_queue hacia broadcasts.
+ */
+exports.approveAndSendPendingPush = functions.https.onCall(async (data, context) => {
+    if (!context.auth) {
+        throw new functions.https.HttpsError('unauthenticated', 'Acceso denegado: solo usuarios autenticados.');
+    }
+    const isSuperAdmin = await checkCallerIsSuperAdmin(context);
+    if (!isSuperAdmin) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo SuperAdmin puede aprobar y emitir Push masivas.');
+    }
+
+    const gate = await getPushGateConfig();
+    if (gate.globalPaused) {
+        throw new functions.https.HttpsError('failed-precondition', 'La Pausa Global de Push está activada. Reanuda los envíos antes de aprobar.');
+    }
+
+    const { queueId, title, body, url, topic } = data || {};
+    if (!queueId) {
+        throw new functions.https.HttpsError('invalid-argument', 'queueId es obligatorio.');
+    }
+
+    const queueRef = db.collection('pending_push_queue').doc(String(queueId));
+    const queueDoc = await queueRef.get();
+    if (!queueDoc.exists) {
+        throw new functions.https.HttpsError('not-found', 'Elemento no encontrado en la bandeja de validación.');
+    }
+
+    const qData = queueDoc.data() || {};
+    if (qData.status !== 'pending') {
+        throw new functions.https.HttpsError('failed-precondition', `Este aviso ya fue procesado (estado: ${qData.status}).`);
+    }
+
+    const clean = sanitizePushText(title || qData.title, body || qData.body);
+    const targetUrl = String(url || qData.url || 'dashboard').trim();
+    const targetTopic = String(topic || qData.topic || 'all_players').trim();
+
+    const callerDoc = await db.collection('players').doc(context.auth.uid).get();
+    const reviewerName = callerDoc.exists ? (callerDoc.data().name || 'SuperAdmin') : 'SuperAdmin';
+
+    const broadcastRef = await db.collection('broadcasts').add({
+        title: clean.title,
+        body: clean.body,
+        message: clean.body,
+        url: targetUrl,
+        topic: targetTopic,
+        icon: qData.icon || 'bullhorn',
+        authorName: reviewerName,
+        author_name: reviewerName,
+        createdBy: context.auth.uid,
+        approvedBySuperAdmin: true,
+        approvedByUid: context.auth.uid,
+        fromQueueId: queueRef.id,
+        source: qData.source || 'pending_queue',
+        type: (qData.extraData && qData.extraData.type) || 'broadcast',
+        status: 'published',
+        createdAt: new Date().toISOString(),
+        timestamp: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    await queueRef.set({
+        status: 'approved_sent',
+        title: clean.title,
+        body: clean.body,
+        url: targetUrl,
+        topic: targetTopic,
+        sentBroadcastId: broadcastRef.id,
+        reviewedBy: context.auth.uid,
+        reviewedByName: reviewerName,
+        reviewedAt: admin.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    console.log(`✅ [approveAndSendPendingPush] Queue ${queueRef.id} aprobado por ${context.auth.uid} -> broadcast ${broadcastRef.id}`);
+    return {
+        success: true,
+        queueId: queueRef.id,
+        broadcastId: broadcastRef.id,
+        title: clean.title,
+        body: clean.body
+    };
 });
 
 // ==========================================
