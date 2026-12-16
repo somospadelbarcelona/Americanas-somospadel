@@ -282,7 +282,9 @@
 
     <!-- CSS Dependencies -->
     <link rel="stylesheet" href="css/theme-playtomic.css?v=2026.6.0">
-    <link rel="stylesheet" href="css/notifications.css?v=2026.6.0">
+    <link rel="stylesheet" href="css/skeleton-turbo.css?v=20261216_TURBO_V1">
+    <link rel="stylesheet" href="css/notifications.css?v=2026.6.0" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="css/notifications.css?v=2026.6.0"></noscript>
     <link rel="stylesheet" href="css/nav-mobile.css?v=WOW_DOCK_v2">
     <link rel="stylesheet" href="css/glassmorphism.css?v=1.0">
     <link rel="stylesheet" href="css/dashboard-premium.css?v=1.0">
@@ -304,12 +306,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="css/mobile-header-fix.css?v=2026.6.0">
     <link rel="stylesheet" href="css/responsive-global.css?v=2026.7.0_AAA">
-    <link rel="stylesheet" href="css/sp-chat-modal.css?v=2026.6.0">
-    <link rel="stylesheet" href="css/tienda.css?v=20261215_SUBNAV_PRO_V1">
-    <link rel="stylesheet" href="css/teams-pro.css?v=20261215_PDF_V1">
-    <link rel="stylesheet" href="css/seasonal-overlay.css?v=20261206_V7">
+    <link rel="stylesheet" href="css/sp-chat-modal.css?v=2026.6.0" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="css/sp-chat-modal.css?v=2026.6.0"></noscript>
+    <link rel="stylesheet" href="css/seasonal-overlay.css?v=20261206_V7" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="css/seasonal-overlay.css?v=20261206_V7"></noscript>
     <link rel="stylesheet" href="css/side-drawer-pro.css?v=3.1.0_LIGHT">
-    <link rel="stylesheet" href="css/mascot-style.css?v=2026.11_NO_BUBBLE">
+    <link rel="stylesheet" href="css/mascot-style.css?v=2026.11_NO_BUBBLE" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="css/mascot-style.css?v=2026.11_NO_BUBBLE"></noscript>
 
     <script>
         // registry initialization
@@ -4658,6 +4661,7 @@
                     <!-- Logo principal con sombra volumétrica y profundidad -->
                     <img id="login-ball-img" src="img/official_ball_logo.png"
                          alt="Somos Padel"
+                         loading="lazy" decoding="async"
                          style="position:relative; z-index:1; width:82px !important; height:82px !important; object-fit:contain; margin:0 auto; display:block; filter: drop-shadow(0 0 16px rgba(204, 255, 0, 0.6)) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.8));"
                          onerror="this.style.display='none'; document.getElementById('login-ball-fallback').style.display='flex';">
                     <!-- Fallback si no carga la imagen -->
@@ -5237,7 +5241,6 @@
             </form>
         </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js" defer></script>
@@ -5255,7 +5258,8 @@
     <script src="js/core/DatabaseService.js" defer></script>
     <script src="js/core/AuthService.js?v=12.6_REFERRAL" defer></script>
     <script src="js/modules/common/ReferralService.js?v=1.3_SECTIONS" defer></script>
-    <script src="js/core/Router.js?v=CONVO_HUB_v6" defer></script>
+    <script src="js/core/LazyLoader.js?v=20261216_TURBO_V1" defer></script>
+    <script src="js/core/Router.js?v=20261216_TURBO_V1" defer></script>
     <script src="js/core/SmartTicker.js?v=5_WOW_EVENT" defer></script>
     <script src="js/core/UpdateManager.js" defer></script>
     <script src="js/core/SocialChannelsService.js?v=1.1" defer></script>
@@ -5295,8 +5299,6 @@
     <script src="js/modules/ui/RoundAutoRegenNotice.js?v=2026.5.3" defer></script>
     <script src="js/modules/americanas/AmericanaLogic.js" defer></script>
     <script src="js/modules/americanas/AmericanaService.js?v=20261215_WAITLIST_FIX" defer></script>
-    <script src="js/modules/ai/TournamentChronicleService.js?v=2.0_AUTO_BLOG" defer></script>
-    <script src="js/modules/ai/TournamentChronicleModal.js?v=ATTRACTIVE_CHRONICLE_EMOJIS_V5" defer></script>
     <script src="js/app-init.js?v=2.0_FAST_BOOT" defer></script>
     <script src="js/app.js?v=3009_MODES_LIGHT" defer></script>
     <script src="js/modules/common/WhatsAppService.js?v=20261215_CLUB_LIST" defer charset="UTF-8"></script>
@@ -5325,7 +5327,7 @@
     <script src="js/modules/dashboard/NewsCatalog.js?v=2.0_DAILY" defer></script>
     <script src="js/modules/dashboard/JournalExperience.js?v=2.3_ONELINE" defer></script>
     <script src="js/modules/dashboard/HomeAnalytics.js?v=1.0" defer></script>
-    <script src="js/modules/dashboard/ProShopPartnersWidget.js?v=1.3_LIT_COUPON" defer></script>
+    <script src="js/modules/dashboard/ProShopPartnersWidget.js?v=20261216_TURBO_V1" defer></script>
     <script src="js/modules/dashboard/DashboardView_hotfix.js?v=SOMOSPADEL_JOURNAL_V3_FUT_PROMO_V2" defer></script>
     <script src="js/modules/dashboard/DashboardController.js" defer></script>
     <script src="js/utils/RoleService.js?v=ROLES_V2" defer></script>
@@ -5333,26 +5335,11 @@
     <script src="js/modules/players/PlayerView.js?v=405_SIDE_SYNC" defer></script>
     <script src="js/modules/players/PlayerController.js?v=400" defer></script>
     <script src="js/modules/ui/EventModals.js?v=WHITE_FLYER_MOBILE_V9.0_NATIVE_FALLBACK" defer></script>
-    <script src="js/modules/americanas/ControlTowerStandings.js?v=CLEAN_STANDINGS_V2" defer></script>
-    <script src="js/modules/americanas/ControlTowerBrackets.js?v=5.0" defer></script>
-    <script src="js/modules/americanas/ControlTowerStats.js?v=5.2" defer></script>
-    <script src="js/modules/americanas/ControlTowerReport.js" defer></script>
-    <script src="js/modules/americanas/ControlTowerSummary.js?v=WHITE_FLYER_HD_V3" defer></script>
-    <script src="js/modules/americanas/ControlTowerView.js?v=4049_ARCHIVE_HISTORICAL_FIX" defer></script>
-    <script src="js/modules/americanas/TVView.js?v=2.0" defer></script>
     <script src="js/modules/chat/ChatService.js?v=3.0_PREMIUM_REDESIGN" defer></script>
     <script src="js/modules/chat/ChatView.js?v=3.0_PREMIUM_REDESIGN" defer></script>
-    <script src="js/modules/americanas/EntrenoLiveView.js" defer></script>
-    <script src="js/modules/americanas/ArchiveExportService.js?v=20261214_EXPORT_PRO_V2" defer></script>
-    <script src="js/modules/americanas/FinishedArchiveView.js?v=20261214_ARCHIVE_HEADER_CLEAN_V2" defer></script>
     <script src="js/modules/americanas/EventsController_V6.js?v=20261215_SIDE_SYNC" defer></script>
     <script src="js/modules/common/SocialShareService.js" defer></script>
     <script src="js/modules/admin/SocialShareView.js" defer></script>
-
-    <!-- CAPTAIN SOMOSPADEL (AI COACH) -->
-
-    <script src="js/modules/captain/CaptainService.js" defer></script>
-    <script src="js/modules/captain/CaptainView.js" defer></script>
 
     <!-- UI Components -->
     <script src="js/modules/ui/PremiumModal.js" defer></script>
@@ -5361,58 +5348,21 @@
     <script src="js/modules/ui/PlayerAutocomplete.js" defer></script>
     <script src="js/modules/ui/MatchCard.js?v=3.0" defer></script>
     <script src="js/modules/ui/EventHeader.js?v=3.1_ARCHIVE_BACK" defer></script>
-    <script src="js/modules/ui/PadelMascotBot.js?v=2026.11_NO_BUBBLE" defer></script>
     <script src="js/modules/common/LanguageService.js?v=2026.1" defer></script>
-
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
 
     <!-- Ranking Module -->
     <script src="js/modules/ranking/RankingView.js?v=MODES_HUB_v7_CLEAN" defer></script>
     <script src="js/modules/ranking/RankingController.js?v=TOP10_ELITE_v5_SIDE_SYNC" defer></script>
 
-    <!-- Tienda SomosPadel BCN Module -->
+    <!-- Tienda SomosPadel BCN Module (Service eager for ProShop widget; View/Controller lazy-loaded) -->
     <script src="js/modules/tienda/TiendaService.js?v=20261214_LIT_COUPON_V11" defer></script>
-    <script src="js/modules/tienda/TiendaView.js?v=20261214_LIT_COUPON_V8" defer></script>
-    <script src="js/modules/tienda/TiendaController.js?v=20261212_STORE_V4" defer></script>
-    <script src="js/modules/ui/ContextualDockNav.js?v=3.3_MOBILE_7GRID" defer></script>
+    <script src="js/modules/ui/ContextualDockNav.js?v=20261216_TURBO_V1" defer></script>
 
-    <!-- Community Home Module -->
-    <script src="js/modules/community/CommunityHomeView.js" defer></script>
-    <script src="js/modules/community/CommunityHomeController.js" defer></script>
-
-    <!-- Teams Module -->
-    <script src="js/modules/teams/teams_data_2026.js?v=1" defer></script>
-    <script src="js/modules/teams/teams_data.js?v=14" defer></script>
-    <script src="js/modules/teams/TeamSeasonService.js?v=20261215_AUTO_V2" defer></script>
-    <script src="js/modules/teams/TeamConvocatoriaService.js?v=20261215_DOMAIN_EU" defer></script>
-    <script src="js/modules/teams/TeamConvocatoriaProUI.js?v=2.2" defer></script>
-    <script src="js/modules/teams/TeamConvoHubView.js?v=1.0" defer></script>
+    <!-- Season Campaign Service (used on Dashboard & Teams) -->
     <script src="js/modules/teams/SeasonCampaignService.js?v=2.4" defer></script>
     <script src="js/modules/teams/SeasonCampaignView.js?v=GENDER_COLORS_v1" defer></script>
-    <script src="js/modules/admin-season-campaign.js?v=2.2" defer></script>
-    <script src="js/modules/teams/MatchdayPosterEngine.js?v=20261126_REV1" defer></script>
-    <script src="js/modules/teams/TeamPdfReportService.js?v=20261215_PDF_V1" defer></script>
-    <script src="js/modules/teams/TeamView.js?v=20261215_PDF_V1" defer></script>
-    <script src="js/modules/teams/TeamController.js?v=40_SEASONS_PRO" defer></script>
-    <script src="js/modules/tournaments/TournamentView.js?v=21" defer></script>
-    <script src="js/modules/tournaments/TournamentController.js?v=21" defer></script>
 
-    <!-- Hall of Fame (Records) Module -->
-    <script src="js/modules/records/RecordsView.js?v=20261215_DOMAIN_EU" defer></script>
-    <script src="js/modules/records/RecordsController.js?v=4_SUMMAPADEL" defer></script>
-
-    <!-- Stats & Gamification Module -->
-    <script src="js/modules/stats/AchievementsService.js?v=1.0" defer></script>
-    <script src="js/modules/stats/StatsView.js?v=1.1" defer></script>
-    <script src="js/modules/stats/StatsController.js" defer></script>
-
-    <!-- Agenda Module -->
-    <script src="js/modules/agenda/AgendaView.js" defer></script>
-    <script src="js/modules/agenda/AgendaController.js?v=20261215_DOMAIN_EU" defer></script>
-
-    <!-- Match Story Card (Post-Match Shareable) -->
-    <script src="js/modules/players/MatchStoryCard.js?v=1.4" defer></script>
+    <!-- Player Cards & Scoreboard -->
     <script src="js/modules/players/PlayerHistoryService.js?v=2026.2_REAL_FUT" defer></script>
     <script src="js/modules/players/PadelFutCard.js?v=FUT_PRO_2026_V10_SIDE_SYNC" defer></script>
     <script src="js/modules/court/CourtScoreboard.js?v=RESPONSIVE_MOBILE_v2" defer></script>
@@ -6377,7 +6327,6 @@
 
 })();
 </script>
-<script src="js/modules/seasonal-engine.js?v=20261207_V8" defer></script>
 </body>
 
 </html>

@@ -184,6 +184,10 @@ window.AdminAuth = {
                 if (window.AutoBlogEngine && typeof window.AutoBlogEngine.checkAndGeneratePassive === 'function') {
                     window.AutoBlogEngine.checkAndGeneratePassive();
                 }
+
+                if (window.LazyLoader) {
+                    window.LazyLoader.prefetch(['decorative', 'chronicle', 'matches_results'], 3000);
+                }
             };
 
             if ('requestIdleCallback' in window) {
@@ -303,6 +307,139 @@ window.AdminAuth = {
     }
 };
 
+// --- LAZY LOADING REGISTRY FOR ADMIN ---
+if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function') {
+    window.LazyLoader.registerGroups({
+        xlsx: {
+            scripts: ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js?v=999']
+        },
+        chronicle: {
+            scripts: [
+                'js/modules/ai/TournamentChronicleService.js?v=2.0_AUTO_BLOG',
+                'js/modules/ai/TournamentChronicleModal.js?v=WHITE_CHRONICLE_V3'
+            ]
+        },
+        matches_results: {
+            scripts: [
+                'js/modules/admin-matches.js?v=20260926_EMERGENCY_V7',
+                'js/modules/admin-results.js?v=20260926_EMERGENCY_V7'
+            ]
+        },
+        simulator: {
+            scripts: [
+                'js/modules/logic/TwisterSimulation.js?v=1',
+                'js/admin-simulator.js?v=5000',
+                'js/modules/admin-simulator-view.js?v=5000'
+            ]
+        },
+        analytics: {
+            scripts: [
+                'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+                'https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js',
+                'js/modules/admin-analytics.js?v=ENTERPRISE_SMART_ANALYTICS_v95'
+            ]
+        },
+        open_matches: {
+            scripts: ['js/modules/admin-open-matches.js?v=3']
+        },
+        health_telemetry: {
+            scripts: [
+                'js/modules/admin-database-health.js',
+                'js/modules/admin-fix-players.js',
+                'js/modules/admin-telemetry.js?v=1001'
+            ]
+        },
+        blog: {
+            scripts: [
+                'js/modules/auto-blog-engine.js?v=1003_GEMINI_CASCADE',
+                'js/modules/admin-blog.js?v=1002'
+            ]
+        },
+        tournaments: {
+            scripts: [
+                'js/modules/tournaments/TournamentView.js?v=13',
+                'js/modules/tournaments/TournamentController.js?v=13',
+                'js/modules/admin/AdminTournaments.js?v=1'
+            ]
+        },
+        team_seasons: {
+            scripts: [
+                'js/modules/teams/teams_data_2026.js?v=1',
+                'js/modules/teams/teams_data.js?v=14',
+                'js/modules/teams/TeamSeasonService.js?v=1.7',
+                'js/modules/teams/SeasonCampaignService.js?v=2.3',
+                'js/modules/admin-season-campaign.js?v=2.1',
+                'js/modules/admin-team-seasons.js?v=1.5'
+            ]
+        },
+        sos: {
+            scripts: [
+                'js/modules/common/SosSubstitutesService.js?v=2.2',
+                'js/modules/admin/AdminSosSubstitutes.js?v=2.2'
+            ]
+        },
+        logic_lab: {
+            scripts: [
+                'js/modules/admin/TournamentLogicAuditService.js?v=20260927_V3',
+                'js/modules/admin/AdminTournamentLogicLab.js?v=20260927_V3'
+            ]
+        },
+        tienda: {
+            scripts: [
+                'js/modules/tienda/TiendaService.js?v=20261214_LIT_COUPON_V11',
+                'js/modules/admin-tienda.js?v=20261212_LOGO_UPLOAD'
+            ]
+        },
+        marketing: {
+            scripts: ['js/modules/admin-marketing.js?v=20261011_V1']
+        },
+        saas: {
+            scripts: ['js/modules/admin-saas-tenants.js?v=20261214_SAAS_V1']
+        },
+        network_pulse: {
+            scripts: [
+                'js/modules/core/NetworkPulseService.js',
+                'js/modules/admin/NetworkPulseView.js'
+            ]
+        },
+        notifications_mgr: {
+            scripts: ['js/modules/admin-notifications-manager.js?v=20260926_V2']
+        },
+        playtomic: {
+            scripts: ['js/modules/admin-playtomic.js?v=20261103_V2']
+        },
+        decorative: {
+            scripts: ['js/modules/seasonal-engine.js?v=20261206_V7']
+        }
+    });
+}
+
+const ADMIN_VIEW_LAZY_GROUPS = {
+    users: ['xlsx'],
+    team_seasons: ['team_seasons'],
+    season_campaign: ['team_seasons'],
+    tienda_admin: ['tienda'],
+    partners_cupones: ['tienda'],
+    marketing: ['marketing'],
+    sos_substitutes: ['sos'],
+    logic_lab: ['logic_lab'],
+    playtomic: ['playtomic'],
+    network_pulse: ['network_pulse'],
+    open_matches_mgmt: ['open_matches'],
+    open_matches_create: ['open_matches'],
+    open_matches_results: ['open_matches'],
+    matches: ['matches_results'],
+    entrenos_results: ['matches_results'],
+    analytics: ['analytics', 'xlsx'],
+    blog_posts: ['blog'],
+    database_health: ['health_telemetry', 'xlsx'],
+    system_telemetry: ['health_telemetry', 'xlsx'],
+    tournaments_mgmt: ['tournaments'],
+    saas_tenants: ['saas'],
+    notifications_manager: ['notifications_mgr'],
+    simulator: ['simulator']
+};
+
 // --- NAVIGATION ROUTER ---
 window._currentAdminNavId = 0;
 window._currentAdminView = null;
@@ -370,10 +507,21 @@ window.loadAdminView = async function (rawViewName) {
     }
 
     const content = document.getElementById('content-area');
-    if (content) content.innerHTML = '<div class="loader"></div>';
+    if (content) {
+        if (window.LazyLoader) {
+            window.LazyLoader.renderSkeleton(content, 'admin');
+        } else {
+            content.innerHTML = '<div class="loader"></div>';
+        }
+    }
 
     // ROUTING TABLE
     try {
+        const requiredGroups = ADMIN_VIEW_LAZY_GROUPS[viewName];
+        if (requiredGroups && window.LazyLoader) {
+            await window.LazyLoader.load(requiredGroups);
+            if (navId !== window._currentAdminNavId) return;
+        }
         if ((viewName === 'dashboard_home' || viewName === 'home') && window.AdminViews && window.AdminViews.dashboard_home) {
             await window.AdminViews.dashboard_home();
         }

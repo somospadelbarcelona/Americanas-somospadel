@@ -684,12 +684,17 @@
             } catch (_) {}
         }
 
-        openStore(productId = null) {
+        async openStore(productId = null) {
             try { window.PlayerView?.haptic?.(15); } catch (_) {}
             if (window.Router && typeof window.Router.navigate === 'function') {
                 window.Router.navigate('tienda');
             }
             if (productId) {
+                if (!window.TiendaController && window.LazyLoader) {
+                    try {
+                        await window.LazyLoader.load('tienda');
+                    } catch (_) {}
+                }
                 setTimeout(() => {
                     if (window.TiendaController && typeof window.TiendaController.openProductModal === 'function') {
                         window.TiendaController.openProductModal(productId);

@@ -1242,6 +1242,11 @@ window.launchAIChronicleEntreno = async (id) => {
             }
         }
 
+        if (!window.TournamentChronicleModal && window.LazyLoader) {
+            try {
+                await window.LazyLoader.load('chronicle');
+            } catch (_) {}
+        }
         if (window.TournamentChronicleModal) {
             window.TournamentChronicleModal.open(evt, matches);
         } else {

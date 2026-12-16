@@ -183,6 +183,16 @@
                     action: () => {
                         if (window.TeamView && typeof window.TeamView.openNextMatchesSummaryModal === 'function') {
                             window.TeamView.openNextMatchesSummaryModal();
+                        } else if (window.LazyLoader) {
+                            window.LazyLoader.load('teams')
+                                .then(() => {
+                                    if (window.TeamView && typeof window.TeamView.openNextMatchesSummaryModal === 'function') {
+                                        window.TeamView.openNextMatchesSummaryModal();
+                                    } else {
+                                        window.Router?.navigate('equipos');
+                                    }
+                                })
+                                .catch(() => window.Router?.navigate('equipos'));
                         } else {
                             window.Router?.navigate('equipos');
                         }

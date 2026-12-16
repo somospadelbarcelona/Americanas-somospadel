@@ -1,0 +1,114 @@
+/* ============================================================================
+   SOMOSPADEL TURBO ENGINE - GPU-Accelerated Skeletons & Content Visibility
+   ============================================================================ */
+
+@keyframes sp-turbo-shimmer {
+    0% {
+        transform: translate3d(-100%, 0, 0);
+    }
+    100% {
+        transform: translate3d(100%, 0, 0);
+    }
+}
+
+@keyframes sp-turbo-fade-in {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 6px, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.sp-skel-wrap {
+    padding: 16px;
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: sp-turbo-fade-in 0.18s ease-out both;
+}
+
+.sp-skel-shimmer {
+    position: relative;
+    overflow: hidden;
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 16px;
+    will-change: transform;
+}
+
+.sp-skel-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translate3d(-100%, 0, 0);
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.28) 50%,
+        transparent 100%
+    );
+    animation: sp-turbo-shimmer 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sp-skel-header {
+    height: 64px;
+    border-radius: 18px;
+}
+
+.sp-skel-line {
+    height: 16px;
+    border-radius: 8px;
+}
+
+.sp-skel-line-w60 {
+    width: 60%;
+}
+
+.sp-skel-pill-row {
+    display: flex;
+    gap: 10px;
+}
+
+.sp-skel-pill {
+    flex: 1;
+    height: 38px;
+    border-radius: 999px;
+}
+
+.sp-skel-card {
+    height: 112px;
+    border-radius: 18px;
+}
+
+.sp-skel-card-tall {
+    height: 184px;
+}
+
+.sp-skel-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+}
+
+/* Rendering Acceleration for long event/admin lists */
+.entreno-card-item,
+.americana-card-item,
+.event-card,
+.finished-archive-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 140px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sp-skel-shimmer::after {
+        animation: none;
+    }
+    .sp-skel-wrap {
+        animation: none;
+    }
+}

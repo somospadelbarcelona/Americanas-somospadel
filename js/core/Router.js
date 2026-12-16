@@ -5,6 +5,135 @@
 (function () {
     class Router {
         constructor() {
+            this._navSeq = 0;
+            this._prefetchStarted = false;
+
+            if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function') {
+                window.LazyLoader.registerGroups({
+                    teams: {
+                        styles: ['css/teams-pro.css?v=20261215_PDF_V1'],
+                        scripts: [
+                            'js/modules/captain/CaptainService.js',
+                            'js/modules/captain/CaptainView.js',
+                            'js/modules/teams/teams_data_2026.js?v=1',
+                            'js/modules/teams/teams_data.js?v=14',
+                            'js/modules/teams/TeamSeasonService.js?v=20261215_AUTO_V2',
+                            'js/modules/teams/TeamConvocatoriaService.js?v=20261215_DOMAIN_EU',
+                            'js/modules/teams/TeamConvocatoriaProUI.js?v=2.2',
+                            'js/modules/teams/TeamConvoHubView.js?v=1.0',
+                            'js/modules/admin-season-campaign.js?v=2.2',
+                            'js/modules/teams/MatchdayPosterEngine.js?v=20261126_REV1',
+                            'js/modules/teams/TeamPdfReportService.js?v=20261215_PDF_V1',
+                            'js/modules/teams/TeamView.js?v=20261215_PDF_V1',
+                            'js/modules/teams/TeamController.js?v=40_SEASONS_PRO'
+                        ]
+                    },
+                    tienda: {
+                        styles: ['css/tienda.css?v=20261215_SUBNAV_PRO_V1'],
+                        scripts: [
+                            'js/modules/tienda/TiendaView.js?v=20261214_LIT_COUPON_V8',
+                            'js/modules/tienda/TiendaController.js?v=20261212_STORE_V4'
+                        ]
+                    },
+                    community: {
+                        scripts: [
+                            'js/modules/community/CommunityHomeView.js',
+                            'js/modules/community/CommunityHomeController.js'
+                        ]
+                    },
+                    tournaments: {
+                        scripts: [
+                            'js/modules/tournaments/TournamentView.js?v=21',
+                            'js/modules/tournaments/TournamentController.js?v=21'
+                        ]
+                    },
+                    records: {
+                        scripts: [
+                            'js/modules/records/RecordsView.js?v=20261215_DOMAIN_EU',
+                            'js/modules/records/RecordsController.js?v=4_SUMMAPADEL'
+                        ]
+                    },
+                    agenda: {
+                        scripts: [
+                            'js/modules/agenda/AgendaView.js',
+                            'js/modules/agenda/AgendaController.js?v=20261215_DOMAIN_EU'
+                        ]
+                    },
+                    live: {
+                        scripts: [
+                            'https://cdn.jsdelivr.net/npm/chart.js',
+                            'js/modules/americanas/ControlTowerStandings.js?v=CLEAN_STANDINGS_V2',
+                            'js/modules/americanas/ControlTowerBrackets.js?v=5.0',
+                            'js/modules/americanas/ControlTowerStats.js?v=5.2',
+                            'js/modules/americanas/ControlTowerReport.js',
+                            'js/modules/americanas/ControlTowerSummary.js?v=WHITE_FLYER_HD_V3',
+                            'js/modules/americanas/ControlTowerView.js?v=4049_ARCHIVE_HISTORICAL_FIX',
+                            'js/modules/americanas/TVView.js?v=2.0',
+                            'js/modules/americanas/EntrenoLiveView.js'
+                        ]
+                    },
+                    archive: {
+                        scripts: [
+                            'js/modules/americanas/ArchiveExportService.js?v=20261214_EXPORT_PRO_V2',
+                            'js/modules/americanas/FinishedArchiveView.js?v=20261214_ARCHIVE_HEADER_CLEAN_V2',
+                            'js/modules/ai/TournamentChronicleService.js?v=2.0_AUTO_BLOG',
+                            'js/modules/ai/TournamentChronicleModal.js?v=ATTRACTIVE_CHRONICLE_EMOJIS_V5'
+                        ]
+                    },
+                    stats_charts: {
+                        scripts: [
+                            'https://cdn.jsdelivr.net/npm/chart.js',
+                            'js/modules/stats/StatsView.js?v=1.1',
+                            'js/modules/stats/StatsController.js'
+                        ]
+                    },
+                    capture: {
+                        scripts: [
+                            'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+                            'js/modules/players/MatchStoryCard.js?v=1.4'
+                        ]
+                    },
+                    decorative: {
+                        scripts: [
+                            'js/modules/ui/PadelMascotBot.js?v=2026.11_NO_BUBBLE',
+                            'js/modules/seasonal-engine.js?v=20261207_V8'
+                        ]
+                    }
+                });
+            }
+
+            if (!window.ControlTowerView) {
+                window.ControlTowerView = {
+                    _isStub: true,
+                    prepareLoad(id) {
+                        window._pendingLiveEventId = id;
+                    }
+                };
+            }
+
+            this.routeLazyGroups = {
+                teams: ['teams'],
+                equipos: ['teams'],
+                my_team: ['teams'],
+                convo: ['teams'],
+                convocatorias: ['teams'],
+                tienda: ['tienda'],
+                shop: ['tienda'],
+                comunidad: ['community'],
+                community: ['community'],
+                community_home: ['community'],
+                tournaments: ['tournaments'],
+                records: ['records'],
+                agenda: ['agenda'],
+                live: ['live'],
+                'live-entreno': ['live'],
+                finished: ['archive'],
+                finished_americanas: ['archive'],
+                results: ['archive'],
+                profile: ['stats_charts'],
+                ranking: ['stats_charts']
+            };
+
             this.routes = {
                 'dashboard': () => this.renderDashboard(),
                 'journal': () => this.renderDashboard(),
@@ -26,7 +155,13 @@
                     }
                     this.executeControllerInit('PlayerController', 'profile');
                 },
-                'live': () => this.executeControllerInit('ControlTowerView', 'live', (c) => c.handleLiveRoute()),
+                'live': () => this.executeControllerInit('ControlTowerView', 'live', (c) => {
+                    if (window._pendingLiveEventId && typeof c.prepareLoad === 'function' && !c._isStub) {
+                        c.prepareLoad(window._pendingLiveEventId);
+                        window._pendingLiveEventId = null;
+                    }
+                    c.handleLiveRoute();
+                }),
                 'live-entreno': () => this.executeControllerInit('EntrenoLiveView', 'live-entreno', (c) => c.handleRoute()),
                 'ranking': () => {
                     if (window.SubnavManager) {
@@ -143,7 +278,7 @@
 
         executeControllerInit(controllerName, route, customAction = null, retries = 0) {
             const controller = window[controllerName];
-            if (controller) {
+            if (controller && !controller._isStub) {
                 try {
                     if (typeof customAction === 'function') {
                         customAction(controller);
@@ -157,8 +292,12 @@
             } else if (retries < 80) {
                 if (retries === 4) {
                     const content = document.getElementById('content-area');
-                    if (content && !content.querySelector('.loader')) {
-                        content.innerHTML = '<div class="loader-container" style="display:flex; justify-content:center; align-items:center; height:50vh;"><div class="loader"></div></div>';
+                    if (content && !content.querySelector('.sp-skel-wrap') && !content.querySelector('.loader')) {
+                        if (window.LazyLoader) {
+                            window.LazyLoader.renderSkeleton(content, 'cards');
+                        } else {
+                            content.innerHTML = '<div class="loader-container" style="display:flex; justify-content:center; align-items:center; height:50vh;"><div class="loader"></div></div>';
+                        }
                     }
                 }
                 setTimeout(() => this.executeControllerInit(controllerName, route, customAction, retries + 1), 50);
@@ -189,8 +328,12 @@
             } else if (retries < 80) {
                 if (retries === 4) {
                     const content = document.getElementById('content-area');
-                    if (content && !content.querySelector('.loader')) {
-                        content.innerHTML = '<div class="loader-container" style="display:flex; justify-content:center; align-items:center; height:50vh;"><div class="loader"></div></div>';
+                    if (content && !content.querySelector('.sp-skel-wrap') && !content.querySelector('.loader')) {
+                        if (window.LazyLoader) {
+                            window.LazyLoader.renderSkeleton(content, 'cards');
+                        } else {
+                            content.innerHTML = '<div class="loader-container" style="display:flex; justify-content:center; align-items:center; height:50vh;"><div class="loader"></div></div>';
+                        }
                     }
                 }
                 setTimeout(() => this.handleControllerTab(controllerName, tabName, retries + 1), 50);
@@ -354,17 +497,48 @@
             // 📡 Telemetría Inteligente de Secciones (Lo más visto y lo menos visto)
             this.trackRouteView(route);
 
-            // Execute View Logic
+            // Execute View Logic (with on-demand LazyLoader support + Skeleton UI)
+            const mySeq = ++this._navSeq;
             const viewAction = this.routes[route];
-            if (viewAction) {
-                try {
-                    viewAction();
-                } catch (error) {
-                    console.error(`[Router] Error executing route ${route}:`, error);
-                    this.renderError(route, error);
+            const lazyGroups = (this.routeLazyGroups && this.routeLazyGroups[route]) || null;
+            const needsLazyLoad = Boolean(
+                lazyGroups &&
+                window.LazyLoader &&
+                lazyGroups.some((g) => !window.LazyLoader.isLoaded(g))
+            );
+
+            const runView = () => {
+                if (this._navSeq !== mySeq) return;
+                if (viewAction) {
+                    try {
+                        viewAction();
+                    } catch (error) {
+                        console.error(`[Router] Error executing route ${route}:`, error);
+                        this.renderError(route, error);
+                    }
+                } else {
+                    this.renderPlaceholder(route);
                 }
+                if (!this._prefetchStarted && window.LazyLoader) {
+                    this._prefetchStarted = true;
+                    window.LazyLoader.prefetch(['decorative', 'capture', 'archive', 'community', 'live'], 2200);
+                }
+            };
+
+            if (needsLazyLoad) {
+                const skelVariant = (route === 'live' || route === 'live-entreno') ? 'live'
+                    : (route === 'tienda' || route === 'shop') ? 'tienda'
+                    : 'cards';
+                window.LazyLoader.renderSkeleton('content-area', skelVariant);
+                window.LazyLoader.load(lazyGroups)
+                    .then(runView)
+                    .catch((err) => {
+                        if (this._navSeq !== mySeq) return;
+                        console.error(`[Router] Error lazy-loading route ${route}:`, err);
+                        this.renderError(route, err);
+                    });
             } else {
-                this.renderPlaceholder(route);
+                runView();
             }
 
             // History Management

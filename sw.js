@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.12.16-firestore-fix-v29';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.16-turbo-v30';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [
@@ -15,6 +15,8 @@ const PRECACHE_ASSETS = [
     './index.html',
     './admin.html',
     './manifest.json',
+    './js/core/LazyLoader.js',
+    './css/skeleton-turbo.css',
     './js/tournament-engine/DecisionLogger.js',
     './js/tournament-engine/TournamentConstraints.js',
     './js/tournament-engine/FeasibilityValidator.js',
@@ -71,6 +73,65 @@ const EXCLUDED_HOSTS = [
     'www.googleapis.com',
     'api.openai.com'
 ];
+
+// Imágenes con versión WebP verificada en disco para entrega transparente sin cambiar URLs en BD
+const WEBP_MANIFEST = new Set([
+    '/img/agents_3d/app_chrono.png',
+    '/img/agents_3d/app_kira.png',
+    '/img/agents_3d/app_vera.png',
+    '/img/agents_3d/ceo_nexus.png',
+    '/img/agents_3d/coord_orion.png',
+    '/img/ai_avatar_babolat.png',
+    '/img/americana-mixed.png',
+    '/img/americana-night.png',
+    '/img/americana-pro.png',
+    '/img/ball-femenina.png',
+    '/img/ball-masculina.png',
+    '/img/ball-mixta.png',
+    '/img/ball.png',
+    '/img/blog/padel_carbon_macro.jpg',
+    '/img/blog/padel_doubles_team.jpg',
+    '/img/blog/padel_hydration_bench.jpg',
+    '/img/blog/padel_night_tournament.jpg',
+    '/img/blog/padel_sunset_smash.jpg',
+    '/img/blog/padel_training_clinic.jpg',
+    '/img/blog/padel_volley_net.jpg',
+    '/img/blog/padel_warmup_health.jpg',
+    '/img/blog_action_smash.png',
+    '/img/blog_ball_glass.png',
+    '/img/blog_club_lounge.png',
+    '/img/blog_court_night.png',
+    '/img/blog_padel_health.jpg',
+    '/img/blog_padel_nutrition.jpg',
+    '/img/blog_padel_trophy.jpg',
+    '/img/blog_padel_twister_team.jpg',
+    '/img/blog_player_victory.png',
+    '/img/blog_racket_ball.png',
+    '/img/brain_ball_mascot_3d.png',
+    '/img/cem_tennis_hospitalet.png',
+    '/img/dossier_app_marcador.png',
+    '/img/dossier_app_presentation.png',
+    '/img/dossier_app_tienda.png',
+    '/img/dossier_app_tienda_catalogo.png',
+    '/img/dossier_p3_m5_tienda.jpg',
+    '/img/dossier_p8_americanas_pro.png',
+    '/img/dossier_p8_comunidad_365.png',
+    '/img/dossier_p8_tu_marca_pista.png',
+    '/img/dossier_paso1_demo.png',
+    '/img/dossier_paso2_branding.png',
+    '/img/dossier_paso3_formacion.png',
+    '/img/dossier_paso4_lanzamiento.png',
+    '/img/flyer-lit-somospadel.png',
+    '/img/flyer_temporada_2027.jpg',
+    '/img/logo.png',
+    '/img/logo_neon.png',
+    '/img/logo_somospadel.png',
+    '/img/new_play_padel_pro.png',
+    '/img/official_ball_logo.png',
+    '/img/padel-event.jpg',
+    '/img/pista_padel_azul.png',
+    '/img/portfolio_agenda.png'
+]);
 
 // ============================================================================
 // CICLO DE VIDA: INSTALACIÓN
@@ -201,6 +262,30 @@ self.addEventListener('fetch', (event) => {
     if (isCriticalLogicScript) {
         event.respondWith(handleNetworkFirstLogic(request));
         return;
+    }
+
+    // 5.8 Entrega transparente WebP para imágenes pesadas locales si el navegador lo soporta
+    if (
+        url.origin === self.location.origin &&
+        /\.(png|jpe?g)$/i.test(url.pathname) &&
+        (request.headers.get('Accept') || '').includes('image/webp')
+    ) {
+        let decodedPath = url.pathname;
+        try { decodedPath = decodeURIComponent(url.pathname); } catch (_) {}
+        const imgIdx = decodedPath.indexOf('/img/');
+        const manifestKey = imgIdx !== -1 ? decodedPath.slice(imgIdx) : decodedPath;
+        if (WEBP_MANIFEST.has(manifestKey)) {
+            const webpUrl = url.origin + url.pathname.replace(/\.(png|jpe?g)$/i, '.webp') + url.search;
+            const webpRequest = new Request(webpUrl, {
+                method: 'GET',
+                headers: request.headers,
+                mode: request.mode === 'navigate' ? 'same-origin' : request.mode,
+                credentials: request.credentials,
+                redirect: request.redirect
+            });
+            event.respondWith(handleImageWithWebpFallback(request, webpRequest));
+            return;
+        }
     }
 
     // 6. Estrategia STALE-WHILE-REVALIDATE: Imágenes, CSS, JS locales estándar
@@ -364,6 +449,16 @@ async function handleCacheFirst(request) {
         console.warn('🎾 [SW] Fallo al obtener recurso font/cache-first offline:', request.url);
         return new Response('', { status: 408, statusText: 'Offline' });
     }
+}
+
+async function handleImageWithWebpFallback(originalRequest, webpRequest) {
+    try {
+        const res = await handleStaleWhileRevalidate(webpRequest);
+        if (res && (res.ok || res.type === 'opaque')) {
+            return res;
+        }
+    } catch (_) {}
+    return handleStaleWhileRevalidate(originalRequest);
 }
 
 /**
