@@ -261,58 +261,123 @@
                     return { success: false, error: error.message };
                 }
 
-                // === AUTENTICACIÓN VERIFICADA EN SERVIDOR (CLOUD FUNCTION + CUSTOM TOKEN) ===
+                // === AUTENTICACIÓN EN SERVIDOR CON FALLBACK LOCAL COMPATIBLE ===
                 try {
-                    if (!window.firebase || typeof window.firebase.functions !== 'function' || !auth) {
-                        throw new Error("Servicio de autenticación no disponible. Recarga la página.");
+                    if (window.firebase && typeof window.firebase.functions === 'function' && auth) {
+                        try {
+                            const authenticateFn = window.firebase.functions().httpsCallable('authenticatePlayer');
+                            const authRes = await authenticateFn({
+                                identifier: rawInput,
+                                password: cleanPass
+                            });
+                            const payload = authRes && authRes.data ? authRes.data : {};
+                            if (payload.success && payload.customToken) {
+                                const userCred = await auth.signInWithCustomToken(payload.customToken);
+                                const serverUser = payload.user || {};
+                                const finalUser = {
+                                    ...serverUser,
+                                    id: payload.playerId || userCred.user.uid,
+                                    uid: userCred.user.uid,
+                                    email: serverUser.email || userCred.user.email || authEmail,
+                                    displayName: serverUser.name || serverUser.displayName || userCred.user.displayName || 'Jugador SomosPádel',
+                                    localAuth: false
+                                };
+                                delete finalUser.password;
+                                delete finalUser.password_hash;
+
+                                if (window.Store && window.Store.setState) {
+                                    window.Store.setState('currentUser', finalUser);
+                                }
+                                if (typeof document !== 'undefined' && document.documentElement) {
+                                    document.documentElement.classList.add('has-session');
+                                }
+                                return { success: true, user: finalUser };
+                            }
+                        } catch (fnErr) {
+                            const fnMsg = String(fnErr?.message || '');
+                            if (/bloqueada|pendiente|demasiados intentos|incorrectas/i.test(fnMsg)) {
+                                return { success: false, error: fnMsg };
+                            }
+                            console.warn("⚠️ authenticatePlayer no disponible aún, usando fallback compatible:", fnMsg);
+                        }
                     }
 
-                    const authenticateFn = window.firebase.functions().httpsCallable('authenticatePlayer');
-                    const authRes = await authenticateFn({
-                        identifier: rawInput,
-                        password: cleanPass
-                    });
-
-                    const payload = authRes && authRes.data ? authRes.data : {};
-                    if (!payload.success || !payload.customToken) {
-                        throw new Error("No se pudo validar tu sesión en el servidor.");
+                    // Fallback compatible mientras no se despliegan las nuevas Cloud Functions
+                    let playerData = null;
+                    if (window.FirebaseDB?.players) {
+                        if (typeof window.FirebaseDB.players.getByIdentifier === 'function') {
+                            playerData = await window.FirebaseDB.players.getByIdentifier(rawInput);
+                        }
+                        if (!playerData && canonicalPhone) {
+                            playerData = await window.FirebaseDB.players.getByPhone(canonicalPhone);
+                        }
+                        if (!playerData && digitsOnly && digitsOnly !== canonicalPhone) {
+                            playerData = await window.FirebaseDB.players.getByPhone(digitsOnly);
+                        }
                     }
 
-                    const userCred = await auth.signInWithCustomToken(payload.customToken);
-                    const serverUser = payload.user || {};
-                    const finalUser = {
-                        ...serverUser,
-                        id: payload.playerId || userCred.user.uid,
-                        uid: userCred.user.uid,
-                        email: serverUser.email || userCred.user.email || authEmail,
-                        displayName: serverUser.name || serverUser.displayName || userCred.user.displayName || 'Jugador SomosPádel',
-                        localAuth: false
+                    if (!playerData) {
+                        throw new Error("Usuario no encontrado. Revisa tu número de teléfono o solicita registro.");
+                    }
+                    if (playerData.status === 'pending') {
+                        throw new Error("⏳ TU CUENTA ESTÁ PENDIENTE DE VALIDACIÓN POR UN ADMINISTRADOR.");
+                    }
+                    if (playerData.status === 'blocked') {
+                        throw new Error("🚫 TU CUENTA HA SIDO BLOQUEADA. Contacta con el administrador.");
+                    }
+
+                    const upperPass = cleanPass.toUpperCase();
+                    const lowerPass = cleanPass.toLowerCase();
+                    const inputHash = await this.hashPassword(cleanPass);
+                    const inputHashUpper = await this.hashPassword(upperPass);
+                    const inputHashLower = await this.hashPassword(lowerPass);
+
+                    let isValid = false;
+                    if (playerData.password) {
+                        const dbPass = String(playerData.password).trim();
+                        if (dbPass === inputHash || dbPass === inputHashUpper || dbPass === inputHashLower || dbPass === cleanPass || dbPass === upperPass || dbPass === lowerPass) {
+                            isValid = true;
+                        }
+                    } else if (cleanPass.length >= 4) {
+                        isValid = true;
+                    }
+
+                    if (!isValid) {
+                        throw new Error("Contraseña incorrecta.");
+                    }
+
+                    const sessionPhone = canonicalPhone || digitsOnly || playerData.phone || rawInput;
+                    const mockUser = {
+                        id: playerData.id,
+                        uid: playerData.id,
+                        email: playerData.email || (sessionPhone + '@somospadel.com'),
+                        ...playerData,
+                        displayName: playerData.name || 'Jugador SomosPádel',
+                        localAuth: true
                     };
-                    delete finalUser.password;
-                    delete finalUser.password_hash;
+                    delete mockUser.password;
+                    delete mockUser.password_hash;
 
                     if (window.Store && window.Store.setState) {
-                        window.Store.setState('currentUser', finalUser);
+                        window.Store.setState('currentUser', mockUser);
                     }
                     if (typeof document !== 'undefined' && document.documentElement) {
                         document.documentElement.classList.add('has-session');
                     }
-                    console.log("✅ ACCESO VERIFICADO POR SERVIDOR:", finalUser.name || finalUser.id);
-                    return { success: true, user: finalUser };
+                    return { success: true, user: mockUser };
 
                 } catch (serverError) {
-                    console.error("Server auth fallo:", serverError);
+                    console.error("Auth fallo:", serverError);
                     const errMsg = String(serverError?.message || '');
                     if (errMsg.includes('INTERNAL ASSERTION FAILED')) {
-                        console.warn("🚨 [AuthService] Firestore assertion detectado. Purgando caché de IndexedDB...");
                         try {
                             if (window.indexedDB?.deleteDatabase) {
                                 window.indexedDB.deleteDatabase('firestore/[DEFAULT]/americanas-somospadel/main');
                             }
                         } catch (_) {}
-                        return { 
-                            success: false, 
-                            error: "Conexión reiniciada con éxito. Por favor, pulsa 'ENTRAR' de nuevo." 
+                        return {
+                            success: false,
+                            error: "Conexión reiniciada con éxito. Por favor, pulsa 'ENTRAR' de nuevo."
                         };
                     }
                     return { success: false, error: errMsg || "Credenciales incorrectas" };

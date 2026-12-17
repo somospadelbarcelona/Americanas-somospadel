@@ -1629,25 +1629,25 @@
                 onsubmit="event.preventDefault(); document.getElementById('admin-login-btn').click(); return false;">
                 <div class="form-group">
                     <label
-                        style="color: rgba(255,255,255,0.7); text-align: left; width: 100%; letter-spacing: 1px;">TELÉFONO
-                        O EMAIL DE ACCESO</label>
-                    <input type="text" name="identifier" id="admin-login-identifier" placeholder="Ej: 600123456" class="pro-input"
-                        style="text-align: left; font-size: 1rem; font-weight: 700; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); color: #fff;"
-                        required autofocus autocomplete="username">
+                        style="color: rgba(255,255,255,0.7); text-align: center; width: 100%; letter-spacing: 1px;">CLAVE
+                        DE ACCESO</label>
+                    <input type="password" name="pin" id="pin-input" placeholder="••••••" class="pro-input"
+                        style="text-align: center; letter-spacing: 8px; font-size: 1.6rem; font-weight: 900; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); color: var(--brand-neon, #ccff00);"
+                        required autofocus autocomplete="off">
                 </div>
 
-                <div class="form-group" style="margin-top: 12px;">
-                    <label
-                        style="color: rgba(255,255,255,0.7); text-align: left; width: 100%; letter-spacing: 1px;">CONTRASEÑA</label>
-                    <input type="password" name="password" id="admin-login-password" placeholder="••••••••" class="pro-input"
-                        style="text-align: left; font-size: 1rem; font-weight: 700; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); color: var(--brand-neon, #ccff00);"
-                        required autocomplete="current-password">
+                <div class="form-group"
+                    style="flex-direction: row; align-items: center; gap: 10px; margin-top: 15px; justify-content: center;">
+                    <input type="checkbox" name="remember" id="remember-me" style="width: auto;">
+                    <label for="remember-me"
+                        style="margin: 0; color: rgba(255,255,255,0.8); font-size: 0.8rem;">Mantener sesión
+                        iniciada</label>
                 </div>
 
                 <button type="button" id="admin-login-btn" class="btn-primary-pro"
-                    onclick="const idVal = (document.getElementById('admin-login-identifier')?.value || '').trim(); const pwVal = (document.getElementById('admin-login-password')?.value || '').trim(); if(window.AdminAuth) { window.AdminAuth.login(idVal, pwVal); } else { alert('Error: AdminAuth no cargado'); }"
+                    onclick="const val = document.getElementById('pin-input').value; if(window.AdminAuth) { window.AdminAuth.login(val); } else { alert('Error: AdminAuth no cargado'); }"
                     style="width: 100%; padding: 1.2rem; margin-top: 1.5rem; font-size: 1.1rem; letter-spacing: 2px;">ENTRAR
-                    AL PANEL 🚀</button>
+                    A LA APP 🚀</button>
 
                 <div id="admin-login-error"
                     style="color: var(--danger); margin-top: 1.2rem; text-align: center; font-size: 0.85rem; font-weight: 700; min-height: 20px;">

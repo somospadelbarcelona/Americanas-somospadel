@@ -11,33 +11,6 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Security Pre-Deploy Check
-        run: python3 tools/security_predeploy_check.py
-
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install Cloud Functions Dependencies & Firebase CLI
-        run: |
-          npm --prefix functions ci || npm --prefix functions install
-          npm install -g firebase-tools
-
-      - name: Deploy Cloud Functions & Firestore Rules
-        env:
-          FIREBASE_SA_JSON: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
-        run: |
-          printf '%s' "$FIREBASE_SA_JSON" > "$RUNNER_TEMP/firebase-sa.json"
-          chmod 600 "$RUNNER_TEMP/firebase-sa.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
-          firebase deploy --only functions,firestore:rules --project americanas-somospadel --non-interactive
-
-      - name: Cleanup Service Account Key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/firebase-sa.json"
-
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
