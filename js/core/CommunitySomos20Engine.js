@@ -23,6 +23,7 @@
     const STORAGE_DAILY_OPS_DONE_KEY = 'sp_c20_daily_ops_done_v1';
     const STORAGE_OFFICE_FEED_KEY = 'sp_c20_office_feed_v1';
     const STORAGE_CUSTOM_DAILY_OPS_KEY = 'sp_c20_custom_daily_ops_v1';
+    const STORAGE_AUTO_HISTORY_KEY = 'sp_c20_auto_history_v1';
     const STORAGE_GEMINI_KEY = 'somospadel_gemini_api_key';
     const STORAGE_GEMINI_MODEL_KEY = 'somospadel_gemini_model';
     const GEMINI_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
@@ -678,6 +679,8 @@
                 this.diagnosis.dismissedCount = Math.max(0, total - this.diagnosis.recommendations.length);
             }
             this.lastAutonomousDecision = this._loadLocal(STORAGE_DECISION_KEY, null);
+            const savedAutoHistory = this._loadLocal(STORAGE_AUTO_HISTORY_KEY, []);
+            this.autopilotHistory = Array.isArray(savedAutoHistory) ? savedAutoHistory.filter(Boolean).slice(0, 30) : [];
             this.livePulse = null;
             this.lastGeminiMeta = null;
             this.isRunning = false;
@@ -757,11 +760,47 @@
             if (!id) return;
             if (!this.deletedIds.includes(id)) {
                 this.deletedIds.push(id);
-                if (this.deletedIds.length > 300) {
-                    this.deletedIds = this.deletedIds.slice(-300);
+                if (this.deletedIds.length > 500) {
+                    this.deletedIds = this.deletedIds.slice(-500);
                 }
                 this._saveLocal(STORAGE_DELETED_KEY, this.deletedIds);
             }
+        }
+
+        _recordAutopilotRun({ playId = null, topic = null, angleId = null, codename = null } = {}) {
+            if (!playId && !topic && !codename) return;
+            if (!Array.isArray(this.autopilotHistory)) this.autopilotHistory = [];
+            this.autopilotHistory.unshift({
+                playId: playId || null,
+                topic: topic || null,
+                angleId: angleId || null,
+                codename: codename || null,
+                ts: new Date().toISOString()
+            });
+            if (this.autopilotHistory.length > 30) {
+                this.autopilotHistory = this.autopilotHistory.slice(0, 30);
+            }
+            this._saveLocal(STORAGE_AUTO_HISTORY_KEY, this.autopilotHistory);
+        }
+
+        _getRecentAvoidSummary() {
+            const seen = new Set();
+            const list = [];
+            (this.autopilotHistory || []).slice(0, 10).forEach(h => {
+                const label = (h && (h.codename || h.playId)) ? String(h.codename || h.playId).trim() : '';
+                if (label && !seen.has(label)) {
+                    seen.add(label);
+                    list.push(label);
+                }
+            });
+            (this.contentItems || []).slice(0, 15).forEach(it => {
+                const label = (it && (it.campaignName || it.title)) ? String(it.campaignName || it.title).trim() : '';
+                if (label && !seen.has(label) && list.length < 10) {
+                    seen.add(label);
+                    list.push(label);
+                }
+            });
+            return list.slice(0, 10);
         }
 
         subscribe(fn) {
@@ -879,6 +918,10 @@
                         this.officeFeed = data.officeFeed.filter(Boolean).slice(0, 40);
                         this._saveLocal(STORAGE_OFFICE_FEED_KEY, this.officeFeed);
                     }
+                    if ((!this.autopilotHistory || this.autopilotHistory.length === 0) && Array.isArray(data.autopilotHistory)) {
+                        this.autopilotHistory = data.autopilotHistory.filter(Boolean).slice(0, 30);
+                        this._saveLocal(STORAGE_AUTO_HISTORY_KEY, this.autopilotHistory);
+                    }
                 }
 
                 const contentSnap = await window.db.collection('community_20_content')
@@ -915,6 +958,7 @@
                         boardroom: this.boardroom,
                         dismissedRecommendationIds: this.dismissedRecommendationIds,
                         customDailyOps: this.customDailyOps,
+                        autopilotHistory: (this.autopilotHistory || []).slice(0, 25),
                         officeFeed: (this.officeFeed || []).slice(0, 20),
                         updatedAt: new Date().toISOString()
                     }, { merge: true }),
@@ -2378,42 +2422,220 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
         // ========================================================
         decideBestActionAutonomously(pulse, diagnosis) {
             const p = pulse || this.livePulse || {};
-            let decision = null;
+            const totalPlayers = p.totalPlayers || 0;
+            const noLvl = p.playersWithoutLevel || 0;
+            const openAms = p.openAmericanas ? p.openAmericanas.length : 0;
+            const openEnts = p.openEntrenos ? p.openEntrenos.length : 0;
+            const incompleteMatches = p.incompleteOpenMatches ? p.incompleteOpenMatches.length : 0;
+            const lowFillList = Array.isArray(p.lowFillEvents) ? p.lowFillEvents : [];
 
-            if (p.lowFillEvents && p.lowFillEvents.length > 0 && p.lowFillEvents[0].fillPct < 65) {
-                const ev = p.lowFillEvents[0];
-                decision = {
+            const candidates = [];
+
+            // 1. Hasta 3 eventos reales con plazas libres
+            lowFillList.slice(0, 3).forEach((ev, idx) => {
+                candidates.push({
+                    playId: `play_fill_${ev.id}`,
                     intentId: 'fill_events',
+                    preferredMode: 'growth_marketing',
+                    preferredTopic: 'americanas',
+                    targetEvent: ev,
+                    urgencyBonus: ev.fillPct < 60 ? 22 : (14 - idx * 3),
                     title: `Llenar "${ev.name}" (${ev.fillPct}% ocupado)`,
-                    reason: `NEXUS detectó ${ev.free} plazas disponibles en ${ev.club}. Activa Campaña de Llenado (Push + WhatsApp + Flyer + Previa).`,
-                    missionPrompt: `Llenar las plazas de nuestra próxima americana "${ev.name}" en ${ev.club} usando Campana App, WhatsApp y Reels.`
-                };
-            } else if ((p.totalPlayers || 0) < 120) {
-                decision = {
-                    intentId: 'acquisition_whatsapp',
-                    title: `Captación Masiva WhatsApp → App (${p.totalPlayers || 0} jugadores)`,
-                    reason: `Prioridad nº1: hacer crecer la base de jugadores registrados desde grupos de WhatsApp con Flyer HD + mensajes listos + reto referidos.`,
-                    missionPrompt: 'Dar a conocer la app a todos los jugadores que tengo en grupos de WhatsApp, necesito subir el número de jugadores registrados en la app.'
-                };
-            } else if ((p.blogPostsCount || 0) === 0 || (p.daysSinceLastBlogPost !== null && p.daysSinceLastBlogPost >= 4)) {
-                decision = {
-                    intentId: 'app_engagement',
-                    title: 'Reactivar Portada App con Valor (Táctica + Salud + Ranking)',
-                    reason: `La portada lleva ${(p.daysSinceLastBlogPost ?? 'varios')} días sin actualizarse; los agentes publican táctica, salud física y ranking real.`,
-                    missionPrompt: 'Crear contenido de alto valor dentro de la App: táctica pro, salud física, destacado de ranking ELO y Tienda.'
-                };
-            } else {
-                decision = {
-                    intentId: 'b2b_clubs',
-                    title: 'Expansión B2B: Nuevos Clubes & Patrocinadores Barcelona',
-                    reason: `Comunidad estable (${p.totalPlayers} jugadores) y eventos cubiertos: momento ideal para captar nuevos clubes colaboradores.`,
-                    missionPrompt: 'Preparar campaña comercial B2B para enviar el dossier a nuevos clubes y patrocinadores en Barcelona.'
-                };
+                    reason: `NEXUS detectó ${ev.free} plazas libres en ${ev.club}. Campaña dirigida a nivel compatible con WhatsApp, Flyer HD y Push.`,
+                    missionPrompt: `Llenar las plazas de nuestra próxima ${ev.kind || 'americana'} "${ev.name}" en ${ev.club} usando Campana App, WhatsApp y Reels.`
+                });
+            });
+
+            // 2. Evolución Entrenos 3.0 (Academia Modular & Bonos)
+            candidates.push({
+                playId: 'play_entrenos_academia',
+                intentId: 'product_innovation',
+                preferredMode: 'product_innovation',
+                preferredTopic: 'entrenos',
+                targetEvent: null,
+                urgencyBonus: openEnts <= 2 ? 12 : 7,
+                title: 'Academia Modular de Entrenos & Bonos Recurrentes',
+                reason: `Solo ${openEnts} entreno(s) activos frente a ${openAms} americanas. Oportunidad directa de ingresos recurrentes entre semana.`,
+                missionPrompt: 'Como podemos mejorar la seccion de entrenos en la App y en los clubes para conseguir alumnos recurrentes y cero pistas cojas'
+            });
+
+            // 3. Nueva Liga Nocturna / Afterwork Empresas
+            candidates.push({
+                playId: 'play_liga_nocturna',
+                intentId: 'padel_event_engineering',
+                preferredMode: 'padel_event_engineering',
+                preferredTopic: 'torneos_ligas',
+                targetEvent: null,
+                urgencyBonus: 9,
+                title: 'Diseño de Liga Nocturna & Afterwork Empresas BCN',
+                reason: `Con ${totalPlayers} jugadores en base, lanzar un formato por divisiones y equipos de empresa abre franja nocturna de alto ticket.`,
+                missionPrompt: 'Quiero diseñar y montar una liga nocturna por niveles para parejas y empresas en Barcelona con seguimiento en la App'
+            });
+
+            // 4. Captación Viral Grupos WhatsApp → App
+            candidates.push({
+                playId: 'play_whatsapp_viral',
+                intentId: 'acquisition_whatsapp',
+                preferredMode: 'growth_marketing',
+                preferredTopic: 'captacion_whatsapp',
+                targetEvent: null,
+                urgencyBonus: totalPlayers < 300 ? 11 : 6,
+                title: `Captación Viral WhatsApp → App (${totalPlayers} jugadores)`,
+                reason: 'Convertir contactos de grupos externos de WhatsApp en registros activos con Flyer HD, mensajes segmentados y reto Trae a tu Pareja.',
+                missionPrompt: 'Dar a conocer la app a todos los jugadores que tengo en grupos de WhatsApp, necesito subir el número de jugadores registrados en la app.'
+            });
+
+            // 5. Partidas Abiertas & Red Rápida de Suplentes SOS
+            candidates.push({
+                playId: 'play_sos_partidas',
+                intentId: 'app_engagement',
+                preferredMode: 'retention_community',
+                preferredTopic: 'partidas_abiertas',
+                targetEvent: null,
+                urgencyBonus: incompleteMatches > 0 ? 15 : 6,
+                title: 'Activación Partidas Abiertas & Suplentes SOS Express',
+                reason: incompleteMatches > 0
+                    ? `Hay ${incompleteMatches} partida(s) abierta(s) buscando el 4º jugador. Activar protocolo SOS multiplica partidas cerradas.`
+                    : 'Potenciar partidos espontáneos entre semana y respuesta en menos de 15 min ante bajas de última hora.',
+                missionPrompt: 'Activar las partidas abiertas entre semana y agilizar la red de suplentes SOS para cerrar el cuarto jugador en minutos'
+            });
+
+            // 6. Temporadas Ranking ELO & Tarjeta Compartible
+            candidates.push({
+                playId: 'play_ranking_temporadas',
+                intentId: 'app_engagement',
+                preferredMode: 'retention_community',
+                preferredTopic: 'ranking_elo',
+                targetEvent: null,
+                urgencyBonus: noLvl > 10 ? 10 : 5,
+                title: 'Temporadas Ranking ELO & Podios por Categoría',
+                reason: 'Impulsar la retención competitiva con ligas trimestrales por tramos de nivel y tarjetas de evolución ELO compartibles.',
+                missionPrompt: 'Potenciar el sistema de ranking ELO con temporadas trimestrales, podios por categoría y tarjetas compartibles de progresión'
+            });
+
+            // 7. Alianzas B2B con Clubes & Patrocinadores
+            candidates.push({
+                playId: 'play_b2b_clubes',
+                intentId: 'b2b_clubs',
+                preferredMode: 'club_b2b_strategy',
+                preferredTopic: 'clubes_b2b',
+                targetEvent: null,
+                urgencyBonus: 8,
+                title: 'Expansión B2B: Nuevos Clubes & Patrocinadores BCN',
+                reason: `Masa crítica real de ${totalPlayers} jugadores para negociar franjas valle en clubes top y paquetes de patrocinio local.`,
+                missionPrompt: 'Preparar campaña comercial B2B para enviar el dossier a nuevos clubes y patrocinadores en Barcelona.'
+            });
+
+            // 8. Tienda Oficial & Recogida en Pista
+            candidates.push({
+                playId: 'play_tienda_pista',
+                intentId: 'app_engagement',
+                preferredMode: 'retention_community',
+                preferredTopic: 'tienda',
+                targetEvent: null,
+                urgencyBonus: (p.storeOrdersCount || 0) === 0 ? 10 : 6,
+                title: 'Monetización Tienda Oficial · Packs con Recogida en Club',
+                reason: `Tienda con ${p.storeProductsCount || 0} productos listos para activar upsell de bolas, overgrips y packs en cada americana.`,
+                missionPrompt: 'Impulsar las ventas de la tienda oficial con packs de bolas, overgrips y recogida gratuita en pista durante las americanas'
+            });
+
+            // 9. Onboarding 48h & Activación Primer Partido
+            candidates.push({
+                playId: 'play_onboarding_48h',
+                intentId: 'product_innovation',
+                preferredMode: 'product_innovation',
+                preferredTopic: 'onboarding',
+                targetEvent: null,
+                urgencyBonus: noLvl > 0 ? 11 : 6,
+                title: 'Onboarding 48h & Primera Experiencia Sin Fricción',
+                reason: 'Asegurar que cada nuevo registro complete su perfil, entienda cómo funciona el club y juegue su primer partido en menos de 7 días.',
+                missionPrompt: 'Optimizar el onboarding de nuevos registros en sus primeras 48 horas para llevarlos rápido a su primer partido en la App'
+            });
+
+            // 10. Viralidad Reels IG & Marca Personal Fundador
+            candidates.push({
+                playId: 'play_reels_marca_alex',
+                intentId: 'acquisition_whatsapp',
+                preferredMode: 'growth_marketing',
+                preferredTopic: 'redes_marca',
+                targetEvent: null,
+                urgencyBonus: 7,
+                title: 'Campaña Reels @somospadelbarcelona & Marca Personal Alex',
+                reason: 'Construir autoridad orgánica en Instagram y LinkedIn con contenido real de pista, historias de comunidad y voz del fundador.',
+                missionPrompt: 'Lanzar serie de Reels virales en Instagram y publicaciones de marca personal del fundador mostrando el ambiente real en pista'
+            });
+
+            // 11. Portada App Alto Valor (Táctica + Salud + Ranking)
+            candidates.push({
+                playId: 'play_portada_tactica_salud',
+                intentId: 'app_engagement',
+                preferredMode: 'retention_community',
+                preferredTopic: 'custom_directive',
+                targetEvent: null,
+                urgencyBonus: (p.blogPostsCount === 0 || (p.daysSinceLastBlogPost !== null && p.daysSinceLastBlogPost >= 4)) ? 13 : 6,
+                title: 'Reactivación Editorial Portada App (Táctica + Salud + Club)',
+                reason: 'Dar motivos diarios al jugador para abrir la App con píldoras tácticas prácticas, prevención física y novedades de la comunidad.',
+                missionPrompt: 'Crear contenido de alto valor dentro de la App: táctica pro, salud física, destacado de ranking ELO y Tienda.'
+            });
+
+            // Algoritmo anti-repetición basado en historial persistente + piezas vivas
+            const history = Array.isArray(this.autopilotHistory) ? this.autopilotHistory : [];
+            const activeContent = Array.isArray(this.contentItems) ? this.contentItems : [];
+            const allPlayIds = new Set(candidates.map(c => c.playId));
+
+            // Detectar qué jugadas ya se usaron en el ciclo actual (hasta que se complete una vuelta entera)
+            const usedInCurrentCycle = new Set();
+            for (let i = 0; i < history.length; i++) {
+                const h = history[i];
+                if (!h || !h.playId || !allPlayIds.has(h.playId)) continue;
+                if (usedInCurrentCycle.has(h.playId)) break;
+                usedInCurrentCycle.add(h.playId);
+                if (usedInCurrentCycle.size >= allPlayIds.size) {
+                    usedInCurrentCycle.clear();
+                    break;
+                }
             }
 
-            decision.decidedBy = '👑 NEXUS (CEO)';
-            decision.decidedAt = new Date().toISOString();
-            decision.healthScore = diagnosis?.healthScore ?? this.diagnosis?.healthScore ?? null;
+            const lastRun = history[0] || null;
+            const recentTopics = new Set(history.slice(0, 3).map(h => h && h.topic).filter(Boolean));
+            const activeTopics = new Set(activeContent.slice(0, 12).map(it => it && it.targetTopic).filter(Boolean));
+            const activeCampaignNames = new Set(activeContent.slice(0, 12).map(it => it && it.campaignName).filter(Boolean));
+
+            let pool = candidates.filter(c => !usedInCurrentCycle.has(c.playId));
+            if (pool.length === 0) pool = [...candidates];
+
+            const scored = pool.map(c => {
+                let score = c.urgencyBonus || 5;
+                if (lastRun && lastRun.playId === c.playId) score -= 200;
+                if (lastRun && lastRun.topic === c.preferredTopic) score -= 60;
+                if (recentTopics.has(c.preferredTopic)) score -= 25;
+                if (activeTopics.has(c.preferredTopic)) score -= 18;
+                if (activeCampaignNames.has(c.title)) score -= 40;
+                // Pequeño tie-breaker aleatorio cuando empatan para evitar determinismo rígido
+                score += Math.random() * 4;
+                return { candidate: c, score };
+            });
+
+            scored.sort((a, b) => b.score - a.score);
+            const picked = scored[0].candidate;
+
+            const topicRunsCount = history.filter(h => h && (h.topic === picked.preferredTopic || h.playId === picked.playId)).length;
+            const preferredAngleIdx = topicRunsCount % 3;
+
+            const decision = {
+                playId: picked.playId,
+                intentId: picked.intentId,
+                preferredMode: picked.preferredMode,
+                preferredTopic: picked.preferredTopic,
+                preferredAngleIdx,
+                targetEvent: picked.targetEvent || null,
+                title: picked.title,
+                reason: picked.reason,
+                missionPrompt: picked.missionPrompt,
+                decidedBy: '👑 NEXUS (CEO)',
+                decidedAt: new Date().toISOString(),
+                healthScore: diagnosis?.healthScore ?? this.diagnosis?.healthScore ?? null
+            };
             return decision;
         }
 
@@ -2452,6 +2674,7 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
 
             let pulse = null;
             let decision = null;
+            let autoBrief = null;
             try {
                 pulse = await this.fetchLiveAppPulse();
 
@@ -2463,14 +2686,54 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                 this._saveLocal(STORAGE_DECISION_KEY, decision);
                 this.activeStepLabel = `👑 NEXUS decidió: ${decision.title}`;
                 this.addLog('ceo_nexus', `Decisión autónoma tomada: "${decision.title}" — ${decision.reason}`, 'ceo');
+
+                autoBrief = this._buildNativeBriefReview(decision.missionPrompt, pulse, {
+                    missionMode: decision.preferredMode,
+                    preferredTopic: decision.preferredTopic,
+                    preferredAngleIdx: decision.preferredAngleIdx,
+                    playId: decision.playId,
+                    targetEvent: decision.targetEvent
+                });
+
+                const hasKey = Boolean(String((await this.getGeminiApiKey()) || '').trim());
+                if (hasKey) {
+                    const recentAvoid = this._getRecentAvoidSummary();
+                    const freshPrompt = `Eres NEXUS (CEO) de SomosPadel Barcelona.
+Directriz autónoma seleccionada: "${decision.title}" — ${decision.missionPrompt}.
+Enfoque base elegido (#${(decision.preferredAngleIdx || 0) + 1}): "${autoBrief.strategicAngles?.[decision.preferredAngleIdx || 0]?.title || ''}".
+${recentAvoid.length ? `PROHIBIDO REPETIR estas campañas/títulos recientes: ${recentAvoid.join(' | ')}.` : ''}
+Genera una variación FRESCA y concreta en JSON estricto sin markdown:
+{"codename":"NOMBRE NUEVO Y DISTINTO (máx 58 chars)","executiveThesis":"tesis fresca 1-2 frases con ángulo distinto","angleTitle":"título enfoque fresco máx 75 chars","angleSummary":"descripción práctica fresca 2 frases"}`;
+                    const raw = await this._callGemini(freshPrompt, { maxOutputTokens: 320, temperature: 0.85, timeoutMs: 9000 });
+                    const parsed = this._safeParseJsonObject(raw);
+                    if (parsed) {
+                        if (parsed.codename) autoBrief.codename = String(parsed.codename).slice(0, 68);
+                        if (parsed.executiveThesis) autoBrief.executiveThesis = String(parsed.executiveThesis).slice(0, 320);
+                        const idx = decision.preferredAngleIdx || 0;
+                        if (parsed.angleTitle && autoBrief.strategicAngles?.[idx]) {
+                            autoBrief.strategicAngles[idx].title = String(parsed.angleTitle).slice(0, 88);
+                            if (parsed.angleSummary) autoBrief.strategicAngles[idx].summary = String(parsed.angleSummary).slice(0, 240);
+                        }
+                        autoBrief.engineUsed = `Gemini Live (${this.lastGeminiMeta?.model || 'flash'}) · Piloto Variado`;
+                    }
+                }
+
+                this._recordAutopilotRun({
+                    playId: decision.playId,
+                    topic: autoBrief.targetTopic,
+                    angleId: autoBrief.selectedAngleId,
+                    codename: autoBrief.codename
+                });
+                autoBrief._alreadyRecorded = true;
+
                 this._notify();
-                await new Promise(r => setTimeout(r, 250));
+                await new Promise(r => setTimeout(r, 200));
             } finally {
                 // Liberar lock para que runAutonomousCycle y executeAutonomousPlan usen el flujo estándar
                 this.isRunning = false;
             }
 
-            await this.runAutonomousCycle(decision.missionPrompt);
+            await this.runAutonomousCycle(decision.missionPrompt, null, autoBrief);
             const execResult = await this.executeAutonomousPlan(decision.missionPrompt, { respectAntiSpam: !force });
 
             return {
@@ -2511,8 +2774,9 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
             const isProductDesign = /mejorar|redise[nñ]|nueva idea|c[oó]mo podemos|secci[oó]n|arquitectura|funci[oó]n|m[oó]dulo|pantalla|\bux\b|\bui\b|innovar|crear una|construir|evolucionar|optimizar|experiencia|a[nñ]adir|funcionalidad|flujo|bot[oó]n|panel|ficha|automatiz/.test(q);
             const isEventDesign = /dise[nñ]|montar|crear|organizar|nuevo formato|nueva liga|nuevo torneo|circuito|formato/.test(q);
             const isB2B = /club|clubes|patrocin|sponsor|empresa|empresas|dossier|colaboraci[oó]n|b2b|alianza/.test(q);
-            const isWhatsAppGrowth = /whatsapp|whats app|grupos|dar a conocer|subir el n[uú]mero|nuevos jugadores|captar|registros|conseguir jugadores|conozcan la app|crecer/.test(q);
             const isFillUrgency = !isProductDesign && !isEventDesign && /llenar|plazas|huecos|pistas vac|s[aá]bado|domingo|pr[oó]xima americana|inscripciones/.test(q);
+            const isWhatsAppGrowth = !isFillUrgency && /grupos.*whatsapp|dar a conocer|subir el n[uú]mero|nuevos jugadores|captar|registros|conseguir jugadores|conozcan la app|crecer|whatsapp.*app/.test(q);
+            const explicitEloFocus = /sistema.*elo|ranking\s*elo|arquitectura\s*elo|calibraci[oó]n|emparejamient|temporadas.*elo|tarjetas.*elo/.test(q) || (!isWhatsAppGrowth && !isFillUrgency && /ranking|elo|nivel|niveles|clasificaci[oó]n|categor[ií]a/.test(q));
 
             let targetTopic = 'custom_directive';
             let targetTopicLabel = 'Directriz Estratégica Personalizada';
@@ -2523,7 +2787,10 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
             } else if (/liga|torneo|circuito|superamericana|nocturn|formato/.test(q)) {
                 targetTopic = 'torneos_ligas';
                 targetTopicLabel = 'Torneos, Ligas & Nuevos Formatos de Competición';
-            } else if (/ranking|elo|nivel|niveles|clasificaci[oó]n|categor[ií]a/.test(q)) {
+            } else if (isWhatsAppGrowth && !explicitEloFocus) {
+                targetTopic = 'captacion_whatsapp';
+                targetTopicLabel = 'Captación Externa (WhatsApp → App)';
+            } else if (explicitEloFocus) {
                 targetTopic = 'ranking_elo';
                 targetTopicLabel = 'Sistema Ranking ELO & Nivelado de Jugadores';
             } else if (/partidas? abierta|4[ºo]|cuarto jugador|suplente|sos/.test(q)) {
@@ -2538,9 +2805,6 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
             } else if (isB2B) {
                 targetTopic = 'clubes_b2b';
                 targetTopicLabel = 'Alianzas con Clubes, Empresas & Patrocinadores B2B';
-            } else if (isWhatsAppGrowth) {
-                targetTopic = 'captacion_whatsapp';
-                targetTopicLabel = 'Captación Externa (WhatsApp → App)';
             } else if (/americana|llenar|plazas|pistas|s[aá]bado|domingo/.test(q)) {
                 targetTopic = 'americanas';
                 targetTopicLabel = 'Ocupación & Experiencia en Americanas';
@@ -2548,7 +2812,7 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                 targetTopic = 'redes_marca';
                 targetTopicLabel = 'Contenido Viral, Instagram & Marca Personal';
             } else if (!raw) {
-                targetTopic = (pulse?.lowFillEvents?.length > 0) ? 'americanas' : 'ranking_elo';
+                targetTopic = (pulse?.lowFillEvents?.length > 0) ? 'americanas' : 'custom_directive';
                 targetTopicLabel = (pulse?.lowFillEvents?.length > 0)
                     ? 'Llenado Estratégico de Pistas'
                     : 'Retención & Valor en Comunidad';
@@ -2566,12 +2830,12 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
             } else if (isB2B && !isWhatsAppGrowth) {
                 missionMode = 'club_b2b_strategy';
                 subIntent = 'b2b_clubs';
-            } else if (isWhatsAppGrowth) {
-                missionMode = 'growth_marketing';
-                subIntent = 'acquisition_whatsapp';
             } else if (isFillUrgency) {
                 missionMode = 'growth_marketing';
                 subIntent = 'fill_events';
+            } else if (isWhatsAppGrowth) {
+                missionMode = 'growth_marketing';
+                subIntent = 'acquisition_whatsapp';
             } else if (targetTopic === 'redes_marca') {
                 missionMode = 'growth_marketing';
                 subIntent = 'acquisition_whatsapp';
@@ -2802,6 +3066,121 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                 ];
             }
 
+            if (topic === 'partidas_abiertas') {
+                return [
+                    {
+                        id: 'angle_1',
+                        title: 'Alerta SOS Inteligente al 4º Jugador Compatible en 15 Minutos',
+                        impactTag: '🆘 CIERRE RÁPIDO',
+                        summary: 'Cuando una partida quede 3/4, notificar automáticamente solo a suplentes compatibles por nivel y club habitual para cerrarla al momento.'
+                    },
+                    {
+                        id: 'angle_2',
+                        title: 'Franjas Flash Entre Semana (19:00-22:00h) con Reserva en 2 Toques',
+                        impactTag: '⚡ RECURRENCIA',
+                        summary: 'Destacar partidas abiertas del día en la portada de la App con badge "Falta 1 para jugar hoy" y confirmación directa sin grupos de WhatsApp.'
+                    },
+                    {
+                        id: 'angle_3',
+                        title: 'Garantía Anti-Plantón & Ranking de Fiabilidad en Pista',
+                        impactTag: '🛡️ CONFIANZA',
+                        summary: 'Premiar con prioridad de reserva e insignia a los jugadores puntuales y suplentes héroe que salvan partidos de última hora.'
+                    }
+                ];
+            }
+
+            if (topic === 'tienda') {
+                return [
+                    {
+                        id: 'angle_1',
+                        title: 'Packs "Listo para Jugar" (Bolas + Overgrips) con Entrega Gratis en Pista',
+                        impactTag: '🛍️ CONVERSIÓN',
+                        summary: 'Ofrecer consumibles esenciales tras confirmar inscripción a americana/entreno para recoger directamente al llegar al club sin gastos de envío.'
+                    },
+                    {
+                        id: 'angle_2',
+                        title: 'Asesoramiento 1-a-1 de Palas por Nivel ELO y Estilo de Juego',
+                        impactTag: '🎾 TICKET ALTO',
+                        summary: 'Recomendar palas concretas según posición (drive/revés) y nivel real en la App, con posibilidad de test en pista durante el próximo evento.'
+                    },
+                    {
+                        id: 'angle_3',
+                        title: 'Recompensas VIP & Cupones por Racha de Partidos en SomosPadel',
+                        impactTag: '💎 FIDELIZACIÓN',
+                        summary: 'Desbloquear descuentos exclusivos en Tienda Oficial al completar 4 eventos en el mes, convirtiendo jugadores activos en compradores recurrentes.'
+                    }
+                ];
+            }
+
+            if (topic === 'onboarding') {
+                return [
+                    {
+                        id: 'angle_1',
+                        title: 'Bienvenida Guiada en 20 Segundos: Nivel, Mano Dominante y Club Favorito',
+                        impactTag: '👋 ACTIVACIÓN',
+                        summary: 'Eliminar pantallas frías al registrarse: en dos toques el nuevo jugador ya ve qué americanas y entrenos le encajan esta semana.'
+                    },
+                    {
+                        id: 'angle_2',
+                        title: 'Primer Partido "Aterrizaje Seguro" con Anfitrión en Pista',
+                        impactTag: '🤝 RETENCIÓN D7',
+                        summary: 'Detectar debutantes en cada americana para recibirlos 10 minutos antes en el club y asegurar que su primera experiencia sea impecable.'
+                    },
+                    {
+                        id: 'angle_3',
+                        title: 'Secuencia Automática 48h (Campana + WhatsApp Cercano) Hasta 1ª Reserva',
+                        impactTag: '🚀 CONVERSIÓN',
+                        summary: 'Si un usuario registrado lleva 48h sin apuntarse, enviar recomendación personalizada de 2 eventos de su nivel y zona.'
+                    }
+                ];
+            }
+
+            if (topic === 'redes_marca') {
+                return [
+                    {
+                        id: 'angle_1',
+                        title: 'Serie Reels "Puntos Reales & Ambiente de Club" en Barcelona',
+                        impactTag: '🎬 VIRALIDAD',
+                        summary: 'Clips de 30s grabados a pie de pista mostrando nivel real, risas del tercer tiempo y cómo entrar desde somospadel.eu sin líos.'
+                    },
+                    {
+                        id: 'angle_2',
+                        title: 'Marca Personal del Fundador: Transparencia Construyendo Comunidad',
+                        impactTag: '✨ AUTORIDAD',
+                        summary: 'Historias y posts de Alex contando aprendizajes reales llenando clubes en BCN y la evolución de la App desde dentro.'
+                    },
+                    {
+                        id: 'angle_3',
+                        title: 'Carruseles Guardables de Táctica + Encuestas Diarias en Stories',
+                        impactTag: '📲 ALCANCE',
+                        summary: 'Contenido educativo de pádel que los jugadores reenvían a su pareja de pista, generando tráfico orgánico constante hacia el perfil.'
+                    }
+                ];
+            }
+
+            if (topic === 'captacion_whatsapp') {
+                return [
+                    {
+                        id: 'angle_1',
+                        title: 'Conversión WhatsApp → App con Gancho de Nivel ELO Gratis en 20s',
+                        impactTag: '🚀 CAPTACIÓN',
+                        summary: 'Resolver el dolor real de los grupos caóticos de WhatsApp: partidos equilibrados y rotaciones automáticas desde somospadel.eu.'
+                    },
+                    {
+                        id: 'angle_2',
+                        title: 'Efecto Multiplicador desde la Base Actual ("Trae a tu Pareja")',
+                        impactTag: '🔁 VIRALIDAD',
+                        summary: `Activar a los ${totalPlayers} jugadores ya dentro de la App para que inviten a su grupo habitual con Flyer HD listo.`
+                    },
+                    {
+                        id: 'angle_3',
+                        title: 'Marca Personal del Fundador + Prueba Social Real en Clubes BCN',
+                        impactTag: '✨ CONFIANZA',
+                        summary: 'Mensaje cercano de Alex Coscolín + Reel enseñando cómo se apunta alguien real en 10 segundos.'
+                    }
+                ];
+            }
+
             if (missionMode === 'growth_marketing' && semantics.subIntent === 'fill_events') {
                 const evLabel = ev ? `"${ev.name}" en ${ev.club}` : 'el próximo evento';
                 return [
@@ -2875,9 +3254,32 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
         _buildNativeBriefReview(missionPrompt, pulse, options = {}) {
             const p = pulse || this.livePulse || {};
             const sem = this._analyzeMissionSemantics(missionPrompt, p);
+            if (options.preferredTopic) {
+                sem.targetTopic = options.preferredTopic;
+                if (options.preferredTopic === 'americanas') sem.subIntent = 'fill_events';
+                if (options.preferredTopic === 'captacion_whatsapp') sem.subIntent = 'acquisition_whatsapp';
+                if (options.preferredTopic === 'redes_marca') sem.subIntent = 'redes_marca';
+                const topicLabels = {
+                    entrenos: 'Sección de Entrenos, Clases & Academia',
+                    torneos_ligas: 'Torneos, Ligas & Nuevos Formatos de Competición',
+                    ranking_elo: 'Sistema Ranking ELO & Nivelado de Jugadores',
+                    partidas_abiertas: 'Partidas Abiertas & Suplentes SOS',
+                    tienda: 'Tienda Oficial, Pro-Shop & Monetización',
+                    onboarding: 'Onboarding & Activación de Nuevos Jugadores',
+                    clubes_b2b: 'Alianzas con Clubes, Empresas & Patrocinadores B2B',
+                    captacion_whatsapp: 'Captación Externa (WhatsApp → App)',
+                    americanas: 'Ocupación & Experiencia en Americanas',
+                    redes_marca: 'Contenido Viral, Instagram & Marca Personal',
+                    custom_directive: 'Contenido Editorial, Táctica & Salud en App'
+                };
+                if (topicLabels[options.preferredTopic]) {
+                    sem.targetTopicLabel = topicLabels[options.preferredTopic];
+                }
+            }
             const missionMode = (options.missionMode && MISSION_MODES[options.missionMode])
                 ? options.missionMode
                 : sem.missionMode;
+            sem.missionMode = missionMode;
             const modeMeta = MISSION_MODES[missionMode] || MISSION_MODES.hybrid_executive;
             const raw = sem.rawDirective;
             const openEntrenosCount = p.openEntrenos ? p.openEntrenos.length : 0;
@@ -2920,6 +3322,42 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                     'Desmotivación de niveles medios si solo ven un ranking absoluto liderado por los mismos top 5 jugadores.',
                     'Falta de transparencia al jugador sobre por qué subió o bajó puntos tras cada jornada.'
                 ];
+            } else if (sem.targetTopic === 'partidas_abiertas') {
+                codename = 'OPERACIÓN 4º JUGADOR · PARTIDAS ABIERTAS & SOS';
+                understoodGoal = `Dinamizar las partidas abiertas entre semana y reducir el tiempo de respuesta de Suplentes SOS ("${raw || 'cierre rápido de pistas'}").`;
+                executiveThesis = `Con ${p.incompleteOpenMatches?.length || 0} partida(s) incompleta(s) detectada(s) y ${totalPlayers} jugadores en base, automatizar el aviso al 4º jugador evita cancelaciones de pista a última hora.`;
+                blindSpots = [
+                    'Avisar a todos los jugadores por igual satura; hay que filtrar solo por sede habitual y franja de nivel compatible.',
+                    'Si un jugador confirma como suplente SOS y luego falla, cae la confianza de los otros tres.',
+                    'Sin visibilidad en portada de "Falta 1 para jugar hoy", muchas partidas pasan desapercibidas.'
+                ];
+            } else if (sem.targetTopic === 'tienda') {
+                codename = 'PRO-SHOP SOMOSPADEL · PACKS EN PISTA & UPSELL';
+                understoodGoal = `Aumentar la conversión y ticket medio de la Tienda Oficial (${p.storeProductsCount || 0} productos, ${p.storeOrdersCount || 0} pedidos) aprovechando la entrega gratuita en club.`;
+                executiveThesis = `El jugador compra bolas, overgrips y palas cuando la oferta aparece justo después de inscribirse a una americana o entreno sin costes de envío.`;
+                blindSpots = [
+                    'Competir solo por precio contra grandes marketplaces no es rentable; nuestra ventaja es entrega en mano en el club y asesoría por nivel.',
+                    'Falta de stock visible de consumibles rápidos (botes de bolas y grips) en las sedes.',
+                    'No conectar los puntos/rachas de fidelidad del jugador con cupones de tienda.'
+                ];
+            } else if (sem.targetTopic === 'onboarding') {
+                codename = 'ONBOARDING 48H · ACTIVACIÓN PRIMER PARTIDO';
+                understoodGoal = `Guiar a cada nuevo usuario registrado hacia su primer partido en menos de 48h sin fricción de nivel ni dudas de funcionamiento.`;
+                executiveThesis = `Un jugador que completa su perfil y juega su primera americana en los primeros 7 días multiplica por 3 su recurrencia mensual en la App.`;
+                blindSpots = [
+                    'Miedo escénico del debutante que viene solo por primera vez y no conoce a nadie en la sede.',
+                    'Dejar sin asignar nivel inicial frena la recomendación automática de eventos compatibles.',
+                    'Falta de mensaje cercano de bienvenida tras el alta.'
+                ];
+            } else if (sem.targetTopic === 'redes_marca') {
+                codename = `VIRALIDAD BCN & VOZ FUNDADOR · ${String(this.brandDNA?.instagramHandle || '@SOMOSPADEL').toUpperCase()}`;
+                understoodGoal = `Impulsar el alcance orgánico en Instagram y la marca personal de ${this.brandDNA?.founderName || 'Alex Coscolín'} mostrando el ambiente real en pistas de Barcelona.`;
+                executiveThesis = `Las secuencias de pista real + guiones breves a cámara del fundador generan más confianza y registros cualificados que los carteles estáticos genéricos.`;
+                blindSpots = [
+                    'Publicar solo carteles de horarios reduce alcance; Instagram premia vídeo dinámico en pista y caras humanas.',
+                    'Olvidar un CTA claro en comentarios/DM hacia somospadel.eu desperdicia visualizaciones.',
+                    'Inconsistencia entre la estética de Stories, Reels y la voz del fundador.'
+                ];
             } else if (sem.targetTopic === 'clubes_b2b') {
                 codename = 'OPERACIÓN ALIANZAS · CLUBES & PATROCINADORES BCN';
                 understoodGoal = `Alex quiere abrir o escalar acuerdos B2B con clubes de pádel, empresas o patrocinadores ("${raw}") apoyándose en la masa crítica de SomosPadel.`;
@@ -2929,17 +3367,8 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                     'Prometer exclusividad o volúmenes difíciles de sostener si no se vincula a una prueba piloto de 4 semanas.',
                     'Falta de retorno claro para el patrocinador (métricas de clics, impresiones en App y activaciones en pista).'
                 ];
-            } else if (sem.subIntent === 'acquisition_whatsapp') {
-                codename = 'OPERACIÓN CONQUISTA WHATSAPP → APP';
-                understoodGoal = `Alex quiere convertir jugadores dispersos en grupos externos de WhatsApp en usuarios registrados activos dentro de la App somospadel.eu ("${raw}").`;
-                executiveThesis = `Mandar un enlace frío no convierte. Funciona atacar el dolor del caos de WhatsApp con Flyer visual + mensaje humano cercano + gancho de nivel ELO gratis en 20 segundos.`;
-                blindSpots = [
-                    'Publicar noticias en el Blog interno de la App NO alcanza a quien aún no está registrado; el foco debe estar en WhatsApp, Flyer HD y referidos.',
-                    'Mensajes demasiado comerciales provocan rechazo en administradores de grupos de pádel; hay que aportar utilidad real.',
-                    `Si al entrar por somospadel.eu el nuevo jugador tarda más de 30s en ver partidos de su nivel, abandona antes de inscribirse.`
-                ];
-            } else if (sem.subIntent === 'fill_events') {
-                const ev = p.featuredEvent;
+            } else if (sem.targetTopic === 'americanas' || sem.subIntent === 'fill_events') {
+                const ev = options.targetEvent || p.featuredEvent;
                 codename = ev ? `OPERACIÓN ${ev.name.toUpperCase().slice(0, 32)}` : 'OPERACIÓN LLENADO DE PISTAS BCN';
                 understoodGoal = `Alex necesita acelerar inscripciones y cerrar huecos de un evento concreto (${ev ? `"${ev.name}" en ${ev.club}` : 'próximo evento'}) sin quemar a toda la base de jugadores.`;
                 executiveThesis = `El llenado inteligente segmenta primero por nivel compatible y zona del club antes de usar avisos globales, manteniendo intacto el prestigio del evento.`;
@@ -2948,13 +3377,22 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                     'Enviar Push masivos repetidos a jugadores de otro nivel genera desactivación de notificaciones.',
                     'Conviene preparar lista corta de Suplentes SOS 24h antes por si surge cualquier baja de último minuto.'
                 ];
+            } else if (sem.targetTopic === 'captacion_whatsapp' || sem.subIntent === 'acquisition_whatsapp') {
+                codename = 'OPERACIÓN CONQUISTA WHATSAPP → APP';
+                understoodGoal = `Alex quiere convertir jugadores dispersos en grupos externos de WhatsApp en usuarios registrados activos dentro de la App somospadel.eu ("${raw}").`;
+                executiveThesis = `Mandar un enlace frío no convierte. Funciona atacar el dolor del caos de WhatsApp con Flyer visual + mensaje humano cercano + gancho de nivel ELO gratis en 20 segundos.`;
+                blindSpots = [
+                    'Publicar noticias en el Blog interno de la App NO alcanza a quien aún no está registrado; el foco debe estar en WhatsApp, Flyer HD y referidos.',
+                    'Mensajes demasiado comerciales provocan rechazo en administradores de grupos de pádel; hay que aportar utilidad real.',
+                    `Si al entrar por somospadel.eu el nuevo jugador tarda más de 30s en ver partidos de su nivel, abandona antes de inscribirse.`
+                ];
             } else {
-                const focusTag = (sem.keywords.slice(0, 2).join(' ') || 'ESTRATEGIA').toUpperCase();
-                codename = `PLAN EJECUTIVO · ${focusTag} SOMOSPADEL`;
+                const focusTag = (sem.keywords.slice(0, 2).join(' ') || 'PORTADA APP').toUpperCase();
+                codename = `PLAN EDITORIAL & VALOR · ${focusTag} SOMOSPADEL`;
                 understoodGoal = raw
                     ? `Alex ha planteado una directriz específica: "${raw}". El Jefe de Gabinete alinea producto, operación de club y comunicación exclusivamente alrededor de este objetivo.`
-                    : `Despliegue estratégico integral sobre la situación actual de la comunidad (${totalPlayers} jugadores activos, ${openAmCount} americanas, ${openEntrenosCount} entrenos).`;
-                executiveThesis = `En lugar de responder con campañas genéricas de relleno, esta hoja de ruta combina visión de dirección de club de pádel, arquitectura digital en la App y ejecución práctica en 72 horas.`;
+                    : `Despliegue editorial y estratégico sobre la comunidad actual (${totalPlayers} jugadores activos, ${openAmCount} americanas, ${openEntrenosCount} entrenos).`;
+                executiveThesis = `En lugar de responder con campañas genéricas de relleno, esta hoja de ruta combina táctica aplicable en pista, salud física y contenido útil dentro de la App.`;
                 blindSpots = [
                     'Evitar soluciones genéricas que no tocan la experiencia real dentro de la App o la operativa en pista.',
                     'Validar en pequeño (1 club o grupo piloto durante 7 días) antes de desplegar cambios complejos.',
@@ -2966,11 +3404,18 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                 clarityScore = Math.min(98, clarityScore + 7);
             }
 
-            const strategicAngles = this._buildModeStrategicAngles(missionMode, sem, p);
-            const plannedDeliverables = this._buildModeDeliverablesPlan(missionMode, sem, p);
+            const pulseForPlan = options.targetEvent ? { ...p, featuredEvent: options.targetEvent } : p;
+            const strategicAngles = this._buildModeStrategicAngles(missionMode, sem, pulseForPlan);
+            const plannedDeliverables = this._buildModeDeliverablesPlan(missionMode, sem, pulseForPlan);
+            const angleIdx = typeof options.preferredAngleIdx === 'number' && strategicAngles.length > 0
+                ? (Math.abs(options.preferredAngleIdx) % strategicAngles.length)
+                : 0;
+            const selectedAngleId = strategicAngles[angleIdx] ? strategicAngles[angleIdx].id : 'angle_1';
 
             return {
                 id: 'brief_' + Date.now(),
+                playId: options.playId || null,
+                targetEvent: options.targetEvent || null,
                 rawDirective: raw,
                 codename,
                 missionMode,
@@ -2984,7 +3429,7 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                 impactVerdict: clarityScore >= 85 ? 'ALTA PRECISIÓN · LISTO PARA COMITÉ' : 'DIRECTRIZ BREVE · VALIDA EL ENFOQUE',
                 blindSpots,
                 strategicAngles,
-                selectedAngleId: strategicAngles[0] ? strategicAngles[0].id : 'angle_1',
+                selectedAngleId,
                 plannedDeliverables,
                 founderAdjustments: String(options.founderAdjustments || '').trim(),
                 engineUsed: 'Motor Estratégico Somos 5.0',
@@ -3001,6 +3446,7 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
                 const hasKey = !options.skipGemini && Boolean(String((await this.getGeminiApiKey()) || '').trim());
 
                 if (hasKey && baseline.rawDirective) {
+                    const recentAvoid = this._getRecentAvoidSummary();
                     const validIds = this.getAllAgentsFlat().map(a => `${a.id} (${a.name}: ${a.role})`).join(', ');
                     const aiReviewerPrompt = `Actúas simultáneamente como:
 1) Jefe de Gabinete de la Sala de Crisis (pensamiento estratégico implacable, detección de puntos ciegos, claridad absoluta).
@@ -3009,6 +3455,7 @@ Formato exacto por elemento: {"from":"gr_atlas","to":"gr_vortex","taskFrom":"DAT
 
 DIRECTRIZ EXACTA DEL FUNDADOR (ALEX): "${baseline.rawDirective}"
 ${options.founderAdjustments ? `MATIZ EXTRA DE ALEX: "${options.founderAdjustments}"` : ''}
+${recentAvoid.length ? `SOLUCIONES RECIENTES YA GENERADAS (PROHIBIDO REPETIRLAS O COPIAR SU ESTRUCTURA): ${recentAvoid.join(' | ')}` : ''}
 
 DATOS REALES FIRESTORE HOY:
 - Jugadores registrados: ${pulse?.totalPlayers || 0} (sin nivel asignado: ${pulse?.playersWithoutLevel || 0})
@@ -3016,7 +3463,7 @@ DATOS REALES FIRESTORE HOY:
 - Eventos próximos foco: ${(pulse?.lowFillEvents || []).slice(0, 2).map(e => `${e.kind} "${e.name}" (${e.club}, ${e.fillPct}%)`).join('; ') || 'ninguno'}
 - Modo detectado: ${baseline.missionMode} (${baseline.targetTopicLabel})
 
-REGLA SUPREMA: NO repitas soluciones genéricas de americanas si Alex pidió diseñar, mejorar una sección, arquitectura, UX, estrategia de club o nuevo formato. Responde ESTRICTAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:
+REGLA SUPREMA: NO repitas soluciones genéricas de americanas ni repitas propuestas anteriores. Aporta ángulos frescos y concretos. Responde ESTRICTAMENTE con un objeto JSON válido (sin markdown ni texto fuera del JSON) con esta estructura exacta:
 {
   "codename": "NOMBRE EJECUTIVO DE LA OPERACIÓN (máx 60 chars)",
   "understoodGoal": "Interpretación precisa en 1-2 frases de lo que realmente pide Alex",
@@ -3037,7 +3484,7 @@ Incluye entre 4 y 6 plannedDeliverables de alta utilidad real para la directriz.
 
                     const raw = await this._callGemini(aiReviewerPrompt, {
                         maxOutputTokens: 1150,
-                        temperature: 0.45,
+                        temperature: 0.72,
                         timeoutMs: 14000
                     });
                     const parsed = this._safeParseJsonObject(raw);
@@ -3156,10 +3603,11 @@ Incluye entre 4 y 6 plannedDeliverables de alta utilidad real para la directriz.
                 || (brief.strategicAngles && brief.strategicAngles[0])
                 || { title: 'Enfoque Principal', summary: brief.executiveThesis };
             const activeDels = (brief.plannedDeliverables || []).filter(d => d && d.selected !== false);
-            const ev = pulse?.featuredEvent || null;
+            const ev = brief.targetEvent || pulse?.featuredEvent || null;
 
             const campaign = {
                 id: 'camp_' + Date.now(),
+                playId: brief.playId || null,
                 codename: brief.codename,
                 intent: brief.subIntent,
                 missionMode: brief.missionMode,
@@ -3609,7 +4057,21 @@ Incluye a ceo_nexus al final. Prohibido mencionar eventos ajenos si el objetivo 
             }
 
             // 3. RESTO DE DIRECTRICES A MEDIDA (UX, RANKING, TIENDA, B2B, HYBRID, CUSTOM)
+            const founder = this.brandDNA?.founderName || 'Alex Coscolín';
+            const handle = this.brandDNA?.instagramHandle || '@somospadelbarcelona';
+            const ev = campaign?.targetEvent || brief.targetEvent || pulse?.featuredEvent || null;
+            const evLine = ev ? `${ev.name} (${ev.club}${ev.date ? ' · ' + ev.date : ''})` : 'nuestras sedes de Barcelona';
+            const topPlayers = pulse?.topPlayers || [];
+
             if (specAudience === 'flyer') {
+                const topicBadgeMap = {
+                    captacion_whatsapp: 'APP OFICIAL · BARCELONA',
+                    americanas: 'AMERICANA OFICIAL · BCN',
+                    clubes_b2b: 'ALIANZAS CLUBES · BCN',
+                    torneos_ligas: 'NUEVO FORMATO · SOMOSPADEL',
+                    tienda: 'TIENDA OFICIAL · SOMOSPADEL',
+                    redes_marca: 'COMUNIDAD · @SOMOSPADELBARCELONA'
+                };
                 return {
                     title: specTitle,
                     format: specFormat,
@@ -3617,61 +4079,252 @@ Incluye a ceo_nexus al final. Prohibido mencionar eventos ajenos si el objetivo 
                     channel: 'flyer',
                     actionType: 'auto_flyer',
                     flyerConfig: {
-                        badge: 'SOMOSPADEL BARCELONA',
-                        headline: (brief.codename || 'SOMOSPADEL BCN').slice(0, 42),
+                        badge: topicBadgeMap[topic] || 'SOMOSPADEL BARCELONA',
+                        headline: (angle.title || brief.codename || 'SOMOSPADEL BCN').toUpperCase().slice(0, 44),
                         subheadline: (angle.summary || brief.executiveThesis || '').slice(0, 115),
                         bullets: [
                             `🎾 ${brief.targetTopicLabel}`,
-                            `📊 Comunidad activa: ${totalPlayers} jugadores`,
+                            ev && (topic === 'americanas' || campaign.intent === 'fill_events')
+                                ? `📍 ${ev.name} · ${ev.club}`
+                                : `📊 Comunidad activa: ${totalPlayers} jugadores`,
                             `⚡ Todo desde somospadel.eu`
                         ],
-                        cta: 'DESCÚBRELO EN SOMOSPADEL.EU'
+                        cta: topic === 'clubes_b2b' ? 'DOSSIER EN SOMOSPADEL.EU' : 'ENTRA GRATIS EN SOMOSPADEL.EU'
                     },
-                    body: `🎨 FLYER HD GENERADO PARA "${brief.codename}": listo para descargar en PNG y acompañar la campaña.`
+                    body: `🎨 FLYER HD GENERADO PARA "${brief.codename}" (${angle.title}): listo para descargar en PNG (1080×1350) y compartir.`
                 };
             }
 
             if (specAudience === 'app_push') {
+                if (agent.id === 'app_vibe' || agent.id === 'app_nora') {
+                    return {
+                        title: `👋 ${brief.targetTopicLabel}: tu pista te espera`,
+                        format: specFormat,
+                        audience: 'app_push',
+                        channel: 'app_push',
+                        actionType: 'auto_push',
+                        body: `¡Hola! 🎾 Descubre lo nuevo en ${brief.targetTopicLabel}: ${angle.title}. Entra en somospadel.eu y compruébalo en tu perfil.`
+                    };
+                }
                 return {
-                    title: `🎾 ${(angle.title || brief.codename).slice(0, 52)}`,
+                    title: `🔔 ${(angle.title || brief.codename).slice(0, 52)}`,
                     format: specFormat,
                     audience: 'app_push',
                     channel: 'app_push',
                     actionType: 'auto_push',
-                    body: `¡Hola familia SomosPadel! 🔥 ${brief.rawDirective ? `Novedad en ${brief.targetTopicLabel}:` : 'Novedad importante en la App:'} ${angle.title}. Entra hoy en somospadel.eu y descúbrelo en 1 toque. 🎾`
+                    body: ev && (topic === 'americanas' || campaign.intent === 'fill_events')
+                        ? `¡Hola familia SomosPadel! 🔥 Ya puedes apuntarte a ${evLine}. Partidos por nivel ELO real y marcador en vivo. Entra en somospadel.eu 🎾`
+                        : `¡Hola familia SomosPadel! 🔥 Estrenamos mejora en ${brief.targetTopicLabel}: ${angle.title}. Entra hoy en somospadel.eu en 1 toque. 🎾`
                 };
             }
 
             if (specAudience === 'app_blog') {
+                if (agent.id === 'app_vera') {
+                    const usedTitles = new Set((this.contentItems || []).map(it => it && it.title));
+                    const pick = TACTICAL_LESSONS.find(l => !usedTitles.has(l.title))
+                        || TACTICAL_LESSONS[(this.autopilotHistory?.length || 0) % TACTICAL_LESSONS.length];
+                    return {
+                        title: pick.title,
+                        format: 'Píldora Táctica Pro',
+                        audience: 'app_blog',
+                        channel: 'app_blog',
+                        actionType: 'auto_blog',
+                        body: `${pick.body}\n\n🎯 Conectado esta semana con: ${angle.title}.`
+                    };
+                }
+                if (agent.id === 'app_kira') {
+                    const usedTitles = new Set((this.contentItems || []).map(it => it && it.title));
+                    const pick = FITNESS_TIPS.find(f => !usedTitles.has(f.title))
+                        || FITNESS_TIPS[(this.autopilotHistory?.length || 0) % FITNESS_TIPS.length];
+                    return {
+                        title: pick.title,
+                        format: 'Salud & Físico App',
+                        audience: 'app_blog',
+                        channel: 'app_blog',
+                        actionType: 'auto_blog',
+                        body: `${pick.body}\n\n💡 Cuida tu físico para rendir al 100% en ${evLine}.`
+                    };
+                }
+                if (agent.id === 'app_trophy') {
+                    const podium = topPlayers.length > 0
+                        ? topPlayers.slice(0, 5).map((pl, i) => `${i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : `${i + 1}º`))} ${pl.name}${pl.points ? ` — ${pl.points} pts` : ''}`).join('\n')
+                        : '🥇 Podio abierto esta semana en Barcelona';
+                    return {
+                        title: `🏆 Ranking ELO en Vivo · ${(angle.title || 'Pulso Semanal').slice(0, 44)}`,
+                        format: 'Destacado Ranking App',
+                        audience: 'app_blog',
+                        channel: 'app_blog',
+                        actionType: 'auto_blog',
+                        body: `🔥 Así está la pelea en el Ranking Oficial SomosPadel BCN:\n\n${podium}\n\n🎯 Foco de la semana: ${angle.title}\n${angle.summary}\n\n👉 Consulta tu posición real en la pestaña Ranking y suma puntos en tu próximo partido.`
+                    };
+                }
+                if (agent.id === 'gr_solar') {
+                    return {
+                        title: `🛍️ Pro-Shop SomosPadel · Material y Recogida Gratis en Club`,
+                        format: 'Destacado Tienda App',
+                        audience: 'app_blog',
+                        channel: 'app_blog',
+                        actionType: 'auto_blog',
+                        body: `¿Necesitas bolas nuevas, overgrips o renovar pala antes de tu próximo partido? 🎾\n\nEn nuestra Tienda Oficial (${pulse?.storeProductsCount || 0} referencias seleccionadas por monitores) tienes:\n• Recogida gratuita directamente en ${evLine}.\n• Asesoramiento según tu nivel ELO real y estilo de juego.\n• ${angle.title}: ${angle.summary}\n\n👉 Entra en Tienda desde el menú de la App y recógelo en pista.`
+                    };
+                }
                 return {
-                    title: `✨ ${angle.title}`,
+                    title: `🗞️ ${angle.title}`,
                     format: specFormat,
                     audience: 'app_blog',
                     channel: 'app_blog',
                     actionType: 'auto_blog',
-                    body: `Novedad para nuestra comunidad de Barcelona 🎾⚡\n\n${angle.summary}\n\nDesde SomosPadel seguimos mejorando tu experiencia en pista con decisiones reales apoyadas en los ${totalPlayers} jugadores de la App y nuestro ranking ELO en vivo.\n\n👉 Entra en tu App y comprueba todas las novedades disponibles esta semana.`
+                    body: `Novedad para la comunidad SomosPadel Barcelona (${totalPlayers} jugadores activos) 🎾⚡\n\n${angle.summary}\n\n📌 Qué cambia para ti en pista:\n• Emparejamientos más justos y mejor ritmo de juego.\n• Todo centralizado desde somospadel.eu en 1 clic.\n\n👉 Entra hoy en la App y participa en las próximas jornadas.`
                 };
             }
 
             if (specAudience === 'social') {
+                if (agent.id === 'ig_luna' || specChannel === 'instagram') {
+                    return {
+                        title: specTitle,
+                        format: specFormat,
+                        audience: 'social',
+                        channel: 'instagram',
+                        actionType: 'oneclick_instagram',
+                        body: `🪝 GANCHO (0-3s · texto en pantalla):\n"Si juegas al pádel en Barcelona, esto te interesa 👀🎾 — ${angle.title.slice(0, 58)}"\n\n🎥 DESARROLLO (3-24s):\nPlanos reales en pista + móvil abriendo somospadel.eu.\nVoz en off: "${angle.summary}"\n\n🔥 CTA (24-32s):\n"Entra gratis en somospadel.eu (link en bio) y pruébalo esta semana en ${evLine}."\n${this.brandDNA?.hashtags || '#SomosPadelBarcelona #PadelBCN'}`
+                    };
+                }
+                if (agent.id === 'pb_aura') {
+                    return {
+                        title: specTitle,
+                        format: specFormat,
+                        audience: 'social',
+                        channel: 'marca_personal',
+                        actionType: 'oneclick_whatsapp',
+                        body: `¡Buenas familia! Soy ${founder}, fundador de *SomosPadel Barcelona* 🎾\n\nEsta semana estamos poniendo el foco en algo clave para nuestra comunidad de ${totalPlayers} jugadores: *${angle.title}*.\n\n${angle.summary}\n\nSi quieres probarlo o venir a jugar con gente de tu nivel real sin los líos de siempre, entra aquí:\n👉 https://somospadel.eu\n\n¡Cualquier cosa me escribís directo y nos vemos en pista! 🙌`
+                    };
+                }
+                if (agent.id === 'pb_mentor') {
+                    return {
+                        title: specTitle,
+                        format: specFormat,
+                        audience: 'social',
+                        channel: 'marca_personal',
+                        actionType: 'oneclick_whatsapp',
+                        body: `¿Cómo escalar una comunidad deportiva local sin perder la cercanía del club? 🎾📊\n\nEn SomosPadel Barcelona (${totalPlayers} jugadores activos) estamos aplicando un enfoque claro: *${angle.title}*.\n\n🔑 Por qué funciona:\n• ${angle.summary}\n• Elimina fricción operativa para clubes y jugadores.\n• Conecta deporte real con producto digital propio.\n\nSi gestionas un club o marca deportiva en Barcelona y quieres explorar sinergias, encantado de conectar por aquí. 🚀`
+                    };
+                }
+                if (agent.id === 'gr_closer') {
+                    return {
+                        title: specTitle,
+                        format: specFormat,
+                        audience: 'social',
+                        channel: 'whatsapp',
+                        actionType: 'oneclick_whatsapp',
+                        body: `¡Hey! ¿Cómo va la semana? 🎾 Te escribo un segundo porque estamos activando *${angle.title}* en SomosPadel BCN (${evLine}) y me he acordado de ti.\n\n${angle.summary}\n\nÉchale un ojo en 10 seg aquí 👉 https://somospadel.eu y si te cuadra jugamos esta semana 😉`
+                    };
+                }
+                if (agent.id === 'gr_maya') {
+                    return {
+                        title: specTitle,
+                        format: specFormat,
+                        audience: 'social',
+                        channel: 'whatsapp',
+                        actionType: 'oneclick_whatsapp',
+                        body: `🆘 *AVISO RÁPIDO SUPLENTES SOS · SOMOSPADEL BCN* 🎾\n\nNecesitamos cerrar pista compatible por nivel en *${evLine}*.\n\n✅ Nivel equilibrado ELO\n✅ Partido confirmado al instante\n\nSi puedes jugar hoy o esta semana, confirma en 1 clic desde 👉 https://somospadel.eu ⚡`
+                    };
+                }
+                if (agent.id === 'ig_kai') {
+                    return {
+                        title: specTitle,
+                        format: specFormat,
+                        audience: 'social',
+                        channel: 'instagram',
+                        actionType: 'oneclick_instagram',
+                        body: `STORY 1 (Encuesta): "¿Qué valoras más al apuntarte a jugar en BCN?" [⚖️ Nivel parejo] / [⚡ Apuntarme en 10s]\nSTORY 2 (Valor): "${angle.title}" — ${angle.summary}\nSTORY 3 (Acción): Enlace directo a somospadel.eu + sticker "Únete a ${handle}"`
+                    };
+                }
+                // ig_spark u otros social
                 return {
                     title: specTitle,
                     format: specFormat,
                     audience: 'social',
-                    channel: specChannel,
-                    actionType: specAction,
-                    body: `🎾 *${brief.codename}*\n\n${angle.summary}\n\nEn SomosPadel Barcelona (${totalPlayers} jugadores activos) seguimos construyendo la mejor comunidad de pádel con nivel ELO real y cero líos.\n👉 Más info en https://somospadel.eu${adj}`
+                    channel: specChannel || 'whatsapp',
+                    actionType: specAction || 'oneclick_whatsapp',
+                    body: `🎾 *${brief.codename}*\n\n¡Buenas equipo! Novedad en *SomosPadel Barcelona* 👇\n\n✨ *${angle.title}*\n${angle.summary}\n\n✅ Partidos por nivel real ELO\n✅ Rotaciones automáticas en ${evLine}\n✅ Registro e inscripción en 10 segundos\n\nEntra ahora desde el móvil 👉 https://somospadel.eu 🔥`
                 };
             }
 
-            // Entregable ejecutivo interno a medida (Producto, Arquitectura, Club Ops, KPIs)
+            // Entregable ejecutivo interno a medida diferenciado por rol del agente
+            if (agent.id === 'tech_nova' || agent.id === 'tech_iris' || specChannel === 'producto_ux') {
+                return {
+                    title: specTitle,
+                    format: specFormat,
+                    audience: 'internal',
+                    channel: 'producto_ux',
+                    actionType: 'internal_kpi',
+                    body: `📱 DISEÑO UX/UI MÓVIL · "${angle.title}"\n🎯 DIRECTRIZ: ${brief.rawDirective || brief.codename}\n\n1. PANTALLAS & FLUJOS PROPUESTOS:\n   • Punto de entrada visible en Dashboard/Eventos sin superar 2 toques.\n   • Microcopy claro orientado al jugador: ${angle.summary}\n   • Estado vacío accionable para los ${noLvl} jugadores aún sin nivel.\n\n2. CRITERIO DE USABILIDAD:\n   • Reducir clics de inscripción/interacción a <15 segundos en móvil.\n   • Blindar riesgo Red-Team: ${brief.blindSpots?.[0] || 'evitar fricción en el primer uso'}.${adj}`
+                };
+            }
+
+            if (agent.id === 'tech_axel' || specChannel === 'arquitectura') {
+                return {
+                    title: specTitle,
+                    format: specFormat,
+                    audience: 'internal',
+                    channel: 'arquitectura',
+                    actionType: 'internal_kpi',
+                    body: `⚙️ ESPECIFICACIÓN TÉCNICA & FIRESTORE · "${brief.codename}"\n📌 ENFOQUE: ${angle.title}\n\n1. ESTRUCTURA DE DATOS & REGLAS:\n   • Base actual: ${totalPlayers} documentos en players/, ${openAms} americanas, ${openEntrenos} entrenos.\n   • Persistir trazabilidad limpia con deduplicación e índices ligeros para no penalizar lecturas.\n   • Mantener control de permisos Staff/SuperAdmin en firestore.rules.\n\n2. DESPLIEGUE SEGURO:\n   • Validar cambios con suite QA local antes de subir a producción.\n   • Mitigar riesgo técnico: ${brief.blindSpots?.[1] || brief.blindSpots?.[0] || 'evitar inconsistencias de estado'}.${adj}`
+                };
+            }
+
+            if (agent.id === 'ops_bruno' || agent.id === 'ops_alba' || specChannel === 'operacion_club') {
+                return {
+                    title: specTitle,
+                    format: specFormat,
+                    audience: 'internal',
+                    channel: 'operacion_club',
+                    actionType: 'internal_kpi',
+                    body: `🏟️ PROTOCOLO EN CLUBES & ECONOMÍA DE PISTA · "${angle.title}"\n\n1. OPERATIVA PRESENCIAL:\n   • Recepción ágil en sede (${evLine}) con cuadro asignado 24h antes.\n   • Lista corta de Suplentes SOS por nivel para evitar pistas cojas.\n\n2. MARGEN & RENTABILIDAD:\n   • Objetivo ocupación mínima >=85% en pistas reservadas.\n   • Resolución riesgo club: ${brief.blindSpots?.[0] || 'bajas de última hora y desajuste de niveles'}.${adj}`
+                };
+            }
+
+            if (agent.id === 'gr_titan') {
+                return {
+                    title: specTitle,
+                    format: specFormat,
+                    audience: 'internal',
+                    channel: 'estrategia',
+                    actionType: 'internal_kpi',
+                    body: `📧 PITCH COMERCIAL B2B LISTO PARA ENVIAR · "${angle.title}"\n\nAsunto: Propuesta de colaboración SomosPadel BCN (${totalPlayers} jugadores activos + App propia)\n\nHola [Nombre Director/Marca],\n\nSoy ${founder} (${handle}). Queremos proponeros activar "${angle.title}" en vuestras pistas: ${angle.summary}\n\nAportamos comunidad verificada por ELO, gestión integral desde nuestra App y cero carga operativa para recepción.\n\n¿Hacemos llamada de 10 minutos esta semana?${adj}`
+                };
+            }
+
+            if (agent.id === 'gr_atlas') {
+                return {
+                    title: specTitle,
+                    format: specFormat,
+                    audience: 'internal',
+                    channel: 'estrategia',
+                    actionType: 'internal_kpi',
+                    body: `📊 TABLERO KPI & VALIDACIÓN 14 DÍAS · "${brief.codename}"\n\n• LÍNEA BASE FIRESTORE HOY:\n  - Jugadores totales: ${totalPlayers} (${noLvl} sin nivel)\n  - Eventos abiertos: ${openAms} americanas · ${openEntrenos} entrenos\n  - Ocupación media: ${pulse?.avgFillPct || 0}%\n\n• MÉTRICAS DE ÉXITO PARA "${angle.title}":\n  1. Tasa de adopción / clics en los primeros 7 días.\n  2. Conversión a inscripción o pedido en tienda.\n  3. Cero incidencias en cierre de pistas (riesgo: ${brief.blindSpots?.[0] || 'seguimiento'}).${adj}`
+                };
+            }
+
+            if (agent.id === 'gr_vortex') {
+                return {
+                    title: specTitle,
+                    format: specFormat,
+                    audience: 'internal',
+                    channel: 'estrategia',
+                    actionType: 'internal_kpi',
+                    body: `⚡ HOJA DE RUTA DE CRECIMIENTO (72H) · "${angle.title}"\n\n1. HORA 0 (Hoy): Validar piezas de WhatsApp (SPARK/CLOSER) y Flyer HD (PRISM).\n2. HORA 24 (Mañana 19:00h): Lanzar difusión segmentada por nivel hacia ${evLine}.\n3. HORA 48: Activar recordatorio corto en Campana App (previa validación SuperAdmin) y revisar conversión en Pulso Real.\n\n🎯 Foco: ${angle.summary}${adj}`
+                };
+            }
+
+            // coord_orion u otros directivos internos
             return {
                 title: specTitle,
                 format: specFormat,
                 audience: 'internal',
                 channel: specChannel,
                 actionType: 'internal_kpi',
-                body: `🏛️ BRIEF EJECUTIVO A MEDIDA · "${brief.rawDirective || brief.codename}"\n📌 ÁNGULO APROBADO: ${angle.title}\n👤 MANDATO DE ${agent.name}: ${deliverableSpec?.mandate || agent.specialty}\n\n1. DIAGNÓSTICO CONECTADO A DATOS REALES:\n   • Base actual: ${totalPlayers} jugadores (${noLvl} sin nivel asignado) · ${openAms} americanas · ${openEntrenos} entrenos.\n   • Tesis clave: ${brief.executiveThesis}\n\n2. DISEÑO ACCIONABLE PASO A PASO:\n   • Paso A (Inmediato 24h): Resolver la fricción principal detectada en ${brief.targetTopicLabel} aplicando "${angle.summary}".\n   • Paso B (Sistema / App): Dejar trazabilidad automática en Firestore/Admin para eliminar trabajo manual.\n   • Paso C (Blindaje Red-Team): Cubrir el riesgo "${brief.blindSpots?.[0] || 'falta de seguimiento'}".\n\n3. CRITERIO DE ÉXITO A 14 DÍAS:\n   Medir adopción directa sobre la métrica de ${brief.targetTopicLabel} antes de escalar a todas las sedes.${adj}`
+                body: `🏛️ MEMORÁNDUM DE DIRECCIÓN · "${brief.rawDirective || brief.codename}"\n📌 ENFOQUE ELEGIDO: ${angle.title}\n👤 RESPONSABLE: ${agent.name} (${agent.role})\n\n• TESIS: ${brief.executiveThesis}\n• PLAN DE ACCIÓN (${deliverableSpec?.mandate || agent.specialty}):\n  1. Ejecutar inmediatamente: ${angle.summary}\n  2. Coordinar entre App, WhatsApp y sedes de Barcelona.\n  3. Vigilar punto ciego: "${brief.blindSpots?.[0] || 'falta de seguimiento'}".${adj}`
             };
         }
 
@@ -3954,6 +4607,19 @@ Incluye a ceo_nexus al final. Prohibido mencionar eventos ajenos si el objetivo 
         }
 
         async _saveDeliverable(item) {
+            const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const itemTitle = norm(item.title);
+            const itemBody = norm(item.body);
+            const dup = (this.contentItems || []).some(existing =>
+                existing &&
+                existing.agentId === item.agentId &&
+                norm(existing.title) === itemTitle &&
+                norm(existing.body) === itemBody
+            );
+            if (dup) {
+                return false;
+            }
+
             this.contentItems.unshift(item);
             if (this.contentItems.length > 70) this.contentItems = this.contentItems.slice(0, 70);
             this._saveLocal(STORAGE_CONTENT_KEY, this.contentItems);
@@ -3966,6 +4632,7 @@ Incluye a ceo_nexus al final. Prohibido mencionar eventos ajenos si el objetivo 
                 });
             }
             this._notify();
+            return true;
         }
 
         async _executeSingleAgent(agent, campaign, pulse, deliverableSpec = null) {
@@ -3979,6 +4646,7 @@ Incluye a ceo_nexus al final. Prohibido mencionar eventos ajenos si el objetivo 
             const ev = campaign?.targetEvent || null;
             const specAudience = deliverableSpec?.audience || agent.audience;
             const isPlayerFacing = specAudience === 'app_blog' || specAudience === 'app_push';
+            const recentAvoid = this._getRecentAvoidSummary();
 
             const todayStr = new Date().toLocaleDateString('es-ES', {
                 weekday: 'long',
@@ -3993,18 +4661,19 @@ DIRECTRIZ EXACTA DEL FUNDADOR: "${campaign.directive}"
 ${chosenAngle ? `ENFOQUE ESTRATÉGICO APROBADO: "${chosenAngle.title}" — ${chosenAngle.summary}` : ''}
 ${brief?.blindSpots?.length ? `PUNTOS CIEGOS RED-TEAM A EVITAR: ${brief.blindSpots.join(' | ')}` : ''}
 ${brief?.founderAdjustments ? `AJUSTE ESPECÍFICO DE ALEX: "${brief.founderAdjustments}"` : ''}
+${recentAvoid.length ? `TEMAS/CAMPAÑAS RECIENTES (NO REPETIR MISMOS TEXTOS NI SOLUCIONES): ${recentAvoid.join(' | ')}` : ''}
 ${deliverableSpec ? `TU ENTREGABLE ASIGNADO: "${deliverableSpec.title}" (${deliverableSpec.format})\nMANDATO CONCRETO: ${deliverableSpec.mandate}` : `TU ESPECIALIDAD: ${agent.specialty}`}
 DATOS REALES FIRESTORE: ${pulse?.totalPlayers || 0} jugadores (${pulse?.playersWithoutLevel || 0} sin nivel) · ${pulse?.openAmericanas?.length || 0} americanas · ${pulse?.openEntrenos?.length || 0} entrenos.${ev ? ` Evento foco: ${ev.kind} "${ev.name}" en ${ev.club}.` : ''}
-PROHIBIDO: Plantillas genéricas repetidas o hablar de americanas si el mandato trata de producto, entrenos, UX, club o arquitectura.
+PROHIBIDO: Plantillas genéricas repetidas, copiar literalmente el resumen del enfoque sin adaptarlo a tu rol (${agent.role}), o hablar de americanas si el mandato trata de producto, entrenos, UX, club o arquitectura.
 
 ${isPlayerFacing
     ? `REGLA CRÍTICA: Este texto lo va a leer DIRECTAMENTE EL JUGADOR dentro de la App SomosPadel.
 - PROHIBIDO incluir encabezados internos como "MISIÓN:", "OBJETIVO:", "DIAGNÓSTICO:" ni decir cuántas plazas faltan.
 - Debe aportar valor real, emoción, táctica o utilidad clara.
 - ${specAudience === 'app_push' ? 'Máximo 45 palabras, directo y con gancho para notificación push.' : 'Máximo 210 palabras, formato limpio y listo para publicar ya.'}`
-    : `REGLA: Este entregable es ${specAudience === 'social' ? 'para copiar y publicar en WhatsApp/Redes' : 'un entregable ejecutivo/técnico/operativo interno de altísimo nivel (arquitectura, UX, economía de club o pasos claros de implementación)'}. Máximo 280 palabras, concreto, estructurado y 100% aplicable a SomosPadel.`}`;
+    : `REGLA: Este entregable es ${specAudience === 'social' ? 'para copiar y publicar en WhatsApp/Redes con la voz propia de ' + agent.name : 'un entregable ejecutivo/técnico/operativo interno de altísimo nivel (arquitectura, UX, economía de club o pasos claros de implementación)'}. Máximo 280 palabras, concreto, estructurado, distinto al de otros agentes y 100% aplicable a SomosPadel.`}`;
 
-            const geminiText = await this._callGemini(aiPrompt, { maxOutputTokens: 1100, temperature: 0.65 });
+            const geminiText = await this._callGemini(aiPrompt, { maxOutputTokens: 1100, temperature: 0.78 });
             const nativePiece = this._buildProfessionalDeliverable(agent, campaign, pulse, deliverableSpec);
             const rawBody = (specAudience === 'flyer') ? nativePiece.body : (geminiText || nativePiece.body);
             const qa = this._runOrionQA({ ...agent, audience: specAudience }, nativePiece.title, rawBody, campaign);
@@ -4019,6 +4688,9 @@ ${isPlayerFacing
                 flyerConfig: nativePiece.flyerConfig || null,
                 campaignId: campaign.id,
                 campaignName: campaign.codename,
+                playId: campaign.playId || null,
+                targetTopic: campaign.targetTopic || brief?.targetTopic || null,
+                angleId: chosenAngle?.id || brief?.selectedAngleId || null,
                 missionMode: campaign.missionMode || 'hybrid_executive',
                 qaNote: qa.qaNote,
                 agentId: agent.id,
@@ -4049,13 +4721,34 @@ ${isPlayerFacing
 
             try {
                 const pulse = this.livePulse || await this.fetchLiveAppPulse();
-                const briefToRun = approvedBrief || (this.pendingBriefReview && (!missionPrompt || this.pendingBriefReview.rawDirective === missionPrompt.trim()) ? this.pendingBriefReview : null);
+                let briefToRun = approvedBrief || (this.pendingBriefReview && (!missionPrompt || this.pendingBriefReview.rawDirective === missionPrompt.trim()) ? this.pendingBriefReview : null);
+
+                if (!String(missionPrompt || '').trim() && !briefToRun && !selectedAgentIds) {
+                    const dec = this.decideBestActionAutonomously(pulse, this.diagnosis);
+                    briefToRun = this._buildNativeBriefReview(dec.missionPrompt, pulse, {
+                        missionMode: dec.preferredMode,
+                        preferredTopic: dec.preferredTopic,
+                        preferredAngleIdx: dec.preferredAngleIdx,
+                        playId: dec.playId,
+                        targetEvent: dec.targetEvent
+                    });
+                    missionPrompt = dec.missionPrompt;
+                }
 
                 let campaign = this.boardroom?.campaign;
                 if (!selectedAgentIds || !campaign || briefToRun) {
                     campaign = await this._runBoardroomMeeting(missionPrompt, pulse, briefToRun);
                 } else if (missionPrompt && missionPrompt.trim()) {
                     campaign = { ...campaign, directive: missionPrompt.trim() };
+                }
+
+                if (campaign && !(briefToRun && briefToRun._alreadyRecorded)) {
+                    this._recordAutopilotRun({
+                        playId: campaign.playId || briefToRun?.playId || null,
+                        topic: campaign.targetTopic || briefToRun?.targetTopic || null,
+                        angleId: campaign.chosenAngle?.id || briefToRun?.selectedAngleId || null,
+                        codename: campaign.codename
+                    });
                 }
 
                 this.activeStepLabel = '🧠 ORION (COO) coordinando especialistas asignados al Brief...';
@@ -4205,6 +4898,42 @@ ${isPlayerFacing
             return ids.length;
         }
 
+        async clearAllContent() {
+            const ids = (this.contentItems || []).map(i => i && i.id).filter(Boolean);
+            const count = ids.length;
+            ids.forEach(id => this._markIdDeleted(id));
+            this.contentItems = [];
+            this._saveLocal(STORAGE_CONTENT_KEY, this.contentItems);
+            this._notify();
+
+            if (window.db) {
+                try {
+                    await this._ensureWriteSession();
+                    const deleteIdSet = new Set(ids);
+                    const snap = await this._withTimeout(
+                        window.db.collection('community_20_content').limit(100).get(),
+                        3500,
+                        null
+                    );
+                    if (snap && Array.isArray(snap.docs)) {
+                        snap.docs.forEach(d => {
+                            if (d && d.id) {
+                                this._markIdDeleted(d.id);
+                                deleteIdSet.add(d.id);
+                            }
+                        });
+                    }
+                    const allIds = Array.from(deleteIdSet);
+                    if (allIds.length > 0) {
+                        await Promise.all(allIds.map(id => this._deleteDocInFirestore(id)));
+                    }
+                } catch (e) {
+                    console.warn('⚠️ [Community 2.0] Limpieza total en Firestore:', e && e.message);
+                }
+            }
+            return count;
+        }
+
         async deleteRecommendation(recId) {
             if (!recId) return false;
             this._dismissedDirty = true;
@@ -4284,12 +5013,14 @@ ${isPlayerFacing
         }
 
         async _ensureWriteSession() {
-            if (window.firebase && firebase.auth && !firebase.auth().currentUser) {
+            if (window.firebase && firebase.auth) {
+                const u = firebase.auth().currentUser;
+                if (u && !u.isAnonymous) return;
                 if (window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
-                    await this._withTimeout(window.AdminAuth.ensureFirebaseAdminSession(), 2500);
-                } else {
-                    await this._withTimeout(firebase.auth().signInAnonymously(), 2500);
+                    const ok = await this._withTimeout(window.AdminAuth.ensureFirebaseAdminSession(), 2500);
+                    if (ok) return;
                 }
+                throw new Error('Se requiere sesión autenticada de administrador para guardar cambios en Firestore.');
             }
         }
 

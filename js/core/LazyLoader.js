@@ -122,6 +122,29 @@
         });
     }
 
+    const preloadSet = new Set();
+
+    function preloadScriptHint(rawUrl) {
+        const url = normalizeUrl(rawUrl);
+        if (!url || preloadSet.has(url)) return;
+        preloadSet.add(url);
+        try {
+            const basePath = url.split('?')[0];
+            const alreadyScript = Array.from(document.scripts || []).some(s => {
+                const src = s.getAttribute ? (s.getAttribute('src') || '') : (s.src || '');
+                return src && src.split('?')[0] === basePath;
+            });
+            if (alreadyScript) return;
+            const link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'script';
+            link.href = url;
+            if (document.head && typeof document.head.appendChild === 'function') {
+                document.head.appendChild(link);
+            }
+        } catch (_) { /* ignore non-DOM */ }
+    }
+
     async function loadSingleGroup(groupName) {
         if (!groupName) return;
         if (loadedGroups.has(groupName)) return;
@@ -136,6 +159,9 @@
         }
 
         const promise = (async () => {
+            // Preload en paralelo de los scripts del grupo respetando orden de ejecución
+            (def.scripts || []).forEach(src => preloadScriptHint(src));
+
             const styleTasks = (def.styles || []).map((href) => loadStyle(href));
             await Promise.all(styleTasks);
 
@@ -261,6 +287,35 @@
         el.innerHTML = getSkeletonMarkup(variant);
     }
 
+    const intentPrefetchedViews = new Set();
+    let intentBound = false;
+
+    function bindIntentPrefetch(getGroupsFn) {
+        if (intentBound || typeof getGroupsFn !== 'function') return;
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+        intentBound = true;
+
+        const handleIntent = (e) => {
+            if (isSlowOrSaveData()) return;
+            const target = e && e.target && typeof e.target.closest === 'function'
+                ? e.target.closest('[data-view]')
+                : null;
+            if (!target) return;
+            const viewName = target.getAttribute('data-view');
+            if (!viewName || intentPrefetchedViews.has(viewName)) return;
+            const groups = getGroupsFn(viewName);
+            if (!Array.isArray(groups) || groups.length === 0) return;
+            intentPrefetchedViews.add(viewName);
+            const pending = groups.filter(g => !loadedGroups.has(g) && !groupPromises.has(g) && groupRegistry[g]);
+            if (pending.length) {
+                prefetch(pending, 0);
+            }
+        };
+
+        document.addEventListener('pointerenter', handleIntent, { capture: true, passive: true });
+        document.addEventListener('touchstart', handleIntent, { capture: true, passive: true });
+    }
+
     window.LazyLoader = {
         loadScript,
         loadStyle,
@@ -268,6 +323,7 @@
         load,
         isLoaded,
         prefetch,
+        bindIntentPrefetch,
         renderSkeleton
     };
 })();

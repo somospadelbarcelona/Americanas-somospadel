@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/style.css?v=1002">
     <link rel="stylesheet" href="css/global-light-fix.css?v=2.0">
     <link rel="stylesheet" href="css/skeleton-turbo.css?v=20261216_TURBO_V1">
+    <link rel="stylesheet" href="css/admin-turbo-pro.css?v=20261216_TURBO_V3">
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
     <link rel="dns-prefetch" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://firestore.googleapis.com">
@@ -1608,6 +1609,7 @@
 </head>
 
 <body>
+    <div id="admin-top-progress" aria-hidden="true"></div>
 
     <!-- Auth Modal for Admin -->
     <div id="admin-auth-modal" class="modal-overlay auth-overlay-enterprise">
@@ -1627,25 +1629,25 @@
                 onsubmit="event.preventDefault(); document.getElementById('admin-login-btn').click(); return false;">
                 <div class="form-group">
                     <label
-                        style="color: rgba(255,255,255,0.7); text-align: center; width: 100%; letter-spacing: 1px;">CÓDIGO
-                        DE ACCESO (6 DÍGITOS)</label>
-                    <input type="tel" name="pin" id="pin-input" placeholder="------" class="pro-input"
-                        style="text-align: center; letter-spacing: 15px; font-size: 1.8rem; font-weight: 900; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); color: var(--brand-neon, #ccff00);"
-                        maxlength="6" inputmode="numeric" required autofocus autocomplete="off">
+                        style="color: rgba(255,255,255,0.7); text-align: left; width: 100%; letter-spacing: 1px;">TELÉFONO
+                        O EMAIL DE ACCESO</label>
+                    <input type="text" name="identifier" id="admin-login-identifier" placeholder="Ej: 600123456" class="pro-input"
+                        style="text-align: left; font-size: 1rem; font-weight: 700; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); color: #fff;"
+                        required autofocus autocomplete="username">
                 </div>
 
-                <div class="form-group"
-                    style="flex-direction: row; align-items: center; gap: 10px; margin-top: 15px; justify-content: center;">
-                    <input type="checkbox" name="remember" id="remember-me" style="width: auto;">
-                    <label for="remember-me"
-                        style="margin: 0; color: rgba(255,255,255,0.8); font-size: 0.8rem;">Mantener sesión
-                        iniciada</label>
+                <div class="form-group" style="margin-top: 12px;">
+                    <label
+                        style="color: rgba(255,255,255,0.7); text-align: left; width: 100%; letter-spacing: 1px;">CONTRASEÑA</label>
+                    <input type="password" name="password" id="admin-login-password" placeholder="••••••••" class="pro-input"
+                        style="text-align: left; font-size: 1rem; font-weight: 700; background: rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); color: var(--brand-neon, #ccff00);"
+                        required autocomplete="current-password">
                 </div>
 
                 <button type="button" id="admin-login-btn" class="btn-primary-pro"
-                    onclick="const val = document.getElementById('pin-input').value; console.log('PIN Submitted:', val); if(window.AdminAuth) { window.AdminAuth.login(val); } else { alert('Error: AdminAuth no cargado'); }"
+                    onclick="const idVal = (document.getElementById('admin-login-identifier')?.value || '').trim(); const pwVal = (document.getElementById('admin-login-password')?.value || '').trim(); if(window.AdminAuth) { window.AdminAuth.login(idVal, pwVal); } else { alert('Error: AdminAuth no cargado'); }"
                     style="width: 100%; padding: 1.2rem; margin-top: 1.5rem; font-size: 1.1rem; letter-spacing: 2px;">ENTRAR
-                    A LA APP 🚀</button>
+                    AL PANEL 🚀</button>
 
                 <div id="admin-login-error"
                     style="color: var(--danger); margin-top: 1.2rem; text-align: center; font-size: 0.85rem; font-weight: 700; min-height: 20px;">
@@ -1678,9 +1680,20 @@
                         <span class="location" style="font-weight:700; font-size:0.7rem; color:#64748b;">BCN • ADMIN PANEL</span>
                     </div>
                 </div>
-                <button class="drawer-close-btn" onclick="toggleAdminSidebar(false)" aria-label="Cerrar Menú" style="background:transparent; border:none; color:#64748b; font-size:1.2rem; cursor:pointer; padding:4px 8px; border-radius:6px;">
-                    <i class="fas fa-times"></i>
-                </button>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button id="admin-sidebar-collapse-btn" type="button" onclick="window.AdminTurboUI && window.AdminTurboUI.toggleDesktopSidebar()" title="Contraer o expandir menú lateral" aria-label="Contraer menú">
+                        <i class="fas fa-angles-left"></i>
+                    </button>
+                    <button class="drawer-close-btn" onclick="toggleAdminSidebar(false)" aria-label="Cerrar Menú" style="background:transparent; border:none; color:#64748b; font-size:1.2rem; cursor:pointer; padding:4px 8px; border-radius:6px;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="admin-sidebar-search-wrap">
+                <i class="fas fa-magnifying-glass admin-sidebar-search-icon"></i>
+                <input id="admin-sidebar-filter" class="admin-sidebar-search" type="text" placeholder="Filtrar sección (ej: entrenos, socios)..." oninput="window.AdminTurboUI && window.AdminTurboUI.filterSidebarNav(this.value)">
+                <button id="admin-sidebar-search-clear" class="admin-sidebar-search-clear" type="button" onclick="window.AdminTurboUI && window.AdminTurboUI.clearSidebarFilter()" aria-label="Limpiar filtro">✕</button>
             </div>
 
             <nav class="nav-menu">
@@ -1924,8 +1937,8 @@
                         <span class="nav-badge badge-lab" style="background: rgba(16, 185, 129, 0.2); color: #10B981; border: 1px solid #10B981;">100% OK</span>
                     </button>
 
-                    <!-- Decorado Estacional (Navidad / Verano / Auto) -->
-                    <button type="button" class="nav-item-pro btn-seasonal-theme" data-perm="seasonal_theme" onclick="window.SeasonalEngine && window.SeasonalEngine.openAdminModal()">
+                    <!-- Decorado Estacional (Navidad / Verano / Auto - Carga bajo demanda) -->
+                    <button type="button" class="nav-item-pro btn-seasonal-theme" data-perm="seasonal_theme" onclick="window.AdminTurboUI ? window.AdminTurboUI.openSeasonalThemeModal() : (window.SeasonalEngine && window.SeasonalEngine.openAdminModal())">
                         <span class="icon-box" style="color: #fde047;"><i class="fas fa-snowflake"></i></span>
                         <span class="nav-text">Decorado Estacional</span>
                         <span class="nav-badge" id="sp-admin-season-badge" style="background: rgba(204, 255, 0, 0.16); color: #ccff00; border: 1px solid rgba(204, 255, 0, 0.4); font-weight: 900;">🎄 AUTO</span>
@@ -2151,6 +2164,20 @@
                     <div class="top-title" id="page-title">CONSOLA DE ADMINISTRACIÓN</div>
                 </div>
                 <div class="top-actions" style="display:flex; align-items:center; gap:10px;">
+                    <!-- BUSCADOR RÁPIDO GLOBAL (Ctrl+K / 1 Toque Móvil) -->
+                    <button id="admin-quick-search-btn" type="button" onclick="window.AdminTurboUI && window.AdminTurboUI.openCommandPalette()" title="Ir rápido a cualquier sección o jugador (Ctrl+K)">
+                        <i class="fas fa-magnifying-glass"></i>
+                        <span>Buscar</span>
+                        <span class="admin-kbd-hint">Ctrl+K</span>
+                    </button>
+                    <!-- + CREAR RÁPIDO (Alt+N / 1 Toque) -->
+                    <div id="admin-quick-create-wrap">
+                        <button id="admin-quick-create-btn" type="button" onclick="window.AdminTurboUI && window.AdminTurboUI.toggleQuickCreateMenu()" title="Crear rápido (Alt+N)">
+                            <i class="fas fa-plus"></i>
+                            <span>Crear</span>
+                        </button>
+                        <div id="admin-quick-create-menu" role="menu" aria-label="Crear rápido"></div>
+                    </div>
                     <!-- BOTÓN PLAYTOMIC SYNC DESTACADO -->
                     <button id="top-bar-playtomic-btn" type="button" class="haptic-feedback" onclick="loadAdminView('playtomic')"
                         title="Sincronizar Jugadores de Playtomic"
@@ -2175,6 +2202,7 @@
             </nav>
 
             <div class="workspace-area">
+                <div id="admin-context-strip" class="admin-context-strip" aria-label="Favoritos y navegación reciente"></div>
                 <div id="content-area">
                     <div class="loading-container">
                         <div class="loader"></div>
@@ -2183,6 +2211,9 @@
                 </div>
             </div>
         </main>
+
+        <!-- Barra de Navegación Inferior Nativa para Móvil -->
+        <nav id="admin-mobile-bottom-nav" class="admin-mobile-bottom-nav" aria-label="Navegación rápida móvil"></nav>
     </div>
 
     <!-- Edit/Create User Modal -->
@@ -3218,111 +3249,32 @@
             <script defer src="js/core/TenantService.js?v=20261214_SAAS_V1"></script>
             <script defer src="js/firebase-init.js?v=20261216_FIRESTORE_FIX"></script>
 
-            <!-- CORE ARCHITECTURE (Absolute Priority) -->
+            <!-- CORE ARCHITECTURE (Absolute Priority · Turbo Slim Eager Boot) -->
             <script defer src="js/modules/core/Constants.js?v=5040_SEDE_COMBOBOX"></script>
             <script defer src="js/core/StateManager.js?v=1101"></script>
             <script defer src="js/core/CacheService.js?v=20261215_CACHE_FIX"></script>
             <script defer src="js/modules/ui/PremiumModal.js?v=1101"></script>
-            <script defer src="js/modules/common/OcrService.js"></script>
 
-            <!-- SERVICES & AUTH (Session Management) -->
+            <!-- SERVICES & AUTH (Session Management + Turbo Router) -->
             <script defer src="js/core/AuthService.js?v=1101"></script>
             <script defer src="js/core/AdminPermissionsService.js?v=20261211_C20_V1"></script>
-            <script defer src="js/modules/admin-roles-permissions.js?v=20261211_RBAC_V4"></script>
-            <script defer src="js/core/CommunitySomos20Engine.js?v=20261216_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V25_REVIEWER"></script>
-            <script defer src="js/modules/community-pixel-office.js?v=20261216_C20_V24_PADEL_MATCH"></script>
-            <script defer src="js/modules/admin-community-somos20.js?v=20261216_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V26_UI"></script>
-            <script defer src="js/modules/admin-dashboard.js?v=20260927_V1"></script>
-            <script defer src="js/core/LazyLoader.js?v=20261216_TURBO_V1"></script>
-            <script defer src="js/admin.js?v=20261216_TURBO_V1"></script>
+            <!-- LazyLoader groups manage: C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V26_UI & tournament_core & admin_* -->
+            <script defer src="js/modules/admin-dashboard.js?v=20261216_TURBO_V3"></script>
+            <script defer src="js/core/LazyLoader.js?v=20261216_TURBO_V2"></script>
+            <script defer src="js/admin.js?v=20261216_TURBO_V3"></script>
 
-            <!-- Module Logic -->
+            <!-- Core Light Services (Eager) -->
             <script defer src="js/modules/ui/PlayerAutocomplete.js"></script>
             <script defer src="js/modules/common/EventService.js?v=20261216_FIRESTORE_FIX"></script>
             <script defer src="js/modules/common/ParticipantService.js?v=20261024_RESILIENT_V3"></script>
             <script defer src="js/modules/common/NotificationService.js?v=20261216_PUSH_GATE_V1"></script>
             <script defer src="js/modules/ui/NotificationUi.js?v=PRO_CLEAN_WHITE_v12"></script>
-            <script src="js/modules/common/WeatherService.js" defer></script>
-            <script src="js/modules/common/EventWeatherModal.js?v=1.0" defer></script>
-
-            <!-- Tournament Engine (NASA Grade CSP) -->
-            <script defer src="js/tournament-engine/DecisionLogger.js?v=2026.5"></script>
-            <script defer src="js/tournament-engine/TournamentConstraints.js?v=2026.5"></script>
-            <script defer src="js/tournament-engine/FeasibilityValidator.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/TournamentSolver.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/BaseTournamentMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/AmericanaClasicaMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/AmericanaMexicanaMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/AmericanaMixtaMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/AmericanaTwisterMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/ReyDeLaPistaMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/PozoAmericanoMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/EntrenoRotacionesMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/EntrenoNivelesMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/modes/EntrenoLibreMode.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/TwisterInvariantGuard.js?v=2026.5.2"></script>
-            <script defer src="js/tournament-engine/TournamentEngine.js?v=2026.5.2"></script>
-
-            <!-- Logic Services (CORE) -->
-            <script defer src="js/fixed-pairs-logic.js?v=2026.5.3"></script>
-            <script defer src="js/rotating-pozo-logic.js?v=2026.5.3"></script>
-            <script defer src="js/PreFlightRoundVerifier.js?v=2026.5.4_FIXED_PAIRS"></script>
-            <script defer src="js/MatchMakingService.js?v=2026.5.3"></script>
-            <script defer src="js/modules/logic/RoundAutoRegenerationService.js?v=2026.5.3"></script>
-            <script defer src="js/modules/ui/RoundAutoRegenNotice.js?v=2026.5.3"></script>
-            <script defer src="js/modules/logic/LevelAdjustmentService.js"></script>
             <script defer src="js/modules/common/LevelService.js?v=20261215_RESILIENT_V2"></script>
-            <script>
-                document.addEventListener('DOMContentLoaded', () => {
-                    if (!window.MatchMakingService) {
-                        console.error("❌ CRITICAL: MatchMakingService Failed to Load from ROOT!");
-                        alert("FATAL ERROR: MatchMakingService.js no se ha cargado.");
-                    } else {
-                        console.log("✅ MatchMakingService Verified Loaded in Admin.html");
-                    }
-                });
-            </script>
-            <script defer src="js/modules/americanas/AmericanaLogic.js"></script>
-            <script defer src="js/modules/americanas/AmericanaService.js?v=20261215_WAITLIST_FIX"></script>
-            <script defer src="js/modules/players/PlayerHistoryService.js?v=2026.2_REAL_FUT"></script>
-            <script defer src="js/modules/players/PadelFutCard.js?v=FUT_PRO_2026_V10_SIDE_SYNC"></script>
             <script defer src="js/modules/logic/AutomationService.js"></script>
-            <script defer src="js/app-init.js"></script>
-
-            <!-- Core Admin Modules (Eager; Secondary Modules Lazy-Loaded by js/admin.js) -->
-            <script defer src="js/modules/logic/LevelReliabilityService.js"></script>
-            <script defer src="js/modules/logic/SmartAlertsService.js"></script>
-            <script defer src="js/modules/admin/NeuralAgent_v6.js"></script>
-            <script defer src="js/modules/admin/BatSignalAgent.js"></script>
+            <script defer src="js/app-init.js?v=20261216_TURBO_V2"></script>
             <script defer src="js/modules/admin/AdminNotifications.js?v=20261216_PUSH_GATE_V1"></script>
-
             <script defer src="js/utils/RoleService.js?v=ROLES_V2"></script>
-            <script defer src="js/utils/RoleMigrationUtil.js?v=ROLES_V2"></script>
-            <script defer src="js/modules/admin-users.js?v=20261215_RESILIENT_V2"></script>
-            <script defer src="js/modules/admin-americanas.js?v=20261216_FIRESTORE_FIX"></script>
-            <script defer src="js/modules/admin/ManualRoundModal.js?v=1.0"></script>
-            <script defer src="js/modules/admin-pairs-ui.js?v=FIXED_PAIRS_SELECTION_v1"></script>
             <script defer src="js/modules/common/WhatsAppService.js?v=20261215_CLUB_LIST"></script>
-            <script defer src="js/modules/admin-entrenos.js?v=20261216_TURBO_V1"></script>
-
-
-            <!-- DIAGNOSTIC SCRIPT (Optional) -->
-            <script>
-                console.log("🔍 [DIAGNOSTIC] Checking AmericanaService...");
-                setTimeout(() => {
-                    if (window.AmericanaService) {
-                        console.log("✅ AmericanaService exists:", window.AmericanaService);
-                        if (window.AmericanaService.db) {
-                            console.log("✅ AmericanaService.db initialized");
-                        } else {
-                            console.error("❌ AmericanaService.db is undefined");
-                        }
-                    } else {
-                        console.error("❌ window.AmericanaService is undefined");
-                        console.log("Available window properties:", Object.keys(window).filter(k => k.includes('Americana')));
-                    }
-                }, 2000);
-            </script>
 
             <!-- DIAGNOSTIC CONSOLE -->
             <div id="debug-console"
@@ -4550,47 +4502,14 @@
             }
         });
         
-        // Decorador e interceptor de loadAdminView para mantener los submenús y quick subnav actualizados
-        (function() {
-            const checkRouterInterval = setInterval(() => {
-                if (typeof window.loadAdminView === 'function') {
-                    clearInterval(checkRouterInterval);
-                    
-                    const originalLoadAdminView = window.loadAdminView;
-                    window.loadAdminView = async function(viewName) {
-                        if (originalLoadAdminView) {
-                            await originalLoadAdminView(viewName);
-                        }
-                        
-                        setTimeout(() => {
-                            document.querySelectorAll('.submenu-item').forEach(el => {
-                                if (el.getAttribute('data-view') === viewName) {
-                                    el.classList.add('active');
-                                } else {
-                                    el.classList.remove('active');
-                                }
-                            });
-                            
-                            autoExpandActiveSubmenu();
-                            if (typeof window.updateMobileSubnav === 'function') {
-                                window.updateMobileSubnav(viewName);
-                            }
-                        }, 50);
-                    };
-                    
-                    console.log("🛡️ Hook de Submenús, Drawer y Mobile Quick Nav inyectado con éxito.");
-                    setTimeout(autoExpandActiveSubmenu, 1000);
-                    setTimeout(() => {
-                        const initialView = sessionStorage.getItem('admin_last_view') || 'dashboard_home';
-                        if (typeof window.updateMobileSubnav === 'function') {
-                            window.updateMobileSubnav(initialView);
-                        }
-                    }, 300);
-                }
-            }, 100);
-            
-            setTimeout(() => clearInterval(checkRouterInterval), 15000);
-        })();
+        // Inicializar Quick Nav móvil y submenús cuando la App esté lista (sin polling setInterval)
+        document.addEventListener('AppReady', function() {
+            autoExpandActiveSubmenu();
+            const initialView = sessionStorage.getItem('admin_last_view') || 'dashboard_home';
+            if (typeof window.updateMobileSubnav === 'function') {
+                window.updateMobileSubnav(initialView);
+            }
+        });
     </script>
 
 </body>

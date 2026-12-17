@@ -1612,6 +1612,11 @@
                                 <i class="fas fa-broom"></i> Limpiar borradores (${counts.drafts})
                             </button>
                         ` : ''}
+                        ${counts.all > 0 ? `
+                            <button type="button" id="c20-btn-clear-all-content" class="c20-btn-mini" style="background:#fef2f2; border-color:#fca5a5; color:#dc2626 !important; font-weight:900;" onclick="window.Community20UI.clearAllContent()" title="Borra TODAS las piezas de esta pestaña (borradores, pendientes, aprobados y publicados)">
+                                <i class="fas fa-trash" style="color:#dc2626 !important;"></i> Borrar todo (${counts.all})
+                            </button>
+                        ` : ''}
                         <button type="button" class="c20-btn-neon" style="padding:8px 14px; font-size:0.78rem;" ${engine.isRunning ? 'disabled' : ''} onclick="window.Community20UI.launchMission()">
                             <i class="fas fa-users-gear"></i> Nueva campaña del Comité
                         </button>
@@ -2417,6 +2422,15 @@
                 showToast(`Limpieza completada: ${n} borradores eliminados.`, 'info');
             } catch (e) {
                 showToast('Error al limpiar borradores: ' + e.message, 'error');
+            }
+        },
+        async clearAllContent() {
+            try {
+                const n = await window.CommunitySomos20.clearAllContent();
+                renderView();
+                showToast(n > 0 ? `Limpieza total completada: ${n} piezas eliminadas.` : 'No hay piezas para eliminar.', 'info');
+            } catch (e) {
+                showToast('Error al borrar todo: ' + (e && e.message ? e.message : 'desconocido'), 'error');
             }
         },
         async copyContent(id) {

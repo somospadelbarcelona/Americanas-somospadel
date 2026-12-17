@@ -7,7 +7,8 @@ service cloud.firestore {
     // ==========================================
     
     function isAuthenticated() {
-      return request.auth != null;
+      return request.auth != null &&
+             request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
     // Role Claim rápido sin lecturas extra
@@ -68,32 +69,67 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // COLECCIONES SOLO-SERVIDOR & PRIVACIDAD RGPD
+    // ==========================================
+    match /auth_credentials/{docId} {
+      allow read, write: if false;
+    }
+
+    match /auth_security/{docId} {
+      allow read, write: if false;
+    }
+
+    match /players_private/{playerId} {
+      allow read, write: if isOwner(playerId) || isStaff();
+    }
+
+    // ==========================================
     // REGLAS PARA JUGADORES (PII PROTECTION & ZERO-TRUST)
     // ==========================================
     match /players/{playerId} {
       allow read: if isAuthenticated(); 
       
-      // Creación de perfil: solo staff o auto-registro de jugador base (sin autoelevación de privilegios)
+      // Creación de perfil: solo staff o auto-registro de jugador base (sin autoelevación de privilegios ni manipulación de puntos/claves)
       allow create: if isStaff() || (
         isOwner(playerId) &&
         (!request.resource.data.keys().hasAny(['role']) || request.resource.data.role in ['player', 'player_americanas', 'player_somospadel']) &&
         (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status in ['active', 'pending']) &&
         (!request.resource.data.keys().hasAny(['isSessionAdmin']) || request.resource.data.isSessionAdmin == false) &&
-        !request.resource.data.keys().hasAny(['admin_permissions'])
+        !request.resource.data.keys().hasAny([
+          'admin_permissions', 'password', 'password_hash',
+          'ranking_points', 'points', 'referral_bonus_points',
+          'referrals_rewarded_count', 'referral_rewards', 'referralRewardGranted'
+        ])
       );
       
-      // Bloqueamos la edición de roles, niveles, orgId y flags administrativos a usuarios normales
+      // Bloqueamos la edición de roles, niveles, orgId, puntos, contraseñas y flags administrativos a usuarios normales
       allow update: if isStaff() || 
                     (isOwner(playerId) &&
-                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status', 'level', 'self_rate_level', 'isSessionAdmin', 'admin_permissions', 'orgId'])
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                        'role', 'status', 'level', 'self_rate_level', 'isSessionAdmin',
+                        'admin_permissions', 'orgId', 'password', 'password_hash',
+                        'ranking_points', 'points', 'referral_bonus_points',
+                        'referrals_rewarded_count', 'referral_rewards',
+                        'referralRewardGranted', 'referredBy', 'matches_played'
+                      ])
                     );
       
       allow delete: if isStaff();
       
       match /notifications/{notificationId} {
           allow read: if isOwner(playerId) || isStaff();
-          // Creación controlada: Staff o el propio usuario en su cajón o notificación interna autenticada
-          allow create: if isAuthenticated();
+          // Creación controlada: Staff, propio usuario o notificación interna validada (sin links externos ni test push)
+          allow create: if isStaff() || isOwner(playerId) || (
+            isAuthenticated() &&
+            request.resource.data.keys().hasAll(['title', 'body']) &&
+            request.resource.data.title is string &&
+            request.resource.data.title.size() <= 160 &&
+            request.resource.data.body is string &&
+            request.resource.data.body.size() <= 500 &&
+            request.resource.data.get('isSuperAdminTest', false) == false &&
+            (!request.resource.data.keys().hasAny(['type']) || request.resource.data.type in ['chat', 'chat_message', 'sos', 'referral_reward', 'convocatoria', 'match']) &&
+            (!request.resource.data.keys().hasAny(['data']) || !request.resource.data.data.keys().hasAny(['url']) || !(request.resource.data.data.url is string) || !request.resource.data.data.url.matches('^https?://.*'))
+          );
           allow update, delete: if isOwner(playerId) || isStaff();
       }
       
@@ -116,11 +152,15 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create, delete: if isStaff();
       
-      // Staff tiene libre edición; usuarios normales solo pueden auto-inscribirse o desapuntarse
+      // Staff tiene libre edición; usuarios normales solo pueden variar como máximo 1 plaza por operación (anti-vaciado masivo)
       allow update: if isStaff() || (
         isAuthenticated() && 
         resource.data.status == 'open' &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'registeredPlayers', 'waitlist', 'fixed_pairs'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'registeredPlayers', 'waitlist', 'fixed_pairs']) &&
+        request.resource.data.get('players', []).size() >= resource.data.get('players', []).size() - 1 &&
+        request.resource.data.get('players', []).size() <= resource.data.get('players', []).size() + 1 &&
+        request.resource.data.get('waitlist', []).size() >= resource.data.get('waitlist', []).size() - 1 &&
+        request.resource.data.get('waitlist', []).size() <= resource.data.get('waitlist', []).size() + 1
       );
     }
 
@@ -130,7 +170,11 @@ service cloud.firestore {
       allow update: if isStaff() || (
         isAuthenticated() && 
         resource.data.status == 'open' &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'registeredPlayers', 'waitlist', 'fixed_pairs'])
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players', 'registeredPlayers', 'waitlist', 'fixed_pairs']) &&
+        request.resource.data.get('players', []).size() >= resource.data.get('players', []).size() - 1 &&
+        request.resource.data.get('players', []).size() <= resource.data.get('players', []).size() + 1 &&
+        request.resource.data.get('waitlist', []).size() >= resource.data.get('waitlist', []).size() - 1 &&
+        request.resource.data.get('waitlist', []).size() <= resource.data.get('waitlist', []).size() + 1
       );
     }
 
@@ -145,7 +189,11 @@ service cloud.firestore {
                       request.auth.uid in resource.data.get('team_a_ids', []) || 
                       request.auth.uid in resource.data.get('team_b_ids', []) ||
                       request.auth.uid in resource.data.get('players', [])
-                    ));
+                    ) &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      'score_a', 'score_b', 'winner', 'status',
+                      'updated_at', 'updatedAt', 'submitted_by', 'score_submitted_by'
+                    ]));
     }
     
     match /entrenos_matches/{matchId} {
@@ -156,7 +204,11 @@ service cloud.firestore {
                       request.auth.uid in resource.data.get('team_a_ids', []) || 
                       request.auth.uid in resource.data.get('team_b_ids', []) ||
                       request.auth.uid in resource.data.get('players', [])
-                    ));
+                    ) &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      'score_a', 'score_b', 'winner', 'status',
+                      'updated_at', 'updatedAt', 'submitted_by', 'score_submitted_by'
+                    ]));
     }
 
     // ==========================================
@@ -214,7 +266,11 @@ service cloud.firestore {
     // ==========================================
     match /teams_convocatorias/{convoId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow create, delete: if isStaff() || isCaptain();
+      allow update: if isStaff() || isCaptain() || (
+        isAuthenticated() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['responses', 'updatedAt', 'updated_at'])
+      );
     }
 
     // ==========================================
@@ -294,7 +350,7 @@ service cloud.firestore {
     // CONFIGURACIÓN DEL SISTEMA
     // ==========================================
     match /system_config/{configId} {
-      allow read: if configId != 'ai_settings' || isStaff();
+      allow read: if (configId != 'ai_settings' && configId != 'ai_config' && configId != 'push_gate_config' && configId != 'admin_roles') || isStaff();
       // push_gate_config solo modificable por SuperAdmin; purged_notifications por autenticados; resto Staff
       allow create, update: if (configId == 'push_gate_config' && isSuperAdmin()) ||
         (configId != 'push_gate_config' && (isStaff() || (isAuthenticated() && configId == 'purged_notifications')));
@@ -314,8 +370,8 @@ service cloud.firestore {
     // LOGS DE AUDITORÍA PUSH Y TELEMETRÍA (FCM / APNs)
     // ==========================================
     match /push_delivery_logs/{logId} {
-      allow read: if isStaff();
-      allow write: if isAuthenticated() || isStaff();
+      allow read, create: if isStaff();
+      allow update, delete: if isSuperAdmin();
     }
 
     // ==========================================
@@ -385,13 +441,17 @@ service cloud.firestore {
 
       match /tienda_orders/{orderId} {
         allow read, update, delete: if isOrgStaff(orgId);
-        allow create: if request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']) &&
+        allow create: if isAuthenticated() &&
+                      request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']) &&
                       request.resource.data.customerName is string &&
                       request.resource.data.customerName.size() > 0 &&
                       request.resource.data.products is list &&
                       request.resource.data.products.size() > 0 &&
+                      request.resource.data.products.size() <= 30 &&
                       request.resource.data.totalAmount is number &&
-                      request.resource.data.totalAmount >= 0;
+                      request.resource.data.totalAmount > 0 &&
+                      request.resource.data.totalAmount <= 10000 &&
+                      (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status == 'pending');
       }
     }
 
@@ -431,13 +491,17 @@ service cloud.firestore {
 
     match /tienda_orders/{orderId} {
       allow read, update, delete: if isStaff();
-      allow create: if request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']) &&
+      allow create: if isAuthenticated() &&
+                    request.resource.data.keys().hasAll(['customerName', 'products', 'totalAmount']) &&
                     request.resource.data.customerName is string &&
                     request.resource.data.customerName.size() > 0 &&
                     request.resource.data.products is list &&
                     request.resource.data.products.size() > 0 &&
+                    request.resource.data.products.size() <= 30 &&
                     request.resource.data.totalAmount is number &&
-                    request.resource.data.totalAmount >= 0;
+                    request.resource.data.totalAmount > 0 &&
+                    request.resource.data.totalAmount <= 10000 &&
+                    (!request.resource.data.keys().hasAny(['status']) || request.resource.data.status == 'pending');
     }
 
     // Regla global de cierre: solo Staff

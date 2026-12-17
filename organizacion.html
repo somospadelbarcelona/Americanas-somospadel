@@ -158,7 +158,7 @@
     </div>
 
     <!-- ========================================================================== -->
-    <!-- 3. MODAL DE AUTENTICACIÓN POR PIN DE 6 DÍGITOS (210021)                     -->
+    <!-- 3. MODAL DE AUTENTICACIÓN SEGURA (STAFF / DIRECCIÓN)                       -->
     <!-- ========================================================================== -->
     <div class="erp-auth-overlay" id="erp-auth-overlay" style="display: none;">
         <div class="erp-auth-card">
@@ -169,42 +169,24 @@
             <h2 style="font-family: var(--erp-font-title); font-size: 1.35rem; font-weight: 900; color: #fff; margin-bottom: 4px;">
                 ORGANIZACIÓN SOMOSPADEL BCN
             </h2>
-            <p style="font-size: 0.75rem; color: var(--erp-text-muted); margin-bottom: 1.5rem;">
-                Introduce tu PIN de 6 dígitos de Organizador o Dirección
+            <p style="font-size: 0.75rem; color: var(--erp-text-muted); margin-bottom: 1.25rem;">
+                Inicia sesión con tu cuenta autorizada de Organizador o Dirección
             </p>
 
-            <!-- Visualización de los 6 puntos de PIN -->
-            <div class="erp-auth-pin-display">
-                <div class="pin-dot"></div>
-                <div class="pin-dot"></div>
-                <div class="pin-dot"></div>
-                <div class="pin-dot"></div>
-                <div class="pin-dot"></div>
-                <div class="pin-dot"></div>
-            </div>
-
-            <!-- Teclado Numérico -->
-            <div class="erp-keypad">
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('1')">1</button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('2')">2</button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('3')">3</button>
-
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('4')">4</button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('5')">5</button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('6')">6</button>
-
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('7')">7</button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('8')">8</button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('9')">9</button>
-
-                <button type="button" class="keypad-btn action" onclick="window.OrganizacionERP.handleKeypadPress('clear')"><i class="fas fa-rotate-left"></i></button>
-                <button type="button" class="keypad-btn" onclick="window.OrganizacionERP.handleKeypadPress('0')">0</button>
-                <button type="button" class="keypad-btn action" onclick="window.OrganizacionERP.handleKeypadPress('back')"><i class="fas fa-delete-left"></i></button>
-            </div>
-
-            <div style="margin-top: 1.75rem; font-size: 0.72rem; color: var(--erp-text-dim);">
-                PIN Organizador: <strong style="color: var(--erp-primary);">210021</strong>
-            </div>
+            <form id="erp-login-form" onsubmit="event.preventDefault(); window.OrganizacionERP.handleCredentialLogin(); return false;" style="display: flex; flex-direction: column; gap: 12px; text-align: left;">
+                <div>
+                    <label for="erp-login-identifier" style="display:block; font-size: 0.72rem; font-weight: 700; color: #cbd5e1; margin-bottom: 5px; text-transform: uppercase;">Teléfono o Email</label>
+                    <input type="text" id="erp-login-identifier" placeholder="Ej: 600123456" required autocomplete="username" style="width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; font-size: 0.95rem;">
+                </div>
+                <div>
+                    <label for="erp-login-password" style="display:block; font-size: 0.72rem; font-weight: 700; color: #cbd5e1; margin-bottom: 5px; text-transform: uppercase;">Contraseña</label>
+                    <input type="password" id="erp-login-password" placeholder="••••••••" required autocomplete="current-password" style="width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #fff; font-size: 0.95rem;">
+                </div>
+                <div id="erp-login-error" style="color: #f87171; font-size: 0.78rem; font-weight: 700; min-height: 16px;"></div>
+                <button type="submit" id="erp-login-submit" class="btn-erp btn-erp-primary" style="width: 100%; justify-content: center; padding: 12px; font-weight: 800; margin-top: 4px;">
+                    <i class="fas fa-shield-halved"></i> ENTRAR AL ERP
+                </button>
+            </form>
 
             <div style="margin-top: 1.25rem;">
                 <a href="index.html" style="color: var(--erp-text-muted); font-size: 0.75rem; text-decoration: none;">
@@ -702,6 +684,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/firebase-init.js?v=20261216_FIRESTORE_FIX"></script>
 

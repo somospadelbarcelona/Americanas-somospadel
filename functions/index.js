@@ -6,6 +6,7 @@
 
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const crypto = require('crypto');
 admin.initializeApp();
 
 const db = admin.firestore();
@@ -23,13 +24,122 @@ const STAFF_ROLES = [
     'organizer_bcn'
 ];
 
+const ADMIN_PANEL_ROLES = [
+    'super_admin',
+    'superadmin',
+    'admin',
+    'admin_player',
+    'captain',
+    'capitan',
+    'capitanes',
+    'organizador_bcn',
+    'organizer_bcn',
+    'organizer',
+    'organizador',
+    'organizadores',
+    'organizers',
+    'marketing_tienda',
+    'marketing',
+    'tienda',
+    'staff_arbitro',
+    'staff',
+    'arbitro'
+];
+
+const PRIVILEGED_ROLES = [
+    'super_admin',
+    'superadmin',
+    'admin',
+    'admin_player',
+    'organizador',
+    'organizer',
+    'organizador_bcn',
+    'organizer_bcn',
+    'marketing_tienda',
+    'staff_arbitro'
+];
+
 const SUPER_ADMIN_ROLES = ['super_admin', 'superadmin'];
+
+const TRUSTED_PUSH_ORIGINS = [
+    'https://somospadel.eu',
+    'https://www.somospadel.eu',
+    'https://americanas-somospadel.firebaseapp.com',
+    'https://americanas-somospadel.web.app'
+];
+
+function isAnonymousAuth(context) {
+    return Boolean(context && context.auth && context.auth.token && context.auth.token.firebase && context.auth.token.firebase.sign_in_provider === 'anonymous');
+}
+
+function hashPasswordScrypt(password) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+    return `scrypt$${salt}$${derived}`;
+}
+
+function timingSafeStringEqual(a, b) {
+    const bufA = Buffer.from(String(a || ''), 'utf8');
+    const bufB = Buffer.from(String(b || ''), 'utf8');
+    const len = Math.max(bufA.length, bufB.length, 1);
+    const paddedA = Buffer.alloc(len);
+    const paddedB = Buffer.alloc(len);
+    bufA.copy(paddedA);
+    bufB.copy(paddedB);
+    return bufA.length === bufB.length && crypto.timingSafeEqual(paddedA, paddedB);
+}
+
+function verifyScryptHash(password, stored) {
+    if (!stored || typeof stored !== 'string' || !stored.startsWith('scrypt$')) return false;
+    const parts = stored.split('$');
+    if (parts.length !== 3) return false;
+    const [, salt, expectedHex] = parts;
+    if (!salt || !expectedHex) return false;
+    const derivedHex = crypto.scryptSync(String(password), salt, 64).toString('hex');
+    return timingSafeStringEqual(derivedHex, expectedHex);
+}
+
+function sha256Hex(str) {
+    return crypto.createHash('sha256').update(String(str || ''), 'utf8').digest('hex');
+}
+
+function hasStaffOrDelegatedAccess(pData) {
+    if (!pData || typeof pData !== 'object') return false;
+    const role = String(pData.role || '').toLowerCase().trim();
+    if (ADMIN_PANEL_ROLES.includes(role)) return true;
+    const ap = pData.admin_permissions;
+    if (ap && ap.mode === 'custom' && Array.isArray(ap.allowed) && ap.allowed.length > 0) return true;
+    if (ap && Array.isArray(ap.grant) && ap.grant.length > 0) return true;
+    return false;
+}
+
+function sanitizePlayerForClient(docId, data) {
+    const copy = { ...(data || {}), id: docId, uid: (data && data.uid) || docId };
+    delete copy.password;
+    delete copy.password_hash;
+    delete copy.fcm_token;
+    return copy;
+}
+
+function isTrustedPushUrl(urlStr) {
+    const raw = String(urlStr || '').trim();
+    if (!raw) return 'https://somospadel.eu/';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+        const lower = raw.toLowerCase();
+        const allowed = TRUSTED_PUSH_ORIGINS.some(origin => lower === origin || lower.startsWith(origin + '/'));
+        return allowed ? raw : 'https://somospadel.eu/';
+    }
+    if (raw.startsWith('/')) {
+        return `https://somospadel.eu${raw}`;
+    }
+    return `https://somospadel.eu/#${raw}`;
+}
 
 /**
  * Helper para verificar si un caller tiene privilegios de Staff vía Claims o Documento
  */
 async function checkCallerIsStaff(context) {
-    if (!context || !context.auth) return false;
+    if (!context || !context.auth || isAnonymousAuth(context)) return false;
     const tokenRole = context.auth.token ? context.auth.token.role : null;
     if (tokenRole && STAFF_ROLES.includes(tokenRole)) return true;
 
@@ -44,7 +154,7 @@ async function checkCallerIsStaff(context) {
  * Helper para verificar si un caller es SuperAdmin (único autorizado a aprobar/enviar Push masivas)
  */
 async function checkCallerIsSuperAdmin(context) {
-    if (!context || !context.auth) return false;
+    if (!context || !context.auth || isAnonymousAuth(context)) return false;
     const tokenRole = context.auth.token ? String(context.auth.token.role || '').toLowerCase().trim() : '';
     if (tokenRole && SUPER_ADMIN_ROLES.includes(tokenRole)) return true;
 
@@ -423,24 +533,45 @@ function calculateRotatingPozoRound(event, existingMatches, roundNum, maxCourts,
 // ==========================================
 
 exports.secureRecalcLevel = functions.https.onCall(async (data, context) => {
-    if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Solo usuarios registrados.');
+    if (!context.auth || isAnonymousAuth(context)) {
+        throw new functions.https.HttpsError('unauthenticated', 'Solo usuarios registrados.');
+    }
 
-    const { matchId, collection } = data;
-    const matchRef = db.collection(collection || 'matches').doc(matchId);
+    const isStaff = await checkCallerIsStaff(context);
+    if (!isStaff) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo personal autorizado puede recalcular niveles.');
+    }
+
+    const { matchId, collection } = data || {};
+    if (!matchId) {
+        throw new functions.https.HttpsError('invalid-argument', 'matchId es obligatorio.');
+    }
+    const targetCol = collection === 'entrenos_matches' ? 'entrenos_matches' : 'matches';
+    const matchRef = db.collection(targetCol).doc(String(matchId));
 
     return await db.runTransaction(async (transaction) => {
         const matchDoc = await transaction.get(matchRef);
         if (!matchDoc.exists || matchDoc.data().status !== 'finished') return { success: false, msg: 'Partido no listo' };
 
         const match = matchDoc.data();
+        if (match.elo_recalculated === true) {
+            return { success: false, msg: 'Nivel ya recalculado para este partido' };
+        }
+
         const scoreA = parseInt(match.score_a);
         const scoreB = parseInt(match.score_b);
+        if (isNaN(scoreA) || isNaN(scoreB) || (scoreA + scoreB) <= 0) {
+            return { success: false, msg: 'Marcador no válido para recalcular nivel' };
+        }
+
         const teamA = match.team_a_ids || [];
         const teamB = match.team_b_ids || [];
 
-        const players = await Promise.all([...teamA, ...teamB].map(id => db.collection('players').doc(id).get()));
+        const players = await Promise.all([...teamA, ...teamB].map(id => transaction.get(db.collection('players').doc(id))));
         const levelMap = {};
-        players.forEach(p => levelMap[p.id] = p.data().level || 3.5);
+        players.forEach(p => {
+            if (p.exists) levelMap[p.id] = p.data().level || 3.5;
+        });
 
         const getAvg = (ids) => ids.map(id => levelMap[id] || 3.5).reduce((a, b) => a + b, 0) / (ids.length || 1);
         const avgA = getAvg(teamA);
@@ -459,15 +590,23 @@ exports.secureRecalcLevel = functions.https.onCall(async (data, context) => {
         const deltaB = calcDelta(scoreB, scoreA, avgB, avgA);
 
         teamA.forEach(id => {
+            if (levelMap[id] === undefined) return;
             const oldLevel = levelMap[id];
             const newLevel = Math.max(0, Math.min(7.5, Math.round((oldLevel + deltaA) * 100) / 100));
             transaction.update(db.collection('players').doc(id), { level: newLevel, last_update: admin.firestore.FieldValue.serverTimestamp() });
         });
 
         teamB.forEach(id => {
+            if (levelMap[id] === undefined) return;
             const oldLevel = levelMap[id];
             const newLevel = Math.max(0, Math.min(7.5, Math.round((oldLevel + deltaB) * 100) / 100));
             transaction.update(db.collection('players').doc(id), { level: newLevel, last_update: admin.firestore.FieldValue.serverTimestamp() });
+        });
+
+        transaction.update(matchRef, {
+            elo_recalculated: true,
+            elo_recalculated_at: admin.firestore.FieldValue.serverTimestamp(),
+            elo_recalculated_by: context.auth.uid
         });
 
         return { success: true, deltaA, deltaB };
@@ -558,17 +697,8 @@ const sendPushNotificationHandler = async (snapshot, context) => {
     const notifData = notification.data || {};
     const targetUrl = notifData.url || notifData.link || 'dashboard';
 
-    // Generar enlace webpush completo
-    let fullLink = 'https://americanas-somospadel.firebaseapp.com/';
-    if (targetUrl) {
-        if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
-            fullLink = targetUrl;
-        } else if (targetUrl.startsWith('/')) {
-            fullLink = `https://americanas-somospadel.firebaseapp.com${targetUrl}`;
-        } else {
-            fullLink = `https://americanas-somospadel.firebaseapp.com/#${targetUrl}`;
-        }
-    }
+    // Generar enlace webpush completo validado contra orígenes de confianza
+    const fullLink = isTrustedPushUrl(targetUrl);
 
     // Normalizar datos: en FCM data payload, todos los valores deben ser Strings
     const dataPayload = {
@@ -721,15 +851,7 @@ exports.dispatchPushNotification = exports.sendPushNotification;
  * Genera el enlace webpush completo compatible con PWA y navegador
  */
 function buildFullLink(targetUrl) {
-    const baseUrl = 'https://americanas-somospadel.firebaseapp.com/';
-    if (!targetUrl) return baseUrl;
-    if (targetUrl.startsWith('http://') || targetUrl.startsWith('https://')) {
-        return targetUrl;
-    }
-    if (targetUrl.startsWith('/')) {
-        return `https://americanas-somospadel.firebaseapp.com${targetUrl}`;
-    }
-    return `https://americanas-somospadel.firebaseapp.com/#${targetUrl}`;
+    return isTrustedPushUrl(targetUrl);
 }
 
 /**
@@ -1947,49 +2069,377 @@ exports.approveAndSendPendingPush = functions.https.onCall(async (data, context)
 // ==========================================
 
 /**
- * Callable: createAuthTokenForPlayer
- * Genera un Custom Token de Firebase Auth oficial vinculado al ID del jugador en Firestore.
- * Esto garantiza que request.auth.uid coincida exactamente con playerId, permitiendo
- * que todas las reglas de Firestore (notifications, devices) funcionen sin fallos de permiso.
+ * Helper: resuelve un documento de jugador por ID, teléfono o email en servidor
  */
-exports.createAuthTokenForPlayer = functions.https.onCall(async (data, context) => {
-    const { playerId } = data || {};
-    if (!playerId) {
-        throw new functions.https.HttpsError('invalid-argument', 'playerId es requerido');
+async function resolvePlayerDocServer(identifier) {
+    const raw = String(identifier || '').trim();
+    if (!raw) return null;
+
+    const cleanDigits = raw.replace(/\D/g, '');
+    const variants = [];
+    const seen = new Set();
+    const pushVariant = (v) => {
+        const s = String(v || '').trim();
+        if (s && !seen.has(s)) {
+            seen.add(s);
+            variants.push(s);
+        }
+    };
+
+    if (cleanDigits) {
+        if (cleanDigits.length === 11 && cleanDigits.startsWith('34')) {
+            pushVariant(cleanDigits.substring(2));
+        } else if (cleanDigits.length > 11 && cleanDigits.startsWith('0034')) {
+            pushVariant(cleanDigits.substring(4));
+        }
+        pushVariant(cleanDigits);
+        if (cleanDigits.length === 9) {
+            pushVariant('34' + cleanDigits);
+            pushVariant('+34' + cleanDigits);
+        }
+    }
+    pushVariant(raw);
+
+    // 1. Búsqueda directa por ID de documento (exacto o u_<variante>)
+    for (const v of variants) {
+        const directSnap = await db.collection('players').doc(v).get();
+        if (directSnap.exists) return directSnap;
+        if (/^\+?\d+$/.test(v)) {
+            const prefixedSnap = await db.collection('players').doc('u_' + v.replace(/^\+/, '')).get();
+            if (prefixedSnap.exists) return prefixedSnap;
+        }
     }
 
-    const playerDoc = await db.collection('players').doc(playerId).get();
-    if (!playerDoc.exists) {
-        throw new functions.https.HttpsError('not-found', 'Jugador no encontrado en Firestore.');
+    // 2. Búsqueda por campo phone
+    for (const v of variants) {
+        const phoneSnap = await db.collection('players').where('phone', '==', v).limit(1).get();
+        if (!phoneSnap.empty) return phoneSnap.docs[0];
+        if (/^\d+$/.test(v)) {
+            const numSnap = await db.collection('players').where('phone', '==', Number(v)).limit(1).get();
+            if (!numSnap.empty) return numSnap.docs[0];
+        }
     }
 
+    // 3. Búsqueda por email
+    if (raw.includes('@')) {
+        const emailLower = raw.toLowerCase();
+        const emailSnap = await db.collection('players').where('email', '==', emailLower).limit(1).get();
+        if (!emailSnap.empty) return emailSnap.docs[0];
+        if (emailLower.endsWith('@somospadel.com')) {
+            const localPart = emailLower.split('@')[0];
+            if (localPart && localPart !== raw) {
+                return await resolvePlayerDocServer(localPart);
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Helper: verifica contraseña contra auth_credentials o campo legado en players
+ */
+async function verifyAndUpgradePlayerPassword(playerId, pData, plainPassword) {
+    const cleanPass = String(plainPassword || '').trim();
+    if (!cleanPass) return { valid: false, reason: 'empty_password' };
+
+    const credRef = db.collection('auth_credentials').doc(playerId);
+    const credSnap = await credRef.get();
+    const credData = credSnap.exists ? (credSnap.data() || {}) : null;
+
+    let valid = false;
+    let shouldUpgradeToScrypt = false;
+
+    if (credData && credData.passwordHash) {
+        if (verifyScryptHash(cleanPass, credData.passwordHash)) {
+            valid = true;
+        } else if (credData.legacySha256) {
+            const hExact = sha256Hex(cleanPass);
+            const hUpper = sha256Hex(cleanPass.toUpperCase());
+            const hLower = sha256Hex(cleanPass.toLowerCase());
+            if (
+                timingSafeStringEqual(credData.legacySha256, hExact) ||
+                timingSafeStringEqual(credData.legacySha256, hUpper) ||
+                timingSafeStringEqual(credData.legacySha256, hLower)
+            ) {
+                valid = true;
+                shouldUpgradeToScrypt = true;
+            }
+        }
+    } else if (pData && pData.password) {
+        const stored = String(pData.password).trim();
+        if (stored.startsWith('scrypt$')) {
+            valid = verifyScryptHash(cleanPass, stored);
+            shouldUpgradeToScrypt = true;
+        } else {
+            const hExact = sha256Hex(cleanPass);
+            const hUpper = sha256Hex(cleanPass.toUpperCase());
+            const hLower = sha256Hex(cleanPass.toLowerCase());
+            if (
+                timingSafeStringEqual(stored, hExact) ||
+                timingSafeStringEqual(stored, hUpper) ||
+                timingSafeStringEqual(stored, hLower) ||
+                timingSafeStringEqual(stored, cleanPass) ||
+                timingSafeStringEqual(stored, cleanPass.toUpperCase()) ||
+                timingSafeStringEqual(stored, cleanPass.toLowerCase())
+            ) {
+                valid = true;
+                shouldUpgradeToScrypt = true;
+            }
+        }
+    } else {
+        return { valid: false, reason: 'no_password_configured' };
+    }
+
+    if (valid && (shouldUpgradeToScrypt || (pData && pData.password))) {
+        const newScrypt = hashPasswordScrypt(cleanPass);
+        await credRef.set({
+            passwordHash: newScrypt,
+            algorithm: 'scrypt',
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            legacySha256: admin.firestore.FieldValue.delete()
+        }, { merge: true });
+
+        if (pData && pData.password !== undefined) {
+            await db.collection('players').doc(playerId).update({
+                password: admin.firestore.FieldValue.delete()
+            }).catch(() => {});
+        }
+    }
+
+    return { valid, reason: valid ? 'ok' : 'mismatch' };
+}
+
+/**
+ * Callable: authenticatePlayer (y alias seguro createAuthTokenForPlayer)
+ * Verifica credenciales en servidor (con scrypt + protección anti-fuerza bruta)
+ * y emite un Custom Token oficial de Firebase Auth.
+ */
+exports.authenticatePlayer = functions.https.onCall(async (data, context) => {
+    const rawIdentifier = (data && (data.identifier || data.playerId || data.phone || data.email)) || '';
+    const rawPassword = (data && data.password) || '';
+    const requireStaff = Boolean(data && data.requireStaff === true);
+
+    const identifier = String(rawIdentifier).trim();
+    const password = String(rawPassword).trim();
+
+    if (!identifier || !password) {
+        throw new functions.https.HttpsError('invalid-argument', 'Se requiere identificador y contraseña.');
+    }
+
+    const playerDoc = await resolvePlayerDocServer(identifier);
+    if (!playerDoc || !playerDoc.exists) {
+        throw new functions.https.HttpsError('unauthenticated', 'Credenciales incorrectas.');
+    }
+
+    const playerId = playerDoc.id;
     const pData = playerDoc.data() || {};
+
+    // Protección anti-fuerza bruta en colección solo-servidor
+    const secRef = db.collection('auth_security').doc(playerId);
+    const secSnap = await secRef.get();
+    const secData = secSnap.exists ? (secSnap.data() || {}) : {};
+    const now = Date.now();
+    if (secData.lockedUntil && Number(secData.lockedUntil) > now) {
+        throw new functions.https.HttpsError('resource-exhausted', 'Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.');
+    }
+
     if (pData.status === 'blocked') {
         throw new functions.https.HttpsError('permission-denied', 'Tu cuenta ha sido bloqueada.');
     }
+    if (pData.status === 'pending') {
+        throw new functions.https.HttpsError('failed-precondition', 'Tu cuenta está pendiente de validación por un administrador.');
+    }
+
+    if (requireStaff && !hasStaffOrDelegatedAccess(pData)) {
+        throw new functions.https.HttpsError('permission-denied', 'Este usuario no tiene permisos de administración o staff.');
+    }
+
+    const verifyResult = await verifyAndUpgradePlayerPassword(playerId, pData, password);
+    if (!verifyResult.valid) {
+        if (verifyResult.reason === 'no_password_configured') {
+            throw new functions.https.HttpsError('failed-precondition', 'Tu cuenta aún no tiene contraseña configurada. Solicita activación al administrador.');
+        }
+        const attempts = (Number(secData.failedAttempts) || 0) + 1;
+        const lockPatch = {
+            failedAttempts: attempts,
+            lastFailedAt: admin.firestore.FieldValue.serverTimestamp()
+        };
+        if (attempts >= 5) {
+            lockPatch.lockedUntil = now + (15 * 60 * 1000);
+        }
+        await secRef.set(lockPatch, { merge: true });
+        throw new functions.https.HttpsError('unauthenticated', 'Credenciales incorrectas.');
+    }
+
+    // Resetear contador de fallos tras login válido
+    if (secSnap.exists) {
+        await secRef.delete().catch(() => {});
+    }
+
+    // Sincronización best-effort con Firebase Auth
+    try {
+        await admin.auth().updateUser(playerId, { password }).catch(async (err) => {
+            if (err && err.code === 'auth/user-not-found') {
+                const digits = String(pData.phone || '').replace(/\D/g, '');
+                const emailForAuth = (pData.email && String(pData.email).includes('@'))
+                    ? String(pData.email).trim().toLowerCase()
+                    : (digits ? `${digits}@somospadel.com` : undefined);
+                await admin.auth().createUser({
+                    uid: playerId,
+                    email: emailForAuth,
+                    password,
+                    displayName: pData.name || 'Jugador SomosPadel'
+                }).catch(() => {});
+            }
+        });
+    } catch (_) {}
 
     try {
-        const customToken = await admin.auth().createCustomToken(playerId, {
-            role: pData.role || 'player',
-            phone: pData.phone || ''
-        });
-        return { success: true, customToken, playerId };
+        const claims = { role: pData.role || 'player' };
+        if (pData.orgId) claims.orgId = pData.orgId;
+        const customToken = await admin.auth().createCustomToken(playerId, claims);
+        return {
+            success: true,
+            customToken,
+            playerId,
+            user: sanitizePlayerForClient(playerId, pData)
+        };
     } catch (e) {
-        console.error('❌ [createAuthTokenForPlayer] Error generando custom token:', e);
-        throw new functions.https.HttpsError('internal', e.message);
+        console.error('❌ [authenticatePlayer] Error generando custom token:', e);
+        throw new functions.https.HttpsError('internal', 'No se pudo iniciar sesión en este momento.');
     }
+});
+
+// Alias seguro de compatibilidad: obliga verificación de contraseña
+exports.createAuthTokenForPlayer = exports.authenticatePlayer;
+
+/**
+ * Callable: setPlayerPassword
+ * Permite a Staff (o al propio usuario verificando su clave actual) establecer una nueva contraseña segura (scrypt).
+ */
+exports.setPlayerPassword = functions.https.onCall(async (data, context) => {
+    if (!context.auth || isAnonymousAuth(context)) {
+        throw new functions.https.HttpsError('unauthenticated', 'Debes iniciar sesión.');
+    }
+
+    const { targetUid, newPassword, currentPassword } = data || {};
+    const uid = String(targetUid || context.auth.uid).trim();
+    const cleanNew = String(newPassword || '').trim();
+
+    if (!uid || cleanNew.length < 5) {
+        throw new functions.https.HttpsError('invalid-argument', 'La contraseña debe tener al menos 5 caracteres.');
+    }
+
+    const isSelf = uid === context.auth.uid;
+    const isStaffCaller = await checkCallerIsStaff(context);
+    const isSuperAdminCaller = await checkCallerIsSuperAdmin(context);
+
+    if (!isSelf && !isStaffCaller) {
+        throw new functions.https.HttpsError('permission-denied', 'No tienes permisos para cambiar esta contraseña.');
+    }
+
+    const targetSnap = await db.collection('players').doc(uid).get();
+    if (!targetSnap.exists) {
+        throw new functions.https.HttpsError('not-found', 'Jugador no encontrado.');
+    }
+    const targetData = targetSnap.data() || {};
+    const targetRole = String(targetData.role || '').toLowerCase().trim();
+
+    if (!isSelf && SUPER_ADMIN_ROLES.includes(targetRole) && !isSuperAdminCaller) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo un SuperAdmin puede cambiar la contraseña de otro SuperAdmin.');
+    }
+
+    if (isSelf && !isStaffCaller) {
+        if (!currentPassword) {
+            throw new functions.https.HttpsError('invalid-argument', 'Debes indicar tu contraseña actual.');
+        }
+        const check = await verifyAndUpgradePlayerPassword(uid, targetData, currentPassword);
+        if (!check.valid) {
+            throw new functions.https.HttpsError('unauthenticated', 'La contraseña actual no es correcta.');
+        }
+    }
+
+    await db.collection('auth_credentials').doc(uid).set({
+        passwordHash: hashPasswordScrypt(cleanNew),
+        algorithm: 'scrypt',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedBy: context.auth.uid,
+        legacySha256: admin.firestore.FieldValue.delete()
+    }, { merge: true });
+
+    if (targetData.password !== undefined) {
+        await db.collection('players').doc(uid).update({
+            password: admin.firestore.FieldValue.delete()
+        }).catch(() => {});
+    }
+
+    await admin.auth().updateUser(uid, { password: cleanNew }).catch(() => {});
+    return { success: true, targetUid: uid };
+});
+
+/**
+ * Callable: migratePlayerPrivacyAndCredentials
+ * Migra contraseñas heredadas fuera de 'players' a 'auth_credentials' (solo-servidor)
+ * y replica datos personales (phone, email) a 'players_private'. Solo SuperAdmin.
+ */
+exports.migratePlayerPrivacyAndCredentials = functions.https.onCall(async (data, context) => {
+    const isSuperAdmin = await checkCallerIsSuperAdmin(context);
+    if (!isSuperAdmin) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo SuperAdmin puede ejecutar la migración de seguridad.');
+    }
+
+    const snap = await db.collection('players').get();
+    let migratedPasswords = 0;
+    let syncedPrivateProfiles = 0;
+
+    for (const doc of snap.docs) {
+        const p = doc.data() || {};
+        if (p.password !== undefined && p.password !== null && String(p.password).trim() !== '') {
+            const rawStored = String(p.password).trim();
+            const credRef = db.collection('auth_credentials').doc(doc.id);
+            if (rawStored.startsWith('scrypt$')) {
+                await credRef.set({ passwordHash: rawStored, algorithm: 'scrypt', migratedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            } else if (/^[a-f0-9]{64}$/i.test(rawStored)) {
+                await credRef.set({ legacySha256: rawStored.toLowerCase(), algorithm: 'legacy_sha256', migratedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            } else {
+                await credRef.set({ passwordHash: hashPasswordScrypt(rawStored), algorithm: 'scrypt', migratedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            }
+            await doc.ref.update({ password: admin.firestore.FieldValue.delete() });
+            migratedPasswords++;
+        }
+
+        const privatePatch = {};
+        if (p.phone !== undefined) privatePatch.phone = p.phone;
+        if (p.email !== undefined) privatePatch.email = p.email;
+        if (Object.keys(privatePatch).length > 0) {
+            privatePatch.updated_at = admin.firestore.FieldValue.serverTimestamp();
+            await db.collection('players_private').doc(doc.id).set(privatePatch, { merge: true });
+            syncedPrivateProfiles++;
+        }
+    }
+
+    console.log(`🛡️ [migratePlayerPrivacyAndCredentials] Total=${snap.size}, passwords=${migratedPasswords}, private=${syncedPrivateProfiles}`);
+    return { success: true, total: snap.size, migratedPasswords, syncedPrivateProfiles };
 });
 
 /**
  * Callable: diagnosePushSystem
- * Permite auditar el estado del sistema de notificaciones de un jugador o del sistema en general:
- * dispositivos registrados, validez de tokens, logs de entrega recientes y Topics activos.
+ * Permite auditar el estado del sistema de notificaciones de un jugador (propio usuario o Staff).
  */
 exports.diagnosePushSystem = functions.https.onCall(async (data, context) => {
-    const targetUserId = (data && data.userId) || (context.auth ? context.auth.uid : null);
-    if (!targetUserId) {
-        throw new functions.https.HttpsError('invalid-argument', 'Se requiere userId para diagnóstico');
+    if (!context.auth || isAnonymousAuth(context)) {
+        throw new functions.https.HttpsError('unauthenticated', 'Debes iniciar sesión para consultar el diagnóstico.');
     }
+
+    const requestedUserId = (data && data.userId) ? String(data.userId).trim() : context.auth.uid;
+    if (requestedUserId !== context.auth.uid) {
+        const isStaff = await checkCallerIsStaff(context);
+        if (!isStaff) {
+            throw new functions.https.HttpsError('permission-denied', 'No tienes permisos para diagnosticar otros usuarios.');
+        }
+    }
+    const targetUserId = requestedUserId;
 
     try {
         const devicesSnap = await db.collection('players').doc(targetUserId).collection('devices').get();
@@ -2066,8 +2516,22 @@ exports.setUserRole = functions.https.onCall(async (data, context) => {
         throw new functions.https.HttpsError('invalid-argument', `Rol inválido: ${role}`);
     }
 
-    // 1. Asignar custom claim en Firebase Auth
-    await admin.auth().setCustomUserClaims(targetUid, { role });
+    const targetDoc = await db.collection('players').doc(String(targetUid)).get();
+    const currentRole = targetDoc.exists ? String(targetDoc.data()?.role || '').toLowerCase().trim() : '';
+
+    if (PRIVILEGED_ROLES.includes(String(role).toLowerCase().trim()) || PRIVILEGED_ROLES.includes(currentRole)) {
+        const isSuperAdmin = await checkCallerIsSuperAdmin(context);
+        if (!isSuperAdmin) {
+            throw new functions.https.HttpsError('permission-denied', 'Solo un SuperAdmin puede asignar o modificar roles de staff o dirección.');
+        }
+    }
+
+    // 1. Asignar custom claim en Firebase Auth preservando orgId y otros claims existentes
+    let existingClaims = {};
+    try {
+        existingClaims = (await admin.auth().getUser(targetUid)).customClaims || {};
+    } catch (_) {}
+    await admin.auth().setCustomUserClaims(targetUid, { ...existingClaims, role });
 
     // 2. Persistir en Firestore
     await db.collection('players').doc(targetUid).set({
@@ -2094,7 +2558,11 @@ exports.syncUserRoleClaimsOnWrite = functions.firestore
 
         if (afterRole && beforeRole !== afterRole) {
             try {
-                await admin.auth().setCustomUserClaims(userId, { role: afterRole });
+                let existingClaims = {};
+                try {
+                    existingClaims = (await admin.auth().getUser(userId)).customClaims || {};
+                } catch (_) {}
+                await admin.auth().setCustomUserClaims(userId, { ...existingClaims, role: afterRole });
                 console.log(`✅ [syncUserRoleClaimsOnWrite] Sincronizado claim role='${afterRole}' para ${userId}`);
             } catch (err) {
                 console.warn(`⚠️ [syncUserRoleClaimsOnWrite] Fallo al asignar claim a ${userId}:`, err.message);

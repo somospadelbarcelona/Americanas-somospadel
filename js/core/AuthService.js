@@ -242,6 +242,8 @@
                     displayName: user.displayName,
                     ...playerData
                 };
+                delete finalUser.password;
+                delete finalUser.password_hash;
 
                 if (window.Store && window.Store.setState) {
                     window.Store.setState('currentUser', finalUser);
@@ -252,135 +254,56 @@
                 return { success: true, user: finalUser };
 
             } catch (error) {
-                console.warn("⚠️ Firebase Login no directo, ejecutando Local Fallback Resiliente...", error.code || error.message);
+                console.warn("⚠️ Firebase Login directo no disponible, verificando en servidor...", error.code || error.message);
 
                 // Re-lanzar error de validación pendiente o bloqueo inmediatamente
                 if (error.message && (error.message.includes("PENDIENTE") || error.message.includes("BLOQUEADA"))) {
                     return { success: false, error: error.message };
                 }
 
-                // === LOCAL AUTHENTICATION FALLBACK ULTRA-RESILIENTE ===
+                // === AUTENTICACIÓN VERIFICADA EN SERVIDOR (CLOUD FUNCTION + CUSTOM TOKEN) ===
                 try {
-                    // Buscar perfil de jugador en Firestore mediante getByIdentifier o getByPhone
-                    let playerData = null;
-                    if (window.FirebaseDB?.players) {
-                        if (typeof window.FirebaseDB.players.getByIdentifier === 'function') {
-                            playerData = await window.FirebaseDB.players.getByIdentifier(rawInput);
-                        }
-                        if (!playerData && canonicalPhone) {
-                            playerData = await window.FirebaseDB.players.getByPhone(canonicalPhone);
-                        }
-                        if (!playerData && digitsOnly && digitsOnly !== canonicalPhone) {
-                            playerData = await window.FirebaseDB.players.getByPhone(digitsOnly);
-                        }
+                    if (!window.firebase || typeof window.firebase.functions !== 'function' || !auth) {
+                        throw new Error("Servicio de autenticación no disponible. Recarga la página.");
                     }
 
-                    if (!playerData) {
-                        throw new Error("Usuario no encontrado. Revisa tu número de teléfono o solicita registro.");
+                    const authenticateFn = window.firebase.functions().httpsCallable('authenticatePlayer');
+                    const authRes = await authenticateFn({
+                        identifier: rawInput,
+                        password: cleanPass
+                    });
+
+                    const payload = authRes && authRes.data ? authRes.data : {};
+                    if (!payload.success || !payload.customToken) {
+                        throw new Error("No se pudo validar tu sesión en el servidor.");
                     }
 
-                    // Check if account is pending o blocked
-                    if (playerData.status === 'pending') {
-                        throw new Error("⏳ TU CUENTA ESTÁ PENDIENTE DE VALIDACIÓN POR UN ADMINISTRADOR.");
-                    }
-                    if (playerData.status === 'blocked') {
-                        throw new Error("🚫 TU CUENTA HA SIDO BLOQUEADA. Contacta con el administrador.");
-                    }
-
-                    // SEGURIDAD: Comprobación flexible de contraseña
-                    const upperPass = cleanPass.toUpperCase();
-                    const lowerPass = cleanPass.toLowerCase();
-
-                    const inputHash = await this.hashPassword(cleanPass);
-                    const inputHashUpper = await this.hashPassword(upperPass);
-                    const inputHashLower = await this.hashPassword(lowerPass);
-
-                    let isValid = false;
-                    let needsMigration = false;
-                    let isFirstTimePasswordSetup = false;
-
-                    if (playerData.password) {
-                        const dbPass = String(playerData.password).trim();
-                        if (
-                            dbPass === inputHash ||
-                            dbPass === inputHashUpper ||
-                            dbPass === inputHashLower
-                        ) {
-                            isValid = true;
-                        } else if (
-                            dbPass === cleanPass ||
-                            dbPass === upperPass ||
-                            dbPass === lowerPass ||
-                            dbPass.toLowerCase() === lowerPass
-                        ) {
-                            // Match en texto plano (legado)
-                            isValid = true;
-                            needsMigration = true;
-                        }
-                    } else {
-                        // Jugador sin contraseña registrada en BBDD (importado de Excel o creado sin clave por admin)
-                        // Permitir acceso con su propio teléfono, últimos 4 dígitos, clave de bienvenida, o cualquier clave de >= 4 caracteres
-                        const pDigits = String(playerData.phone || '').replace(/\D/g, '');
-                        const last4 = pDigits.length >= 4 ? pDigits.slice(-4) : '';
-                        const commonDefaultKeys = [pDigits, last4, '123456', '1234', 'somospadel', 'padel', 'somos'];
-
-                        if (commonDefaultKeys.includes(cleanPass.toLowerCase()) || cleanPass.length >= 4) {
-                            isValid = true;
-                            isFirstTimePasswordSetup = true;
-                        }
-                    }
-
-                    if (!isValid) {
-                        throw new Error("Contraseña incorrecta. Si es tu primera vez, puedes usar tu teléfono como clave.");
-                    }
-
-                    // Auto-migración y blindaje de contraseña cifrada en background
-                    if ((needsMigration || isFirstTimePasswordSetup) && playerData.id && window.FirebaseDB?.players?.update) {
-                        console.log("🔐 Blindando y guardando contraseña cifrada para:", playerData.id);
-                        window.FirebaseDB.players.update(playerData.id, {
-                            password: inputHashUpper
-                        }).catch(e => console.warn("Password setup diferido:", e?.message));
-                    }
-
-                    // Construir objeto de sesión unificado
-                    const sessionPhone = canonicalPhone || digitsOnly || playerData.phone || rawInput;
-                    const mockUser = {
-                        id: playerData.id,
-                        uid: playerData.id,
-                        email: playerData.email || (sessionPhone + '@somospadel.com'),
-                        ...playerData,
-                        displayName: playerData.name || 'Jugador SomosPádel',
-                        localAuth: true
+                    const userCred = await auth.signInWithCustomToken(payload.customToken);
+                    const serverUser = payload.user || {};
+                    const finalUser = {
+                        ...serverUser,
+                        id: payload.playerId || userCred.user.uid,
+                        uid: userCred.user.uid,
+                        email: serverUser.email || userCred.user.email || authEmail,
+                        displayName: serverUser.name || serverUser.displayName || userCred.user.displayName || 'Jugador SomosPádel',
+                        localAuth: false
                     };
-
-                    // Elevación a Firebase Auth si está disponible
-                    if (window.firebase && typeof window.firebase.functions === 'function' && auth) {
-                        try {
-                            const createTokenFn = window.firebase.functions().httpsCallable('createAuthTokenForPlayer');
-                            const tokenRes = await createTokenFn({ playerId: playerData.id });
-                            if (tokenRes?.data?.customToken) {
-                                const userCred = await auth.signInWithCustomToken(tokenRes.data.customToken);
-                                console.log("🔐 [AuthService] Sesión elevada con éxito a Firebase Auth oficial:", userCred.user.uid);
-                                mockUser.localAuth = false;
-                                mockUser.uid = userCred.user.uid;
-                            }
-                        } catch (tokenErr) {
-                            console.warn("ℹ️ [AuthService] Operando en modo de sesión local de alta disponibilidad:", tokenErr?.message);
-                        }
-                    }
+                    delete finalUser.password;
+                    delete finalUser.password_hash;
 
                     if (window.Store && window.Store.setState) {
-                        window.Store.setState('currentUser', mockUser);
+                        window.Store.setState('currentUser', finalUser);
                     }
                     if (typeof document !== 'undefined' && document.documentElement) {
                         document.documentElement.classList.add('has-session');
                     }
-                    console.log("✅ ACCESO LOCAL CONCEDIDO:", mockUser.name || mockUser.id);
-                    return { success: true, user: mockUser };
+                    console.log("✅ ACCESO VERIFICADO POR SERVIDOR:", finalUser.name || finalUser.id);
+                    return { success: true, user: finalUser };
 
-                } catch (localError) {
-                    console.error("Local auth fallo:", localError);
-                    if (localError.message && localError.message.includes('INTERNAL ASSERTION FAILED')) {
+                } catch (serverError) {
+                    console.error("Server auth fallo:", serverError);
+                    const errMsg = String(serverError?.message || '');
+                    if (errMsg.includes('INTERNAL ASSERTION FAILED')) {
                         console.warn("🚨 [AuthService] Firestore assertion detectado. Purgando caché de IndexedDB...");
                         try {
                             if (window.indexedDB?.deleteDatabase) {
@@ -392,7 +315,7 @@
                             error: "Conexión reiniciada con éxito. Por favor, pulsa 'ENTRAR' de nuevo." 
                         };
                     }
-                    return { success: false, error: localError.message || "Credenciales incorrectas" };
+                    return { success: false, error: errMsg || "Credenciales incorrectas" };
                 }
             }
         }
@@ -407,17 +330,9 @@
             delete cleanData.referralRewardGranted;
 
             try {
-                // 1. Mandatory check for existing user in Firestore
-                const snapshot = await db.collection('players').where('phone', '==', phone).get();
-                if (!snapshot.empty) {
-                    throw new Error("Ya existe una cuenta con este teléfono. Por favor, inicia sesión o contacta con soporte.");
-                }
-
-                const hashedPassword = await this.hashPassword(password);
-
                 if (!auth) throw new Error("Firebase Auth no inicializado");
 
-                // 2. Create in Firebase Auth
+                // 1. Create in Firebase Auth (garantiza unicidad de teléfono/email de forma segura)
                 const userCredential = await auth.createUserWithEmailAndPassword(email, password);
                 const user = userCredential.user;
 
@@ -432,14 +347,15 @@
                     referralRewardGranted: false
                 } : {};
 
-                // 3. Create in Firestore (players/{uid})
+                // 2. Create in Firestore (players/{uid}) sin guardar contraseñas en documentos
+                delete cleanData.password;
+                delete cleanData.password_hash;
                 await window.FirebaseDB.players.create({
                     ...cleanData,
                     ...referralFields,
                     id: user.uid,
                     phone: phone,
                     uid: user.uid,
-                    password: hashedPassword, // Store hashed
                     status: 'pending' // VALIDATION REQUIRED
                 });
 
@@ -449,48 +365,6 @@
                 return { success: true, pendingValidation: true };
             } catch (error) {
                 console.warn("⚠️ Firebase Auth Register failed:", error.code, error.message);
-
-                // === LOCAL REGISTRATION FALLBACK ===
-                // Si Firebase Auth no está configurado (CONFIGURATION_NOT_FOUND) o falla,
-                // creamos el usuario directamente en Firestore como fallback.
-                const fatalErrors = ['auth/configuration-not-found', 'auth/operation-not-allowed', 'CONFIGURATION_NOT_FOUND'];
-                const errStr = typeof error === 'string' ? error : JSON.stringify(error);
-                const isConfigError = fatalErrors.some(e => errStr.includes(e) || (error.code && error.code === e));
-
-                if (isConfigError || error.code === 400) {
-                    console.log("🛠️ Intentando REGISTRO LOCAL (Solo Firestore)...");
-                    try {
-                        const localUid = 'local_' + phone + '_' + Date.now();
-                        const hashedPassword = await this.hashPassword(password);
-                        const validFallbackRef = (rawRef && rawRef !== localUid && rawRef !== phone) ? rawRef : null;
-                        const fallbackReferralFields = validFallbackRef ? {
-                            referredBy: validFallbackRef,
-                            referredAt: rawRefAt,
-                            referralRewardGranted: false
-                        } : {};
-
-                        const userData = {
-                            ...cleanData,
-                            ...fallbackReferralFields,
-                            phone: phone,
-                            uid: localUid,
-                            id: localUid,
-                            password: hashedPassword,
-                            status: 'pending', // ⏳ PENDIENTE DE VALIDACIÓN MANUAL
-                            authMethod: 'local_fallback',
-                            createdAt: new Date().toISOString()
-                        };
-
-                        await window.FirebaseDB.players.create(userData);
-
-                        console.log("✅ Usuario registrado (Pendiente de validación)");
-                        return { success: true, pendingValidation: true };
-
-                    } catch (dbError) {
-                        console.error("Registro Local Falló:", dbError);
-                        return { success: false, error: "Error de registro (Local): " + dbError.message };
-                    }
-                }
 
                 // Propagar errores claros a la UI
                 if (error.code === 'auth/email-already-in-use') {

@@ -61,6 +61,12 @@ window.AdminViews.dashboard_home = async function () {
                             <i class="fas fa-arrows-rotate"></i>
                             <span>Refrescar</span>
                         </button>
+                        ${isSuperAdmin ? `
+                        <button type="button" class="motor-btn-quick" style="border-color:rgba(204,255,0,0.65); color:#ccff00 !important;" onclick="window.loadAdminView('community_somos_20')" title="Abrir Community Somos 2.0 IA">
+                            <i class="fas fa-robot" style="color:#ccff00 !important;"></i>
+                            <span>Community 2.0 IA</span>
+                        </button>
+                        ` : ''}
                         ${!isOrganizer ? `
                         <a href="promo-studio.html?mode=copilot" target="_blank" class="motor-btn-quick motor-btn-quick-accent" title="Copiloto de Marketing para Alex">
                             <i class="fas fa-bolt"></i>
@@ -154,10 +160,25 @@ window.AdminViews.dashboard_home = async function () {
             </section>
 
             <!-- 🕹️ 4. "EL MOTOR DE OPERACIONES": COMMAND CENTER CATEGORIZADO -->
-            <section class="motor-command-center">
+            <div class="motor-toolbar-pro">
+                <div class="motor-toolbar-chips">
+                    <button type="button" class="motor-cat-chip active" data-motor-cat="all" onclick="window.setMotorCategoryFilter && window.setMotorCategoryFilter('all')">🔥 Todo</button>
+                    <button type="button" class="motor-cat-chip" data-motor-cat="sport" onclick="window.setMotorCategoryFilter && window.setMotorCategoryFilter('sport')">🎾 Competiciones</button>
+                    ${!isOrganizer ? `
+                    <button type="button" class="motor-cat-chip" data-motor-cat="club" onclick="window.setMotorCategoryFilter && window.setMotorCategoryFilter('club')">👥 Club & Socios</button>
+                    <button type="button" class="motor-cat-chip" data-motor-cat="marketing" onclick="window.setMotorCategoryFilter && window.setMotorCategoryFilter('marketing')">⚡ IA & Marketing</button>
+                    <button type="button" class="motor-cat-chip" data-motor-cat="system" onclick="window.setMotorCategoryFilter && window.setMotorCategoryFilter('system')">⚙️ Sistema</button>
+                    ` : ''}
+                </div>
+                <button type="button" id="motor-compact-toggle-btn" class="motor-cat-chip" onclick="window.toggleMotorCompactMode && window.toggleMotorCompactMode()">
+                    ⚡ Vista Compacta
+                </button>
+            </div>
+
+            <section id="motor-command-center" class="motor-command-center">
                 
                 <!-- CATEGORÍA 1: 🎾 COMPETICIONES & DEPORTE -->
-                <div class="motor-category-block">
+                <div class="motor-category-block" data-cat="sport">
                     <div class="motor-category-banner banner-sport">
                         <div class="motor-category-banner-bg" style="background-image: url('img/pista_padel_azul.png');"></div>
                         <div class="motor-category-banner-overlay"></div>
@@ -368,7 +389,7 @@ window.AdminViews.dashboard_home = async function () {
 
                 ${!isOrganizer ? `
                 <!-- CATEGORÍA 2: 👥 JUGADORES & CLUB -->
-                <div class="motor-category-block">
+                <div class="motor-category-block" data-cat="club">
                     <div class="motor-category-banner banner-users">
                         <div class="motor-category-banner-bg" style="background-image: url('img/portfolio_profile.png');"></div>
                         <div class="motor-category-banner-overlay"></div>
@@ -440,7 +461,7 @@ window.AdminViews.dashboard_home = async function () {
                 </div>
 
                 <!-- CATEGORÍA 3: ⚡ MARKETING & COPILOTO -->
-                <div class="motor-category-block">
+                <div class="motor-category-block" data-cat="marketing">
                     <div class="motor-category-banner banner-ai">
                         <div class="motor-category-banner-bg" style="background-image: url('img/brain_ball_mascot_3d.png');"></div>
                         <div class="motor-category-banner-overlay"></div>
@@ -512,7 +533,7 @@ window.AdminViews.dashboard_home = async function () {
                 </div>
 
                 <!-- CATEGORÍA 4: 🛠️ LÓGICA, SISTEMA & MANTENIMIENTO -->
-                <div class="motor-category-block">
+                <div class="motor-category-block" data-cat="system">
                     <div class="motor-category-banner banner-sys">
                         <div class="motor-category-banner-bg" style="background-image: url('img/logo_neon.png');"></div>
                         <div class="motor-category-banner-overlay"></div>
@@ -637,8 +658,13 @@ window.AdminViews.dashboard_home = async function () {
 
             </section>
         </div>
+    `;
 
-        <style>
+    // Singleton CSS en <head>: se inyecta 1 única vez evitando recalcular 1.000+ líneas CSS en cada vuelta a Inicio
+    if (!document.getElementById('motor-dashboard-styles')) {
+        const motorStyleEl = document.createElement('style');
+        motorStyleEl.id = 'motor-dashboard-styles';
+        motorStyleEl.textContent = `
             /* =========================================================
                ESTILOS ENTERPRISE MATTE: MOTOR DE OPERACIONES ADMIN
                ========================================================= */
@@ -1653,12 +1679,17 @@ window.AdminViews.dashboard_home = async function () {
                 }
 
                 .motor-metrics-grid {
-                    grid-template-columns: 1fr;
-                    gap: 0.75rem;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 0.65rem;
                 }
 
                 .motor-metric-card {
-                    padding: 1rem;
+                    padding: 0.85rem;
+                    gap: 8px;
+                }
+
+                .motor-metric-value {
+                    font-size: 1.35rem;
                 }
 
                 .motor-live-events-section {
@@ -1691,12 +1722,123 @@ window.AdminViews.dashboard_home = async function () {
                     gap: 0.85rem;
                 }
             }
-        </style>
-    `;
+        `;
+        if (document.head) document.head.appendChild(motorStyleEl);
+    }
 
-    // ⚡ SISTEMA DE SINCRONIZACIÓN REACTIVA EN TIEMPO REAL CON FIRESTORE
+    const MOTOR_COMPACT_KEY = 'sp_motor_compact_mode';
+
+    function applyMotorCompactState() {
+        const center = document.getElementById('motor-command-center');
+        const btn = document.getElementById('motor-compact-toggle-btn');
+        let isCompact = false;
+        try { isCompact = localStorage.getItem(MOTOR_COMPACT_KEY) === '1'; } catch (_) {}
+        if (center) {
+            if (isCompact) center.classList.add('is-compact');
+            else center.classList.remove('is-compact');
+        }
+        if (btn) {
+            btn.classList.toggle('active', isCompact);
+            btn.textContent = isCompact ? '🖼️ Ver Tarjetas' : '⚡ Vista Compacta';
+        }
+    }
+
+    window.setMotorCategoryFilter = function (cat) {
+        const c = cat || 'all';
+        document.querySelectorAll('.motor-cat-chip[data-motor-cat]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-motor-cat') === c);
+        });
+        document.querySelectorAll('.motor-category-block[data-cat]').forEach(block => {
+            const matches = c === 'all' || block.getAttribute('data-cat') === c;
+            block.style.display = matches ? '' : 'none';
+        });
+    };
+
+    window.toggleMotorCompactMode = function () {
+        let cur = false;
+        try { cur = localStorage.getItem(MOTOR_COMPACT_KEY) === '1'; } catch (_) {}
+        try { localStorage.setItem(MOTOR_COMPACT_KEY, cur ? '0' : '1'); } catch (_) {}
+        applyMotorCompactState();
+    };
+
+    applyMotorCompactState();
+
+    // ⚡ SISTEMA DE SINCRONIZACIÓN REACTIVA EN TIEMPO REAL + STALE-WHILE-REVALIDATE 0ms
+    const MOTOR_CACHE_KEY = 'sp_admin_motor_cache_v1';
     let liveAmericanasData = [];
     let liveEntrenosData = [];
+    let motorRenderRaf = null;
+    let cachedStats = {
+        playersCount: null,
+        americanasCount: null,
+        entrenosCount: null,
+        sosCount: null
+    };
+
+    function saveMotorCache() {
+        try {
+            localStorage.setItem(MOTOR_CACHE_KEY, JSON.stringify({
+                ts: Date.now(),
+                stats: cachedStats,
+                liveAmericanasData: liveAmericanasData.slice(0, 6),
+                liveEntrenosData: liveEntrenosData.slice(0, 4)
+            }));
+        } catch (_) {}
+    }
+
+    function scheduleRenderLiveEvents() {
+        if (motorRenderRaf) return;
+        const flush = () => {
+            motorRenderRaf = null;
+            renderLiveEventsCards();
+            saveMotorCache();
+        };
+        if (typeof window.requestAnimationFrame === 'function') {
+            motorRenderRaf = window.requestAnimationFrame(flush);
+        } else {
+            motorRenderRaf = setTimeout(flush, 16);
+        }
+    }
+
+    function hydrateMotorFromCache() {
+        try {
+            const raw = localStorage.getItem(MOTOR_CACHE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return;
+            if (parsed.stats) {
+                if (parsed.stats.playersCount !== null && parsed.stats.playersCount !== undefined) {
+                    const el = document.getElementById('motor-stat-players');
+                    if (el) el.textContent = parsed.stats.playersCount;
+                    cachedStats.playersCount = parsed.stats.playersCount;
+                }
+                if (parsed.stats.americanasCount !== null && parsed.stats.americanasCount !== undefined) {
+                    const el = document.getElementById('motor-stat-americanas');
+                    if (el) el.textContent = parsed.stats.americanasCount;
+                    cachedStats.americanasCount = parsed.stats.americanasCount;
+                }
+                if (parsed.stats.entrenosCount !== null && parsed.stats.entrenosCount !== undefined) {
+                    const el = document.getElementById('motor-stat-entrenos');
+                    if (el) el.textContent = parsed.stats.entrenosCount;
+                    cachedStats.entrenosCount = parsed.stats.entrenosCount;
+                }
+                if (parsed.stats.sosCount !== null && parsed.stats.sosCount !== undefined) {
+                    const el = document.getElementById('motor-stat-sos');
+                    if (el) el.textContent = parsed.stats.sosCount;
+                    cachedStats.sosCount = parsed.stats.sosCount;
+                }
+            }
+            if (Array.isArray(parsed.liveAmericanasData)) {
+                liveAmericanasData = parsed.liveAmericanasData;
+            }
+            if (Array.isArray(parsed.liveEntrenosData)) {
+                liveEntrenosData = parsed.liveEntrenosData;
+            }
+            if (liveAmericanasData.length || liveEntrenosData.length) {
+                renderLiveEventsCards();
+            }
+        } catch (_) {}
+    }
 
     function renderLiveEventsCards() {
         const container = document.getElementById('motor-live-events-container');
@@ -1988,24 +2130,32 @@ window.AdminViews.dashboard_home = async function () {
         }).catch(err => console.warn("Error escaneando entrenos:", err));
     };
 
+    // Hidratación instantánea (0ms) desde caché local antes de esperar red
+    hydrateMotorFromCache();
+
     // Subscripción a Listeners de Firestore en Tiempo Real
     try {
         if (!window.db) return;
 
         const todayStr = new Date().toISOString().split('T')[0];
 
-        // 1. Sincronización en vivo: JUGADORES TOTALES
-        const unsubPlayers = window.db.collection('players').onSnapshot(snap => {
+        // 1. Conteo rápido de JUGADORES (caché 60s en memoria para evitar descargar toda la colección en tiempo real)
+        const nowTs = Date.now();
+        if (window._motorPlayersCache && (nowTs - window._motorPlayersCache.ts) < 60000) {
+            const pCount = window._motorPlayersCache.count;
+            cachedStats.playersCount = pCount;
             const el = document.getElementById('motor-stat-players');
-            if (el) el.textContent = snap.size || '0';
-        }, err => {
-            console.warn("Snapshot players fallback get:", err);
+            if (el) el.textContent = pCount;
+        } else {
             window.db.collection('players').get().then(snap => {
+                const pCount = snap.size || 0;
+                window._motorPlayersCache = { count: pCount, ts: Date.now() };
+                cachedStats.playersCount = pCount;
                 const el = document.getElementById('motor-stat-players');
-                if (el) el.textContent = snap.size || '0';
-            }).catch(() => {});
-        });
-        window._motorUnsubscribers.push(unsubPlayers);
+                if (el) el.textContent = pCount;
+                saveMotorCache();
+            }).catch(err => console.warn("Players count fallback:", err));
+        }
 
         // 2. Sincronización en vivo: AMERICANAS ACTIVAS & EN PISTA
         const unsubAmericanas = window.db.collection('americanas').onSnapshot(snap => {
@@ -2034,11 +2184,12 @@ window.AdminViews.dashboard_home = async function () {
             });
 
             liveAmericanasData = activeEvents.slice(0, 6);
+            cachedStats.americanasCount = countActive;
 
             const statEl = document.getElementById('motor-stat-americanas');
             if (statEl) statEl.textContent = countActive;
 
-            renderLiveEventsCards();
+            scheduleRenderLiveEvents();
         }, err => {
             console.warn("Snapshot americanas fallback:", err);
             window.refreshMotorLiveEvents();
@@ -2070,11 +2221,12 @@ window.AdminViews.dashboard_home = async function () {
             });
 
             liveEntrenosData = activeTrainings.slice(0, 4);
+            cachedStats.entrenosCount = countActive;
 
             const statEl = document.getElementById('motor-stat-entrenos');
             if (statEl) statEl.textContent = countActive;
 
-            renderLiveEventsCards();
+            scheduleRenderLiveEvents();
         }, err => {
             console.warn("Snapshot entrenos fallback:", err);
             window.refreshMotorLiveEvents();
@@ -2085,14 +2237,20 @@ window.AdminViews.dashboard_home = async function () {
         const unsubSos = window.db.collection('sos_requests')
             .where('status', '==', 'active')
             .onSnapshot(snap => {
+                const sosCount = snap.size || 0;
+                cachedStats.sosCount = sosCount;
                 const el = document.getElementById('motor-stat-sos');
-                if (el) el.textContent = snap.size || '0';
+                if (el) el.textContent = sosCount;
+                saveMotorCache();
             }, () => {
                 // Fallback a sos_substitutes o get directo
                 if (window.db.collection('sos_substitutes')) {
                     window.db.collection('sos_substitutes').get().then(snap => {
+                        const sosCount = snap.size || 0;
+                        cachedStats.sosCount = sosCount;
                         const el = document.getElementById('motor-stat-sos');
-                        if (el) el.textContent = snap.size || '0';
+                        if (el) el.textContent = sosCount;
+                        saveMotorCache();
                     }).catch(() => {
                         const el = document.getElementById('motor-stat-sos');
                         if (el) el.textContent = '0';

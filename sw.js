@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.12.16-turbo-v40';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.16-turbo-v42';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [
@@ -258,6 +258,9 @@ self.addEventListener('fetch', (event) => {
         url.pathname.includes('rotating-pozo-logic.js') ||
         url.pathname.includes('fixed-pairs-logic.js') ||
         url.pathname.includes('RoundAutoRegenerationService.js') ||
+        url.pathname.includes('LazyLoader.js') ||
+        url.pathname.endsWith('/admin.js') ||
+        url.pathname.includes('admin-dashboard.js') ||
         url.pathname.includes('CommunitySomos20Engine.js') ||
         url.pathname.includes('community-pixel-office.js') ||
         url.pathname.includes('admin-community-somos20.js');

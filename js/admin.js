@@ -66,13 +66,9 @@ window.AdminAuth = {
         }
     },
 
-    async ensureFirebaseAdminSession(explicitUser = null) {
-        const adminData = explicitUser || this.user;
-        if (!adminData) return false;
-
-        // Comprobación de protocolo: si es file://, avisar que se requiere servidor HTTP
+    async ensureFirebaseAdminSession() {
         if (window.location.protocol === 'file:') {
-            console.warn("⚠️ [AdminAuth] Ejecución en protocolo 'file:'. Firebase Auth requiere un servidor local (http://localhost:8000) para emitir tokens de seguridad.");
+            console.warn("⚠️ [AdminAuth] Ejecución en protocolo 'file:'. Firebase Auth requiere un servidor HTTP/HTTPS.");
             return false;
         }
 
@@ -84,78 +80,60 @@ window.AdminAuth = {
 
         try {
             let currentFirebaseUser = authInstance.currentUser;
-            if (!currentFirebaseUser) {
-                console.log("🔐 [AdminAuth] Conectando infraestructura Firebase Auth (anónimo)...");
-                const creds = await authInstance.signInAnonymously();
-                currentFirebaseUser = creds.user;
+            if (!currentFirebaseUser && typeof authInstance.onAuthStateChanged === 'function') {
+                currentFirebaseUser = await new Promise((resolve) => {
+                    let settled = false;
+                    const done = (u) => { if (!settled) { settled = true; resolve(u || null); } };
+                    const unsub = authInstance.onAuthStateChanged((u) => {
+                        try { unsub(); } catch (_) {}
+                        done(u);
+                    });
+                    setTimeout(() => { try { unsub(); } catch (_) {} done(authInstance.currentUser); }, 2500);
+                });
             }
 
-            if (currentFirebaseUser && window.db) {
-                const uid = currentFirebaseUser.uid;
-                const adminRole = adminData.role || 'super_admin';
-                const adminName = adminData.name || 'Admin';
-                const sessionPayload = {
-                    id: uid,
-                    uid: uid,
-                    name: `[Session] ${adminName}`,
-                    role: adminRole,
-                    status: 'active',
-                    isSessionAdmin: true,
-                    createdAt: new Date().toISOString()
-                };
-
-                try {
-                    if (typeof window.safeFirestoreWrite === 'function') {
-                        await window.safeFirestoreWrite(
-                            (targetDb) => targetDb.collection('players').doc(uid).set(sessionPayload, { merge: true }),
-                            'AdminAuth.session'
-                        );
-                    } else {
-                        await window.db.collection('players').doc(uid).set(sessionPayload, { merge: true });
-                    }
-                    console.log(`🛡️ [AdminAuth] Privilegios elevados en Firestore para sesión UID ${uid} con rol ${adminRole}`);
-                    return true;
-                } catch (elevErr) {
-                    console.warn("⚠️ [AdminAuth] Registro de sesión en Firestore:", elevErr.message);
+            if (!currentFirebaseUser || currentFirebaseUser.isAnonymous) {
+                if (currentFirebaseUser && currentFirebaseUser.isAnonymous) {
+                    await authInstance.signOut().catch(() => {});
                 }
+                return false;
             }
-            return Boolean(currentFirebaseUser);
+            return true;
         } catch (authErr) {
-            console.error("🛑 [AdminAuth] Error asegurando sesión Firebase:", authErr.message);
+            console.error("🛑 [AdminAuth] Error verificando sesión Firebase:", authErr.message);
             return false;
         }
     },
 
     async init() {
-        console.log("🛠️ AdminAuth Init");
+        console.log("🛠️ AdminAuth Init (Secure Auth)");
         const modal = document.getElementById('admin-auth-modal');
 
-        // Cargar matriz de roles desde Firestore antes de evaluar permisos
-        if (window.AdminPermissions) {
-            await window.AdminPermissions.loadRoleMatrixFromDB();
+        if (window.AdminTurboUI) {
+            window.AdminTurboUI.init();
         }
 
-        const isAdmin = this.user && this.hasAdminRole(this.user);
+        localStorage.removeItem('admin_remember_pin');
+        const hasValidFirebaseSession = await this.ensureFirebaseAdminSession();
+        const isAdmin = hasValidFirebaseSession && this.user && this.hasAdminRole(this.user);
+
+        if (!hasValidFirebaseSession) {
+            this.user = null;
+            localStorage.removeItem('adminUser');
+            localStorage.removeItem('sp_organizacion_auth');
+        }
 
         if (isAdmin) {
-            console.log("💎 Active Session:", this.user.name);
+            console.log("💎 Active Verified Session:", this.user.name);
             if (modal) {
                 modal.style.display = 'none';
                 modal.classList.add('hidden');
             }
 
-            // 🔐 FIX: Siempre asegurar sesión Firebase Auth y elevación en Firestore
-            await this.ensureFirebaseAdminSession();
-
-            // 🔄 Sincronizar permisos individuales frescos del usuario desde Firestore
-            if (window.AdminPermissions) {
-                await window.AdminPermissions.refreshCurrentUserFromDB();
-            }
-
             this.updateProfileUI();
             this.applyRoleRestrictions();
 
-            // Cargar la vista inicial permitida por RBAC
+            // Resolver vista inicial al instante con matriz RBAC cacheada en localStorage (0ms)
             const hashView = window.location.hash ? window.location.hash.replace('#', '').split('?')[0].trim() : null;
             const savedView = sessionStorage.getItem('admin_last_view');
             const fallbackView = window.AdminPermissions ? window.AdminPermissions.getFirstAllowedView() : 'dashboard_home';
@@ -164,7 +142,6 @@ window.AdminAuth = {
                 targetInitialView = fallbackView;
             }
 
-            // Cargar la vista inicial de inmediato sin retrasos innecesarios
             if (!window._currentAdminView && window.loadAdminView) {
                 if (targetInitialView) {
                     window.loadAdminView(targetInitialView);
@@ -173,85 +150,190 @@ window.AdminAuth = {
                 }
             }
 
-            // Escalonar agentes de fondo para no saturar CPU ni red durante el renderizado inicial
-            const scheduleBackgroundAgents = () => {
-                // --- BATSEÑAL 2.0 (Proactive Agent) ---
-                if (window.BatSignalAgent) {
-                    window.BatSignalAgent.init();
+            // Validación RBAC desde Firestore
+            Promise.allSettled([
+                window.AdminPermissions ? window.AdminPermissions.loadRoleMatrixFromDB() : Promise.resolve(),
+                window.AdminPermissions ? window.AdminPermissions.refreshCurrentUserFromDB() : Promise.resolve()
+            ]).then(() => {
+                this.applyRoleRestrictions();
+                if (typeof window.updateMobileSubnav === 'function') {
+                    window.updateMobileSubnav(window._currentAdminView);
                 }
+                if (window.AdminTurboUI) {
+                    window.AdminTurboUI.updateMobileBottomNav(window._currentAdminView);
+                }
+                if (window.AdminPermissions && window._currentAdminView && !window.AdminPermissions.canAccessView(window._currentAdminView)) {
+                    const nextAllowed = window.AdminPermissions.getFirstAllowedView();
+                    if (nextAllowed && window.loadAdminView) {
+                        window.loadAdminView(nextAllowed);
+                    } else {
+                        window.AdminPermissions.renderNoAccessState(window._currentAdminView);
+                    }
+                }
+            });
 
-                // --- AUTOBLOG CRON PASIVO ---
-                if (window.AutoBlogEngine && typeof window.AutoBlogEngine.checkAndGeneratePassive === 'function') {
-                    window.AutoBlogEngine.checkAndGeneratePassive();
-                }
+            // Escalonar agentes de fondo y precarga silenciosa en idle sin saturar arranque
+            const scheduleBackgroundAgents = () => {
+                const startBg = () => {
+                    if (window.BatSignalAgent) {
+                        window.BatSignalAgent.init();
+                    }
+                    if (window.AutoBlogEngine && typeof window.AutoBlogEngine.checkAndGeneratePassive === 'function') {
+                        window.AutoBlogEngine.checkAndGeneratePassive();
+                    }
+                };
 
                 if (window.LazyLoader) {
-                    window.LazyLoader.prefetch(['decorative', 'chronicle', 'matches_results'], 3000);
+                    window.LazyLoader.load('bg_agents').then(startBg).catch(() => startBg());
+                    window.LazyLoader.prefetch(['admin_americanas', 'admin_entrenos', 'chronicle'], 2800);
+                } else {
+                    startBg();
                 }
             };
 
             if ('requestIdleCallback' in window) {
-                window.requestIdleCallback(scheduleBackgroundAgents, { timeout: 8000 });
+                window.requestIdleCallback(scheduleBackgroundAgents, { timeout: 6000 });
             } else {
-                setTimeout(scheduleBackgroundAgents, 5000);
+                setTimeout(scheduleBackgroundAgents, 3200);
             }
         } else {
-            console.log("🔒 No active session. Waiting for PIN...");
-            if (localStorage.getItem('admin_remember_pin')) {
-                await this.login(localStorage.getItem('admin_remember_pin'), true);
+            console.log("🔒 No active verified session. Requiring credentials...");
+            if (modal) {
+                modal.style.display = 'flex';
+                modal.classList.remove('hidden');
             }
         }
     },
 
-    async login(pin, isAuto = false) {
-        const ACCESS_CODES = {
-            '210021': { role: 'organizador_bcn', name: 'Organizador SomosPadel BCN' },
-            '212121': { role: 'super_admin', name: 'Super Admin' },
-            '501501': { role: 'admin', name: 'Admin' },
-            '262524': { role: 'captain', name: 'Capitán' },
-            '808808': { role: 'organizer', name: 'Organizador Club' }
-        };
+    async login(identifier, password) {
+        const cleanId = String(identifier || '').trim();
+        const cleanPass = String(password || '').trim();
+        const errEl = document.getElementById('admin-login-error');
+        if (errEl) errEl.textContent = '';
 
         try {
-            if (!isAuto) await new Promise(r => setTimeout(r, 600));
+            if (!cleanId || !cleanPass) {
+                throw new Error('Introduce tu teléfono o email y tu contraseña.');
+            }
 
-            if (ACCESS_CODES[pin]) {
-                const sessionData = ACCESS_CODES[pin];
-                const user = { ...sessionData, status: 'active', lastLogin: new Date().toISOString() };
+            const authInstance = window.auth || (window.firebase && typeof firebase.auth === 'function' ? firebase.auth() : null);
+            if (!authInstance || !window.firebase || typeof window.firebase.functions !== 'function') {
+                throw new Error('Servicios Firebase no disponibles. Recarga la página.');
+            }
 
-                // Asegurar sesión Firebase Auth y elevación en Firestore
-                await this.ensureFirebaseAdminSession(user);
+            const toCanonicalAuthEmail = (raw) => {
+                const s = String(raw || '').trim();
+                if (s.includes('@')) return s.toLowerCase();
+                let digits = s.replace(/\D/g, '');
+                if (digits.length === 11 && digits.startsWith('34')) digits = digits.substring(2);
+                else if (digits.length > 11 && digits.startsWith('0034')) digits = digits.substring(4);
+                return (digits || s.toLowerCase().replace(/\s+/g, '')) + '@somospadel.com';
+            };
 
-                this.setUser(user);
-                if (!isAuto && window.PremiumModal) {
-                    window.PremiumModal.alert({ title: "✅ ACCESO CONCEDIDO", message: `Bienvenido, ${user.name}.`, type: 'success' });
+            const loadVerifiedProfile = async (uid, rawInput) => {
+                if (window.db) {
+                    const directDoc = await window.db.collection('players').doc(uid).get();
+                    if (directDoc.exists) return { id: directDoc.id, uid, ...directDoc.data() };
+                    const byUidSnap = await window.db.collection('players').where('uid', '==', uid).limit(1).get();
+                    if (!byUidSnap.empty) {
+                        const d = byUidSnap.docs[0];
+                        return { id: d.id, uid, ...d.data() };
+                    }
                 }
-            } else {
-                throw new Error("CÓDIGO DE ACCESO INCORRECTO");
+                if (window.FirebaseDB?.players?.getByPhone) {
+                    const cleanDigits = String(rawInput || '').replace(/\D/g, '');
+                    if (cleanDigits) {
+                        const byPhone = await window.FirebaseDB.players.getByPhone(cleanDigits);
+                        if (byPhone) return byPhone;
+                    }
+                }
+                return null;
+            };
+
+            let authenticatedUser = null;
+
+            try {
+                const authenticateFn = window.firebase.functions().httpsCallable('authenticatePlayer');
+                const res = await authenticateFn({
+                    identifier: cleanId,
+                    password: cleanPass,
+                    requireStaff: true
+                });
+                const payload = res && res.data ? res.data : {};
+                if (!payload.success || !payload.customToken || !payload.user) {
+                    throw new Error('Credenciales incorrectas o sin permisos de acceso.');
+                }
+                await authInstance.signInWithCustomToken(payload.customToken);
+                authenticatedUser = { ...payload.user };
+            } catch (fnErr) {
+                const fnMsg = String(fnErr?.message || '');
+                const fnCode = String(fnErr?.code || '');
+                const isExplicitRejection =
+                    fnCode.includes('permission-denied') ||
+                    fnCode.includes('resource-exhausted') ||
+                    /bloqueada|pendiente|permisos|demasiados intentos/i.test(fnMsg);
+
+                if (isExplicitRejection) {
+                    throw fnErr;
+                }
+
+                // Fallback seguro a Firebase Auth nativo (<teléfono>@somospadel.com o email)
+                const fallbackEmail = toCanonicalAuthEmail(cleanId);
+                try {
+                    const cred = await authInstance.signInWithEmailAndPassword(fallbackEmail, cleanPass);
+                    authenticatedUser = await loadVerifiedProfile(cred.user.uid, cleanId);
+                } catch (_) {
+                    throw fnErr;
+                }
+            }
+
+            if (!authenticatedUser || !this.hasAdminRole(authenticatedUser)) {
+                await authInstance.signOut().catch(() => {});
+                throw new Error('Este usuario no tiene permisos de administración o staff.');
+            }
+
+            if (authenticatedUser.status && authenticatedUser.status !== 'active') {
+                await authInstance.signOut().catch(() => {});
+                throw new Error('Tu cuenta no está activa.');
+            }
+
+            delete authenticatedUser.password;
+            delete authenticatedUser.password_hash;
+
+            this.setUser(authenticatedUser);
+            if (window.PremiumModal) {
+                window.PremiumModal.alert({ title: "✅ ACCESO CONCEDIDO", message: `Bienvenido, ${authenticatedUser.name || 'Admin'}.`, type: 'success' });
             }
         } catch (e) {
+            const msg = e?.message || 'CREDENCIALES INCORRECTAS';
+            if (errEl) errEl.textContent = msg;
             if (window.PremiumModal) {
-                window.PremiumModal.alert({ title: "❌ ERROR", message: e.message, type: 'error' });
-            } else {
-                alert(e.message);
+                window.PremiumModal.alert({ title: "❌ ERROR", message: msg, type: 'error' });
+            } else if (!errEl) {
+                alert(msg);
             }
         }
     },
 
     setUser(user) {
-        this.user = user;
-        localStorage.setItem('adminUser', JSON.stringify(user));
-        document.getElementById('admin-auth-modal').style.display = 'none';
+        const cleanUser = { ...(user || {}) };
+        delete cleanUser.password;
+        delete cleanUser.password_hash;
+        this.user = cleanUser;
+        localStorage.setItem('adminUser', JSON.stringify(cleanUser));
+        localStorage.setItem('currentUser', JSON.stringify(cleanUser));
+        const modal = document.getElementById('admin-auth-modal');
+        if (modal) modal.style.display = 'none';
         this.updateProfileUI();
         this.applyRoleRestrictions();
-        const role = (user.role || '').toString().toLowerCase().trim();
+        const role = (cleanUser.role || '').toString().toLowerCase().trim();
         if (role === 'organizador_bcn' || role === 'organizer_bcn') {
-            localStorage.setItem('sp_organizacion_auth', JSON.stringify(user));
+            localStorage.setItem('sp_organizacion_auth', JSON.stringify(cleanUser));
             window.location.href = 'organizacion.html';
             return;
         }
         const hashView = window.location.hash ? window.location.hash.replace('#', '').split('?')[0].trim() : null;
-        const fallbackView = window.AdminPermissions ? window.AdminPermissions.getFirstAllowedView(user) : 'dashboard_home';
+        const fallbackView = window.AdminPermissions ? window.AdminPermissions.getFirstAllowedView(cleanUser) : 'dashboard_home';
         let targetView = hashView || sessionStorage.getItem('admin_last_view') || fallbackView || 'dashboard_home';
         if (window.AdminPermissions && !window.AdminPermissions.canAccessView(targetView)) {
             targetView = fallbackView;
@@ -263,8 +345,14 @@ window.AdminAuth = {
         }
     },
 
-    logout() {
+    async logout() {
+        try {
+            const authInstance = window.auth || (window.firebase && typeof firebase.auth === 'function' ? firebase.auth() : null);
+            if (authInstance) await authInstance.signOut();
+        } catch (_) {}
         localStorage.removeItem('adminUser');
+        localStorage.removeItem('sp_organizacion_auth');
+        localStorage.removeItem('admin_remember_pin');
         location.reload();
     },
 
@@ -410,35 +498,939 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
         },
         decorative: {
             scripts: ['js/modules/seasonal-engine.js?v=20261206_V7']
+        },
+        community_20: {
+            scripts: [
+                'js/core/CommunitySomos20Engine.js?v=20261216_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V27_VARIETY_CLEARALL',
+                'js/modules/community-pixel-office.js?v=20261216_C20_V24_PADEL_MATCH',
+                'js/modules/admin-community-somos20.js?v=20261216_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V27_VARIETY_CLEARALL'
+            ]
+        },
+        roles_rbac: {
+            scripts: ['js/modules/admin-roles-permissions.js?v=20261211_RBAC_V4']
+        },
+        tournament_core: {
+            scripts: [
+                'js/tournament-engine/DecisionLogger.js?v=2026.5',
+                'js/tournament-engine/TournamentConstraints.js?v=2026.5',
+                'js/tournament-engine/FeasibilityValidator.js?v=2026.5.2',
+                'js/tournament-engine/TournamentSolver.js?v=2026.5.2',
+                'js/tournament-engine/modes/BaseTournamentMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/AmericanaClasicaMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/AmericanaMexicanaMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/AmericanaMixtaMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/AmericanaTwisterMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/ReyDeLaPistaMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/PozoAmericanoMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/EntrenoRotacionesMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/EntrenoNivelesMode.js?v=2026.5.2',
+                'js/tournament-engine/modes/EntrenoLibreMode.js?v=2026.5.2',
+                'js/tournament-engine/TwisterInvariantGuard.js?v=2026.5.2',
+                'js/tournament-engine/TournamentEngine.js?v=2026.5.2',
+                'js/fixed-pairs-logic.js?v=2026.5.3',
+                'js/rotating-pozo-logic.js?v=2026.5.3',
+                'js/PreFlightRoundVerifier.js?v=2026.5.4_FIXED_PAIRS',
+                'js/MatchMakingService.js?v=2026.5.3',
+                'js/modules/logic/RoundAutoRegenerationService.js?v=2026.5.3',
+                'js/modules/ui/RoundAutoRegenNotice.js?v=2026.5.3',
+                'js/modules/logic/LevelAdjustmentService.js',
+                'js/modules/americanas/AmericanaLogic.js',
+                'js/modules/americanas/AmericanaService.js?v=20261215_WAITLIST_FIX'
+            ]
+        },
+        weather_ui: {
+            scripts: [
+                'js/modules/common/WeatherService.js',
+                'js/modules/common/EventWeatherModal.js?v=1.0'
+            ]
+        },
+        admin_americanas: {
+            scripts: [
+                'js/modules/admin/ManualRoundModal.js?v=1.0',
+                'js/modules/admin-pairs-ui.js?v=FIXED_PAIRS_SELECTION_v1',
+                'js/modules/admin-americanas.js?v=20261216_FIRESTORE_FIX'
+            ]
+        },
+        admin_entrenos: {
+            scripts: ['js/modules/admin-entrenos.js?v=20261216_TURBO_V1']
+        },
+        admin_users: {
+            scripts: [
+                'js/modules/common/OcrService.js',
+                'js/modules/players/PlayerHistoryService.js?v=2026.2_REAL_FUT',
+                'js/modules/players/PadelFutCard.js?v=FUT_PRO_2026_V10_SIDE_SYNC',
+                'js/modules/logic/LevelReliabilityService.js',
+                'js/utils/RoleMigrationUtil.js?v=ROLES_V2',
+                'js/modules/admin-users.js?v=20261215_RESILIENT_V2'
+            ]
+        },
+        bg_agents: {
+            scripts: [
+                'js/modules/logic/SmartAlertsService.js',
+                'js/modules/admin/NeuralAgent_v6.js',
+                'js/modules/admin/BatSignalAgent.js'
+            ]
         }
     });
 }
 
 const ADMIN_VIEW_LAZY_GROUPS = {
-    users: ['xlsx'],
+    community_somos_20: ['community_20'],
+    roles_permissions: ['roles_rbac'],
+    americanas_mgmt: ['tournament_core', 'weather_ui', 'admin_americanas'],
+    events: ['tournament_core', 'weather_ui', 'admin_americanas'],
+    americanas_create: ['tournament_core', 'weather_ui', 'admin_americanas'],
+    entrenos_mgmt: ['tournament_core', 'weather_ui', 'admin_entrenos'],
+    entrenos_create: ['tournament_core', 'weather_ui', 'admin_entrenos'],
+    matches: ['tournament_core', 'matches_results'],
+    entrenos_results: ['tournament_core', 'matches_results'],
+    simulator: ['tournament_core', 'simulator'],
+    simulator_empty: ['tournament_core', 'simulator'],
+    entrenos_simulator: ['tournament_core', 'simulator'],
+    users: ['admin_users', 'xlsx'],
     team_seasons: ['team_seasons'],
     season_campaign: ['team_seasons'],
     tienda_admin: ['tienda'],
     partners_cupones: ['tienda'],
     marketing: ['marketing'],
-    sos_substitutes: ['sos'],
-    logic_lab: ['logic_lab'],
-    playtomic: ['playtomic'],
+    sos_substitutes: ['tournament_core', 'sos'],
+    logic_lab: ['tournament_core', 'logic_lab'],
+    playtomic: ['tournament_core', 'playtomic'],
     network_pulse: ['network_pulse'],
-    open_matches_mgmt: ['open_matches'],
-    open_matches_create: ['open_matches'],
-    open_matches_results: ['open_matches'],
-    matches: ['matches_results'],
-    entrenos_results: ['matches_results'],
+    open_matches_mgmt: ['tournament_core', 'open_matches'],
+    open_matches_create: ['tournament_core', 'open_matches'],
+    open_matches_results: ['tournament_core', 'open_matches'],
     analytics: ['analytics', 'xlsx'],
     blog_posts: ['blog'],
     database_health: ['health_telemetry', 'xlsx'],
     system_telemetry: ['health_telemetry', 'xlsx'],
     tournaments_mgmt: ['tournaments'],
     saas_tenants: ['saas'],
-    notifications_manager: ['notifications_mgr'],
-    simulator: ['simulator']
+    notifications_manager: ['notifications_mgr']
 };
+
+// ========================================================
+// TURBO UI: BARRA PROGRESO, COLLAPSE PC, FILTRO LATERAL,
+// COMMAND PALETTE (Ctrl+K) Y BOTTOM NAV MÓVIL
+// ========================================================
+window.AdminTurboUI = (function () {
+    const COLLAPSE_KEY = 'sp_admin_sidebar_collapsed';
+    const PINNED_KEY = 'sp_admin_pinned_views';
+    const RECENT_KEY = 'sp_admin_recent_views';
+    const DENSITY_KEY = 'sp_admin_compact_density';
+    const INDEX_TTL_MS = 90000;
+
+    let initialized = false;
+    let paletteIndex = 0;
+    let filteredCmds = [];
+    let historyStack = [];
+    let lastElapsedMs = 0;
+    let tableObserver = null;
+    let tableWrapRaf = null;
+    const quickIndex = {
+        loadedAt: 0,
+        loadingPromise: null,
+        players: [],
+        americanas: [],
+        entrenos: []
+    };
+
+    const VIEW_CATALOG = [
+        { view: 'dashboard_home', title: 'Inicio · Motor Admin', sub: 'KPIs en vivo y resumen del club', icon: 'fa-gauge-high', tag: 'Inicio' },
+        { view: 'community_somos_20', title: 'Community Somos 2.0 (IA)', sub: 'Oficina 3D · Revisor Pre-Comité · 42 Agentes', icon: 'fa-robot', tag: 'IA 2.0' },
+        { view: 'americanas_mgmt', title: 'Gestor de Americanas', sub: 'Inscritos, rondas, parejas y pistas', icon: 'fa-calendar-check', tag: 'Competición' },
+        { view: 'americanas_create', title: '+ Crear Americana', sub: 'Nueva americana o superamericana', icon: 'fa-plus-circle', tag: 'Crear' },
+        { view: 'playtomic', title: 'Playtomic Sync (En Vivo)', sub: 'Sincronización de pistas y reservas', icon: 'fa-bolt', tag: 'Live' },
+        { view: 'matches', title: 'Resultados & Marcadores', sub: 'Actas, puntos ELO y ganadores', icon: 'fa-trophy', tag: 'Marcadores' },
+        { view: 'entrenos_mgmt', title: 'Gestor de Entrenos', sub: 'Clases, grupos y pistas de entreno', icon: 'fa-graduation-cap', tag: 'Entrenos' },
+        { view: 'entrenos_create', title: '+ Crear Entreno', sub: 'Programar nueva sesión de entreno', icon: 'fa-plus', tag: 'Crear' },
+        { view: 'entrenos_results', title: 'Resultados Entrenos', sub: 'Marcadores de sesiones de entreno', icon: 'fa-clipboard-check', tag: 'Entrenos' },
+        { view: 'open_matches_mgmt', title: 'Partidas Abiertas', sub: 'Partidas buscando el 4º jugador', icon: 'fa-table-tennis-paddle-ball', tag: 'Open' },
+        { view: 'tournaments_mgmt', title: 'Torneos Oficiales', sub: 'Cuadros, categorías y fases', icon: 'fa-medal', tag: 'Torneos' },
+        { view: 'users', title: 'Base de Datos (Jugadores)', sub: 'Altas, niveles ELO, fichas y filtros', icon: 'fa-users-gear', tag: 'Jugadores' },
+        { view: 'sos_substitutes', title: 'Suplentes SOS', sub: 'Cubrir bajas de última hora en pista', icon: 'fa-handshake-angle', tag: 'SOS' },
+        { view: 'team_seasons', title: 'Temporadas & Plantillas', sub: 'Equipos interclubes y temporadas', icon: 'fa-layer-group', tag: 'Equipos' },
+        { view: 'tienda_admin', title: 'Tienda (E-Commerce)', sub: 'Productos, pedidos y stock de club', icon: 'fa-store', tag: 'Tienda' },
+        { view: 'partners_cupones', title: 'Partners & Cupones', sub: 'Patrocinadores y códigos de descuento', icon: 'fa-handshake', tag: 'Partners' },
+        { view: 'marketing', title: 'Marketing & Coopatrocinios', sub: 'Campañas y promociones globales', icon: 'fa-bullhorn', tag: 'Marketing' },
+        { view: 'analytics', title: 'Smart Analytics', sub: 'Gráficas de ocupación, ingresos y uso', icon: 'fa-chart-line', tag: 'Datos' },
+        { view: 'blog_posts', title: 'Gestor de Blog', sub: 'Portada y crónicas automáticas', icon: 'fa-newspaper', tag: 'Contenido' },
+        { view: 'saas_tenants', title: 'SaaS Multiempresa', sub: 'Tenants marca blanca y planes', icon: 'fa-cubes', tag: 'Tech' },
+        { view: 'roles_permissions', title: 'Roles & Permisos (RBAC)', sub: 'Matriz de acceso y modo simulación', icon: 'fa-user-shield', tag: 'Seguridad' },
+        { view: 'logic_lab', title: 'Auditoría & Seguridad Lógica', sub: 'Verificación de motores y algoritmos', icon: 'fa-shield-halved', tag: 'Lab' },
+        { view: 'system_telemetry', title: 'Telemetría & Caché', sub: 'Diagnóstico de velocidad y limpieza', icon: 'fa-chart-pie', tag: 'Sistema' },
+        { view: 'database_health', title: 'Diagnóstico BD', sub: 'Integridad de colecciones Firestore', icon: 'fa-stethoscope', tag: 'Sistema' },
+        { view: 'notifications_manager', title: 'Control Push & Alertas', sub: 'Validación final y bandeja Push', icon: 'fa-bell', tag: 'Push' },
+        { href: 'organizacion.html', perm: 'organizacion_erp', title: 'Organización SomosPadel (ERP)', sub: 'Abrir control financiero y eventos ERP', icon: 'fa-chart-line', tag: 'ERP' },
+        { href: 'promo-studio.html?mode=copilot', perm: 'promo_copilot', target: '_blank', title: 'Marketing & Copiloto Alex', sub: 'Generador visual en nueva pestaña', icon: 'fa-wand-magic-sparkles', tag: 'Studio' },
+        { action: 'seasonal', perm: 'seasonal_theme', title: 'Decorado Estacional', sub: 'Navidad, Verano o Automático', icon: 'fa-snowflake', tag: 'Tema' }
+    ];
+
+    function norm(str) {
+        return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function progressStart() {
+        const bar = document.getElementById('admin-top-progress');
+        if (!bar) return;
+        bar.classList.add('is-active');
+        bar.style.transform = 'scaleX(0.32)';
+    }
+
+    function progressSet(frac) {
+        const bar = document.getElementById('admin-top-progress');
+        if (!bar) return;
+        bar.classList.add('is-active');
+        bar.style.transform = `scaleX(${Math.max(0.05, Math.min(0.95, frac))})`;
+    }
+
+    function progressDone() {
+        const bar = document.getElementById('admin-top-progress');
+        if (!bar) return;
+        bar.style.transform = 'scaleX(1)';
+        setTimeout(() => {
+            bar.classList.remove('is-active');
+            setTimeout(() => {
+                if (!bar.classList.contains('is-active')) {
+                    bar.style.transform = 'scaleX(0)';
+                }
+            }, 180);
+        }, 160);
+    }
+
+    function applyDesktopSidebarState(collapsed) {
+        if (!document.body) return;
+        if (collapsed) {
+            document.body.classList.add('admin-sidebar-collapsed');
+        } else {
+            document.body.classList.remove('admin-sidebar-collapsed');
+        }
+    }
+
+    function toggleDesktopSidebar() {
+        if (!document.body) return;
+        const next = !document.body.classList.contains('admin-sidebar-collapsed');
+        applyDesktopSidebarState(next);
+        try { localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0'); } catch (_) {}
+    }
+
+    function filterSidebarNav(rawQuery) {
+        const sidebar = document.getElementById('admin-sidebar');
+        if (!sidebar) return;
+        const q = norm(rawQuery).trim();
+        const clearBtn = document.getElementById('admin-sidebar-search-clear');
+        if (clearBtn) {
+            if (q) clearBtn.classList.add('visible');
+            else clearBtn.classList.remove('visible');
+        }
+
+        const wrappers = sidebar.querySelectorAll('.submenu-wrapper');
+        const singleItems = sidebar.querySelectorAll('.sidebar-section > .nav-item-pro:not(.submenu-trigger)');
+        const sections = sidebar.querySelectorAll('.sidebar-section');
+
+        if (!q) {
+            sidebar.querySelectorAll('.admin-filter-hidden').forEach(el => el.classList.remove('admin-filter-hidden'));
+            wrappers.forEach(w => {
+                if (!w.querySelector('.submenu-item.active')) w.classList.remove('expanded');
+            });
+            return;
+        }
+
+        singleItems.forEach(el => {
+            if (el.getAttribute('data-perm-hidden') === '1') return;
+            const txt = norm(el.textContent + ' ' + (el.getAttribute('data-view') || ''));
+            if (txt.includes(q)) el.classList.remove('admin-filter-hidden');
+            else el.classList.add('admin-filter-hidden');
+        });
+
+        wrappers.forEach(wrap => {
+            if (wrap.getAttribute('data-perm-hidden') === '1') return;
+            const trigger = wrap.querySelector('.submenu-trigger');
+            const triggerTxt = norm(trigger ? trigger.textContent : '');
+            const children = Array.from(wrap.querySelectorAll('.submenu-item'));
+            let matchedChildren = 0;
+
+            children.forEach(ch => {
+                if (ch.getAttribute('data-perm-hidden') === '1') return;
+                const cTxt = norm(ch.textContent + ' ' + (ch.getAttribute('data-view') || '') + ' ' + triggerTxt);
+                if (cTxt.includes(q)) {
+                    ch.classList.remove('admin-filter-hidden');
+                    matchedChildren++;
+                } else {
+                    ch.classList.add('admin-filter-hidden');
+                }
+            });
+
+            if (matchedChildren > 0 || triggerTxt.includes(q)) {
+                wrap.classList.remove('admin-filter-hidden');
+                wrap.classList.add('expanded');
+                if (triggerTxt.includes(q) && matchedChildren === 0) {
+                    children.forEach(ch => {
+                        if (ch.getAttribute('data-perm-hidden') !== '1') ch.classList.remove('admin-filter-hidden');
+                    });
+                }
+            } else {
+                wrap.classList.add('admin-filter-hidden');
+            }
+        });
+
+        sections.forEach(sec => {
+            if (sec.classList.contains('section-footer')) return;
+            const visibleChild = Array.from(sec.querySelectorAll('.nav-item-pro, .submenu-wrapper'))
+                .some(el => el.getAttribute('data-perm-hidden') !== '1' && !el.classList.contains('admin-filter-hidden'));
+            if (visibleChild) sec.classList.remove('admin-filter-hidden');
+            else sec.classList.add('admin-filter-hidden');
+        });
+    }
+
+    function clearSidebarFilter() {
+        const input = document.getElementById('admin-sidebar-filter');
+        if (input) input.value = '';
+        filterSidebarNav('');
+    }
+
+    function getCommandCatalog() {
+        const permSvc = window.AdminPermissions;
+        const user = window.AdminAuth && window.AdminAuth.user;
+        return VIEW_CATALOG.filter(item => {
+            const permKey = item.perm || item.view;
+            if (!permKey) return true;
+            if (permSvc && typeof permSvc.canAccessView === 'function') {
+                return permSvc.canAccessView(permKey, user);
+            }
+            const role = String((user && user.role) || '').toLowerCase();
+            if (permKey === 'community_somos_20' || permKey === 'saas_tenants' || permKey === 'roles_permissions') {
+                return role === 'super_admin' || role === 'superadmin';
+            }
+            return true;
+        });
+    }
+
+    function ensureCommandPaletteEl() {
+        let modal = document.getElementById('admin-cmd-palette');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'admin-cmd-palette';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.innerHTML = `
+            <div class="admin-cmd-box">
+                <div class="admin-cmd-head">
+                    <i class="fas fa-magnifying-glass" style="color:#ccff00;"></i>
+                    <input id="admin-cmd-input" class="admin-cmd-input" type="text" placeholder="Ir a cualquier sección o herramienta (ej: entrenos, playtomic, community, socios)..." autocomplete="off">
+                    <button type="button" class="admin-cmd-close" onclick="window.AdminTurboUI.closeCommandPalette()">ESC</button>
+                </div>
+                <div id="admin-cmd-list" class="admin-cmd-list"></div>
+            </div>
+        `;
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeCommandPalette();
+        });
+        document.body.appendChild(modal);
+
+        const inp = document.getElementById('admin-cmd-input');
+        if (inp) {
+            inp.addEventListener('input', () => {
+                paletteIndex = 0;
+                renderCommandResults(inp.value);
+            });
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredCmds.length) {
+                        paletteIndex = (paletteIndex + 1) % filteredCmds.length;
+                        renderCommandResults(inp.value, true);
+                    }
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (filteredCmds.length) {
+                        paletteIndex = (paletteIndex - 1 + filteredCmds.length) % filteredCmds.length;
+                        renderCommandResults(inp.value, true);
+                    }
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (filteredCmds[paletteIndex]) executeCommandItem(filteredCmds[paletteIndex]);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeCommandPalette();
+                }
+            });
+        }
+        return modal;
+    }
+
+    function executeCommandItem(item) {
+        if (!item) return;
+        closeCommandPalette();
+        if (item.action === 'seasonal') {
+            openSeasonalThemeModal();
+            return;
+        }
+        if (item.searchQuery !== undefined) {
+            window._adminQuickSearchQuery = item.searchQuery;
+        }
+        if (item.href) {
+            if (item.target === '_blank') window.open(item.href, '_blank');
+            else window.location.href = item.href;
+            return;
+        }
+        if (item.view && typeof window.loadAdminView === 'function') {
+            window.loadAdminView(item.view);
+        }
+    }
+
+    function ensureQuickIndexLoaded() {
+        const now = Date.now();
+        if (quickIndex.loadedAt && (now - quickIndex.loadedAt) < INDEX_TTL_MS) {
+            return Promise.resolve(quickIndex);
+        }
+        if (quickIndex.loadingPromise) return quickIndex.loadingPromise;
+        if (!window.db || typeof window.db.collection !== 'function') {
+            return Promise.resolve(quickIndex);
+        }
+
+        const safeGet = (col, lim) => {
+            try {
+                const ref = window.db.collection(col);
+                if (ref && typeof ref.limit === 'function') return ref.limit(lim).get();
+                return ref.get();
+            } catch (_) {
+                return Promise.resolve({ docs: [] });
+            }
+        };
+
+        quickIndex.loadingPromise = Promise.allSettled([
+            safeGet('players', 300),
+            safeGet('americanas', 120),
+            safeGet('entrenos', 120)
+        ]).then(([plRes, amRes, enRes]) => {
+            if (plRes.status === 'fulfilled' && plRes.value && Array.isArray(plRes.value.docs)) {
+                quickIndex.players = plRes.value.docs.map(d => {
+                    const v = d.data ? d.data() : {};
+                    return { id: d.id, name: String(v.name || '').trim(), level: v.level || '', phone: String(v.phone || '').trim() };
+                }).filter(p => p.name);
+            }
+            if (amRes.status === 'fulfilled' && amRes.value && Array.isArray(amRes.value.docs)) {
+                quickIndex.americanas = amRes.value.docs.map(d => {
+                    const v = d.data ? d.data() : {};
+                    return { id: d.id, name: String(v.name || '').trim(), club: v.club || '', date: v.date || '', status: v.status || '' };
+                }).filter(a => a.name);
+            }
+            if (enRes.status === 'fulfilled' && enRes.value && Array.isArray(enRes.value.docs)) {
+                quickIndex.entrenos = enRes.value.docs.map(d => {
+                    const v = d.data ? d.data() : {};
+                    return { id: d.id, name: String(v.name || '').trim(), club: v.club || '', date: v.date || '', status: v.status || '' };
+                }).filter(e => e.name);
+            }
+            quickIndex.loadedAt = Date.now();
+            quickIndex.loadingPromise = null;
+            return quickIndex;
+        }).catch(() => {
+            quickIndex.loadingPromise = null;
+            return quickIndex;
+        });
+
+        return quickIndex.loadingPromise;
+    }
+
+    function openWhatsAppPhone(rawPhone) {
+        let digits = String(rawPhone || '').replace(/[^\d]/g, '');
+        if (digits.length === 9 && /^[6789]/.test(digits)) digits = '34' + digits;
+        if (!digits) return;
+        if (typeof window.open === 'function') {
+            window.open(`https://wa.me/${digits}`, '_blank');
+        }
+    }
+
+    function canSeeLiveCategory(viewKey) {
+        const permSvc = window.AdminPermissions;
+        const user = window.AdminAuth && window.AdminAuth.user;
+        if (permSvc && typeof permSvc.canAccessView === 'function') {
+            return permSvc.canAccessView(viewKey, user);
+        }
+        return true;
+    }
+
+    function renderCommandResults(rawQuery = '', keepIndex = false) {
+        const listEl = document.getElementById('admin-cmd-list');
+        if (!listEl) return;
+        const q = norm(rawQuery).trim();
+        const catalog = getCommandCatalog();
+        const sectionHits = q
+            ? catalog.filter(it => norm(`${it.title} ${it.sub} ${it.tag} ${it.view || ''}`).includes(q)).slice(0, 7)
+            : catalog.slice(0, 12);
+
+        const playerHits = [];
+        const eventHits = [];
+
+        if (q.length >= 2) {
+            if (canSeeLiveCategory('users')) {
+                quickIndex.players
+                    .filter(p => norm(`${p.name} ${p.phone} ${p.level}`).includes(q))
+                    .slice(0, 5)
+                    .forEach(p => {
+                        playerHits.push({
+                            kind: 'player',
+                            view: 'users',
+                            searchQuery: p.name,
+                            phone: p.phone,
+                            title: p.name,
+                            sub: `Nivel ${p.level || 'sin asignar'}${p.phone ? ' · ' + p.phone : ''}`,
+                            icon: 'fa-user',
+                            tag: 'Jugador'
+                        });
+                    });
+            }
+            if (canSeeLiveCategory('americanas_mgmt')) {
+                quickIndex.americanas
+                    .filter(a => norm(`${a.name} ${a.club} ${a.date}`).includes(q))
+                    .slice(0, 4)
+                    .forEach(a => {
+                        eventHits.push({
+                            kind: 'event',
+                            view: 'americanas_mgmt',
+                            searchQuery: a.name,
+                            title: a.name,
+                            sub: `${a.club || 'Club BCN'} · ${a.date || 'Fecha'} (${a.status || 'open'})`,
+                            icon: 'fa-calendar-check',
+                            tag: 'Americana'
+                        });
+                    });
+            }
+            if (canSeeLiveCategory('entrenos_mgmt')) {
+                quickIndex.entrenos
+                    .filter(e => norm(`${e.name} ${e.club} ${e.date}`).includes(q))
+                    .slice(0, 4)
+                    .forEach(e => {
+                        eventHits.push({
+                            kind: 'event',
+                            view: 'entrenos_mgmt',
+                            searchQuery: e.name,
+                            title: e.name,
+                            sub: `${e.club || 'Club BCN'} · ${e.date || 'Fecha'} (${e.status || 'open'})`,
+                            icon: 'fa-graduation-cap',
+                            tag: 'Entreno'
+                        });
+                    });
+            }
+        }
+
+        filteredCmds = [...sectionHits, ...playerHits, ...eventHits];
+        if (!keepIndex || paletteIndex >= filteredCmds.length) paletteIndex = 0;
+
+        if (filteredCmds.length === 0) {
+            listEl.innerHTML = `<div style="padding:1.5rem; text-align:center; color:#94a3b8; font-size:0.84rem;">No hay secciones ni registros que coincidan con "${String(rawQuery || '').replace(/</g, '&lt;')}".</div>`;
+            return;
+        }
+
+        const renderRow = (it, idx) => `
+            <div role="button" tabindex="0" class="admin-cmd-item ${idx === paletteIndex ? 'is-active' : ''}" data-cmd-idx="${idx}">
+                <span class="admin-cmd-icon"><i class="fas ${it.icon || 'fa-bolt'}"></i></span>
+                <span class="admin-cmd-meta">
+                    <div class="admin-cmd-title">${String(it.title).replace(/</g, '&lt;')}</div>
+                    <div class="admin-cmd-sub">${String(it.sub).replace(/</g, '&lt;')}</div>
+                </span>
+                ${it.kind === 'player' && it.phone ? `<button type="button" class="admin-cmd-wa-btn" data-wa-phone="${String(it.phone).replace(/"/g, '')}">💬 WA</button>` : ''}
+                <span class="admin-cmd-tag">${it.tag}</span>
+            </div>
+        `;
+
+        let html = '';
+        let cursor = 0;
+        if (sectionHits.length) {
+            if (playerHits.length || eventHits.length) html += `<div class="admin-cmd-group-label">⚡ Secciones y Herramientas</div>`;
+            html += sectionHits.map(it => renderRow(it, cursor++)).join('');
+        }
+        if (playerHits.length) {
+            html += `<div class="admin-cmd-group-label">👤 Jugadores Reales (Firestore)</div>`;
+            html += playerHits.map(it => renderRow(it, cursor++)).join('');
+        }
+        if (eventHits.length) {
+            html += `<div class="admin-cmd-group-label">🎾 Americanas & Entrenos</div>`;
+            html += eventHits.map(it => renderRow(it, cursor++)).join('');
+        }
+        listEl.innerHTML = html;
+
+        Array.from(listEl.querySelectorAll('.admin-cmd-item')).forEach(btn => {
+            btn.onclick = (e) => {
+                if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('.admin-cmd-wa-btn')) {
+                    return;
+                }
+                const idx = Number(btn.getAttribute('data-cmd-idx'));
+                executeCommandItem(filteredCmds[idx]);
+            };
+        });
+        Array.from(listEl.querySelectorAll('.admin-cmd-wa-btn')).forEach(waBtn => {
+            waBtn.onclick = (e) => {
+                if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+                openWhatsAppPhone(waBtn.getAttribute('data-wa-phone'));
+            };
+        });
+    }
+
+    function openCommandPalette() {
+        const modal = ensureCommandPaletteEl();
+        modal.classList.add('is-open');
+        const inp = document.getElementById('admin-cmd-input');
+        paletteIndex = 0;
+        renderCommandResults(inp ? inp.value : '');
+        ensureQuickIndexLoaded().then(() => {
+            if (modal.classList.contains('is-open')) {
+                renderCommandResults(inp ? inp.value : '', true);
+            }
+        });
+        if (inp) {
+            setTimeout(() => { try { inp.focus(); inp.select(); } catch (_) {} }, 20);
+        }
+    }
+
+    function loadListStorage(key) {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+            return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function saveListStorage(key, arr) {
+        try { localStorage.setItem(key, JSON.stringify(arr)); } catch (_) {}
+    }
+
+    function getMetaForView(viewName) {
+        const hit = VIEW_CATALOG.find(v => v.view === viewName);
+        if (hit) {
+            return { view: hit.view, label: hit.title.split('·')[0].trim(), icon: hit.icon || 'fa-bolt' };
+        }
+        return { view: viewName, label: String(viewName || 'Inicio').replace(/_/g, ' '), icon: 'fa-bolt' };
+    }
+
+    function renderContextStrip() {
+        const strip = document.getElementById('admin-context-strip');
+        if (!strip) return;
+        const cur = window._currentAdminView || 'dashboard_home';
+        const pinned = loadListStorage(PINNED_KEY);
+        const recent = loadListStorage(RECENT_KEY).filter(v => !pinned.includes(v)).slice(0, 4);
+        const isPinned = pinned.includes(cur);
+        const isCompact = Boolean(document.body && document.body.classList.contains('admin-compact-mode'));
+        const canBack = historyStack.length >= 2;
+
+        const chipHtml = (v, pinnedFlag) => {
+            if (!canSeeLiveCategory(v)) return '';
+            const m = getMetaForView(v);
+            const isCur = v === cur;
+            return `<button type="button" class="admin-ctx-chip ${pinnedFlag ? 'is-pinned' : ''} ${isCur ? 'is-current' : ''}" onclick="window.loadAdminView && window.loadAdminView('${v}')"><i class="fas ${m.icon}"></i><span>${m.label}</span></button>`;
+        };
+
+        strip.innerHTML = `
+            <button type="button" class="admin-ctx-btn" ${canBack ? '' : 'disabled'} onclick="window.AdminTurboUI.goBackView()" title="Volver a la sección anterior">
+                <i class="fas fa-arrow-left"></i>
+            </button>
+            <button type="button" class="admin-ctx-btn ${isPinned ? 'is-pinned-active' : ''}" onclick="window.AdminTurboUI.togglePinCurrentView()" title="Fijar o quitar de favoritos">
+                <i class="fas fa-star"></i> <span>${isPinned ? 'Fijado' : 'Fijar'}</span>
+            </button>
+            <span class="admin-ctx-divider"></span>
+            ${pinned.map(v => chipHtml(v, true)).join('')}
+            ${recent.map(v => chipHtml(v, false)).join('')}
+            <div class="admin-ctx-right">
+                <span id="admin-perf-badge" title="Último tiempo de carga de vista">⚡ ${lastElapsedMs || 1}ms</span>
+                <button id="admin-density-btn" type="button" class="admin-ctx-btn" onclick="window.AdminTurboUI.toggleCompactDensity()" title="Alternar densidad visual">
+                    <i class="fas ${isCompact ? 'fa-expand' : 'fa-compress'}"></i> <span>${isCompact ? 'Normal' : 'Compacto'}</span>
+                </button>
+            </div>
+        `;
+    }
+
+    function recordViewVisit(viewName, elapsedMs = 1) {
+        if (!viewName) return;
+        lastElapsedMs = Math.max(1, Number(elapsedMs) || 1);
+        if (historyStack[historyStack.length - 1] !== viewName) {
+            historyStack.push(viewName);
+            if (historyStack.length > 20) historyStack = historyStack.slice(-20);
+        }
+        const recent = [viewName, ...loadListStorage(RECENT_KEY).filter(v => v !== viewName)].slice(0, 6);
+        saveListStorage(RECENT_KEY, recent);
+        renderContextStrip();
+    }
+
+    function goBackView() {
+        if (historyStack.length < 2) return null;
+        historyStack.pop();
+        const prev = historyStack.pop();
+        if (prev && typeof window.loadAdminView === 'function') {
+            window.loadAdminView(prev);
+        }
+        return prev;
+    }
+
+    function togglePinCurrentView() {
+        const cur = window._currentAdminView || 'dashboard_home';
+        const pinned = loadListStorage(PINNED_KEY);
+        const idx = pinned.indexOf(cur);
+        if (idx >= 0) pinned.splice(idx, 1);
+        else pinned.unshift(cur);
+        saveListStorage(PINNED_KEY, pinned.slice(0, 6));
+        renderContextStrip();
+        return pinned.includes(cur);
+    }
+
+    function toggleCompactDensity() {
+        if (!document.body) return false;
+        const next = !document.body.classList.contains('admin-compact-mode');
+        if (next) document.body.classList.add('admin-compact-mode');
+        else document.body.classList.remove('admin-compact-mode');
+        try { localStorage.setItem(DENSITY_KEY, next ? '1' : '0'); } catch (_) {}
+        renderContextStrip();
+        return next;
+    }
+
+    function populateQuickCreateMenu() {
+        const menu = document.getElementById('admin-quick-create-menu');
+        if (!menu) return;
+        const items = [
+            { view: 'americanas_create', icon: 'fa-plus-circle', label: '➕ Nueva Americana' },
+            { view: 'entrenos_create', icon: 'fa-graduation-cap', label: '🎓 Nuevo Entreno' },
+            { action: 'new_player', perm: 'users', icon: 'fa-user-plus', label: '👤 Nuevo Jugador' },
+            { view: 'playtomic', icon: 'fa-bolt', label: '🎾 Sync Playtomic' },
+            { view: 'community_somos_20', icon: 'fa-robot', label: '🤖 Community 2.0 IA' }
+        ].filter(it => canSeeLiveCategory(it.perm || it.view));
+
+        menu.innerHTML = items.map(it => {
+            const onClick = it.action === 'new_player'
+                ? 'window.AdminTurboUI.openNewPlayerModal()'
+                : `window.AdminTurboUI.closeQuickCreateMenu(); window.loadAdminView && window.loadAdminView('${it.view}')`;
+            return `<button type="button" class="admin-qc-item" onclick="${onClick}"><i class="fas ${it.icon}" style="color:#ccff00;"></i><span>${it.label}</span></button>`;
+        }).join('');
+    }
+
+    function toggleQuickCreateMenu(forceState) {
+        const menu = document.getElementById('admin-quick-create-menu');
+        if (!menu) return false;
+        const next = typeof forceState === 'boolean' ? forceState : !menu.classList.contains('is-open');
+        if (next) {
+            populateQuickCreateMenu();
+            menu.classList.add('is-open');
+        } else {
+            menu.classList.remove('is-open');
+        }
+        return next;
+    }
+
+    function closeQuickCreateMenu() {
+        toggleQuickCreateMenu(false);
+    }
+
+    function openNewPlayerModal() {
+        closeQuickCreateMenu();
+        const modal = document.getElementById('admin-user-modal');
+        const form = document.getElementById('admin-user-form');
+        if (modal && form) {
+            if (typeof form.reset === 'function') form.reset();
+            const titleEl = document.getElementById('modal-title');
+            if (titleEl) titleEl.textContent = 'Registrar Nuevo Jugador';
+            if (modal.classList) modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+            return true;
+        }
+        if (typeof window.loadAdminView === 'function') {
+            window.loadAdminView('users');
+        }
+        return false;
+    }
+
+    function wrapOverflowTables(rootEl) {
+        const root = rootEl || document.getElementById('content-area');
+        if (!root || typeof root.querySelectorAll !== 'function') return 0;
+        const tables = Array.from(root.querySelectorAll('table') || []);
+        let wrapped = 0;
+        tables.forEach(tbl => {
+            if (!tbl || !tbl.parentNode) return;
+            if (typeof tbl.closest === 'function' && tbl.closest('.admin-auto-table-scroll, .table-responsive')) {
+                return;
+            }
+            const wrapper = document.createElement('div');
+            wrapper.className = 'admin-auto-table-scroll';
+            tbl.parentNode.insertBefore(wrapper, tbl);
+            wrapper.appendChild(tbl);
+            wrapped++;
+        });
+        return wrapped;
+    }
+
+    function bindTableObserver() {
+        if (tableObserver || typeof MutationObserver !== 'function') return;
+        const content = document.getElementById('content-area');
+        if (!content) return;
+        tableObserver = new MutationObserver(() => {
+            if (tableWrapRaf) return;
+            const run = () => {
+                tableWrapRaf = null;
+                wrapOverflowTables(content);
+            };
+            if (typeof window.requestAnimationFrame === 'function') tableWrapRaf = window.requestAnimationFrame(run);
+            else tableWrapRaf = setTimeout(run, 16);
+        });
+        tableObserver.observe(content, { childList: true, subtree: true });
+    }
+
+    function bindMobileSwipeGestures() {
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+        let sx = 0;
+        let sy = 0;
+        document.addEventListener('touchstart', (e) => {
+            const t = e && e.touches && e.touches[0];
+            if (!t) return;
+            sx = t.clientX;
+            sy = t.clientY;
+        }, { passive: true });
+        document.addEventListener('touchend', (e) => {
+            if (window.innerWidth > 1024) return;
+            const t = e && e.changedTouches && e.changedTouches[0];
+            if (!t) return;
+            const dx = t.clientX - sx;
+            const dy = t.clientY - sy;
+            if (sx <= 28 && dx > 65 && Math.abs(dy) < 50) {
+                if (typeof window.toggleAdminSidebar === 'function') window.toggleAdminSidebar(true);
+            } else if (dx < -65 && Math.abs(dy) < 55) {
+                const sb = document.getElementById('admin-sidebar');
+                if (sb && sb.classList && (sb.classList.contains('open') || sb.classList.contains('active'))) {
+                    if (typeof window.toggleAdminSidebar === 'function') window.toggleAdminSidebar(false);
+                }
+            }
+        }, { passive: true });
+    }
+
+    function closeCommandPalette() {
+        const modal = document.getElementById('admin-cmd-palette');
+        if (modal) modal.classList.remove('is-open');
+    }
+
+    function updateMobileBottomNav(activeView) {
+        const nav = document.getElementById('admin-mobile-bottom-nav');
+        if (!nav) return;
+        const permSvc = window.AdminPermissions;
+        const can = (v) => !permSvc || typeof permSvc.canAccessView !== 'function' || permSvc.canAccessView(v);
+
+        let slot4 = { view: 'users', label: 'Socios', icon: 'fa-users' };
+        if (can('community_somos_20')) {
+            slot4 = { view: 'community_somos_20', label: 'IA 2.0', icon: 'fa-robot' };
+        } else if (!can('users') && can('matches')) {
+            slot4 = { view: 'matches', label: 'Marcadores', icon: 'fa-trophy' };
+        }
+
+        const slot3 = can('entrenos_mgmt')
+            ? { view: 'entrenos_mgmt', label: 'Entrenos', icon: 'fa-graduation-cap' }
+            : (can('playtomic') ? { view: 'playtomic', label: 'Playtomic', icon: 'fa-bolt' } : { view: 'matches', label: 'Marcadores', icon: 'fa-trophy' });
+
+        const slots = [
+            can('dashboard_home') ? { view: 'dashboard_home', label: 'Inicio', icon: 'fa-gauge-high' } : { action: 'search', label: 'Buscar', icon: 'fa-magnifying-glass' },
+            can('americanas_mgmt') ? { view: 'americanas_mgmt', label: 'Americanas', icon: 'fa-calendar-check' } : { view: 'open_matches_mgmt', label: 'Partidas', icon: 'fa-table-tennis-paddle-ball' },
+            slot3,
+            slot4,
+            { action: 'menu', label: 'Menú', icon: 'fa-bars' }
+        ];
+
+        const cur = activeView || window._currentAdminView || 'dashboard_home';
+        nav.innerHTML = slots.map(s => {
+            const isAct = s.view && (s.view === cur || (s.view === 'dashboard_home' && cur === 'home'));
+            const onclick = s.action === 'menu'
+                ? 'window.toggleAdminSidebar && window.toggleAdminSidebar(true)'
+                : (s.action === 'search'
+                    ? 'window.AdminTurboUI && window.AdminTurboUI.openCommandPalette()'
+                    : `window.loadAdminView && window.loadAdminView('${s.view}')`);
+            return `
+                <button type="button" class="admin-bnav-btn ${isAct ? 'active' : ''}" data-bnav-view="${s.view || ''}" onclick="${onclick}">
+                    <i class="fas ${s.icon}"></i>
+                    <span>${s.label}</span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    async function openSeasonalThemeModal() {
+        try {
+            if (window.LazyLoader && typeof window.LazyLoader.load === 'function') {
+                await window.LazyLoader.load('decorative');
+            }
+            if (window.SeasonalEngine && typeof window.SeasonalEngine.openAdminModal === 'function') {
+                window.SeasonalEngine.openAdminModal();
+            }
+        } catch (e) {
+            console.warn('No se pudo abrir Decorado Estacional:', e);
+        }
+    }
+
+    function init() {
+        if (initialized) return;
+        initialized = true;
+        try {
+            if (localStorage.getItem(COLLAPSE_KEY) === '1') {
+                applyDesktopSidebarState(true);
+            }
+            if (localStorage.getItem(DENSITY_KEY) === '1' && document.body) {
+                document.body.classList.add('admin-compact-mode');
+            }
+        } catch (_) {}
+
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('keydown', (e) => {
+                const keyLow = String(e.key || '').toLowerCase();
+                if ((e.ctrlKey || e.metaKey) && keyLow === 'k') {
+                    e.preventDefault();
+                    const modal = document.getElementById('admin-cmd-palette');
+                    if (modal && modal.classList.contains('is-open')) closeCommandPalette();
+                    else openCommandPalette();
+                } else if (e.altKey && keyLow === 'n') {
+                    e.preventDefault();
+                    toggleQuickCreateMenu();
+                } else if (e.key === 'Escape') {
+                    closeCommandPalette();
+                    closeQuickCreateMenu();
+                }
+            });
+            document.addEventListener('click', (e) => {
+                const wrap = document.getElementById('admin-quick-create-wrap');
+                if (wrap && e.target && typeof wrap.contains === 'function' && !wrap.contains(e.target)) {
+                    closeQuickCreateMenu();
+                }
+            });
+        }
+
+        if (window.LazyLoader && typeof window.LazyLoader.bindIntentPrefetch === 'function') {
+            window.LazyLoader.bindIntentPrefetch((viewName) => ADMIN_VIEW_LAZY_GROUPS[viewName] || []);
+        }
+
+        bindTableObserver();
+        bindMobileSwipeGestures();
+        renderContextStrip();
+        updateMobileBottomNav(window._currentAdminView || 'dashboard_home');
+    }
+
+    return {
+        init,
+        progressStart,
+        progressSet,
+        progressDone,
+        toggleDesktopSidebar,
+        filterSidebarNav,
+        clearSidebarFilter,
+        getCommandCatalog,
+        openCommandPalette,
+        closeCommandPalette,
+        renderCommandResults,
+        updateMobileBottomNav,
+        openSeasonalThemeModal,
+        ensureQuickIndexLoaded,
+        recordViewVisit,
+        goBackView,
+        togglePinCurrentView,
+        toggleCompactDensity,
+        toggleQuickCreateMenu,
+        closeQuickCreateMenu,
+        openNewPlayerModal,
+        wrapOverflowTables
+    };
+})();
 
 // --- NAVIGATION ROUTER ---
 window._currentAdminNavId = 0;
@@ -466,6 +1458,7 @@ window.loadAdminView = async function (rawViewName) {
 
     window._currentAdminView = viewName;
     const navId = ++window._currentAdminNavId;
+    const navStart = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
     console.log(`🧭 [Navigation #${navId}] Navigate to:`, viewName);
 
     sessionStorage.setItem('admin_last_view', viewName);
@@ -501,9 +1494,30 @@ window.loadAdminView = async function (rawViewName) {
         window.AdminAuth.applyRoleRestrictions();
     }
 
-    // Cleanup listeners de la vista anterior antes de navegar
+    // Limpieza automática de listeners/Canvas de vistas previas para cero fugas de RAM/red
+    if (viewName !== 'dashboard_home' && Array.isArray(window._motorUnsubscribers) && window._motorUnsubscribers.length > 0) {
+        window._motorUnsubscribers.forEach(unsub => {
+            try { if (typeof unsub === 'function') unsub(); } catch (_) {}
+        });
+        window._motorUnsubscribers = [];
+    }
+    if (viewName !== 'community_somos_20' && window.CommunityPixelOffice && typeof window.CommunityPixelOffice.unmount === 'function') {
+        try { window.CommunityPixelOffice.unmount(); } catch (_) {}
+    }
     if (window.AdminCommunity && typeof window.AdminCommunity.destroy === 'function') {
         window.AdminCommunity.destroy();
+    }
+
+    if (typeof window.autoExpandActiveSubmenu === 'function') {
+        window.autoExpandActiveSubmenu();
+    }
+    if (window.AdminTurboUI) {
+        window.AdminTurboUI.updateMobileBottomNav(viewName);
+        window.AdminTurboUI.progressStart();
+    }
+    const workspace = document.querySelector('.workspace-area');
+    if (workspace && typeof workspace.scrollTo === 'function') {
+        try { workspace.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { workspace.scrollTop = 0; }
     }
 
     const content = document.getElementById('content-area');
@@ -519,8 +1533,12 @@ window.loadAdminView = async function (rawViewName) {
     try {
         const requiredGroups = ADMIN_VIEW_LAZY_GROUPS[viewName];
         if (requiredGroups && window.LazyLoader) {
+            if (window.AdminTurboUI) window.AdminTurboUI.progressSet(0.65);
             await window.LazyLoader.load(requiredGroups);
             if (navId !== window._currentAdminNavId) return;
+        }
+        if (window.AmericanaServiceClass && !window.AmericanaService) {
+            try { window.AmericanaService = new window.AmericanaServiceClass(); } catch (_) {}
         }
         if ((viewName === 'dashboard_home' || viewName === 'home') && window.AdminViews && window.AdminViews.dashboard_home) {
             await window.AdminViews.dashboard_home();
@@ -681,6 +1699,12 @@ window.loadAdminView = async function (rawViewName) {
                 content.innerHTML = `<div style="padding:2rem; text-align:center;">🚧 Módulo ${viewName} en construcción o no encontrado.</div>`;
             }
         }
+
+        if (content && navId === window._currentAdminNavId) {
+            content.classList.remove('c20-view-enter');
+            void content.offsetWidth;
+            content.classList.add('c20-view-enter');
+        }
     } catch (e) {
         if (navId !== window._currentAdminNavId) {
             console.warn(`⚠️ [Navigation #${navId}] Ignored error from previous view "${viewName}" because active view is #${window._currentAdminNavId}`);
@@ -688,6 +1712,14 @@ window.loadAdminView = async function (rawViewName) {
         }
         console.error("View Load Error:", e);
         if (content) content.innerHTML = `<div class="error-box">Error UI: ${e.message}</div>`;
+    } finally {
+        if (navId === window._currentAdminNavId && window.AdminTurboUI) {
+            const navNow = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+            const elapsed = Math.max(1, Math.round(navNow - navStart));
+            window.AdminTurboUI.wrapOverflowTables(content);
+            window.AdminTurboUI.recordViewVisit(viewName, elapsed);
+            window.AdminTurboUI.progressDone();
+        }
     }
 };
 

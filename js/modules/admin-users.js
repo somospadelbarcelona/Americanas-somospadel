@@ -1,6 +1,86 @@
 
 window.AdminViews = window.AdminViews || {};
 
+function _escHtml(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+}
+
+window.openEditUserModalById = function (uid) {
+    const list = window.allUsersCache || window.filteredUsers || [];
+    const user = list.find(u => String(u.id) === String(uid) || String(u.uid) === String(uid));
+    if (user && typeof window.openEditUserModal === 'function') {
+        window.openEditUserModal(user);
+    }
+};
+
+window.showPlayerLevelChartById = function (uid) {
+    const list = window.allUsersCache || window.filteredUsers || [];
+    const user = list.find(u => String(u.id) === String(uid) || String(u.uid) === String(uid));
+    if (typeof window.showPlayerLevelChart === 'function') {
+        window.showPlayerLevelChart(uid, user ? user.name : 'Jugador');
+    }
+};
+
+window.runSecurityPrivacyMigration = async function (btnEl) {
+    const curUser = window.AdminAuth ? window.AdminAuth.user : null;
+    const role = String(curUser?.role || '').toLowerCase().trim();
+    if (!['super_admin', 'superadmin'].includes(role)) {
+        if (window.PremiumModal) {
+            window.PremiumModal.alert({ title: '🔒 SOLO SUPERADMIN', message: 'Esta operación de seguridad solo puede ejecutarla un SuperAdmin.', type: 'warning' });
+        }
+        return;
+    }
+
+    if (window.PremiumModal && typeof window.PremiumModal.confirm === 'function') {
+        const ok = await window.PremiumModal.confirm({
+            title: '🛡️ MIGRACIÓN DE SEGURIDAD Y PRIVACIDAD',
+            message: 'Se moverán todas las contraseñas heredadas fuera de los documentos públicos de jugadores hacia la colección protegida del servidor (auth_credentials) y se sincronizarán teléfonos/emails en players_private. ¿Continuar?',
+            confirmText: 'EJECUTAR MIGRACIÓN',
+            cancelText: 'CANCELAR'
+        });
+        if (!ok) return;
+    }
+
+    const origHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span>MIGRANDO...</span>';
+    }
+
+    try {
+        if (!window.firebase || typeof window.firebase.functions !== 'function') {
+            throw new Error('Firebase Functions SDK no disponible.');
+        }
+        const fn = window.firebase.functions().httpsCallable('migratePlayerPrivacyAndCredentials');
+        const res = await fn();
+        const d = (res && res.data) || {};
+        if (window.PremiumModal) {
+            window.PremiumModal.alert({
+                title: '✅ MIGRACIÓN COMPLETADA',
+                message: `Jugadores revisados: <strong>${d.total || 0}</strong><br>Contraseñas migradas y purgadas: <strong>${d.migratedPasswords || 0}</strong><br>Perfiles privados sincronizados: <strong>${d.syncedPrivateProfiles || 0}</strong>`,
+                type: 'success'
+            });
+        }
+    } catch (err) {
+        console.error('❌ Error en migración de seguridad:', err);
+        if (window.PremiumModal) {
+            window.PremiumModal.alert({
+                title: '❌ ERROR DE MIGRACIÓN',
+                message: _escHtml(err?.message || 'No se pudo completar la migración.'),
+                type: 'error'
+            });
+        }
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = origHtml;
+        }
+    }
+};
+
 function _parseAdminSideToken(rawVal) {
     if (rawVal === null || rawVal === undefined) return null;
     const norm = String(rawVal)
@@ -296,9 +376,13 @@ window.AdminViews.users = async function () {
 
         tbody.innerHTML = pageData.map(u => {
             const isPending = u.status === 'pending';
-            let roleBadge = window.RoleService ? window.RoleService.getBadgeHtml(u.role) : String(u.role || 'player').toUpperCase();
+            let roleBadge = window.RoleService ? window.RoleService.getBadgeHtml(u.role) : _escHtml(String(u.role || 'player').toUpperCase());
             const isSuper = u.role === 'super_admin';
             const safePhone = String(u.phone || '').replace(/\D/g, '');
+            const safeId = _escHtml(u.id);
+            const safeName = _escHtml(u.name || 'Sin Nombre');
+            const safeInitial = _escHtml(String(u.name || '?').charAt(0).toUpperCase());
+            const safeDisplayPhone = _escHtml(u.phone || '-');
             const teams = Array.isArray(u.team_somospadel) ? u.team_somospadel : (u.team_somospadel ? [u.team_somospadel] : []);
 
             return `
@@ -306,11 +390,11 @@ window.AdminViews.users = async function () {
                 <td data-col="identidad">
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 0;">
                         <div class="pro-avatar" style="flex-shrink: 0; background: ${isSuper ? 'linear-gradient(135deg, #FFD700, #FFA500)' : (u.role === 'admin_player' ? 'var(--primary-glow)' : (isPending ? '#ff9800' : '#f1f5f9'))}; color: ${isSuper ? 'black' : '#0f172a'}; border: 1px solid #cbd5e1; box-shadow: ${isSuper ? '0 0 10px #FFD700' : 'none'}; font-weight: 800; width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                            ${isPending ? '⏳' : String(u.name || '?').charAt(0).toUpperCase()}
+                            ${isPending ? '⏳' : safeInitial}
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left;">
                             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                <div style="font-weight: 800; color: ${isSuper ? '#d97706' : '#0f172a'}; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="${String(u.name || 'Sin Nombre')}">${String(u.name || 'Sin Nombre')}</div>
+                                <div style="font-weight: 800; color: ${isSuper ? '#d97706' : '#0f172a'}; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="${safeName}">${safeName}</div>
                                 ${isPending ? '<span style="font-size:0.5rem; background: #ff9800; color:black; padding: 2px 5px; border-radius:4px; font-weight:800; letter-spacing:1px; animation: blink 1.5s infinite; white-space: nowrap; display: inline-block;">SOLICITUD</span>' : ''}
                             </div>
                             <div style="display: flex; align-items: center;">
@@ -323,24 +407,27 @@ window.AdminViews.users = async function () {
                 <td data-col="equipos">
                     <div style="display:flex; flex-direction:column; gap:4px; max-width: 150px;">
                         <div style="display:flex; flex-wrap:wrap; gap:4px;">
-                            ${teams.map(t => `
+                            ${teams.map(t => {
+                                const safeTeam = _escHtml(t);
+                                const safeTeamUpper = _escHtml(String(t).toUpperCase());
+                                return `
                                 <span style="font-size:0.58rem; background: #6366f1; color:white; padding: 2px 6px; border-radius:4px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space: nowrap;" 
-                                      title="Clic para quitar" onclick="quickRemoveTeam('${u.id}', '${t}')">
-                                    ${String(t).toUpperCase()} <span style="opacity:0.6; font-size: 0.5rem;">✕</span>
-                                </span>`
-                            ).join('')}
+                                      title="Clic para quitar" onclick="quickRemoveTeam('${safeId}', '${safeTeam}')">
+                                    ${safeTeamUpper} <span style="opacity:0.6; font-size: 0.5rem;">✕</span>
+                                </span>`;
+                            }).join('')}
                         </div>
                         ${canManageUsers ? `
-                        <select class="pro-input-micro" style="width: 100%; max-width: 120px; font-size:0.65rem; color: var(--text-muted); padding: 2px; border-radius: 6px; border: 1px solid #cbd5e1;" onchange="quickAddTeam('${u.id}', this.value); this.value='';">
+                        <select class="pro-input-micro" style="width: 100%; max-width: 120px; font-size:0.65rem; color: var(--text-muted); padding: 2px; border-radius: 6px; border: 1px solid #cbd5e1;" onchange="quickAddTeam('${safeId}', this.value); this.value='';">
                             <option value="" style="color:black;">+ Añadir...</option>
-                            ${availableTeams.map(at => `<option value="${at}" style="color:black;">${at}</option>`).join('')}
+                            ${availableTeams.map(at => `<option value="${_escHtml(at)}" style="color:black;">${_escHtml(at)}</option>`).join('')}
                         </select>` : ''}
                     </div>
                 </td>
 
                 <td data-col="contacto">
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap: nowrap; white-space: nowrap;">
-                         <span style="color: #0f172a; font-family: 'Outfit'; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.5px;">${String(u.phone || '-')}</span>
+                         <span style="color: #0f172a; font-family: 'Outfit'; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.5px;">${safeDisplayPhone}</span>
                          <button onclick="window.openWhatsAppActions('${safePhone}', '')" title="Abrir Chat de WhatsApp" style="cursor:pointer; background: rgba(37, 211, 102, 0.1); color: #16a34a; border: 1px solid rgba(37, 211, 102, 0.4); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; transition: all 0.2s; flex-shrink: 0;" onmouseover="this.style.background='rgba(37,211,102,0.2)'; this.style.borderColor='#25d366';" onmouseout="this.style.background='rgba(37,211,102,0.1)'; this.style.borderColor='rgba(37,211,102,0.4)';">
                             <i class="fab fa-whatsapp"></i>
                          </button>
@@ -414,25 +501,25 @@ window.AdminViews.users = async function () {
                                     <i class="fas fa-check"></i> <span class="hide-mobile">VALIDAR</span>
                                 </button>
                             ` : ''}
-                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.showPlayerLevelChart('${u.id}', '${u.name}')" title="Ver Gráfico de Evolución">
+                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.showPlayerLevelChartById('${safeId}')" title="Ver Gráfico de Evolución">
                                 <i class="fas fa-chart-line" style="font-size: 0.75rem;"></i>
                             </button>
-                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick='openEditUserModal(${JSON.stringify(u).replace(/'/g, "&#39;")})' title="Editar Jugador">
+                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.openEditUserModalById('${safeId}')" title="Editar Jugador">
                                 <i class="fas fa-edit" style="font-size: 0.75rem;"></i>
                             </button>
                             ${window.AdminPermissions && window.AdminPermissions.isRealSuperAdmin() && !window.AdminPermissions.isSimulating() ? `
-                                <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#65a30d' : '#cbd5e1'}; background: ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#ecfccb' : '#f8fafc'}; color: #0f172a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;" onclick="window.openUserPermissionsEditor && window.openUserPermissionsEditor('${u.id}')" title="Elegir módulos exactos de acceso (Solo Super Admin)">
+                                <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#65a30d' : '#cbd5e1'}; background: ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#ecfccb' : '#f8fafc'}; color: #0f172a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;" onclick="window.openUserPermissionsEditor && window.openUserPermissionsEditor('${safeId}')" title="Elegir módulos exactos de acceso (Solo Super Admin)">
                                     <i class="fas fa-user-shield" style="font-size: 0.75rem; color: #4d7c0f;"></i>
                                 </button>
                             ` : ''}
-                            <button class="btn-outline-pro btn-duplicate-user" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0284c7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(2,132,199,0.12);" onclick="window.openDuplicateUserModal('${u.id}')" title="Duplicar Jugador">
+                            <button class="btn-outline-pro btn-duplicate-user" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0284c7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(2,132,199,0.12);" onclick="window.openDuplicateUserModal('${safeId}')" title="Duplicar Jugador">
                                 <i class="fas fa-clone" style="font-size: 0.75rem;"></i>
                             </button>
-                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2); background: rgba(239, 68, 68, 0.05); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(239,68,68,0.05);" onclick="deleteUser('${u.id}', event)" title="Eliminar Jugador">
+                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2); background: rgba(239, 68, 68, 0.05); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(239,68,68,0.05);" onclick="deleteUser('${safeId}', event)" title="Eliminar Jugador">
                                 <i class="fas fa-trash-alt" style="font-size: 0.75rem;"></i>
                             </button>
                         ` : `
-                            <button class="btn-outline-pro" style="padding: 5px 10px; font-size: 0.68rem; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; gap: 4px; height: 28px; cursor: pointer;" onclick="window.showPlayerLevelChart('${u.id}', '${u.name}')">
+                            <button class="btn-outline-pro" style="padding: 5px 10px; font-size: 0.68rem; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; gap: 4px; height: 28px; cursor: pointer;" onclick="window.showPlayerLevelChartById('${safeId}')">
                                 <i class="fas fa-chart-line"></i> <span class="hide-mobile">GRÁFICO</span>
                             </button>
                             <span style="color:#64748b; font-size:0.62rem; font-weight:700; margin-left: 4px;">👁️ LECTURA</span>
@@ -516,6 +603,8 @@ window.AdminViews.users = async function () {
 
         const allUsers = window.allUsersCache || [];
         const kpi = window.calculateDatabaseIntelligence(allUsers);
+        const curAdminRole = String(window.AdminAuth?.user?.role || '').toLowerCase().trim();
+        const isSuperAdminViewer = ['super_admin', 'superadmin'].includes(curAdminRole);
 
         content.innerHTML = `
         <!-- 📊 KPI CARDS: BIG DATA & INTELIGENCIA DE BASE DE DATOS -->
@@ -595,6 +684,10 @@ window.AdminViews.users = async function () {
                     <button class="btn-outline-pro" style="padding: 0.45rem 0.85rem; border-color: #0284c7; color: #0284c7; background: rgba(2, 132, 199, 0.06); font-weight: 800; display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem;" onclick="runUnifiedRecalculation(this)" title="Recálculo maestro con motor ELO Pro">
                         <i class="fas fa-bolt"></i> <span>RECÁLCULO ELO</span>
                     </button>
+                    ${isSuperAdminViewer ? `
+                    <button class="btn-outline-pro" style="padding: 0.45rem 0.85rem; border-color: #dc2626; color: #dc2626; background: rgba(220, 38, 38, 0.06); font-weight: 800; display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem;" onclick="window.runSecurityPrivacyMigration(this)" title="Migrar contraseñas fuera de players y sincronizar players_private (Solo SuperAdmin)">
+                        <i class="fas fa-shield-halved"></i> <span>MIGRAR SEGURIDAD</span>
+                    </button>` : ''}
 
                     <div style="position: relative; display: inline-block;">
                         <button class="btn-outline-pro" style="padding: 0.45rem 0.85rem; border-color: #cbd5e1; color: #475569; background: white; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; height: 34px; cursor: pointer; border-radius: 8px; font-size: 0.78rem;" onclick="window.toggleColumnSelector(event)">
@@ -1810,7 +1903,7 @@ window.AdminViews.users = async function () {
                 if (existing) {
                     const proceed = await window.PremiumModal.confirm({
                         title: "⚠️ TELÉFONO YA EXISTENTE",
-                        message: `El número ${newPhone} ya está asignado al jugador "${existing.name}". ¿Deseas registrar este duplicado con el mismo número de todos modos?`,
+                        message: `El número ${_escHtml(newPhone)} ya está asignado al jugador "${_escHtml(existing.name)}". ¿Deseas registrar este duplicado con el mismo número de todos modos?`,
                         confirmText: "SÍ, REGISTRAR",
                         cancelText: "MODIFICAR TELÉFONO"
                     });
@@ -1866,7 +1959,7 @@ window.AdminViews.users = async function () {
 
             window.PremiumModal.alert({
                 title: "🎉 JUGADOR DUPLICADO",
-                message: `¡"${newName}" se ha creado con éxito clonando los atributos de "${baseUser.name}"!`
+                message: `¡"${_escHtml(newName)}" se ha creado con éxito clonando los atributos de "${_escHtml(baseUser.name)}"!`
             });
 
         } catch (err) {
@@ -1891,7 +1984,7 @@ window.AdminViews.users = async function () {
 
         const confirmed = await window.PremiumModal.confirm({
             title: "⚠️ ELIMINAR JUGADOR",
-            message: `¿Estás seguro de que quieres eliminar a "${name.toUpperCase()}"?\n\nEsta acción es irreversible y borrará todo su historial.`,
+            message: `¿Estás seguro de que quieres eliminar a "${_escHtml(name.toUpperCase())}"?\n\nEsta acción es irreversible y borrará todo su historial.`,
             confirmText: "ELIMINAR PERMANENTEMENTE",
             confirmColor: "#FF3B30"
         });
@@ -1932,7 +2025,7 @@ window.AdminViews.users = async function () {
             // SEXTO: Mostrar confirmación
             window.PremiumModal.alert({
                 title: "🗑️ ELIMINADO",
-                message: `El jugador "${name}" ha sido borrado de la base de datos.`,
+                message: `El jugador "${_escHtml(name)}" ha sido borrado de la base de datos.`,
                 type: 'success'
             });
 
@@ -2044,7 +2137,7 @@ window.AdminViews.users = async function () {
                 if (existing) {
                     const proceed = await window.PremiumModal.confirm({
                         title: "⚠️ TELÉFONO YA EXISTENTE",
-                        message: `El número ${rawPhone} ya está asignado al jugador "${existing.name}". ¿Deseas registrar este jugador con el mismo número de todos modos?`,
+                        message: `El número ${_escHtml(rawPhone)} ya está asignado al jugador "${_escHtml(existing.name)}". ¿Deseas registrar este jugador con el mismo número de todos modos?`,
                         confirmText: "SÍ, REGISTRAR",
                         cancelText: "MODIFICAR TELÉFONO"
                     });
@@ -2089,22 +2182,31 @@ window.AdminViews.users = async function () {
             }
 
             const pwd = formData.get('password');
-            if (pwd && pwd.trim() !== '') {
-                // SECURITY: Hash the password before saving
-                userData.password = await window.FirebaseDB.security.hashPassword(pwd.trim());
-            }
+            const newPasswordPlain = (pwd && pwd.trim() !== '') ? pwd.trim() : '';
 
             const saveOperation = async () => {
                 if (id) {
-                    // UPDATE
+                    // UPDATE (sin exponer campo password en el documento público de players)
                     await FirebaseDB.players.update(id, userData);
+                    if (newPasswordPlain && window.firebase && typeof window.firebase.functions === 'function') {
+                        await window.firebase.functions().httpsCallable('setPlayerPassword')({
+                            targetUid: id,
+                            newPassword: newPasswordPlain
+                        });
+                    }
                     window.closeAdminModal();
                     window.PremiumModal.alert({ title: "✅ ACTUALIZADO", message: "Jugador actualizado correctamente." });
                 } else {
                     // CREATE
-                    await FirebaseDB.players.create(userData);
+                    const created = await FirebaseDB.players.create(userData);
+                    if (newPasswordPlain && created && created.id && window.firebase && typeof window.firebase.functions === 'function') {
+                        await window.firebase.functions().httpsCallable('setPlayerPassword')({
+                            targetUid: created.id,
+                            newPassword: newPasswordPlain
+                        });
+                    }
                     window.closeAdminModal();
-                    window.PremiumModal.alert({ title: "🎉 REGISTRADO", message: `¡"${rawName}" se ha registrado correctamente en la base de datos!` });
+                    window.PremiumModal.alert({ title: "🎉 REGISTRADO", message: `¡"${_escHtml(rawName)}" se ha registrado correctamente en la base de datos!` });
                 }
             };
 

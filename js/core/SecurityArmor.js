@@ -25,9 +25,7 @@
     const isLocalFile = window.location.protocol === 'file:';
     const isAuthorized = isLocalFile || 
                          AUTHORIZED_HOSTS.includes(currentHost) || 
-                         currentHost.endsWith('.somospadel.eu') ||
-                         currentHost.endsWith('.firebaseapp.com') || 
-                         currentHost.endsWith('.web.app');
+                         currentHost.endsWith('.somospadel.eu');
 
     if (!isAuthorized) {
         console.error('🛑 REPLICA NO AUTORIZADA DETECTADA');

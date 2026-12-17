@@ -190,8 +190,8 @@
 
         <form id="loginForm">
             <div class="form-group">
-                <label for="phone">Teléfono de Acceso</label>
-                <input type="text" id="phone" name="phone" placeholder="649219350" required autofocus>
+                <label for="phone">Teléfono o Email de Acceso</label>
+                <input type="text" id="phone" name="phone" placeholder="Ej: 600123456" required autofocus>
             </div>
 
             <div class="form-group">
@@ -213,7 +213,7 @@
 
             <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.1); text-align: center;">
                 <a href="organizacion.html" style="display: block; padding: 12px; background: rgba(204, 255, 0, 0.1); border: 1.5px solid rgba(204, 255, 0, 0.35); border-radius: 12px; color: #ccff00; font-weight: 800; text-decoration: none; font-size: 0.85rem; letter-spacing: 0.5px;">
-                    🏢 ACCESO ORGANIZACIÓN SOMOSPADEL (PIN 210021)
+                    🏢 ACCESO ORGANIZACIÓN SOMOSPADEL (ERP)
                 </a>
             </div>
         </form>
@@ -224,6 +224,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-functions-compat.js"></script>
     <script src="js/firebase-config.js?v=boot_fix_99"></script>
     <script src="js/firebase-init.js?v=20261216_FIRESTORE_FIX"></script>
 
@@ -276,73 +277,87 @@
             loading.style.display = 'block';
 
             try {
-                console.log('🔐 Intentando login con:', phone);
-
-                const cleanPhone = phone.replace(/\D/g, '');
-                const upperPass = password.toUpperCase();
-
-                // VERIFICAR EN BASE DE DATOS
-                if (!window.FirebaseDB || !window.FirebaseDB.players) {
-                    throw new Error('Base de datos no inicializada. Recarga la página.');
+                if (!window.firebase || typeof firebase.functions !== 'function' || !firebase.auth) {
+                    throw new Error('Servicios de autenticación no inicializados. Recarga la página.');
                 }
 
-                const user = await window.FirebaseDB.players.getByPhone(cleanPhone);
+                const toCanonicalAuthEmail = (raw) => {
+                    const s = String(raw || '').trim();
+                    if (s.includes('@')) return s.toLowerCase();
+                    let digits = s.replace(/\D/g, '');
+                    if (digits.length === 11 && digits.startsWith('34')) digits = digits.substring(2);
+                    else if (digits.length > 11 && digits.startsWith('0034')) digits = digits.substring(4);
+                    return (digits || s.toLowerCase().replace(/\s+/g, '')) + '@somospadel.com';
+                };
+
+                const cleanPhone = phone.includes('@') ? phone : (phone.replace(/\D/g, '') || phone);
+                let user = null;
+
+                try {
+                    const authenticateFn = firebase.functions().httpsCallable('authenticatePlayer');
+                    const authRes = await authenticateFn({
+                        identifier: cleanPhone,
+                        password: password,
+                        requireStaff: true
+                    });
+
+                    const payload = authRes && authRes.data ? authRes.data : {};
+                    if (!payload.success || !payload.customToken || !payload.user) {
+                        throw new Error('🚫 Credenciales inválidas o sin permisos de administración.');
+                    }
+
+                    await firebase.auth().signInWithCustomToken(payload.customToken);
+                    user = { ...payload.user };
+                } catch (fnErr) {
+                    const fnMsg = String(fnErr?.message || '');
+                    const fnCode = String(fnErr?.code || '');
+                    if (
+                        fnCode.includes('permission-denied') ||
+                        fnCode.includes('resource-exhausted') ||
+                        /bloqueada|pendiente|permisos|demasiados intentos/i.test(fnMsg)
+                    ) {
+                        throw fnErr;
+                    }
+
+                    try {
+                        const cred = await firebase.auth().signInWithEmailAndPassword(toCanonicalAuthEmail(phone), password);
+                        const dbInst = window.db || firebase.firestore();
+                        let doc = await dbInst.collection('players').doc(cred.user.uid).get();
+                        if (!doc.exists) {
+                            const snap = await dbInst.collection('players').where('uid', '==', cred.user.uid).limit(1).get();
+                            if (!snap.empty) doc = snap.docs[0];
+                        }
+                        if (doc && doc.exists) {
+                            user = { id: doc.id, uid: cred.user.uid, ...doc.data() };
+                        } else if (window.FirebaseDB?.players?.getByPhone) {
+                            user = await window.FirebaseDB.players.getByPhone(cleanPhone);
+                        }
+                    } catch (_) {
+                        throw fnErr;
+                    }
+                }
 
                 if (!user) {
-                    throw new Error('❌ Usuario no encontrado. Verifica el teléfono.');
+                    await firebase.auth().signOut().catch(() => {});
+                    throw new Error('🚫 Perfil de administrador no encontrado.');
                 }
-
-                // SECURITY: Hash comparison
-                const inputHash = await window.FirebaseDB.security.hashPassword(password);
-                const inputHashUpper = await window.FirebaseDB.security.hashPassword(upperPass);
-
-                let isValid = false;
-                let needsMigration = false;
-
-                if (user.password === inputHash || user.password === inputHashUpper) {
-                    isValid = true;
-                } else if (user.password === password || user.password === upperPass) {
-                    // LEGACY PLAIN TEXT MATCH
-                    isValid = true;
-                    needsMigration = true;
-                }
-
-                if (!isValid) {
-                    throw new Error('❌ Contraseña incorrecta.');
-                }
-
-                // AUTO-MIGRATE TO HASHED PASSWORD
-                if (needsMigration) {
-                    console.log("🔐 Migrating legacy admin password to hash...");
-                    await window.FirebaseDB.players.update(user.id, {
-                        password: inputHash
-                    });
-                }
+                delete user.password;
+                delete user.password_hash;
 
                 if (!hasAdminAccess(user)) {
+                    await firebase.auth().signOut().catch(() => {});
                     throw new Error('🚫 Este usuario no tiene rol de staff ni permisos delegados en el panel admin.');
                 }
 
                 if (user.status !== 'active') {
+                    await firebase.auth().signOut().catch(() => {});
                     throw new Error('⏳ Tu cuenta está pendiente de activación.');
                 }
 
                 // LOGIN EXITOSO
-                console.log('✅ Login exitoso:', user.name);
+                console.log('✅ Login verificado:', user.name);
 
-                // NEW: Ensure Firebase Auth Infrastructure session for rules to pass
-                if (window.firebase && firebase.auth) {
-                    try {
-                        if (!firebase.auth().currentUser) {
-                            console.log("🔐 Authenticating Admin with Firebase Infrastructure...");
-                            await firebase.auth().signInAnonymously();
-                        }
-                    } catch (authErr) {
-                        console.error("Firebase Infra Auth failed:", authErr);
-                    }
-                }
-
-                // Guardar en localStorage
+                // Guardar perfil saneado (sin contraseña)
                 localStorage.setItem('adminUser', JSON.stringify(user));
                 localStorage.setItem('currentUser', JSON.stringify(user));
 
@@ -358,7 +373,7 @@
                     } else {
                         window.location.href = 'admin.html';
                     }
-                }, 1000);
+                }, 800);
 
             } catch (error) {
                 console.error('❌ Error de login:', error);
@@ -371,24 +386,31 @@
             }
         });
 
-        // Auto-login si ya hay sesión
+        // Auto-login solo si existe sesión Firebase Auth real (no anónima)
         window.addEventListener('load', () => {
-            const savedUser = localStorage.getItem('adminUser');
-            if (savedUser) {
-                try {
-                    const user = JSON.parse(savedUser);
-                    if (hasAdminAccess(user)) {
-                        console.log('✅ Sesión activa detectada, redirigiendo...');
-                        successMsg.textContent = '✅ Sesión activa. Redirigiendo...';
-                        successMsg.style.display = 'block';
-                        setTimeout(() => {
-                            window.location.href = 'admin.html';
-                        }, 500);
+            if (!window.firebase || !firebase.auth) return;
+            const unsub = firebase.auth().onAuthStateChanged((fbUser) => {
+                unsub();
+                const savedUser = localStorage.getItem('adminUser');
+                if (fbUser && !fbUser.isAnonymous && savedUser) {
+                    try {
+                        const user = JSON.parse(savedUser);
+                        if (hasAdminAccess(user)) {
+                            console.log('✅ Sesión Firebase verificada, redirigiendo...');
+                            successMsg.textContent = '✅ Sesión activa. Redirigiendo...';
+                            successMsg.style.display = 'block';
+                            setTimeout(() => {
+                                const r = (user.role || '').toLowerCase();
+                                window.location.href = (r === 'organizador_bcn' || r === 'organizer_bcn') ? 'organizacion.html' : 'admin.html';
+                            }, 400);
+                            return;
+                        }
+                    } catch (e) {
+                        console.error('Error al verificar sesión:', e);
                     }
-                } catch (e) {
-                    console.error('Error al verificar sesión:', e);
                 }
-            }
+                localStorage.removeItem('adminUser');
+            });
         });
     </script>
 </body>
