@@ -324,21 +324,283 @@
             letter-spacing: 0.5px !important;
         }
 
-        /* Inputs & Selects priority fix */
-        input, select, .pro-input, .pro-input-micro,
-        .modal-content input, .modal-content select,
-        #create-entreno-form input, #create-entreno-form select {
+        /* Inputs & Selects priority fix (excluir checkboxes/radios para no romper su tamaño) */
+        input:not([type="checkbox"]):not([type="radio"]),
+        select,
+        .pro-input,
+        .pro-input-micro,
+        .modal-content input:not([type="checkbox"]):not([type="radio"]),
+        .modal-content select,
+        #create-entreno-form input:not([type="checkbox"]):not([type="radio"]),
+        #create-entreno-form select {
             color: #0f172a !important;
             -webkit-text-fill-color: #0f172a !important;
             background: #ffffff !important;
-            border: 1px solid #cbd5e1 !important;
-            height: 42px !important;
-            padding: 8px 15px !important;
+            border: 1.5px solid #cbd5e1 !important;
+            min-height: 44px !important;
+            height: 44px !important;
+            padding: 8px 14px !important;
             font-size: 0.95rem !important;
             border-radius: 10px !important;
             width: 100% !important;
             font-family: 'Inter', sans-serif !important;
             box-shadow: 0 2px 4px rgba(0,0,0,0.02) !important;
+        }
+
+        input[type="checkbox"],
+        input[type="radio"] {
+            width: 18px !important;
+            height: 18px !important;
+            min-height: 18px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            flex-shrink: 0;
+            accent-color: #0f172a;
+            cursor: pointer;
+        }
+
+        /* Accesibilidad de Modales de Jugadores (Crear / Editar / Duplicar) */
+        #admin-user-modal .modal-content,
+        #admin-duplicate-user-modal .modal-content {
+            padding: 0 !important;
+            border-radius: 20px !important;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #admin-user-modal .admin-user-modal-header {
+            padding: 18px 22px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 0 !important;
+        }
+
+        #admin-user-modal .close-modal-btn,
+        #admin-duplicate-user-modal .close-modal-btn {
+            min-width: 44px;
+            min-height: 44px;
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            line-height: 1;
+            border: 1px solid transparent;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        #admin-user-modal .close-modal-btn:hover {
+            background: #e2e8f0 !important;
+        }
+
+        #admin-user-modal .close-modal-btn:focus-visible,
+        #admin-duplicate-user-modal .close-modal-btn:focus-visible,
+        #admin-user-modal button:focus-visible,
+        #admin-duplicate-user-modal button:focus-visible,
+        #admin-user-modal input:focus-visible,
+        #admin-user-modal select:focus-visible,
+        #admin-duplicate-user-modal input:focus-visible,
+        #admin-duplicate-user-modal select:focus-visible {
+            outline: 3px solid #2563eb !important;
+            outline-offset: 2px !important;
+        }
+
+        #admin-user-form {
+            padding: 20px 22px 22px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        #admin-user-modal .form-row-compact,
+        #admin-user-modal .admin-user-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        #admin-user-modal .form-group {
+            margin-bottom: 0 !important;
+        }
+
+        .admin-field-hint {
+            display: block;
+            margin-top: 4px;
+            font-size: 0.74rem;
+            color: #475569 !important;
+            font-weight: 500;
+            line-height: 1.35;
+        }
+
+        .admin-required-mark {
+            color: #dc2626 !important;
+            font-weight: 900;
+        }
+
+        .admin-pwd-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .admin-pwd-wrap input {
+            padding-right: 48px !important;
+        }
+
+        .admin-pwd-toggle-btn {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            min-height: 38px;
+            border: none;
+            background: transparent;
+            color: #475569 !important;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 5;
+        }
+
+        .admin-pwd-toggle-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a !important;
+        }
+
+        .admin-teams-fieldset {
+            border: 1.5px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 12px 12px;
+            margin: 0;
+            background: #f8fafc;
+        }
+
+        .admin-teams-fieldset legend {
+            padding: 0 6px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #0f172a !important;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .admin-teams-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .compact-admin-form label.team-checkbox-label {
+            display: flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            min-height: 44px;
+            padding: 8px 10px !important;
+            margin: 0 !important;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.78rem !important;
+            font-weight: 700 !important;
+            text-transform: none !important;
+            letter-spacing: 0 !important;
+            color: #0f172a !important;
+            transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
+        }
+
+        .compact-admin-form label.team-checkbox-label:hover {
+            border-color: #64748b;
+            background: #f1f5f9;
+        }
+
+        .compact-admin-form label.team-checkbox-label:has(input:checked) {
+            background: #ecfccb;
+            border-color: #65a30d;
+            color: #1a2e05 !important;
+        }
+
+        .compact-admin-form label.team-checkbox-label:focus-within {
+            outline: 3px solid #2563eb;
+            outline-offset: 1px;
+        }
+
+        .admin-form-error-banner {
+            display: none;
+            background: #fef2f2;
+            border: 1.5px solid #ef4444;
+            border-left: 5px solid #dc2626;
+            color: #991b1b !important;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        .admin-form-error-banner.is-visible {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .admin-user-modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 4px;
+            padding-top: 12px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .admin-user-cancel-btn {
+            flex: 1;
+            min-height: 46px;
+            border-radius: 12px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155 !important;
+            font-weight: 800;
+            font-size: 0.88rem;
+            cursor: pointer;
+        }
+
+        .admin-user-cancel-btn:hover {
+            background: #f1f5f9;
+        }
+
+        #admin-user-modal [aria-invalid="true"],
+        #admin-duplicate-user-modal [aria-invalid="true"] {
+            border-color: #dc2626 !important;
+            background: #fef2f2 !important;
+        }
+
+        @media (max-width: 600px) {
+            #admin-user-modal .form-row-compact,
+            #admin-user-modal .admin-user-grid-2,
+            #admin-duplicate-user-modal .dup-inherited-grid {
+                grid-template-columns: 1fr !important;
+            }
+            .admin-user-modal-actions {
+                flex-direction: column-reverse;
+            }
         }
 
         /* Textarea global fix: Nunca aplastar a 42px, permitir altura natural multilínea */
@@ -2217,46 +2479,57 @@
     </div>
 
     <!-- Edit/Create User Modal -->
-    <div id="admin-user-modal" class="modal-overlay hidden" style="z-index: 999999;" onclick="if(event.target===this) closeAdminModal();">
-        <div class="modal-content" style="max-width: 540px; width: 95%; max-height: 90vh; overflow-y: auto;">
-            <div class="modal-header">
-                <h2 id="modal-title">Registrar Nuevo Jugador</h2>
-                <button type="button" class="close-modal-btn" onclick="closeAdminModal()">&times;</button>
+    <div id="admin-user-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="admin-user-modal-desc" style="z-index: 999999;" onclick="if(event.target===this) closeAdminModal();">
+        <div class="modal-content" style="max-width: 580px; width: 95%; max-height: 92vh;">
+            <div class="modal-header admin-user-modal-header">
+                <div>
+                    <h2 id="modal-title" style="margin: 0; font-size: 1.1rem;">Registrar Nuevo Jugador</h2>
+                    <p id="admin-user-modal-desc" style="margin: 4px 0 0; font-size: 0.78rem; color: #475569 !important; font-weight: 500;">
+                        Los campos marcados con <span class="admin-required-mark">*</span> son obligatorios. Pulsa Esc para cerrar.
+                    </p>
+                </div>
+                <button type="button" class="close-modal-btn" onclick="closeAdminModal()" aria-label="Cerrar ventana">&times;</button>
             </div>
-            <form id="admin-user-form" class="pro-form compact-admin-form">
-                <input type="hidden" name="id">
+            <form id="admin-user-form" class="pro-form compact-admin-form" novalidate>
+                <input type="hidden" name="id" id="admin-user-id">
+
+                <div id="admin-user-form-error" class="admin-form-error-banner" role="alert" aria-live="assertive"></div>
 
                 <div class="form-row-compact">
                     <div class="form-group">
-                        <label><i class="fas fa-user"></i> NOMBRE</label>
-                        <input type="text" name="name" class="pro-input" placeholder="Nombre y apellidos" required>
+                        <label for="admin-user-name"><i class="fas fa-user" aria-hidden="true"></i> NOMBRE <span class="admin-required-mark" aria-hidden="true">*</span></label>
+                        <input type="text" id="admin-user-name" name="name" class="pro-input" placeholder="Nombre y apellidos" autocomplete="name" required aria-required="true">
                     </div>
                     <div class="form-group">
-                        <label><i class="fas fa-phone"></i> TELÉFONO</label>
-                        <input type="tel" name="phone" class="pro-input" placeholder="600 000 000" required>
+                        <label for="admin-user-phone"><i class="fas fa-phone" aria-hidden="true"></i> TELÉFONO <span class="admin-required-mark" aria-hidden="true">*</span></label>
+                        <input type="tel" id="admin-user-phone" name="phone" class="pro-input" placeholder="600 000 000" inputmode="tel" autocomplete="tel" aria-describedby="admin-user-phone-hint" required aria-required="true">
+                        <small id="admin-user-phone-hint" class="admin-field-hint">9 dígitos españoles (acepta +34) o NOA.</small>
                     </div>
                 </div>
 
                 <div class="form-group" style="position: relative;">
-                    <label style="color: var(--primary); font-weight: 800;"><i class="fas fa-lock"></i> CONTRASEÑA</label>
-                    <div style="position: relative;">
+                    <label for="admin-user-pwd-input" style="color: #0f172a; font-weight: 800;"><i class="fas fa-lock" aria-hidden="true"></i> CONTRASEÑA</label>
+                    <div class="admin-pwd-wrap">
                         <input type="password" name="password" id="admin-user-pwd-input"
-                            placeholder="Contraseña (opcional para jugadores sin app)" class="pro-input">
-                        <i class="fas fa-eye" id="toggle-admin-user-pwd"
-                            onclick="const i = document.getElementById('admin-user-pwd-input'); i.type = i.type === 'password' ? 'text' : 'password'; this.classList.toggle('fa-eye'); this.classList.toggle('fa-eye-slash');"
-                            style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #888; z-index: 10;"></i>
+                            placeholder="Opcional para jugadores sin app (mín. 5 caracteres)" class="pro-input" autocomplete="new-password" aria-describedby="admin-user-pwd-hint">
+                        <button type="button" id="toggle-admin-user-pwd" class="admin-pwd-toggle-btn"
+                            aria-label="Mostrar contraseña" aria-pressed="false"
+                            onclick="const i = document.getElementById('admin-user-pwd-input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; this.setAttribute('aria-pressed', show ? 'true' : 'false'); this.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); const ic = this.querySelector('i'); if (ic) { ic.classList.toggle('fa-eye', !show); ic.classList.toggle('fa-eye-slash', show); }">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
                     </div>
+                    <small id="admin-user-pwd-hint" class="admin-field-hint">Déjalo vacío si no necesita clave o si quieres mantener la actual.</small>
                 </div>
 
                 <input type="hidden" name="membership" value="somospadel_bcn">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div class="admin-user-grid-2">
                     <div class="form-group">
-                        <label><i class="fas fa-chart-line"></i> NIVEL</label>
-                        <input type="text" name="level" class="pro-input" placeholder="Ej: 3.5" value="3.5" required>
+                        <label for="admin-user-level"><i class="fas fa-chart-line" aria-hidden="true"></i> NIVEL <span class="admin-required-mark" aria-hidden="true">*</span></label>
+                        <input type="text" id="admin-user-level" name="level" class="pro-input" placeholder="Ej: 3.5" value="3.5" inputmode="decimal" required aria-required="true">
                     </div>
                     <div class="form-group">
-                        <label><i class="fas fa-venus-mars"></i> GÉNERO</label>
-                        <select name="gender" class="pro-input">
+                        <label for="admin-user-gender"><i class="fas fa-venus-mars" aria-hidden="true"></i> GÉNERO</label>
+                        <select id="admin-user-gender" name="gender" class="pro-input">
                             <option value="chico">CHICO</option>
                             <option value="chica">CHICA</option>
                         </select>
@@ -2264,18 +2537,18 @@
                 </div>
 
                 <!-- NEW: SMART ATTRIBUTES -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="admin-user-grid-2">
                     <div class="form-group">
-                        <label><i class="fas fa-arrows-left-right"></i> LADO PREFERIDO</label>
-                        <select name="side_preference" class="pro-input">
+                        <label for="admin-user-side"><i class="fas fa-arrows-left-right" aria-hidden="true"></i> LADO PREFERIDO</label>
+                        <select id="admin-user-side" name="side_preference" class="pro-input">
                             <option value="INDIFF">INDIFERENTE</option>
                             <option value="DRIVE">DRIVE (DERECHA)</option>
                             <option value="REVES">REVÉS</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label><i class="fas fa-brain"></i> ESTILO DE JUEGO</label>
-                        <select name="play_style" class="pro-input">
+                        <label for="admin-user-style"><i class="fas fa-brain" aria-hidden="true"></i> ESTILO DE JUEGO</label>
+                        <select id="admin-user-style" name="play_style" class="pro-input">
                             <option value="ESTRATEGIA">POLIVALENTE / ESTRATEGIA</option>
                             <option value="POTENCIA">POTENCIA / AGRESIVO</option>
                             <option value="CONTROL">CONTROL / DEFENSIVO</option>
@@ -2285,8 +2558,8 @@
                 </div>
 
                 <div class="form-group">
-                    <label><i class="fas fa-user-tag"></i> ROL DE SISTEMA</label>
-                    <select name="role" class="pro-input">
+                    <label for="admin-user-role"><i class="fas fa-user-tag" aria-hidden="true"></i> ROL DE SISTEMA</label>
+                    <select id="admin-user-role" name="role" class="pro-input">
                         <option value="player" selected>JUGADOR SOMOSPADEL (Americanas / Raso) 👤</option>
                         <option value="player_somospadel">JUGADOR EQUIPO SOMOSPADEL 🎾</option>
                         <option value="staff_arbitro">STAFF / ÁRBITRO 🎾</option>
@@ -2298,11 +2571,9 @@
                     </select>
                 </div>
 
-                <div class="form-group">
-                    <label style="margin-bottom: 8px; color: var(--primary); font-weight: 700; font-size: 0.7rem;"><i
-                            class="fas fa-users-cog"></i> EQUIPOS SOMOSPADEL</label>
-                    <div
-                        style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; padding: 2px;">
+                <fieldset class="admin-teams-fieldset">
+                    <legend><i class="fas fa-users-cog" aria-hidden="true"></i> EQUIPOS SOMOSPADEL</legend>
+                    <div class="admin-teams-grid">
                         <label class="team-checkbox-label"><input type="checkbox" name="teams_somospadel_check"
                                 value="3º Masculino A"> <span>3º Masc A</span></label>
                         <label class="team-checkbox-label"><input type="checkbox" name="teams_somospadel_check"
@@ -2320,49 +2591,53 @@
                         <label class="team-checkbox-label"><input type="checkbox" name="teams_somospadel_check"
                                 value="2º Femenino"> <span>2º Fem</span></label>
                     </div>
-                </div>
+                </fieldset>
 
                 <div class="form-row-compact">
                     <div class="form-group">
-                        <label><i class="fas fa-toggle-on"></i> ESTADO</label>
-                        <select name="status" class="pro-input">
+                        <label for="admin-user-status"><i class="fas fa-toggle-on" aria-hidden="true"></i> ESTADO</label>
+                        <select id="admin-user-status" name="status" class="pro-input">
                             <option value="active">Activo</option>
                             <option value="pending">Pendiente</option>
                             <option value="blocked">Bloqueado</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label><i class="fas fa-trophy"></i> PARTIDOS</label>
-                        <input type="number" name="matches_played" value="0" class="pro-input">
+                        <label for="admin-user-matches"><i class="fas fa-trophy" aria-hidden="true"></i> PARTIDOS</label>
+                        <input type="number" id="admin-user-matches" name="matches_played" value="0" min="0" inputmode="numeric" class="pro-input">
                     </div>
                 </div>
-                <button type="submit" id="admin-user-submit-btn" class="btn-primary-pro"
-                    style="width: 100%; margin-top: 5px; height: 44px; font-weight: 800;">REGISTRAR JUGADOR 🎾</button>
+                <div class="admin-user-modal-actions">
+                    <button type="button" class="admin-user-cancel-btn" onclick="closeAdminModal()">CANCELAR</button>
+                    <button type="submit" id="admin-user-submit-btn" class="btn-primary-pro"
+                        style="flex: 2; min-height: 46px; font-weight: 800; border-radius: 12px;">REGISTRAR JUGADOR 🎾</button>
+                </div>
             </form>
         </div>
     </div>
 
     <!-- Duplicate User Modal -->
-    <div id="admin-duplicate-user-modal" class="modal-overlay hidden">
-        <div class="modal-content" style="max-width: 520px; width: 95%; max-height: 92vh; overflow-y: auto; border-radius: 16px; padding: 0; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid rgba(2, 132, 199, 0.2);">
-            <div class="modal-header" style="background: linear-gradient(135deg, #0284c7, #0369a1); padding: 18px 24px; color: white; display: flex; justify-content: space-between; align-items: center;">
+    <div id="admin-duplicate-user-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dup-modal-title" onclick="if(event.target===this) closeDuplicateUserModal();">
+        <div class="modal-content" style="max-width: 540px; width: 95%; max-height: 92vh; overflow-y: auto; border-radius: 16px; padding: 0; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35); border: 1px solid rgba(2, 132, 199, 0.2);">
+            <div class="modal-header" style="background: linear-gradient(135deg, #0284c7, #0369a1); padding: 18px 24px; color: white; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0;">
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">
-                        <i class="fas fa-clone"></i>
+                    <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; color: white !important;">
+                        <i class="fas fa-clone" style="color: white !important;" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <h2 style="margin: 0; font-size: 1.15rem; font-weight: 850; letter-spacing: 0.3px; color: white;">Duplicar Jugador</h2>
-                        <span style="font-size: 0.75rem; opacity: 0.9;">Crea un nuevo perfil heredando los datos técnicos</span>
+                        <h2 id="dup-modal-title" style="margin: 0; font-size: 1.15rem; font-weight: 850; letter-spacing: 0.3px; color: white !important;">Duplicar Jugador</h2>
+                        <span style="font-size: 0.78rem; color: rgba(255,255,255,0.92) !important;">Crea un nuevo perfil heredando los datos técnicos</span>
                     </div>
                 </div>
-                <button class="close-modal-btn" onclick="closeDuplicateUserModal()" style="color: white; opacity: 0.85; font-size: 1.4rem; background: none; border: none; cursor: pointer;">&times;</button>
+                <button type="button" class="close-modal-btn" onclick="closeDuplicateUserModal()" aria-label="Cerrar ventana" style="color: white !important; opacity: 0.95; font-size: 1.5rem; background: none; border: none; cursor: pointer;">&times;</button>
             </div>
             
-            <form id="admin-duplicate-user-form" class="pro-form" style="padding: 22px 24px; display: flex; flex-direction: column; gap: 16px;" onsubmit="handleDuplicateUserSubmit(event)">
+            <form id="admin-duplicate-user-form" class="pro-form" style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px;" onsubmit="handleDuplicateUserSubmit(event)" novalidate>
+                <div id="admin-dup-form-error" class="admin-form-error-banner" role="alert" aria-live="assertive"></div>
                 <!-- Target / Source Preview Card -->
                 <div id="dup-source-summary" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 16px;">
                     <div style="font-size: 0.7rem; font-weight: 800; color: #0284c7; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: flex; align-items: center; gap: 5px;">
-                        <i class="fas fa-copy"></i> Plantilla base a duplicar:
+                        <i class="fas fa-copy" aria-hidden="true"></i> Plantilla base a duplicar:
                     </div>
                     <div id="dup-source-name" style="font-weight: 850; font-size: 1.05rem; color: #0f172a;">-</div>
                     <div id="dup-source-badges" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;">
@@ -2370,44 +2645,44 @@
                     </div>
                 </div>
 
-                <div style="font-size: 0.78rem; color: #166534; line-height: 1.4; background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #22c55e; padding: 10px 12px; border-radius: 8px;">
+                <div style="font-size: 0.8rem; color: #166534; line-height: 1.4; background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #22c55e; padding: 10px 12px; border-radius: 8px;">
                     💡 <strong>Fácil y rápido:</strong> Solo escribe el <strong>nuevo nombre</strong> y el <strong>teléfono</strong>. Nivel, género, equipos, rol y estilo se clonarán automáticamente.
                 </div>
 
                 <!-- Fields to change -->
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label style="font-weight: 800; font-size: 0.78rem; color: #0f172a; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                        <i class="fas fa-user-plus" style="color: #0284c7;"></i> NUEVO NOMBRE Y APELLIDOS <span style="color: #ef4444;">*</span>
+                    <label for="dup-user-name" style="font-weight: 800; font-size: 0.78rem; color: #0f172a; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                        <i class="fas fa-user-plus" style="color: #0284c7;" aria-hidden="true"></i> NUEVO NOMBRE Y APELLIDOS <span class="admin-required-mark" aria-hidden="true">*</span>
                     </label>
-                    <input type="text" id="dup-user-name" class="pro-input" placeholder="Ej: Marc Soler" required autocomplete="off" style="font-size: 0.95rem; font-weight: 600; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+                    <input type="text" id="dup-user-name" class="pro-input" placeholder="Ej: Marc Soler" required aria-required="true" autocomplete="off" style="font-size: 0.95rem; font-weight: 600; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px;">
                 </div>
 
                 <div class="form-group" style="margin-bottom: 0;">
-                    <label style="font-weight: 800; font-size: 0.78rem; color: #0f172a; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                        <i class="fas fa-phone" style="color: #0284c7;"></i> NUEVO TELÉFONO (9 DÍGITOS) <span style="color: #ef4444;">*</span>
+                    <label for="dup-user-phone" style="font-weight: 800; font-size: 0.78rem; color: #0f172a; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                        <i class="fas fa-phone" style="color: #0284c7;" aria-hidden="true"></i> NUEVO TELÉFONO (9 DÍGITOS) <span class="admin-required-mark" aria-hidden="true">*</span>
                     </label>
-                    <input type="tel" id="dup-user-phone" class="pro-input" placeholder="Ej: 612345678" required autocomplete="off" style="font-size: 0.95rem; font-weight: 600; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px;">
+                    <input type="tel" id="dup-user-phone" class="pro-input" placeholder="Ej: 612345678" inputmode="tel" required aria-required="true" autocomplete="off" style="font-size: 0.95rem; font-weight: 600; padding: 10px 14px; border: 1.5px solid #cbd5e1; border-radius: 8px;">
                 </div>
 
                 <!-- Optional inheritance adjustments -->
                 <div style="border-top: 1px dashed #cbd5e1; padding-top: 12px; margin-top: 2px;">
-                    <div style="font-size: 0.72rem; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-                        <i class="fas fa-sliders-h"></i> Ajustes heredados (modificar solo si difiere):
+                    <div style="font-size: 0.72rem; font-weight: 800; color: #475569; text-transform: uppercase; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
+                        <i class="fas fa-sliders-h" aria-hidden="true"></i> Ajustes heredados (modificar solo si difiere):
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px;">
+                    <div class="dup-inherited-grid" style="display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 8px;">
                         <div>
-                            <label style="font-size: 0.68rem; font-weight: 700; color: #64748b; display: block; margin-bottom: 4px;">NIVEL</label>
-                            <input type="text" id="dup-user-level" class="pro-input" style="padding: 6px 8px; font-size: 0.85rem; border-radius: 6px;" placeholder="3.5">
+                            <label for="dup-user-level" style="font-size: 0.72rem; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">NIVEL</label>
+                            <input type="text" id="dup-user-level" class="pro-input" inputmode="decimal" style="padding: 6px 8px; font-size: 0.85rem; border-radius: 6px;" placeholder="3.5">
                         </div>
                         <div>
-                            <label style="font-size: 0.68rem; font-weight: 700; color: #64748b; display: block; margin-bottom: 4px;">GÉNERO</label>
+                            <label for="dup-user-gender" style="font-size: 0.72rem; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">GÉNERO</label>
                             <select id="dup-user-gender" class="pro-input" style="padding: 6px 8px; font-size: 0.85rem; border-radius: 6px;">
                                 <option value="chico">CHICO</option>
                                 <option value="chica">CHICA</option>
                             </select>
                         </div>
                         <div>
-                            <label style="font-size: 0.68rem; font-weight: 700; color: #64748b; display: block; margin-bottom: 4px;">ROL</label>
+                            <label for="dup-user-role" style="font-size: 0.72rem; font-weight: 700; color: #475569; display: block; margin-bottom: 4px;">ROL</label>
                             <select id="dup-user-role" class="pro-input" style="padding: 6px 8px; font-size: 0.85rem; border-radius: 6px;">
                                 <option value="player" selected>JUGADOR RASO 👤</option>
                                 <option value="player_somospadel">EQUIPO 🎾</option>
@@ -2421,11 +2696,11 @@
 
                 <!-- Action buttons -->
                 <div style="display: flex; gap: 10px; margin-top: 8px;">
-                    <button type="button" class="btn-outline-pro" onclick="closeDuplicateUserModal()" style="flex: 1; height: 44px; font-weight: 700; border-radius: 10px; border: 1px solid #cbd5e1; color: #64748b; cursor: pointer; background: white;">
+                    <button type="button" class="btn-outline-pro" onclick="closeDuplicateUserModal()" style="flex: 1; min-height: 46px; font-weight: 700; border-radius: 10px; border: 1.5px solid #cbd5e1; color: #334155; cursor: pointer; background: white;">
                         CANCELAR
                     </button>
-                    <button type="submit" id="dup-submit-btn" class="btn-primary-pro" style="flex: 2; height: 44px; font-weight: 850; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #0369a1); color: white; border: none; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.2s;">
-                        <i class="fas fa-clone"></i> <span>DUPLICAR JUGADOR</span>
+                    <button type="submit" id="dup-submit-btn" class="btn-primary-pro" style="flex: 2; min-height: 46px; font-weight: 850; border-radius: 10px; background: linear-gradient(135deg, #0284c7, #0369a1); color: white !important; border: none; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; transition: all 0.2s;">
+                        <i class="fas fa-clone" style="color: white !important;" aria-hidden="true"></i> <span style="color: white !important;">DUPLICAR JUGADOR</span>
                     </button>
                 </div>
             </form>
@@ -3247,7 +3522,7 @@
             <!-- App Config -->
             <script defer src="js/firebase-config.js"></script>
             <script defer src="js/core/TenantService.js?v=20261214_SAAS_V1"></script>
-            <script defer src="js/firebase-init.js?v=20261216_FIRESTORE_FIX"></script>
+            <script defer src="js/firebase-init.js?v=20261218_CREATE_FIX_V1"></script>
 
             <!-- CORE ARCHITECTURE (Absolute Priority · Turbo Slim Eager Boot) -->
             <script defer src="js/modules/core/Constants.js?v=5040_SEDE_COMBOBOX"></script>
@@ -3261,7 +3536,7 @@
             <!-- LazyLoader groups manage: C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V26_UI & tournament_core & admin_* -->
             <script defer src="js/modules/admin-dashboard.js?v=20261216_TURBO_V3"></script>
             <script defer src="js/core/LazyLoader.js?v=20261216_TURBO_V2"></script>
-            <script defer src="js/admin.js?v=20261216_TURBO_V3"></script>
+            <script defer src="js/admin.js?v=20261218_REAUTH_FIX_V3"></script>
 
             <!-- Core Light Services (Eager) -->
             <script defer src="js/modules/ui/PlayerAutocomplete.js"></script>

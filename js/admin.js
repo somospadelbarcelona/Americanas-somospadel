@@ -66,6 +66,69 @@ window.AdminAuth = {
         }
     },
 
+    async _waitForAuthReady(authInstance, timeoutMs = 2500) {
+        if (!authInstance) return null;
+        if (authInstance.currentUser) return authInstance.currentUser;
+        try {
+            if (typeof authInstance.authStateReady === 'function') {
+                await Promise.race([
+                    authInstance.authStateReady(),
+                    new Promise(resolve => setTimeout(resolve, timeoutMs))
+                ]);
+                if (authInstance.currentUser) return authInstance.currentUser;
+            }
+        } catch (_) {}
+
+        return await new Promise((resolve) => {
+            let done = false;
+            const finish = (u) => {
+                if (!done) {
+                    done = true;
+                    resolve(u || authInstance.currentUser || null);
+                }
+            };
+            let unsub = null;
+            try {
+                unsub = authInstance.onAuthStateChanged((u) => {
+                    try { if (typeof unsub === 'function') unsub(); } catch (_) {}
+                    finish(u);
+                });
+            } catch (_) {
+                finish(authInstance.currentUser || null);
+                return;
+            }
+            setTimeout(() => {
+                try { if (typeof unsub === 'function') unsub(); } catch (_) {}
+                finish(authInstance.currentUser || null);
+            }, timeoutMs);
+        });
+    },
+
+    async _signInWithAdminPinServer(pinCode) {
+        const cleanPin = String(pinCode || '').trim();
+        if (!cleanPin || !window.firebase || typeof firebase.functions !== 'function') return null;
+        const authInstance = window.auth || (typeof firebase.auth === 'function' ? firebase.auth() : null);
+        if (!authInstance) return null;
+
+        try {
+            const fn = firebase.functions().httpsCallable('authenticateAdminPin');
+            const res = await fn({ pin: cleanPin });
+            const payload = res && res.data ? res.data : {};
+            if (payload.success && payload.customToken) {
+                await authInstance.signInWithCustomToken(payload.customToken);
+                return payload.user || null;
+            }
+        } catch (err) {
+            const msg = String(err?.message || '').toLowerCase();
+            const code = String(err?.code || '').toLowerCase();
+            if (code.includes('permission-denied') || code.includes('invalid-argument') || msg.includes('incorrect')) {
+                throw err;
+            }
+            console.warn("⚠️ [AdminAuth] authenticateAdminPin no disponible en servidor aún:", err?.message || err);
+        }
+        return null;
+    },
+
     async ensureFirebaseAdminSession(explicitUser = null) {
         const adminData = explicitUser || this.user;
         if (!adminData) return false;
@@ -82,45 +145,268 @@ window.AdminAuth = {
         }
 
         try {
-            let currentFirebaseUser = authInstance.currentUser;
-            if (!currentFirebaseUser) {
-                const creds = await authInstance.signInAnonymously();
-                currentFirebaseUser = creds.user;
+            // Esperar a que Firebase Auth hidrate la sesión persistida antes de actuar
+            // para NO pisar una sesión real de admin-login.html mientras carga.
+            let currentFirebaseUser = await this._waitForAuthReady(authInstance);
+
+            // Si ya hay una sesión real (no anónima), respetarla intacta sin sobreescribir el perfil en Firestore
+            if (currentFirebaseUser && !currentFirebaseUser.isAnonymous) {
+                return true;
             }
 
-            if (currentFirebaseUser && window.db) {
-                const uid = currentFirebaseUser.uid;
-                const adminRole = adminData.role || 'super_admin';
-                const adminName = adminData.name || 'Admin';
-                const sessionPayload = {
-                    id: uid,
-                    uid: uid,
-                    name: `[Session] ${adminName}`,
-                    role: adminRole,
-                    status: 'active',
-                    isSessionAdmin: true,
-                    createdAt: new Date().toISOString()
-                };
-
-                try {
-                    if (typeof window.safeFirestoreWrite === 'function') {
-                        await window.safeFirestoreWrite(
-                            (targetDb) => targetDb.collection('players').doc(uid).set(sessionPayload, { merge: true }),
-                            'AdminAuth.session'
-                        );
-                    } else {
-                        await window.db.collection('players').doc(uid).set(sessionPayload, { merge: true });
-                    }
+            // Si no hay sesión real (null o anónima), intentar autenticar vía PIN en Cloud Function
+            const rememberedPin = this._sessionPin || localStorage.getItem('admin_remember_pin');
+            if (rememberedPin) {
+                const serverUser = await this._signInWithAdminPinServer(rememberedPin).catch(() => null);
+                if (serverUser && authInstance.currentUser && !authInstance.currentUser.isAnonymous) {
                     return true;
-                } catch (elevErr) {
-                    console.warn("⚠️ [AdminAuth] Registro de sesión en Firestore:", elevErr.message);
                 }
             }
-            return Boolean(currentFirebaseUser);
+
+            console.warn("⚠️ [AdminAuth] No hay sesión Firebase Auth verificada (non-anonymous). Las escrituras en Firestore requerirán autenticación de Staff.");
+            return false;
         } catch (authErr) {
             console.error("🛑 [AdminAuth] Error asegurando sesión Firebase:", authErr.message);
             return false;
         }
+    },
+
+    async ensureStaffWriteSession() {
+        const ok = await this.ensureFirebaseAdminSession();
+        if (ok) return true;
+
+        const authInstance = window.auth || (window.firebase && typeof firebase.auth === 'function' ? firebase.auth() : null);
+        if (authInstance && authInstance.currentUser && !authInstance.currentUser.isAnonymous) {
+            return true;
+        }
+
+        // Si el admin entró por PIN legado sin Custom Token, pedir credenciales reales de Staff
+        // en un modal rápido sin perder los datos que ya rellenó en el formulario.
+        if (!window.firebase || typeof firebase.functions !== 'function' || !authInstance) {
+            return false;
+        }
+
+        return await new Promise((resolve) => {
+            const existing = document.getElementById('admin-staff-reauth-overlay');
+            if (existing) existing.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'admin-staff-reauth-overlay';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-labelledby', 'staff-reauth-title');
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.85);backdrop-filter:blur(8px);z-index:2000000;display:flex;align-items:center;justify-content:center;padding:16px;';
+            overlay.innerHTML = `
+                <div style="background:#0f172a;border:2px solid #ccff00;border-radius:20px;max-width:430px;width:100%;padding:24px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.65);font-family:Inter,sans-serif;">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                        <span style="width:36px;height:36px;border-radius:10px;background:rgba(204,255,0,0.14);color:#ccff00;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;"><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
+                        <div>
+                            <h3 id="staff-reauth-title" style="margin:0;font-size:1.05rem;font-weight:900;color:#ffffff;">Verificación de Sesión Staff</h3>
+                            <div style="font-size:0.75rem;color:#94a3b8;">Necesaria para guardar cambios en la base de datos</div>
+                        </div>
+                    </div>
+                    <p style="font-size:0.8rem;color:#cbd5e1;line-height:1.45;margin:0 0 14px;">
+                        Entraste con PIN rápido y Firebase requiere verificar tu cuenta de usuario (móvil y clave con la que entras en la app, con rol Admin/SuperAdmin). Tus datos del formulario se mantendrán intactos.
+                    </p>
+                    <form id="staff-reauth-form" style="display:flex;flex-direction:column;gap:10px;">
+                        <label for="staff-reauth-phone" style="font-size:0.74rem;font-weight:800;color:#cbd5e1 !important;margin:0;">TELÉFONO O EMAIL DE TU CUENTA ADMIN</label>
+                        <input id="staff-reauth-phone" type="text" placeholder="Ej: 600123456" autocomplete="username" required
+                            style="padding:10px 12px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.95rem;min-height:44px;">
+                        <label for="staff-reauth-pass" style="font-size:0.74rem;font-weight:800;color:#cbd5e1 !important;margin:2px 0 0;">CONTRASEÑA DE TU CUENTA</label>
+                        <div style="position:relative;display:flex;align-items:center;">
+                            <input id="staff-reauth-pass" type="password" placeholder="Tu contraseña de la app" autocomplete="current-password" required
+                                style="padding:10px 46px 10px 12px;border-radius:10px;border:1.5px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:0.95rem;width:100%;min-height:44px;">
+                            <button type="button" id="staff-reauth-pwd-toggle" aria-label="Mostrar contraseña" aria-pressed="false"
+                                style="position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:none;background:transparent;color:#475569;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;">
+                                <i class="fas fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div id="staff-reauth-err" role="alert" aria-live="assertive" style="display:none;color:#fecaca;background:rgba(220,38,38,0.22);border:1px solid #ef4444;border-radius:10px;padding:8px 10px;font-size:0.8rem;font-weight:700;line-height:1.4;"></div>
+                        <div style="display:flex;gap:8px;margin-top:6px;">
+                            <button type="button" id="staff-reauth-cancel" style="flex:1;min-height:44px;padding:10px;border-radius:10px;border:1px solid #475569;background:transparent;color:#cbd5e1;font-weight:700;cursor:pointer;">Cancelar</button>
+                            <button type="submit" id="staff-reauth-submit" style="flex:2;min-height:44px;padding:10px;border-radius:10px;border:none;background:#ccff00;color:#0f172a;font-weight:900;cursor:pointer;">Verificar y Guardar</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            const close = (result) => {
+                document.removeEventListener('keydown', onEsc);
+                try { overlay.remove(); } catch (_) {}
+                resolve(result);
+            };
+
+            const onEsc = (ev) => {
+                if (ev.key === 'Escape') {
+                    ev.preventDefault();
+                    close(false);
+                }
+            };
+            document.addEventListener('keydown', onEsc);
+
+            const cancelBtn = overlay.querySelector('#staff-reauth-cancel');
+            if (cancelBtn) cancelBtn.onclick = () => close(false);
+
+            const pwdToggle = overlay.querySelector('#staff-reauth-pwd-toggle');
+            const pwdInputEl = overlay.querySelector('#staff-reauth-pass');
+            if (pwdToggle && pwdInputEl) {
+                pwdToggle.onclick = () => {
+                    const show = pwdInputEl.type === 'password';
+                    pwdInputEl.type = show ? 'text' : 'password';
+                    pwdToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+                    pwdToggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+                    const ic = pwdToggle.querySelector('i');
+                    if (ic) {
+                        ic.classList.toggle('fa-eye', !show);
+                        ic.classList.toggle('fa-eye-slash', show);
+                    }
+                };
+            }
+
+            const form = overlay.querySelector('#staff-reauth-form');
+            const errBox = overlay.querySelector('#staff-reauth-err');
+            const submitBtn = overlay.querySelector('#staff-reauth-submit');
+
+            const toCanonicalAuthEmail = (raw) => {
+                const s = String(raw || '').trim();
+                if (s.includes('@')) return s.toLowerCase();
+                let digits = s.replace(/\D/g, '');
+                if (digits.length === 11 && digits.startsWith('34')) digits = digits.substring(2);
+                else if (digits.length > 11 && digits.startsWith('0034')) digits = digits.substring(4);
+                return (digits || s.toLowerCase().replace(/\s+/g, '')) + '@somospadel.com';
+            };
+
+            const normalizePhoneArg = (raw) => {
+                const s = String(raw || '').trim();
+                if (s.includes('@')) return s.toLowerCase();
+                let digits = s.replace(/\D/g, '');
+                if (digits.length === 11 && digits.startsWith('34')) digits = digits.substring(2);
+                else if (digits.length > 11 && digits.startsWith('0034')) digits = digits.substring(4);
+                return digits || s;
+            };
+
+            form.onsubmit = async (ev) => {
+                ev.preventDefault();
+                const rawId = overlay.querySelector('#staff-reauth-phone').value.trim();
+                const pwd = overlay.querySelector('#staff-reauth-pass').value.trim();
+                const cleanId = normalizePhoneArg(rawId);
+
+                errBox.style.display = 'none';
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Verificando...';
+
+                let authenticatedUser = null;
+                try {
+                    // 1. Intentar Cloud Function authenticatePlayer (si está desplegada y tiene credencial scrypt/legacy)
+                    let fnErrCaptured = null;
+                    try {
+                        if (window.firebase && typeof firebase.functions === 'function') {
+                            const authFn = firebase.functions().httpsCallable('authenticatePlayer');
+                            const res = await authFn({ identifier: cleanId, password: pwd, requireStaff: true });
+                            const payload = res && res.data ? res.data : {};
+                            if (payload.success && payload.customToken) {
+                                await authInstance.signInWithCustomToken(payload.customToken);
+                                authenticatedUser = payload.user || { id: authInstance.currentUser?.uid, role: 'admin', status: 'active' };
+                            }
+                        }
+                    } catch (fnErr) {
+                        fnErrCaptured = fnErr;
+                        const fnCode = String(fnErr?.code || '').toLowerCase();
+                        const fnMsg = String(fnErr?.message || '').toLowerCase();
+                        // Solo abortar sin fallback si es bloqueo explícito o falta de permisos de rol
+                        if (fnCode.includes('resource-exhausted') || fnMsg.includes('bloqueada') || fnMsg.includes('pendiente') || fnMsg.includes('demasiados intentos') || fnMsg.includes('no tiene permisos de administración')) {
+                            throw fnErr;
+                        }
+                    }
+
+                    // 2. Fallback directo a Firebase Auth (funciona siempre aunque Cloud Functions no esté desplegado o la clave esté solo en Firebase Auth)
+                    if (!authenticatedUser) {
+                        const authEmail = toCanonicalAuthEmail(rawId);
+                        let cred = null;
+                        try {
+                            cred = await authInstance.signInWithEmailAndPassword(authEmail, pwd);
+                        } catch (authErr) {
+                            const code = String(authErr?.code || '');
+                            if ((code === 'auth/wrong-password' || code === 'auth/invalid-credential') && pwd.toUpperCase() !== pwd) {
+                                try {
+                                    cred = await authInstance.signInWithEmailAndPassword(authEmail, pwd.toUpperCase());
+                                } catch (_) {
+                                    throw authErr;
+                                }
+                            } else {
+                                throw authErr;
+                            }
+                        }
+
+                        if (cred && cred.user) {
+                            const dbInst = window.db || (window.firebase && typeof firebase.firestore === 'function' ? firebase.firestore() : null);
+                            let profile = null;
+                            if (dbInst) {
+                                try {
+                                    let doc = await dbInst.collection('players').doc(cred.user.uid).get();
+                                    if (!doc.exists) {
+                                        const snap = await dbInst.collection('players').where('uid', '==', cred.user.uid).limit(1).get();
+                                        if (!snap.empty) doc = snap.docs[0];
+                                    }
+                                    if (doc && doc.exists) {
+                                        profile = { id: doc.id, uid: cred.user.uid, ...doc.data() };
+                                    }
+                                } catch (_) {}
+                            }
+                            if (!profile && window.FirebaseDB?.players?.getByPhone) {
+                                profile = await window.FirebaseDB.players.getByPhone(cleanId).catch(() => null);
+                            }
+                            if (!profile) {
+                                await authInstance.signOut().catch(() => {});
+                                throw fnErrCaptured || new Error('Cuenta autenticada pero no se encontró ficha de jugador vinculada.');
+                            }
+                            if (!this.hasAdminRole(profile)) {
+                                await authInstance.signOut().catch(() => {});
+                                throw new Error('Esta cuenta de jugador no tiene rol de Administrador ni Staff.');
+                            }
+                            authenticatedUser = profile;
+                        }
+                    }
+
+                    if (!authenticatedUser) {
+                        throw fnErrCaptured || new Error('No se pudo verificar la sesión.');
+                    }
+
+                    const cleanU = { ...authenticatedUser };
+                    delete cleanU.password;
+                    delete cleanU.password_hash;
+                    this.user = cleanU;
+                    localStorage.setItem('adminUser', JSON.stringify(cleanU));
+                    localStorage.setItem('currentUser', JSON.stringify(cleanU));
+                    this.updateProfileUI();
+                    this.applyRoleRestrictions();
+                    close(true);
+                } catch (e) {
+                    const code = String(e?.code || '').toLowerCase();
+                    const rawMsg = String(e?.message || '');
+                    let friendlyMsg = rawMsg || 'Error al verificar credenciales.';
+                    if (code.includes('wrong-password') || code.includes('invalid-credential') || rawMsg.toLowerCase().includes('credenciales incorrectas')) {
+                        friendlyMsg = 'Teléfono o contraseña incorrectos. Comprueba la clave con el icono del ojo.';
+                    } else if (code.includes('user-not-found')) {
+                        friendlyMsg = 'No existe cuenta en Firebase Auth para ese teléfono/email.';
+                    } else if (code.includes('invalid-email')) {
+                        friendlyMsg = 'Introduce un teléfono de 9 dígitos o un email válido.';
+                    } else if (rawMsg === 'internal' || code.includes('internal')) {
+                        friendlyMsg = 'Servicio de autenticación temporalmente no disponible (internal). Verifica tu teléfono/contraseña de Firebase Auth.';
+                    }
+                    errBox.textContent = friendlyMsg;
+                    errBox.style.display = 'block';
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Verificar y Guardar';
+                }
+            };
+
+            setTimeout(() => {
+                const inp = overlay.querySelector('#staff-reauth-phone');
+                if (inp) inp.focus();
+            }, 50);
+        });
     },
 
     async init() {
@@ -230,15 +516,23 @@ window.AdminAuth = {
             if (!isAuto) await new Promise(r => setTimeout(r, 300));
 
             if (ACCESS_CODES[cleanCode]) {
+                this._sessionPin = cleanCode;
                 const sessionData = ACCESS_CODES[cleanCode];
-                const user = { ...sessionData, status: 'active', lastLogin: new Date().toISOString() };
+                let user = { ...sessionData, status: 'active', lastLogin: new Date().toISOString() };
 
                 const rememberEl = document.getElementById('remember-me');
                 if (rememberEl && rememberEl.checked) {
                     localStorage.setItem('admin_remember_pin', cleanCode);
                 }
 
-                await this.ensureFirebaseAdminSession(user);
+                // Intentar autenticar sesión real (no anónima) vía Cloud Function
+                const serverUser = await this._signInWithAdminPinServer(cleanCode).catch(() => null);
+                if (serverUser) {
+                    user = { ...user, ...serverUser };
+                } else {
+                    await this.ensureFirebaseAdminSession(user);
+                }
+
                 this.setUser(user);
                 if (!isAuto && window.PremiumModal) {
                     window.PremiumModal.alert({ title: "✅ ACCESO CONCEDIDO", message: `Bienvenido, ${user.name}.`, type: 'success' });
@@ -443,9 +737,11 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
         },
         community_20: {
             scripts: [
-                'js/core/CommunitySomos20Engine.js?v=20261216_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V27_VARIETY_CLEARALL',
+                'js/core/CommunitySomos20Engine.js?v=20261218_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V29_VARIETY_CLEARALL_WA_REAL_SEARCH',
                 'js/modules/community-pixel-office.js?v=20261216_C20_V24_PADEL_MATCH',
-                'js/modules/admin-community-somos20.js?v=20261216_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V27_VARIETY_CLEARALL'
+                'js/core/WhatsAppBotsEngine.js?v=20261218_WA_AI_V2_REAL_SEARCH',
+                'js/modules/admin-whatsapp-bots.js?v=20261218_WA_AI_V2_REAL_SEARCH',
+                'js/modules/admin-community-somos20.js?v=20261218_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V29_VARIETY_CLEARALL_WA_REAL_SEARCH'
             ]
         },
         roles_rbac: {
@@ -503,7 +799,7 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
                 'js/modules/players/PadelFutCard.js?v=FUT_PRO_2026_V10_SIDE_SYNC',
                 'js/modules/logic/LevelReliabilityService.js',
                 'js/utils/RoleMigrationUtil.js?v=ROLES_V2',
-                'js/modules/admin-users.js?v=20261215_RESILIENT_V2'
+                'js/modules/admin-users.js?v=20261218_A11Y_FIX_V2'
             ]
         },
         bg_agents: {
@@ -579,7 +875,7 @@ window.AdminTurboUI = (function () {
 
     const VIEW_CATALOG = [
         { view: 'dashboard_home', title: 'Inicio · Motor Admin', sub: 'KPIs en vivo y resumen del club', icon: 'fa-gauge-high', tag: 'Inicio' },
-        { view: 'community_somos_20', title: 'Community Somos 2.0 (IA)', sub: 'Oficina 3D · Revisor Pre-Comité · 42 Agentes', icon: 'fa-robot', tag: 'IA 2.0' },
+        { view: 'community_somos_20', title: 'Community Somos 2.0 (IA & WhatsApp Bots)', sub: 'Oficina 3D · WhatsApp AI (+34 694 58 48 26) · 42 Agentes', icon: 'fa-robot', tag: 'IA 2.0' },
         { view: 'americanas_mgmt', title: 'Gestor de Americanas', sub: 'Inscritos, rondas, parejas y pistas', icon: 'fa-calendar-check', tag: 'Competición' },
         { view: 'americanas_create', title: '+ Crear Americana', sub: 'Nueva americana o superamericana', icon: 'fa-plus-circle', tag: 'Crear' },
         { view: 'playtomic', title: 'Playtomic Sync (En Vivo)', sub: 'Sincronización de pistas y reservas', icon: 'fa-bolt', tag: 'Live' },
@@ -1162,12 +1458,29 @@ window.AdminTurboUI = (function () {
         toggleQuickCreateMenu(false);
     }
 
-    function openNewPlayerModal() {
+    async function openNewPlayerModal() {
         closeQuickCreateMenu();
+        if (typeof window.openCreateUserModal !== 'function' || typeof window.bindAdminUserFormHandler !== 'function') {
+            if (window.LazyLoader && typeof window.LazyLoader.load === 'function') {
+                try {
+                    await window.LazyLoader.load(['admin_users']);
+                } catch (e) {
+                    console.warn('⚠️ [AdminTurboUI] No se pudo precargar admin_users:', e);
+                }
+            }
+        }
+        if (typeof window.bindAdminUserFormHandler === 'function') {
+            window.bindAdminUserFormHandler();
+        }
+        if (typeof window.openCreateUserModal === 'function') {
+            window.openCreateUserModal();
+            return true;
+        }
         const modal = document.getElementById('admin-user-modal');
         const form = document.getElementById('admin-user-form');
         if (modal && form) {
             if (typeof form.reset === 'function') form.reset();
+            if (form.elements['id']) form.elements['id'].value = '';
             const titleEl = document.getElementById('modal-title');
             if (titleEl) titleEl.textContent = 'Registrar Nuevo Jugador';
             if (modal.classList) modal.classList.remove('hidden');

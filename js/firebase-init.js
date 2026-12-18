@@ -189,20 +189,26 @@ async function reinitializeFirestore() {
                     db.settings({ experimentalAutoDetectLongPolling: true });
                 } catch (_) {}
 
-                auth = app.auth();
+                // Conservar la instancia de Auth del app [DEFAULT] si aún existe para no perder la sesión autenticada
+                const authApp = hasDefault ? firebase.app('[DEFAULT]') : app;
+                auth = authApp.auth();
                 window.db = db;
                 window.auth = auth;
 
-                if (auth && !auth.currentUser && typeof auth.onAuthStateChanged === 'function') {
-                    await new Promise((resolve) => {
-                        let done = false;
-                        const finish = () => { if (!done) { done = true; resolve(); } };
-                        const unsub = auth.onAuthStateChanged(() => { try { unsub(); } catch (_) {} finish(); });
-                        setTimeout(() => { try { unsub(); } catch (_) {} finish(); }, 1500);
-                    });
+                if (auth && !auth.currentUser) {
+                    if (typeof auth.authStateReady === 'function') {
+                        await withTimeout(auth.authStateReady(), 1500, 'authStateReady').catch(() => {});
+                    } else if (typeof auth.onAuthStateChanged === 'function') {
+                        await new Promise((resolve) => {
+                            let done = false;
+                            const finish = () => { if (!done) { done = true; resolve(); } };
+                            const unsub = auth.onAuthStateChanged(() => { try { unsub(); } catch (_) {} finish(); });
+                            setTimeout(() => { try { unsub(); } catch (_) {} finish(); }, 1500);
+                        });
+                    }
                 }
 
-                if (auth && !auth.currentUser && window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
+                if (auth && (!auth.currentUser || auth.currentUser.isAnonymous) && window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
                     await withTimeout(window.AdminAuth.ensureFirebaseAdminSession(), 3000, 're-auth').catch(() => {});
                 }
 
@@ -722,24 +728,35 @@ const FirebaseDB = {
         async create(data) {
             // Professional Validation & Normalization
             const name = (data.name || "").trim();
-            let phone = (data.phone || "").toString().replace(/\D/g, '');
-            if (phone.startsWith('34') && phone.length === 11) {
-                phone = phone.slice(2);
+            const rawPhoneStr = (data.phone || "").toString().trim();
+            const isNoaPhone = rawPhoneStr.toUpperCase() === 'NOA';
+            let phone = isNoaPhone ? 'NOA' : rawPhoneStr.replace(/\D/g, '');
+            if (!isNoaPhone) {
+                if (phone.startsWith('0034') && phone.length > 11) {
+                    phone = phone.slice(4);
+                } else if (phone.startsWith('34') && phone.length === 11) {
+                    phone = phone.slice(2);
+                }
             }
 
             if (!name) {
                 throw new Error("Por favor, introduce el nombre del jugador.");
             }
-            if (phone.length !== 9 && data.phone !== 'NOA') {
+            if (!isNoaPhone && phone.length !== 9) {
                 throw new Error("El teléfono debe tener 9 dígitos numéricos.");
             }
 
-            const payload = {
-                ...data,
-                name: name,
-                phone: phone === 'NOA' ? 'NOA' : phone,
-                created_at: firebase.firestore.FieldValue.serverTimestamp()
-            };
+            // Sanitizar payload: Firestore rechaza valores undefined o NaN
+            const payload = {};
+            Object.keys(data || {}).forEach((k) => {
+                const v = data[k];
+                if (v === undefined) return;
+                if (typeof v === 'number' && Number.isNaN(v)) return;
+                payload[k] = v;
+            });
+            payload.name = name;
+            payload.phone = phone;
+            payload.created_at = firebase.firestore.FieldValue.serverTimestamp();
 
             const performCreate = async (targetDb) => {
                 let docRef;
@@ -782,13 +799,21 @@ const FirebaseDB = {
             const cleanId = (id || "").toString().trim();
             if (!cleanId) throw new Error("ID de jugador no válido para actualizar");
 
+            const cleanData = {};
+            Object.keys(data || {}).forEach((k) => {
+                const v = data[k];
+                if (v === undefined) return;
+                if (typeof v === 'number' && Number.isNaN(v)) return;
+                cleanData[k] = v;
+            });
+
             const performUpdate = async (targetDb) => {
-                await targetDb.collection('players').doc(cleanId).update(data);
+                await targetDb.collection('players').doc(cleanId).update(cleanData);
                 // Invalidate Cache
                 if (window.CacheService) window.CacheService.remove('players', 'all');
                 await _updatePlayersSyncToken();
 
-                let docData = { id: cleanId, ...data };
+                let docData = { id: cleanId, ...cleanData };
                 try {
                     const doc = await safeFirestoreGet(targetDb.collection('players').doc(cleanId));
                     if (doc && doc.exists) {

@@ -121,24 +121,177 @@ function sidePrefToAppPref(adminSide) {
     return 'ambos';
 }
 
-// Modal Global Triggers (Immediate Availability)
-window.closeAdminModal = window.closeAdminModal || function() {
+window.allUsersCache = Array.isArray(window.allUsersCache) ? window.allUsersCache : [];
+
+window._playerHasMatchHistory = window._playerHasMatchHistory || function (user) {
+    if (!user) return false;
+    const n = parseInt(user.total_matches || user.matches_played || ((user.wins || 0) + (user.losses || 0)) || 0, 10);
+    return n > 0 || !!user.lastLevelUpdate || !!user.last_recalc;
+};
+
+window._calculateLevelFromTeams = window._calculateLevelFromTeams || function (user, teams) {
+    const teamLevels = (window.AppConstants && window.AppConstants.TEAM_LEVELS) ? window.AppConstants.TEAM_LEVELS : {};
+    if (!teams || teams.length === 0) return null;
+
+    let maxLevel = 0;
+    let hasTeamLevel = false;
+
+    teams.forEach(t => {
+        const lvl = teamLevels[t];
+        if (lvl) {
+            hasTeamLevel = true;
+            if (lvl > maxLevel) {
+                maxLevel = lvl;
+            }
+        }
+    });
+
+    return hasTeamLevel ? maxLevel : null;
+};
+
+function _normalizeAdminPlayerPhone(rawVal) {
+    const trimmed = String(rawVal || '').trim();
+    if (trimmed.toUpperCase() === 'NOA') return 'NOA';
+    let digits = trimmed.replace(/\D/g, '');
+    if (digits.startsWith('0034') && digits.length > 11) {
+        digits = digits.slice(4);
+    } else if (digits.startsWith('34') && digits.length === 11) {
+        digits = digits.slice(2);
+    }
+    return digits;
+}
+
+// Modal Global Triggers & Accessibility Helpers (Immediate Availability)
+window._lastFocusedBeforeUserModal = null;
+
+function _getModalFocusableElements(modalEl) {
+    if (!modalEl) return [];
+    const selector = [
+        'a[href]',
+        'button:not([disabled])',
+        'input:not([type="hidden"]):not([disabled])',
+        'select:not([disabled])',
+        'textarea:not([disabled])',
+        '[tabindex]:not([tabindex="-1"])'
+    ].join(', ');
+    return Array.from(modalEl.querySelectorAll(selector)).filter((el) => {
+        if (!el || el.offsetParent === null) return false;
+        return !el.closest('.hidden');
+    });
+}
+
+function _activateModalAccessibility(modalEl, closeFn) {
+    if (!modalEl || typeof document === 'undefined') return;
+    if (!window._lastFocusedBeforeUserModal && document.activeElement && !modalEl.contains(document.activeElement)) {
+        window._lastFocusedBeforeUserModal = document.activeElement;
+    }
+    if (modalEl._a11yKeyHandler) {
+        document.removeEventListener('keydown', modalEl._a11yKeyHandler);
+    }
+    const handler = (e) => {
+        const isHidden = modalEl.classList.contains('hidden') || modalEl.style.display === 'none';
+        if (isHidden) return;
+        // No interceptar si hay un PremiumModal encima
+        if (document.querySelector('.pm-overlay')) return;
+
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            if (typeof closeFn === 'function') closeFn();
+            return;
+        }
+        if (e.key === 'Tab') {
+            const focusables = _getModalFocusableElements(modalEl);
+            if (!focusables.length) return;
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (e.shiftKey) {
+                if (document.activeElement === first || !modalEl.contains(document.activeElement)) {
+                    e.preventDefault();
+                    last.focus();
+                }
+            } else if (document.activeElement === last || !modalEl.contains(document.activeElement)) {
+                e.preventDefault();
+                first.focus();
+            }
+        }
+    };
+    modalEl._a11yKeyHandler = handler;
+    document.addEventListener('keydown', handler);
+}
+
+function _deactivateModalAccessibility(modalEl) {
+    if (modalEl && modalEl._a11yKeyHandler && typeof document !== 'undefined') {
+        document.removeEventListener('keydown', modalEl._a11yKeyHandler);
+        modalEl._a11yKeyHandler = null;
+    }
+    const prev = window._lastFocusedBeforeUserModal;
+    window._lastFocusedBeforeUserModal = null;
+    if (prev && typeof prev.focus === 'function' && document.body && document.body.contains(prev)) {
+        setTimeout(() => {
+            try { prev.focus(); } catch (_) {}
+        }, 20);
+    }
+}
+
+function _clearAdminFormError(formEl, bannerId) {
+    const banner = document.getElementById(bannerId);
+    if (banner) {
+        banner.classList.remove('is-visible');
+        banner.innerHTML = '';
+    }
+    if (formEl) {
+        formEl.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.removeAttribute('aria-invalid'));
+    }
+}
+
+function _showAdminFormError(formEl, bannerId, message, fieldEl = null) {
+    const banner = document.getElementById(bannerId);
+    if (banner) {
+        banner.innerHTML = `<i class="fas fa-circle-exclamation" aria-hidden="true" style="margin-top:2px;flex-shrink:0;"></i><span>${_escHtml(message)}</span>`;
+        banner.classList.add('is-visible');
+    }
+    if (formEl) {
+        formEl.querySelectorAll('[aria-invalid="true"]').forEach((el) => el.removeAttribute('aria-invalid'));
+    }
+    if (fieldEl) {
+        fieldEl.setAttribute('aria-invalid', 'true');
+        setTimeout(() => {
+            try {
+                fieldEl.focus();
+                if (typeof fieldEl.scrollIntoView === 'function') {
+                    fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } catch (_) {}
+        }, 30);
+    } else if (banner && typeof banner.scrollIntoView === 'function') {
+        banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+window.closeAdminModal = function () {
     const modal = document.getElementById('admin-user-modal');
+    const form = document.getElementById('admin-user-form');
+    _clearAdminFormError(form, 'admin-user-form-error');
     if (modal) {
         modal.classList.add('hidden');
         modal.style.display = 'none';
+        _deactivateModalAccessibility(modal);
     }
 };
 
-window.openCreateUserModal = window.openCreateUserModal || function() {
+window.openCreateUserModal = function () {
     const modal = document.getElementById('admin-user-modal');
     if (!modal) {
         console.error("Modal admin-user-modal no encontrado en el DOM");
         return;
     }
+    if (typeof window.bindAdminUserFormHandler === 'function') {
+        window.bindAdminUserFormHandler();
+    }
     const form = document.getElementById('admin-user-form');
     if (form) {
         form.reset();
+        _clearAdminFormError(form, 'admin-user-form-error');
         if (form.elements['id']) form.elements['id'].value = '';
         if (form.elements['level']) form.elements['level'].value = '3.5';
         if (form.elements['gender']) form.elements['gender'].value = 'chico';
@@ -152,8 +305,16 @@ window.openCreateUserModal = window.openCreateUserModal || function() {
         const pwdInput = document.getElementById('admin-user-pwd-input');
         if (pwdInput) {
             pwdInput.value = '';
-            pwdInput.placeholder = "Introduce nueva contraseña (opcional)";
+            pwdInput.placeholder = "Opcional para jugadores sin app (mín. 5 caracteres)";
             pwdInput.type = 'password';
+        }
+        const toggle = document.getElementById('toggle-admin-user-pwd');
+        if (toggle) {
+            toggle.setAttribute('aria-pressed', 'false');
+            toggle.setAttribute('aria-label', 'Mostrar contraseña');
+            const ic = toggle.querySelector('i') || toggle;
+            ic.classList.remove('fa-eye-slash');
+            ic.classList.add('fa-eye');
         }
 
         const checkboxes = form.querySelectorAll('input[name="teams_somospadel_check"]');
@@ -169,13 +330,366 @@ window.openCreateUserModal = window.openCreateUserModal || function() {
     const title = document.getElementById('modal-title');
     if (title) title.textContent = "Registrar Nuevo Jugador";
 
+    _activateModalAccessibility(modal, window.closeAdminModal);
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
     modal.style.zIndex = '999999';
 
     const nameInput = form ? form.elements['name'] : null;
-    if (nameInput) setTimeout(() => nameInput.focus(), 100);
+    if (nameInput) setTimeout(() => nameInput.focus(), 80);
 };
+
+window.openEditUserModal = function (user) {
+    if (!user) return;
+    const modal = document.getElementById('admin-user-modal');
+    if (!modal) return;
+    if (typeof window.bindAdminUserFormHandler === 'function') {
+        window.bindAdminUserFormHandler();
+    }
+    const form = document.getElementById('admin-user-form');
+    if (!form) return;
+    form.reset();
+    _clearAdminFormError(form, 'admin-user-form-error');
+
+    // Populate fields
+    form.elements['id'].value = user.id;
+    form.elements['name'].value = user.name || '';
+    form.elements['phone'].value = user.phone || '';
+    form.elements['level'].value = user.level || user.self_rate_level || 3.5;
+    form.elements['gender'].value = user.gender || 'chico';
+    form.elements['membership'].value = 'somospadel_bcn';
+    const rawRole = user.role || 'player';
+    const cleanRole = (rawRole === 'player_americanas') ? 'player' : (rawRole === 'admin_player' ? 'admin' : rawRole);
+    form.elements['role'].value = cleanRole;
+    form.elements['status'].value = user.status || 'active';
+    form.elements['matches_played'].value = user.matches_played || 0;
+
+    // Populate Smart Attributes
+    if (form.elements['side_preference']) form.elements['side_preference'].value = resolveAdminSidePref(user);
+    if (form.elements['play_style']) form.elements['play_style'].value = user.play_style || 'ESTRATEGIA';
+
+    const pwdInput = document.getElementById('admin-user-pwd-input');
+    if (pwdInput) {
+        if (user.password && user.password.length === 64) {
+            pwdInput.value = '';
+            pwdInput.placeholder = "Contraseña cifrada (escribe para cambiar)";
+        } else {
+            pwdInput.value = user.password || '';
+            pwdInput.placeholder = "Introduce nueva contraseña (mín. 5 caracteres)";
+        }
+        pwdInput.type = 'password';
+        const toggle = document.getElementById('toggle-admin-user-pwd');
+        if (toggle) {
+            toggle.setAttribute('aria-pressed', 'false');
+            toggle.setAttribute('aria-label', 'Mostrar contraseña');
+            const ic = toggle.querySelector('i') || toggle;
+            ic.classList.remove('fa-eye-slash');
+            ic.classList.add('fa-eye');
+        }
+    }
+
+    // Populate Team Checkboxes
+    const checkboxes = form.querySelectorAll('input[name="teams_somospadel_check"]');
+    checkboxes.forEach(cb => cb.checked = false);
+
+    if (user.team_somospadel) {
+        if (Array.isArray(user.team_somospadel)) {
+            user.team_somospadel.forEach(team => {
+                const cb = Array.from(checkboxes).find(c => c.value === team);
+                if (cb) cb.checked = true;
+            });
+        } else {
+            const cb = Array.from(checkboxes).find(c => c.value === user.team_somospadel);
+            if (cb) cb.checked = true;
+        }
+    }
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) {
+        submitBtn.textContent = 'GUARDAR CAMBIOS 💾';
+        submitBtn.disabled = false;
+    }
+
+    const title = document.getElementById('modal-title');
+    if (title) title.textContent = `Editar: ${user.name}`;
+
+    _activateModalAccessibility(modal, window.closeAdminModal);
+    modal.classList.remove('hidden');
+    modal.style.display = 'flex';
+    modal.style.zIndex = '999999';
+
+    const nameInput = form.elements['name'];
+    if (nameInput) setTimeout(() => nameInput.focus(), 80);
+};
+
+window.bindAdminUserFormHandler = function () {
+    const userForm = document.getElementById('admin-user-form');
+    if (!userForm) return false;
+    if (userForm.dataset.handlerBound === '1') return true;
+    userForm.dataset.handlerBound = '1';
+
+    const clearOnInput = (ev) => {
+        if (ev && ev.target && ev.target.getAttribute('aria-invalid') === 'true') {
+            ev.target.removeAttribute('aria-invalid');
+        }
+        const banner = document.getElementById('admin-user-form-error');
+        if (banner && banner.classList.contains('is-visible')) {
+            banner.classList.remove('is-visible');
+            banner.innerHTML = '';
+        }
+    };
+    userForm.addEventListener('input', clearOnInput);
+    userForm.addEventListener('change', clearOnInput);
+
+    userForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        _clearAdminFormError(userForm, 'admin-user-form-error');
+        const btn = userForm.querySelector('button[type="submit"]');
+        const originalText = btn ? btn.textContent : 'REGISTRAR JUGADOR 🎾';
+        if (btn) {
+            btn.textContent = "Guardando...";
+            btn.disabled = true;
+        }
+
+        let inlineHandled = false;
+        try {
+            const formData = new FormData(userForm);
+            const id = String(formData.get('id') || '').trim();
+
+            // Get Checked Teams
+            const selectedTeams = [];
+            userForm.querySelectorAll('input[name="teams_somospadel_check"]:checked').forEach(cb => {
+                selectedTeams.push(cb.value);
+            });
+
+            // Calculate auto-level based on teams
+            const gender = formData.get('gender') || 'chico';
+            const dummyUser = { gender: gender };
+            const autoLevel = typeof window._calculateLevelFromTeams === 'function'
+                ? window._calculateLevelFromTeams(dummyUser, selectedTeams)
+                : null;
+
+            let rawLevel = formData.get('level') || '3.5';
+            if (typeof rawLevel === 'string') rawLevel = rawLevel.replace(',', '.');
+            let submittedLevel = parseFloat(rawLevel);
+            if (isNaN(submittedLevel)) submittedLevel = 3.5;
+
+            const usersList = Array.isArray(window.allUsersCache) ? window.allUsersCache : [];
+            const originalUser = id ? usersList.find(u => u.id === id) : null;
+            const originalLevel = originalUser ? parseFloat(originalUser.level || originalUser.self_rate_level || 3.5) : 3.5;
+            const hasManualChange = Math.abs(submittedLevel - originalLevel) > 0.001;
+            const playerHasHistory = !!(id && originalUser && window._playerHasMatchHistory && window._playerHasMatchHistory(originalUser));
+
+            if (autoLevel !== null && !hasManualChange && !playerHasHistory) {
+                submittedLevel = autoLevel;
+            }
+            const keepEloLevel = playerHasHistory && !hasManualChange;
+
+            const rawName = (formData.get('name') || '').trim();
+            const rawPhone = _normalizeAdminPlayerPhone(formData.get('phone'));
+
+            if (!rawName) {
+                inlineHandled = true;
+                _showAdminFormError(userForm, 'admin-user-form-error', "Por favor introduce el nombre del jugador.", userForm.elements['name']);
+                throw new Error("Por favor introduce el nombre del jugador.");
+            }
+            if (!rawPhone || (rawPhone.length !== 9 && rawPhone !== 'NOA')) {
+                inlineHandled = true;
+                _showAdminFormError(userForm, 'admin-user-form-error', "El teléfono debe contener exactamente 9 dígitos numéricos (o NOA).", userForm.elements['phone']);
+                throw new Error("El teléfono debe contener exactamente 9 dígitos numéricos.");
+            }
+
+            const pwd = formData.get('password');
+            const newPasswordPlain = (pwd && pwd.trim() !== '') ? pwd.trim() : '';
+            if (newPasswordPlain && newPasswordPlain.length < 5) {
+                inlineHandled = true;
+                _showAdminFormError(userForm, 'admin-user-form-error', "La contraseña debe tener al menos 5 caracteres (o déjala vacía para jugador sin app).", userForm.elements['password']);
+                throw new Error("La contraseña debe tener al menos 5 caracteres (o déjala vacía para jugador sin app).");
+            }
+
+            // Comprobación de teléfono duplicado al CREAR
+            if (!id && usersList.length > 0) {
+                const existing = usersList.find(u => {
+                    const p = _normalizeAdminPlayerPhone(u.phone);
+                    return p && p !== 'NOA' && p === rawPhone;
+                });
+                if (existing) {
+                    const proceed = await window.PremiumModal.confirm({
+                        title: "⚠️ TELÉFONO YA EXISTENTE",
+                        message: `El número ${_escHtml(rawPhone)} ya está asignado al jugador "${_escHtml(existing.name)}". ¿Deseas registrar este jugador con el mismo número de todos modos?`,
+                        confirmText: "SÍ, REGISTRAR",
+                        cancelText: "MODIFICAR TELÉFONO"
+                    });
+                    if (!proceed) {
+                        return;
+                    }
+                }
+            }
+
+            // Verificar que existe sesión Firebase real (no anónima) antes de escribir en Firestore
+            if (window.AdminAuth && typeof window.AdminAuth.ensureStaffWriteSession === 'function') {
+                const hasWriteSession = await window.AdminAuth.ensureStaffWriteSession();
+                if (!hasWriteSession) {
+                    throw new Error("Se requiere verificar tu sesión de Staff en Firebase para guardar jugadores en la base de datos.");
+                }
+            }
+
+            const parsedMatches = parseInt(formData.get('matches_played'), 10);
+            const safeMatchesPlayed = Number.isFinite(parsedMatches) && parsedMatches >= 0 ? parsedMatches : 0;
+
+            const savedSidePref = _parseAdminSideToken(formData.get('side_preference')) || 'INDIFF';
+            const userData = {
+                name: rawName,
+                phone: rawPhone,
+                level: submittedLevel,
+                self_rate_level: submittedLevel,
+                gender: gender,
+                membership: formData.get('membership') || 'somospadel_bcn',
+                role: formData.get('role') || 'player',
+                status: formData.get('status') || 'active',
+                matches_played: safeMatchesPlayed,
+                team_somospadel: selectedTeams.length > 0 ? selectedTeams : null,
+                side_preference: savedSidePref,
+                play_preference: sidePrefToAppPref(savedSidePref),
+                play_style: formData.get('play_style') || 'ESTRATEGIA'
+            };
+
+            if (keepEloLevel) {
+                delete userData.level;
+                delete userData.self_rate_level;
+                delete userData.matches_played;
+            } else if (id && originalUser && hasManualChange && originalUser.initial_level !== undefined && originalUser.initial_level !== null) {
+                const baseLvl = parseFloat(originalUser.initial_level);
+                if (!isNaN(baseLvl)) {
+                    userData.initial_level = Math.round((baseLvl + (submittedLevel - originalLevel)) * 100) / 100;
+                }
+            } else if (!id) {
+                userData.initial_level = submittedLevel;
+            }
+
+            let passwordWarning = null;
+
+            const saveOperation = async () => {
+                if (id) {
+                    await FirebaseDB.players.update(id, userData);
+                    if (newPasswordPlain && window.firebase && typeof window.firebase.functions === 'function') {
+                        try {
+                            await window.firebase.functions().httpsCallable('setPlayerPassword')({
+                                targetUid: id,
+                                newPassword: newPasswordPlain
+                            });
+                        } catch (pwdErr) {
+                            passwordWarning = pwdErr?.message || 'No se pudo actualizar la contraseña.';
+                        }
+                    }
+                    window.closeAdminModal();
+                    if (passwordWarning) {
+                        window.PremiumModal.alert({
+                            title: "⚠️ ACTUALIZADO CON AVISO",
+                            message: `Los datos de "${_escHtml(rawName)}" se guardaron, pero no se pudo actualizar la contraseña: ${_escHtml(passwordWarning)}`,
+                            type: 'warning'
+                        });
+                    } else {
+                        window.PremiumModal.alert({ title: "✅ ACTUALIZADO", message: "Jugador actualizado correctamente.", type: 'success' });
+                    }
+                } else {
+                    const created = await FirebaseDB.players.create(userData);
+                    if (created && created.id) {
+                        if (userForm.elements['id']) userForm.elements['id'].value = created.id;
+                        if (!Array.isArray(window.allUsersCache)) window.allUsersCache = [];
+                        if (!window.allUsersCache.some(u => u.id === created.id)) {
+                            window.allUsersCache.unshift(created);
+                        }
+                    }
+                    if (newPasswordPlain && created && created.id && window.firebase && typeof window.firebase.functions === 'function') {
+                        try {
+                            await window.firebase.functions().httpsCallable('setPlayerPassword')({
+                                targetUid: created.id,
+                                newPassword: newPasswordPlain
+                            });
+                        } catch (pwdErr) {
+                            passwordWarning = pwdErr?.message || 'No se pudo guardar la contraseña.';
+                        }
+                    }
+                    window.closeAdminModal();
+                    if (passwordWarning) {
+                        window.PremiumModal.alert({
+                            title: "⚠️ JUGADOR CREADO CON AVISO",
+                            message: `"${_escHtml(rawName)}" se registró en la base de datos, pero no se pudo fijar su contraseña (${_escHtml(passwordWarning)}). Puedes editarlo para reintentar la contraseña.`,
+                            type: 'warning'
+                        });
+                    } else {
+                        window.PremiumModal.alert({ title: "🎉 REGISTRADO", message: `¡"${_escHtml(rawName)}" se ha registrado correctamente en la base de datos!`, type: 'success' });
+                    }
+                }
+            };
+
+            try {
+                await saveOperation();
+            } catch (saveErr) {
+                const sMsg = (saveErr?.message || String(saveErr)).toLowerCase();
+                if (sMsg.includes('client has already been terminated') || sMsg.includes('failed-precondition')) {
+                    console.warn("⚠️ [admin-users] Fallo de cliente terminado al guardar. Re-inicializando Firestore y reintentando...");
+                    if (window.reinitializeFirestore) {
+                        await window.reinitializeFirestore();
+                        await saveOperation();
+                    } else {
+                        throw saveErr;
+                    }
+                } else if (saveErr?.code === 'permission-denied' || sMsg.includes('permission-denied') || sMsg.includes('insufficient permissions')) {
+                    throw new Error("Permisos insuficientes en Firestore. Verifica que tu cuenta tiene rol de Staff y vuelve a iniciar sesión desde admin-login.html.");
+                } else {
+                    throw saveErr;
+                }
+            }
+
+            // Refresh en segundo plano sin bloquear la UI
+            try {
+                const users = await FirebaseDB.players.getAll(true);
+                if (Array.isArray(users) && users.length > 0) {
+                    window.allUsersCache = users;
+                    window.filteredUsers = [...users];
+                    window._allPlayersCache = users;
+                }
+                if (typeof window.multiFilterUsers === 'function' && document.getElementById('users-tbody')) {
+                    window.multiFilterUsers();
+                } else if (typeof window.renderUserRows === 'function' && document.getElementById('users-tbody')) {
+                    window.renderUserRows(window.filteredUsers || window.allUsersCache);
+                }
+            } catch (refreshErr) {
+                console.warn("⚠️ [admin-users] Error refrescando tabla tras guardar:", refreshErr);
+            }
+
+        } catch (err) {
+            console.error("❌ [admin-users] Error guardando jugador:", err);
+            const msg = err?.message || String(err);
+            if (!inlineHandled) {
+                _showAdminFormError(userForm, 'admin-user-form-error', "No se pudo guardar: " + msg);
+                window.PremiumModal.alert({
+                    title: "❌ ERROR",
+                    message: "No se pudo guardar: " + _escHtml(msg),
+                    type: 'error'
+                });
+            }
+        } finally {
+            if (btn) {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+    });
+
+    return true;
+};
+
+// Registrar handler inmediatamente al cargar el módulo (para + Crear -> Nuevo Jugador desde cualquier vista)
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => window.bindAdminUserFormHandler());
+    } else {
+        window.bindAdminUserFormHandler();
+    }
+}
 
 window.AdminViews.users = async function () {
     const navId = window._currentAdminNavId;
@@ -501,22 +1015,22 @@ window.AdminViews.users = async function () {
                                     <i class="fas fa-check"></i> <span class="hide-mobile">VALIDAR</span>
                                 </button>
                             ` : ''}
-                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.showPlayerLevelChartById('${safeId}')" title="Ver Gráfico de Evolución">
-                                <i class="fas fa-chart-line" style="font-size: 0.75rem;"></i>
+                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.showPlayerLevelChartById('${safeId}')" title="Ver Gráfico de Evolución" aria-label="Ver gráfico de evolución de ${safeName}">
+                                <i class="fas fa-chart-line" style="font-size: 0.75rem;" aria-hidden="true"></i>
                             </button>
-                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.openEditUserModalById('${safeId}')" title="Editar Jugador">
-                                <i class="fas fa-edit" style="font-size: 0.75rem;"></i>
+                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05);" onclick="window.openEditUserModalById('${safeId}')" title="Editar Jugador" aria-label="Editar jugador ${safeName}">
+                                <i class="fas fa-edit" style="font-size: 0.75rem;" aria-hidden="true"></i>
                             </button>
                             ${window.AdminPermissions && window.AdminPermissions.isRealSuperAdmin() && !window.AdminPermissions.isSimulating() ? `
-                                <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#65a30d' : '#cbd5e1'}; background: ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#ecfccb' : '#f8fafc'}; color: #0f172a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;" onclick="window.openUserPermissionsEditor && window.openUserPermissionsEditor('${safeId}')" title="Elegir módulos exactos de acceso (Solo Super Admin)">
-                                    <i class="fas fa-user-shield" style="font-size: 0.75rem; color: #4d7c0f;"></i>
+                                <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#65a30d' : '#cbd5e1'}; background: ${(u.admin_permissions && (u.admin_permissions.mode === 'custom' || (u.admin_permissions.grant && u.admin_permissions.grant.length) || (u.admin_permissions.revoke && u.admin_permissions.revoke.length))) ? '#ecfccb' : '#f8fafc'}; color: #0f172a; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s;" onclick="window.openUserPermissionsEditor && window.openUserPermissionsEditor('${safeId}')" title="Elegir módulos exactos de acceso (Solo Super Admin)" aria-label="Permisos de ${safeName}">
+                                    <i class="fas fa-user-shield" style="font-size: 0.75rem; color: #4d7c0f;" aria-hidden="true"></i>
                                 </button>
                             ` : ''}
-                            <button class="btn-outline-pro btn-duplicate-user" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0284c7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(2,132,199,0.12);" onclick="window.openDuplicateUserModal('${safeId}')" title="Duplicar Jugador">
-                                <i class="fas fa-clone" style="font-size: 0.75rem;"></i>
+                            <button class="btn-outline-pro btn-duplicate-user" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid #bae6fd; background: #f0f9ff; color: #0284c7; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(2,132,199,0.12);" onclick="window.openDuplicateUserModal('${safeId}')" title="Duplicar Jugador" aria-label="Duplicar jugador ${safeName}">
+                                <i class="fas fa-clone" style="font-size: 0.75rem;" aria-hidden="true"></i>
                             </button>
-                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2); background: rgba(239, 68, 68, 0.05); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(239,68,68,0.05);" onclick="deleteUser('${safeId}', event)" title="Eliminar Jugador">
-                                <i class="fas fa-trash-alt" style="font-size: 0.75rem;"></i>
+                            <button class="btn-outline-pro" style="padding: 0; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2); background: rgba(239, 68, 68, 0.05); color: #ef4444; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(239,68,68,0.05);" onclick="deleteUser('${safeId}', event)" title="Eliminar Jugador" aria-label="Eliminar jugador ${safeName}">
+                                <i class="fas fa-trash-alt" style="font-size: 0.75rem;" aria-hidden="true"></i>
                             </button>
                         ` : `
                             <button class="btn-outline-pro" style="padding: 5px 10px; font-size: 0.68rem; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #475569; display: inline-flex; align-items: center; gap: 4px; height: 28px; cursor: pointer;" onclick="window.showPlayerLevelChartById('${safeId}')">
@@ -967,51 +1481,7 @@ window.AdminViews.users = async function () {
      * Returns the highest level found in teams, prioritizing gender-specific teams.
      * Returns null if no team level found (so we don't overwrite if not applicable).
      */
-    /**
-     * Helper: ¿El jugador ya tiene partidos registrados?
-     * Si los tiene, su nivel es el ELO calculado por partidos y NO debe sobrescribirse
-     * con el nivel por defecto del equipo.
-     */
-    window._playerHasMatchHistory = (user) => {
-        if (!user) return false;
-        const n = parseInt(user.total_matches || user.matches_played || ((user.wins || 0) + (user.losses || 0)) || 0, 10);
-        return n > 0 || !!user.lastLevelUpdate || !!user.last_recalc;
-    };
-
-    window._calculateLevelFromTeams = (user, teams) => {
-        const teamLevels = AppConstants.TEAM_LEVELS;
-        if (!teams || teams.length === 0) return null;
-
-        let maxLevel = 0;
-        let hasTeamLevel = false;
-
-        teams.forEach(t => {
-            const lvl = teamLevels[t];
-            if (lvl) {
-                hasTeamLevel = true;
-                // Logic: If player is male, prioritize 'Masculino' teams if multiple.
-                // If player is female, prioritize 'Femenino' teams.
-                // Otherwise take highest.
-                const isGenderMatch = (user.gender === 'chico' && t.includes('Masculino')) || (user.gender === 'chica' && t.includes('Femenino'));
-
-                if (lvl > maxLevel) {
-                    maxLevel = lvl;
-                } else if (lvl === maxLevel && isGenderMatch) {
-                    // Tie-breaker: prefer gender specific team (conceptually)
-                    // In loop we just find max, but if we wanted to pick specific team we would track it.
-                    // Since we return just NUMBER, max is fine. 
-                    // Wait, user requirement: "prevalecer el equipo masculino o femenino del nivel"
-                    // This implies if I have Team A (3.5 Mixed) and Team B (3.5 Male) and I am Male, 
-                    // the level is 3.5 regardless.
-                    // But if Team A (3.0 Male) and Team B (3.5 Mixed), Level is 3.5.
-                    // The requirement is mostly about "if in multiple teams, take the one that defines level best?"
-                    // Actually, usually "Highest Level" is the safe bet for "Player Level".
-                }
-            }
-        });
-
-        return hasTeamLevel ? maxLevel : null;
-    };
+    // Helpers de nivel ya definidos globalmente al cargar el módulo (_playerHasMatchHistory, _calculateLevelFromTeams)
 
     // NEW: Quick Update Helpers
     window.quickUpdateMatches = async (id, val) => {
@@ -1307,7 +1777,12 @@ window.AdminViews.users = async function () {
             }
 
             // 2. Garantizar sesión administrativa activa en Firebase Auth y Firestore
-            if (window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
+            if (window.AdminAuth && typeof window.AdminAuth.ensureStaffWriteSession === 'function') {
+                const hasWrite = await window.AdminAuth.ensureStaffWriteSession();
+                if (!hasWrite) {
+                    throw new Error("Se requiere verificar tu sesión de Staff en Firebase para validar jugadores.");
+                }
+            } else if (window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
                 await window.AdminAuth.ensureFirebaseAdminSession();
             }
 
@@ -1316,10 +1791,10 @@ window.AdminViews.users = async function () {
             try {
                 updateResult = await FirebaseDB.players.update(cleanId, { status: 'active' });
             } catch (firstErr) {
-                // Reintento resiliente si hubo pérdida momentánea de claim/sesión
-                if (window.AdminAuth && typeof window.AdminAuth.ensureFirebaseAdminSession === 'function') {
-                    console.warn("⚠️ Reintentando elevación de sesión admin y actualización...");
-                    await window.AdminAuth.ensureFirebaseAdminSession();
+                if (window.AdminAuth && typeof window.AdminAuth.ensureStaffWriteSession === 'function') {
+                    console.warn("⚠️ Reintentando verificación de sesión admin y actualización...");
+                    const okRetry = await window.AdminAuth.ensureStaffWriteSession();
+                    if (!okRetry) throw firstErr;
                     updateResult = await FirebaseDB.players.update(cleanId, { status: 'active' });
                 } else {
                     throw firstErr;
@@ -1670,133 +2145,8 @@ window.AdminViews.users = async function () {
     }, 50);
 
     // ==========================================
-    // MODULE: USER MODALS LOGIC
+    // MODULE: USER MODALS LOGIC (definidos globalmente al cargar el módulo)
     // ==========================================
-
-    window.openCreateUserModal = () => {
-        const modal = document.getElementById('admin-user-modal');
-        if (!modal) {
-            console.error("Modal admin-user-modal no encontrado en el DOM");
-            return;
-        }
-        const form = document.getElementById('admin-user-form');
-        if (form) {
-            form.reset();
-            if (form.elements['id']) form.elements['id'].value = '';
-            if (form.elements['level']) form.elements['level'].value = '3.5';
-            if (form.elements['gender']) form.elements['gender'].value = 'chico';
-            if (form.elements['membership']) form.elements['membership'].value = 'somospadel_bcn';
-            if (form.elements['role']) form.elements['role'].value = 'player';
-            if (form.elements['status']) form.elements['status'].value = 'active';
-            if (form.elements['matches_played']) form.elements['matches_played'].value = '0';
-            if (form.elements['side_preference']) form.elements['side_preference'].value = 'INDIFF';
-            if (form.elements['play_style']) form.elements['play_style'].value = 'ESTRATEGIA';
-
-            const pwdInput = document.getElementById('admin-user-pwd-input');
-            if (pwdInput) {
-                pwdInput.value = '';
-                pwdInput.placeholder = "Introduce nueva contraseña (opcional)";
-                pwdInput.type = 'password';
-            }
-
-            const checkboxes = form.querySelectorAll('input[name="teams_somospadel_check"]');
-            checkboxes.forEach(cb => cb.checked = false);
-
-            const submitBtn = form.querySelector('button[type="submit"]');
-            if (submitBtn) {
-                submitBtn.textContent = 'REGISTRAR JUGADOR 🎾';
-                submitBtn.disabled = false;
-            }
-        }
-
-        const title = document.getElementById('modal-title');
-        if (title) title.textContent = "Registrar Nuevo Jugador";
-
-        modal.classList.remove('hidden');
-        modal.style.display = 'flex';
-        modal.style.zIndex = '999999';
-
-        const nameInput = form ? form.elements['name'] : null;
-        if (nameInput) setTimeout(() => nameInput.focus(), 100);
-    };
-
-    window.openEditUserModal = (user) => {
-        const modal = document.getElementById('admin-user-modal');
-        if (!modal) return;
-        const form = document.getElementById('admin-user-form');
-        if (!form) return;
-        form.reset();
-
-        // Populate fields
-        form.elements['id'].value = user.id;
-        form.elements['name'].value = user.name || '';
-        form.elements['phone'].value = user.phone || '';
-        form.elements['level'].value = user.level || user.self_rate_level || 3.5;
-        form.elements['gender'].value = user.gender || 'chico';
-        form.elements['membership'].value = 'somospadel_bcn';
-        const rawRole = user.role || 'player';
-        const cleanRole = (rawRole === 'player_americanas') ? 'player' : (rawRole === 'admin_player' ? 'admin' : rawRole);
-        form.elements['role'].value = cleanRole;
-        form.elements['status'].value = user.status || 'active';
-        form.elements['matches_played'].value = user.matches_played || 0;
-
-        // Populate Smart Attributes
-        if (form.elements['side_preference']) form.elements['side_preference'].value = resolveAdminSidePref(user);
-        if (form.elements['play_style']) form.elements['play_style'].value = user.play_style || 'ESTRATEGIA';
-
-        const pwdInput = document.getElementById('admin-user-pwd-input');
-        if (pwdInput) {
-            // Si la contraseña ya está hasheada (SHA-256 tiene 64 chars), no la mostramos para evitar confusión
-            if (user.password && user.password.length === 64) {
-                pwdInput.value = '';
-                pwdInput.placeholder = "CONTRASEÑA CIFRADA (Escribe para cambiar)";
-            } else {
-                pwdInput.value = user.password || '';
-                pwdInput.placeholder = "Introduce nueva contraseña";
-            }
-            pwdInput.type = 'password'; // Reset to hidden
-            const toggle = document.getElementById('toggle-admin-user-pwd');
-            if (toggle) { toggle.classList.remove('fa-eye-slash'); toggle.classList.add('fa-eye'); }
-        }
-
-        // Populate Team Checkboxes
-        const checkboxes = form.querySelectorAll('input[name="teams_somospadel_check"]');
-        checkboxes.forEach(cb => cb.checked = false);
-
-        if (user.team_somospadel) {
-            if (Array.isArray(user.team_somospadel)) {
-                user.team_somospadel.forEach(team => {
-                    const cb = Array.from(checkboxes).find(c => c.value === team);
-                    if (cb) cb.checked = true;
-                });
-            } else {
-                // Legacy string support
-                const cb = Array.from(checkboxes).find(c => c.value === user.team_somospadel);
-                if (cb) cb.checked = true;
-            }
-        }
-
-        const submitBtn = form.querySelector('button[type="submit"]');
-        if (submitBtn) {
-            submitBtn.textContent = 'GUARDAR CAMBIOS 💾';
-            submitBtn.disabled = false;
-        }
-
-        const title = document.getElementById('modal-title');
-        if (title) title.textContent = `Editar: ${user.name}`;
-
-        modal.classList.remove('hidden');
-        modal.style.display = 'flex';
-        modal.style.zIndex = '999999';
-    };
-
-    window.closeAdminModal = () => {
-        const modal = document.getElementById('admin-user-modal');
-        if (modal) {
-            modal.classList.add('hidden');
-            modal.style.display = 'none';
-        }
-    };
 
     // ==========================================
     // DUPLICATE PLAYER LOGIC (QUICK CLONE)
@@ -1853,13 +2203,25 @@ window.AdminViews.users = async function () {
         if (roleSelect) roleSelect.value = cleanDupRole;
 
         const modal = document.getElementById('admin-duplicate-user-modal');
-        if (modal) modal.classList.remove('hidden');
+        const dupForm = document.getElementById('admin-duplicate-user-form');
+        _clearAdminFormError(dupForm, 'admin-dup-form-error');
+        if (modal) {
+            _activateModalAccessibility(modal, window.closeDuplicateUserModal);
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
     };
 
     window.closeDuplicateUserModal = () => {
         window.currentSourceUserToDuplicate = null;
         const modal = document.getElementById('admin-duplicate-user-modal');
-        if (modal) modal.classList.add('hidden');
+        const dupForm = document.getElementById('admin-duplicate-user-form');
+        _clearAdminFormError(dupForm, 'admin-dup-form-error');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.style.display = 'none';
+            _deactivateModalAccessibility(modal);
+        }
     };
 
     window.handleDuplicateUserSubmit = async (e) => {
@@ -1870,13 +2232,16 @@ window.AdminViews.users = async function () {
             return;
         }
 
+        const dupForm = document.getElementById('admin-duplicate-user-form');
+        _clearAdminFormError(dupForm, 'admin-dup-form-error');
         const btn = document.getElementById('dup-submit-btn');
         const originalHtml = btn ? btn.innerHTML : '';
         if (btn) {
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Duplicando...';
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Duplicando...';
             btn.disabled = true;
         }
 
+        let dupInlineHandled = false;
         try {
             const nameInput = document.getElementById('dup-user-name');
             const phoneInput = document.getElementById('dup-user-phone');
@@ -1885,20 +2250,25 @@ window.AdminViews.users = async function () {
             const roleSelect = document.getElementById('dup-user-role');
 
             const newName = (nameInput ? nameInput.value : '').trim();
-            let newPhone = (phoneInput ? phoneInput.value : '').trim().replace(/\D/g, '');
+            const newPhone = _normalizeAdminPlayerPhone(phoneInput ? phoneInput.value : '');
 
             if (!newName || newName.split(/\s+/).filter(Boolean).length < 2) {
+                dupInlineHandled = true;
+                _showAdminFormError(dupForm, 'admin-dup-form-error', "Por favor introduce nombre y apellidos para el nuevo jugador.", nameInput);
                 throw new Error("Por favor introduce nombre y apellidos para el nuevo jugador.");
             }
             if (newPhone.length !== 9 && newPhone !== 'NOA') {
+                dupInlineHandled = true;
+                _showAdminFormError(dupForm, 'admin-dup-form-error', "El teléfono debe contener exactamente 9 dígitos numéricos (o NOA).", phoneInput);
                 throw new Error("El teléfono debe contener exactamente 9 dígitos numéricos.");
             }
 
             // Comprobar si el teléfono ya existe en el sistema
-            if (window.allUsersCache && Array.isArray(window.allUsersCache)) {
-                const existing = window.allUsersCache.find(u => {
-                    const p = (u.phone || '').toString().replace(/\D/g, '');
-                    return p && p === newPhone;
+            const usersListDup = Array.isArray(window.allUsersCache) ? window.allUsersCache : [];
+            if (usersListDup.length > 0) {
+                const existing = usersListDup.find(u => {
+                    const p = _normalizeAdminPlayerPhone(u.phone);
+                    return p && p !== 'NOA' && p === newPhone;
                 });
                 if (existing) {
                     const proceed = await window.PremiumModal.confirm({
@@ -1914,6 +2284,13 @@ window.AdminViews.users = async function () {
                         }
                         return;
                     }
+                }
+            }
+
+            if (window.AdminAuth && typeof window.AdminAuth.ensureStaffWriteSession === 'function') {
+                const hasWriteSession = await window.AdminAuth.ensureStaffWriteSession();
+                if (!hasWriteSession) {
+                    throw new Error("Se requiere verificar tu sesión de Staff en Firebase para duplicar jugadores.");
                 }
             }
 
@@ -1964,11 +2341,15 @@ window.AdminViews.users = async function () {
 
         } catch (err) {
             console.error("Error duplicando jugador:", err);
-            window.PremiumModal.alert({
-                title: "❌ ERROR AL DUPLICAR",
-                message: err.message || "No se pudo duplicar el jugador.",
-                type: 'error'
-            });
+            const msg = err?.message || "No se pudo duplicar el jugador.";
+            if (!dupInlineHandled) {
+                _showAdminFormError(dupForm, 'admin-dup-form-error', msg);
+                window.PremiumModal.alert({
+                    title: "❌ ERROR AL DUPLICAR",
+                    message: _escHtml(msg),
+                    type: 'error'
+                });
+            }
         } finally {
             if (btn) {
                 btn.innerHTML = originalHtml;
@@ -2057,203 +2438,10 @@ window.AdminViews.users = async function () {
         }
     };
 
-    // FORM SUBMIT HANDLER
-    const userForm = document.getElementById('admin-user-form');
-    // Remove previous listener if exists (to avoid duplicates on reload)
-    const newForm = userForm.cloneNode(true);
-    userForm.parentNode.replaceChild(newForm, userForm);
-
-    newForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = newForm.querySelector('button[type="submit"]');
-        const originalText = btn.textContent;
-        btn.textContent = "Guardando...";
-        btn.disabled = true;
-
-        try {
-            const formData = new FormData(newForm);
-            const id = formData.get('id');
-
-            // Get Checked Teams
-            const selectedTeams = [];
-            newForm.querySelectorAll('input[name="teams_somospadel_check"]:checked').forEach(cb => {
-                selectedTeams.push(cb.value);
-            });
-
-            // Calculate auto-level based on teams
-            // We need 'gender' to be accurate for calculation
-            const gender = formData.get('gender');
-            const dummyUser = { gender: gender }; // Mock user for helper
-            const autoLevel = window._calculateLevelFromTeams(dummyUser, selectedTeams);
-
-            let rawLevel = formData.get('level') || '3.5';
-            if (typeof rawLevel === 'string') rawLevel = rawLevel.replace(',', '.');
-            let submittedLevel = parseFloat(rawLevel);
-
-            if (isNaN(submittedLevel)) submittedLevel = 3.5;
-
-            // NEW: Only auto-assign level if the user hasn't explicitly set one 
-            // OR if they just added a team and we want to "suggest" it.
-            // But if the Admin typed a specific number, WE MUST RESPECT IT.
-            const originalUser = window.allUsersCache.find(u => u.id === id);
-            const originalLevel = originalUser ? parseFloat(originalUser.level || originalUser.self_rate_level || 3.5) : 3.5;
-
-            // If the user changed the level in the form, we respect that change.
-            // If they didn't change it, but added a team, we might want to auto-scale.
-            const hasManualChange = Math.abs(submittedLevel - originalLevel) > 0.001;
-
-            // 🛡️ BLINDAJE NIVEL ELO: el nivel por equipo SOLO se aplica a jugadores nuevos
-            // o sin partidos. Si ya tiene historial, su nivel real lo marcan sus partidos
-            // (ganados/perdidos) y NUNCA se pisa con el nivel del equipo (ej. 4º = 3.00).
-            const playerHasHistory = !!(id && originalUser && window._playerHasMatchHistory(originalUser));
-
-            if (autoLevel !== null && !hasManualChange && !playerHasHistory) {
-                // Only overwrite if there was no manual attempt to change it
-                submittedLevel = autoLevel;
-            }
-            // Si es una edición de un jugador con historial y el admin NO tocó el nivel,
-            // no se enviará 'level' ni 'self_rate_level' en el update (se conserva el ELO).
-            const keepEloLevel = playerHasHistory && !hasManualChange;
-
-            const rawName = (formData.get('name') || '').trim();
-            let rawPhone = (formData.get('phone') || '').toString().trim().replace(/\D/g, '');
-            if (rawPhone.startsWith('34') && rawPhone.length === 11) {
-                rawPhone = rawPhone.slice(2);
-            }
-
-            if (!rawName) {
-                throw new Error("Por favor introduce el nombre del jugador.");
-            }
-            if (!rawPhone || (rawPhone.length !== 9 && rawPhone !== 'NOA')) {
-                throw new Error("El teléfono debe contener exactamente 9 dígitos numéricos.");
-            }
-
-            // Comprobación de teléfono duplicado al CREAR
-            if (!id && window.allUsersCache && Array.isArray(window.allUsersCache)) {
-                const existing = window.allUsersCache.find(u => {
-                    const p = (u.phone || '').toString().replace(/\D/g, '');
-                    return p && (p === rawPhone || (p.endsWith(rawPhone) && rawPhone.length === 9));
-                });
-                if (existing) {
-                    const proceed = await window.PremiumModal.confirm({
-                        title: "⚠️ TELÉFONO YA EXISTENTE",
-                        message: `El número ${_escHtml(rawPhone)} ya está asignado al jugador "${_escHtml(existing.name)}". ¿Deseas registrar este jugador con el mismo número de todos modos?`,
-                        confirmText: "SÍ, REGISTRAR",
-                        cancelText: "MODIFICAR TELÉFONO"
-                    });
-                    if (!proceed) {
-                        btn.textContent = originalText;
-                        btn.disabled = false;
-                        return;
-                    }
-                }
-            }
-
-            const savedSidePref = _parseAdminSideToken(formData.get('side_preference')) || 'INDIFF';
-            const userData = {
-                name: rawName,
-                phone: rawPhone,
-                level: submittedLevel, // Use calculated or form
-                self_rate_level: submittedLevel, // Sync self rate too
-                gender: gender,
-                membership: formData.get('membership'),
-                role: formData.get('role'),
-                status: formData.get('status'),
-                matches_played: parseInt(formData.get('matches_played') || 0),
-                team_somospadel: selectedTeams.length > 0 ? selectedTeams : null, // Save as Array
-                side_preference: savedSidePref,
-                play_preference: sidePrefToAppPref(savedSidePref),
-                play_style: formData.get('play_style') || 'ESTRATEGIA'
-            };
-
-            if (keepEloLevel) {
-                delete userData.level;
-                delete userData.self_rate_level;
-                delete userData.matches_played; // lo gestiona el motor de partidos
-            } else if (id && originalUser && hasManualChange && originalUser.initial_level !== undefined && originalUser.initial_level !== null) {
-                // Ajuste manual del admin: desplazamos el nivel base para que un futuro
-                // recálculo global respete la corrección.
-                const baseLvl = parseFloat(originalUser.initial_level);
-                if (!isNaN(baseLvl)) {
-                    userData.initial_level = Math.round((baseLvl + (submittedLevel - originalLevel)) * 100) / 100;
-                }
-            } else if (!id) {
-                userData.initial_level = submittedLevel;
-            }
-
-            const pwd = formData.get('password');
-            const newPasswordPlain = (pwd && pwd.trim() !== '') ? pwd.trim() : '';
-
-            const saveOperation = async () => {
-                if (id) {
-                    // UPDATE (sin exponer campo password en el documento público de players)
-                    await FirebaseDB.players.update(id, userData);
-                    if (newPasswordPlain && window.firebase && typeof window.firebase.functions === 'function') {
-                        await window.firebase.functions().httpsCallable('setPlayerPassword')({
-                            targetUid: id,
-                            newPassword: newPasswordPlain
-                        });
-                    }
-                    window.closeAdminModal();
-                    window.PremiumModal.alert({ title: "✅ ACTUALIZADO", message: "Jugador actualizado correctamente." });
-                } else {
-                    // CREATE
-                    const created = await FirebaseDB.players.create(userData);
-                    if (newPasswordPlain && created && created.id && window.firebase && typeof window.firebase.functions === 'function') {
-                        await window.firebase.functions().httpsCallable('setPlayerPassword')({
-                            targetUid: created.id,
-                            newPassword: newPasswordPlain
-                        });
-                    }
-                    window.closeAdminModal();
-                    window.PremiumModal.alert({ title: "🎉 REGISTRADO", message: `¡"${_escHtml(rawName)}" se ha registrado correctamente en la base de datos!` });
-                }
-            };
-
-            try {
-                await saveOperation();
-            } catch (saveErr) {
-                const sMsg = (saveErr?.message || String(saveErr)).toLowerCase();
-                if (sMsg.includes('client has already been terminated') || sMsg.includes('failed-precondition')) {
-                    console.warn("⚠️ [admin-users] Fallo de cliente terminado al guardar. Re-inicializando Firestore y reintentando...");
-                    if (window.reinitializeFirestore) {
-                        await window.reinitializeFirestore();
-                        await saveOperation();
-                    } else {
-                        throw saveErr;
-                    }
-                } else {
-                    throw saveErr;
-                }
-            }
-
-            // Refresh en segundo plano sin bloquear la UI
-            try {
-                const users = await FirebaseDB.players.getAll(true);
-                window.allUsersCache = users;
-                window.filteredUsers = [...users];
-                window._allPlayersCache = users;
-                if (typeof window.multiFilterUsers === 'function') {
-                    window.multiFilterUsers();
-                } else if (typeof window.renderUserRows === 'function') {
-                    window.renderUserRows(window.filteredUsers);
-                }
-            } catch (refreshErr) {
-                console.warn("⚠️ [admin-users] Error refrescando tabla tras guardar:", refreshErr);
-            }
-
-        } catch (err) {
-            console.error(err);
-            window.PremiumModal.alert({
-                title: "❌ ERROR",
-                message: "No se pudo guardar: " + err.message,
-                type: 'error'
-            });
-        } finally {
-            btn.textContent = originalText;
-            btn.disabled = false;
-        }
-    });
+    // FORM SUBMIT HANDLER (idempotente)
+    if (typeof window.bindAdminUserFormHandler === 'function') {
+        window.bindAdminUserFormHandler();
+    }
 };
 
 // WhatsApp Actions Helper (Global)

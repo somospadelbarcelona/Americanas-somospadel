@@ -2051,6 +2051,9 @@
                     </div>
                     <div style="display:flex; flex-direction:column; align-items:flex-end; gap:9px;">
                         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px;">
+                            <button type="button" class="c20-btn-mini" onclick="window.Community20UI.setTab('whatsapp_bots')" style="background:#052e16; border-color:#25d366; color:#25d366 !important;">
+                                <i class="fab fa-whatsapp" style="color:#25d366 !important;"></i> WhatsApp IA Bots (+34 694 58 48 26)
+                            </button>
                             <a href="dossier_community_somos_20.html" target="_blank" class="c20-btn-mini" style="text-decoration:none; background:rgba(255,255,255,0.1); border-color:rgba(204,255,0,0.45); color:#ccff00 !important;">
                                 <i class="fas fa-book-open" style="color:#ccff00 !important;"></i> Ver Mini-Dossier IA ↗
                             </a>
@@ -2107,6 +2110,9 @@
                         <button type="button" class="c20-tab ${uiState.activeTab === 'command' ? 'active' : ''}" onclick="window.Community20UI.setTab('command')">
                             <i class="fas fa-desktop"></i> Oficina IA en Vivo & Día a Día
                         </button>
+                        <button type="button" id="c20-tab-whatsapp-bots" class="c20-tab ${uiState.activeTab === 'whatsapp_bots' ? 'active' : ''}" onclick="window.Community20UI.setTab('whatsapp_bots')" style="${uiState.activeTab === 'whatsapp_bots' ? 'background:#052e16; border:1.5px solid #25d366;' : ''}">
+                            <i class="fab fa-whatsapp"></i> WhatsApp IA Bots (${window.WhatsAppBots ? window.WhatsAppBots.conversations.length : 4})
+                        </button>
                         <button type="button" class="c20-tab ${uiState.activeTab === 'diagnosis' ? 'active' : ''}" onclick="window.Community20UI.setTab('diagnosis')">
                             <i class="fas fa-stethoscope"></i> Diagnóstico App & Desarrollo (${diagCount})
                         </button>
@@ -2130,6 +2136,7 @@
 
                 <div>
                     ${uiState.activeTab === 'command' ? renderCommandTab(engine) : ''}
+                    ${uiState.activeTab === 'whatsapp_bots' ? (window.WhatsAppBotsUI ? window.WhatsAppBotsUI.renderHub() : '<div class="c20-card">Cargando módulo WhatsApp IA Bots...</div>') : ''}
                     ${uiState.activeTab === 'diagnosis' ? renderDiagnosisTab(engine) : ''}
                     ${uiState.activeTab === 'org' ? renderOrgTab(engine) : ''}
                     ${uiState.activeTab === 'content' ? renderContentTab(engine) : ''}
@@ -2203,6 +2210,9 @@
         setTab(tab) {
             uiState.activeTab = tab;
             renderView();
+            if (tab === 'whatsapp_bots' && window.WhatsAppBotsUI && typeof window.WhatsAppBotsUI.initData === 'function') {
+                window.WhatsAppBotsUI.initData().catch(() => {});
+            }
         },
         setContentFilter(f) {
             uiState.contentFilter = f;
@@ -2626,7 +2636,8 @@
                 }
             }),
             window.CommunitySomos20.syncFromFirestore(),
-            window.CommunitySomos20.fetchLiveAppPulse()
+            window.CommunitySomos20.fetchLiveAppPulse(),
+            (window.WhatsAppBots ? window.WhatsAppBots.syncSomosPadelData() : Promise.resolve())
         ]).then(() => {
             window.CommunitySomos20.checkAutoPilotSchedule().catch(() => {});
         }).catch(() => {});

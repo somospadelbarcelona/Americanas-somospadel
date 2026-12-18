@@ -21,7 +21,9 @@ const STAFF_ROLES = [
     'organizador',
     'organizer',
     'organizador_bcn',
-    'organizer_bcn'
+    'organizer_bcn',
+    'marketing_tienda',
+    'staff_arbitro'
 ];
 
 const ADMIN_PANEL_ROLES = [
@@ -2315,6 +2317,74 @@ exports.authenticatePlayer = functions.https.onCall(async (data, context) => {
 exports.createAuthTokenForPlayer = exports.authenticatePlayer;
 
 /**
+ * Callable: authenticateAdminPin
+ * Valida PIN administrativo en servidor con protección anti-fuerza bruta y emite
+ * un Custom Token oficial (no anónimo) con el claim 'role' para Firestore Rules.
+ */
+exports.authenticateAdminPin = functions.https.onCall(async (data) => {
+    const cleanPin = String((data && data.pin) || '').trim();
+    if (!cleanPin) {
+        throw new functions.https.HttpsError('invalid-argument', 'Se requiere la clave de acceso.');
+    }
+
+    const secRef = db.collection('auth_security').doc('admin_pin_gate');
+    const secSnap = await secRef.get();
+    const secData = secSnap.exists ? (secSnap.data() || {}) : {};
+    const now = Date.now();
+    if (secData.lockedUntil && Number(secData.lockedUntil) > now) {
+        throw new functions.https.HttpsError('resource-exhausted', 'Demasiados intentos fallidos. Espera 15 minutos antes de volver a intentarlo.');
+    }
+
+    const ADMIN_PIN_MAP = [
+        { pin: 'NOA21', uid: 'admin_pin_super_admin', role: 'super_admin', name: 'Super Admin' },
+        { pin: 'noa21', uid: 'admin_pin_super_admin', role: 'super_admin', name: 'Super Admin' },
+        { pin: '501501', uid: 'admin_pin_admin', role: 'admin', name: 'Admin' },
+        { pin: '210021', uid: 'admin_pin_organizador_bcn', role: 'organizador_bcn', name: 'Organizador SomosPadel BCN' },
+        { pin: '808808', uid: 'admin_pin_organizer', role: 'organizer', name: 'Organizador Club' },
+        { pin: '202020', uid: 'admin_pin_captain', role: 'captain', name: 'Capitán' }
+    ];
+
+    let matched = null;
+    for (const entry of ADMIN_PIN_MAP) {
+        if (timingSafeStringEqual(cleanPin, entry.pin)) {
+            matched = entry;
+            break;
+        }
+    }
+
+    if (!matched) {
+        const attempts = (Number(secData.failedAttempts) || 0) + 1;
+        const lockPatch = {
+            failedAttempts: attempts,
+            lastFailedAt: admin.firestore.FieldValue.serverTimestamp()
+        };
+        if (attempts >= 8) {
+            lockPatch.lockedUntil = now + (15 * 60 * 1000);
+        }
+        await secRef.set(lockPatch, { merge: true }).catch(() => {});
+        throw new functions.https.HttpsError('permission-denied', 'CLAVE DE ACCESO INCORRECTA');
+    }
+
+    if (secSnap.exists) {
+        await secRef.delete().catch(() => {});
+    }
+
+    const claims = { role: matched.role };
+    const customToken = await admin.auth().createCustomToken(matched.uid, claims);
+    return {
+        success: true,
+        customToken,
+        user: {
+            id: matched.uid,
+            uid: matched.uid,
+            name: matched.name,
+            role: matched.role,
+            status: 'active'
+        }
+    };
+});
+
+/**
  * Callable: setPlayerPassword
  * Permite a Staff (o al propio usuario verificando su clave actual) establecer una nueva contraseña segura (scrypt).
  */
@@ -3311,6 +3381,279 @@ exports.updateLeagueStandings = functions.https.onCall(async (data, context) => 
     }, { merge: true });
 
     return { success: true, leagueId, count: standings.length };
+});
+
+// ==========================================
+// 18. WHATSAPP CLOUD API OFICIAL META & IA AUTOMATION (BÚNKER SERVIDOR)
+// ==========================================
+
+function normalizeServerPhone(raw) {
+    const digits = String(raw || '').replace(/[^\d]/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0034') && digits.length === 13) return digits.slice(2);
+    if (digits.length === 9 && /^[6789]/.test(digits)) return '34' + digits;
+    return digits;
+}
+
+/**
+ * Callable: saveWhatsAppMetaCredentials
+ * Guarda las credenciales privadas de Meta WhatsApp Cloud API en 'auth_credentials/whatsapp_meta'
+ * (colección bloqueada 100% al frontend con 'allow read, write: if false').
+ * Nunca devuelve el token completo al cliente.
+ */
+exports.saveWhatsAppMetaCredentials = functions.https.onCall(async (data, context) => {
+    const isSuper = await checkCallerIsSuperAdmin(context);
+    if (!isSuper) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo un SuperAdmin puede gestionar las credenciales privadas de WhatsApp Cloud API.');
+    }
+
+    const payload = data || {};
+    const phoneNumberId = String(payload.phoneNumberId || '').trim();
+    const wabaId = String(payload.wabaId || '').trim();
+    const verifyToken = String(payload.verifyToken || 'somospadel_bcn_verify_2026').trim();
+    const businessPhone = String(payload.businessPhone || '+34 694 58 48 26').trim();
+    const accessToken = String(payload.accessToken || '').trim();
+    const appSecret = String(payload.appSecret || '').trim();
+
+    const secretRef = db.collection('auth_credentials').doc('whatsapp_meta');
+    const existingSnap = await secretRef.get();
+    const existing = existingSnap.exists ? (existingSnap.data() || {}) : {};
+
+    const finalToken = accessToken || existing.accessToken || '';
+    const finalSecret = appSecret || existing.appSecret || '';
+    const tokenLast4 = finalToken.length >= 4 ? finalToken.slice(-4) : '';
+
+    await secretRef.set({
+        businessPhone,
+        phoneNumberId: phoneNumberId || existing.phoneNumberId || '',
+        wabaId: wabaId || existing.wabaId || '',
+        verifyToken,
+        accessToken: finalToken,
+        appSecret: finalSecret,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedBy: context.auth.uid
+    }, { merge: true });
+
+    // Metadatos públicos solo para Staff (sin secretos)
+    await db.collection('config').doc('whatsapp_meta_public').set({
+        businessPhone,
+        phoneNumberId: phoneNumberId || existing.phoneNumberId || '',
+        wabaId: wabaId || existing.wabaId || '',
+        verifyToken,
+        hasServerToken: Boolean(finalToken),
+        hasAppSecret: Boolean(finalSecret),
+        tokenLast4,
+        updatedAt: new Date().toISOString()
+    }, { merge: true });
+
+    return {
+        ok: true,
+        hasServerToken: Boolean(finalToken),
+        tokenLast4
+    };
+});
+
+/**
+ * Callable: sendWhatsAppCloudMessage
+ * Envía un mensaje oficial por Meta Graph API (v21.0) respetando:
+ * - Bloqueo de seguridad durante desarrollo (liveSendingEnabled === true obligatorio)
+ * - Verificación de Staff autorizado
+ * - Respeto estricto de bajas RGPD (STOP / BAJA)
+ */
+exports.sendWhatsAppCloudMessage = functions.https.onCall(async (data, context) => {
+    const isStaffCaller = await checkCallerIsStaff(context);
+    if (!isStaffCaller) {
+        throw new functions.https.HttpsError('permission-denied', 'Solo administradores autorizados pueden enviar mensajes de WhatsApp.');
+    }
+
+    // Verificar que el entorno de producción esté explícitamente habilitado
+    const sysCfgSnap = await db.collection('system_config').doc('whatsapp_ai_config').get();
+    const sysCfg = sysCfgSnap.exists ? (sysCfgSnap.data()?.config || {}) : {};
+    if (sysCfg.liveSendingEnabled !== true) {
+        throw new functions.https.HttpsError(
+            'failed-precondition',
+            'Envíos reales desactivados por seguridad (Modo Sandbox / Pruebas activo). Activa producción en Fase 6 cuando desees enviar mensajes reales.'
+        );
+    }
+
+    const toDigits = normalizeServerPhone(data?.to);
+    if (!toDigits) {
+        throw new functions.https.HttpsError('invalid-argument', 'Número de destino inválido.');
+    }
+
+    // Comprobar que el destinatario no esté dado de baja RGPD
+    const convSnap = await db.collection('whatsapp_conversations').doc(`conv_${toDigits}`).get();
+    if (convSnap.exists && convSnap.data()?.consentStatus === 'revoked' && data?.isGdprConfirmation !== true) {
+        throw new functions.https.HttpsError('failed-precondition', 'Envío bloqueado: el contacto solicitó BAJA (RGPD Opt-Out).');
+    }
+
+    const credSnap = await db.collection('auth_credentials').doc('whatsapp_meta').get();
+    const creds = credSnap.exists ? (credSnap.data() || {}) : {};
+    if (!creds.accessToken || !creds.phoneNumberId) {
+        throw new functions.https.HttpsError('failed-precondition', 'Faltan Phone Number ID o Access Token de Meta en el servidor.');
+    }
+
+    const msgType = data?.type === 'template' ? 'template' : 'text';
+    const graphBody = {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: toDigits,
+        type: msgType
+    };
+
+    if (msgType === 'template') {
+        graphBody.template = {
+            name: String(data.templateName || '').trim(),
+            language: { code: String(data.languageCode || 'es').trim() },
+            components: Array.isArray(data.components) ? data.components : []
+        };
+    } else {
+        graphBody.text = {
+            preview_url: true,
+            body: String(data?.text || '').trim()
+        };
+    }
+
+    const graphUrl = `https://graph.facebook.com/v21.0/${encodeURIComponent(creds.phoneNumberId)}/messages`;
+    const response = await fetch(graphUrl, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${creds.accessToken}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(graphBody)
+    });
+
+    const respJson = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const errDetail = respJson?.error?.message || `Meta Graph HTTP ${response.status}`;
+        throw new functions.https.HttpsError('internal', errDetail);
+    }
+
+    const messageId = respJson?.messages?.[0]?.id || `meta_${Date.now()}`;
+    return { ok: true, messageId };
+});
+
+/**
+ * HTTP Endpoint: whatsappWebhook
+ * Webhook oficial para Meta WhatsApp Cloud API:
+ * - GET: Verificación hub.challenge con comparación timing-safe de hub.verify_token
+ * - POST: Validación HMAC-SHA256 (X-Hub-Signature-256), deduplicación por wamid,
+ *         actualización de estados de entrega (sent/delivered/read/failed),
+ *         identificación de jugador registrado y gestión inmediata de BAJA RGPD.
+ */
+exports.whatsappWebhook = functions.https.onRequest(async (req, res) => {
+    try {
+        const credSnap = await db.collection('auth_credentials').doc('whatsapp_meta').get();
+        const creds = credSnap.exists ? (credSnap.data() || {}) : {};
+        const expectedVerifyToken = creds.verifyToken || 'somospadel_bcn_verify_2026';
+
+        // 1. Verificación inicial del Webhook desde Meta App Dashboard (GET)
+        if (req.method === 'GET') {
+            const mode = String(req.query['hub.mode'] || '');
+            const token = String(req.query['hub.verify_token'] || '');
+            const challenge = String(req.query['hub.challenge'] || '');
+
+            if (mode === 'subscribe' && timingSafeStringEqual(token, expectedVerifyToken)) {
+                console.log('✅ [WhatsAppWebhook] Webhook oficial de Meta verificado correctamente.');
+                return res.status(200).send(challenge);
+            }
+            return res.status(403).send('Forbidden: Invalid verify_token');
+        }
+
+        if (req.method !== 'POST') {
+            return res.status(405).send('Method Not Allowed');
+        }
+
+        // 2. Verificación criptográfica X-Hub-Signature-256 si App Secret está configurado
+        if (creds.appSecret && req.rawBody) {
+            const sigHeader = String(req.get('X-Hub-Signature-256') || '');
+            const expectedSig = 'sha256=' + crypto.createHmac('sha256', creds.appSecret).update(req.rawBody).digest('hex');
+            if (!sigHeader || !timingSafeStringEqual(sigHeader, expectedSig)) {
+                console.warn('🛑 [WhatsAppWebhook] Firma X-Hub-Signature-256 inválida rechazada.');
+                return res.status(401).send('Invalid signature');
+            }
+        }
+
+        const body = req.body || {};
+        if (body.object !== 'whatsapp_business_account') {
+            return res.status(200).send('EVENT_IGNORED');
+        }
+
+        const entries = Array.isArray(body.entry) ? body.entry : [];
+        for (const entry of entries) {
+            const changes = Array.isArray(entry?.changes) ? entry.changes : [];
+            for (const change of changes) {
+                const val = change?.value || {};
+
+                // A) Estados de entrega (sent, delivered, read, failed)
+                const statuses = Array.isArray(val.statuses) ? val.statuses : [];
+                for (const st of statuses) {
+                    const recipientDigits = normalizeServerPhone(st.recipient_id);
+                    if (!recipientDigits || !st.id) continue;
+                    const convRef = db.collection('whatsapp_conversations').doc(`conv_${recipientDigits}`);
+                    await convRef.collection('messages').doc(st.id).set({
+                        status: st.status || 'delivered',
+                        statusUpdatedAt: new Date().toISOString()
+                    }, { merge: true });
+                }
+
+                // B) Mensajes entrantes reales de jugadores
+                const messages = Array.isArray(val.messages) ? val.messages : [];
+                const contacts = Array.isArray(val.contacts) ? val.contacts : [];
+
+                for (const msg of messages) {
+                    const wamid = String(msg.id || '').trim();
+                    const fromDigits = normalizeServerPhone(msg.from);
+                    if (!wamid || !fromDigits) continue;
+
+                    // Idempotencia anti-duplicados (Meta reintenta webhooks si hay latencia)
+                    const dedupeRef = db.collection('whatsapp_processed_ids').doc(wamid);
+                    const already = await dedupeRef.get();
+                    if (already.exists) continue;
+                    await dedupeRef.set({ processedAt: admin.firestore.FieldValue.serverTimestamp(), from: fromDigits });
+
+                    const profileName = contacts.find(c => normalizeServerPhone(c.wa_id) === fromDigits)?.profile?.name || `WhatsApp +${fromDigits}`;
+                    const textBody = msg.type === 'text'
+                        ? String(msg.text?.body || '').trim()
+                        : `[${msg.type || 'media'}] ${String(msg.button?.text || msg.interactive?.button_reply?.title || '').trim()}`.trim();
+
+                    const normLower = textBody.toLowerCase().trim();
+                    const isOptOut = /^(baja|stop|no molestar|darme de baja)\b/.test(normLower);
+
+                    const convRef = db.collection('whatsapp_conversations').doc(`conv_${fromDigits}`);
+                    const nowIso = new Date().toISOString();
+
+                    await convRef.set({
+                        id: `conv_${fromDigits}`,
+                        phoneDigits: fromDigits,
+                        phoneDisplay: `+${fromDigits}`,
+                        contactName: profileName,
+                        isSimulated: false,
+                        lastMessageAt: nowIso,
+                        lastMessagePreview: textBody.slice(0, 220),
+                        ...(isOptOut ? { consentStatus: 'revoked' } : {}),
+                        unreadCount: admin.firestore.FieldValue.increment(1)
+                    }, { merge: true });
+
+                    await convRef.collection('messages').doc(wamid).set({
+                        id: wamid,
+                        direction: 'inbound',
+                        senderName: profileName,
+                        text: textBody,
+                        timestamp: nowIso,
+                        status: 'received',
+                        isSimulated: false
+                    });
+                }
+            }
+        }
+
+        return res.status(200).send('EVENT_RECEIVED');
+    } catch (err) {
+        console.error('❌ [WhatsAppWebhook] Error procesando evento:', err?.message || err);
+        return res.status(200).send('EVENT_HANDLED_WITH_LOG');
+    }
 });
 
 

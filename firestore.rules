@@ -340,6 +340,31 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // WHATSAPP AI AUTOMATION & RGPD (SOLO STAFF / SERVIDOR)
+    // ==========================================
+    match /whatsapp_conversations/{convId} {
+      allow read, write: if isStaff();
+
+      match /messages/{msgId} {
+        allow read, write: if isStaff();
+      }
+    }
+
+    match /whatsapp_campaigns/{campId} {
+      allow read, write: if isStaff();
+    }
+
+    match /whatsapp_audit_logs/{logId} {
+      allow read, create: if isStaff();
+      allow update, delete: if isSuperAdmin();
+    }
+
+    match /whatsapp_processed_ids/{wamid} {
+      allow read: if isStaff();
+      allow write: if false; // Solo Cloud Functions (Admin SDK)
+    }
+
+    // ==========================================
     // CONFIGURACIÓN PRIVADA E IA (SOLO STAFF)
     // ==========================================
     match /config/{configId} {
@@ -350,7 +375,7 @@ service cloud.firestore {
     // CONFIGURACIÓN DEL SISTEMA
     // ==========================================
     match /system_config/{configId} {
-      allow read: if (configId != 'ai_settings' && configId != 'ai_config' && configId != 'push_gate_config' && configId != 'admin_roles') || isStaff();
+      allow read: if (configId != 'ai_settings' && configId != 'ai_config' && configId != 'whatsapp_ai_config' && configId != 'push_gate_config' && configId != 'admin_roles') || isStaff();
       // push_gate_config solo modificable por SuperAdmin; purged_notifications por autenticados; resto Staff
       allow create, update: if (configId == 'push_gate_config' && isSuperAdmin()) ||
         (configId != 'push_gate_config' && (isStaff() || (isAuthenticated() && configId == 'purged_notifications')));
