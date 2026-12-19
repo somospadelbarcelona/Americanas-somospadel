@@ -8,7 +8,11 @@ import socketserver
 import os
 import json
 import sys
+import subprocess
+import time
 import urllib.parse
+import urllib.request
+import urllib.error
 
 try:
     if sys.stdout and hasattr(sys.stdout, 'reconfigure'):
@@ -53,6 +57,9 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/api/delete-playtomic'):
             self.handle_playtomic_delete()
             return
+        if self.path.startswith('/api/whatsapp/status'):
+            self.handle_whatsapp_status()
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -62,7 +69,98 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/api/delete-playtomic'):
             self.handle_playtomic_delete()
             return
+        if self.path.startswith('/api/whatsapp/start'):
+            self.handle_whatsapp_start()
+            return
+        if self.path.startswith('/api/whatsapp/focus'):
+            self.handle_whatsapp_proxy('POST', '/api/whatsapp/focus')
+            return
+        if self.path.startswith('/api/whatsapp/send'):
+            self.handle_whatsapp_proxy('POST', '/api/whatsapp/send', auto_start=True)
+            return
         super().do_POST()
+
+    def _send_json(self, status_code, payload):
+        self.send_response(status_code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(json.dumps(payload, ensure_ascii=False).encode('utf-8'))
+
+    def _query_bridge(self, method='GET', path='/api/whatsapp/status', body_bytes=None, timeout_sec=3.0):
+        url = f'http://127.0.0.1:8766{path}'
+        headers = {'Content-Type': 'application/json'} if body_bytes is not None else {}
+        req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            raw = resp.read().decode('utf-8')
+            return resp.status, json.loads(raw)
+
+    def _ensure_bridge_started(self):
+        try:
+            _, data = self._query_bridge('GET', '/api/whatsapp/status', timeout_sec=1.2)
+            return True, data
+        except Exception:
+            pass
+
+        bridge_script = os.path.join(DIRECTORY, 'tools', 'whatsapp_auto_bridge.py')
+        if not os.path.exists(bridge_script):
+            return False, {'ok': False, 'error': 'No se encontró tools/whatsapp_auto_bridge.py'}
+
+        safe_print("\n[API LOCAL] Arrancando Puente Auto-Envío WhatsApp en segundo plano (puerto 8766)...")
+        creation_flags = getattr(subprocess, 'CREATE_NEW_CONSOLE', 0)
+        subprocess.Popen([sys.executable, bridge_script], cwd=DIRECTORY, creationflags=creation_flags)
+
+        deadline = time.time() + 8.0
+        while time.time() < deadline:
+            time.sleep(0.5)
+            try:
+                _, data = self._query_bridge('GET', '/api/whatsapp/status', timeout_sec=1.2)
+                return True, data
+            except Exception:
+                pass
+        return True, {'ok': True, 'running': True, 'connected': False, 'state': 'starting'}
+
+    def handle_whatsapp_status(self):
+        try:
+            code, data = self._query_bridge('GET', '/api/whatsapp/status', timeout_sec=1.5)
+            self._send_json(code, data)
+        except Exception:
+            self._send_json(200, {
+                'ok': True,
+                'running': False,
+                'connected': False,
+                'canAutoStartFromServer': True,
+                'state': 'offline'
+            })
+
+    def handle_whatsapp_start(self):
+        ok, data = self._ensure_bridge_started()
+        self._send_json(200 if ok else 500, data)
+
+    def handle_whatsapp_proxy(self, method, target_path, auto_start=False):
+        length = int(self.headers.get('Content-Length') or '0')
+        body_bytes = self.rfile.read(length) if length > 0 else b'{}'
+        if auto_start:
+            self._ensure_bridge_started()
+        try:
+            code, data = self._query_bridge(method, target_path, body_bytes=body_bytes, timeout_sec=48.0)
+            self._send_json(code, data)
+        except urllib.error.HTTPError as he:
+            try:
+                err_json = json.loads(he.read().decode('utf-8'))
+            except Exception:
+                err_json = {'ok': False, 'error': str(he)}
+            self._send_json(he.code, err_json)
+        except Exception as e:
+            self._send_json(503, {
+                'ok': False,
+                'code': 'BRIDGE_OFFLINE',
+                'error': f'Puente WhatsApp local no disponible: {e}'
+            })
 
     def handle_playtomic_delete(self):
         safe_print("\n[API LOCAL] Peticion de Eliminacion Total Playtomic recibida...")

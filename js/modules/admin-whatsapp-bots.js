@@ -35,7 +35,9 @@
             customBody: '¡Hola, {{nombre}}! 🎾💛💙 Estamos preparando nuevas actividades en Somos Pádel para nivel {{nivel}}. ¿Te gustaría recibir información? (Responde BAJA si prefieres no recibir avisos)',
             selectedPhones: null
         },
-        ollamaTestStatus: null
+        ollamaTestStatus: null,
+        showBridgeSetupGuide: false,
+        sendingBubbleKey: null
     };
 
     function esc(str) {
@@ -385,10 +387,13 @@
         return engine.conversations[0];
     }
 
-    function statusTicksHtml(status) {
+    function statusTicksHtml(status, autoSent = false) {
+        if (status === 'sending') return '<span style="color:#0284c7 !important; font-weight:900;" title="Enviando automáticamente en 2º plano...">⏳ Auto-enviando...</span>';
+        if (status === 'pending_bridge') return '<span style="color:#d97706 !important; font-weight:900;" title="Pendiente de conectar Puente Auto-Envío">⚡ Pendiente puente</span>';
         if (status === 'failed') return '<span style="color:#dc2626 !important; font-weight:900;" title="Error de envío">⚠️ Fallo</span>';
-        if (status === 'read') return '<span style="color:#0284c7 !important; font-weight:900;" title="Leído">✓✓</span>';
-        if (status === 'delivered') return '<span style="color:#64748b !important; font-weight:900;" title="Entregado">✓✓</span>';
+        if (autoSent) return '<span style="color:#16a34a !important; font-weight:900;" title="Auto-enviado directamente a WhatsApp">✅ Auto-enviado ✓✓</span>';
+        if (status === 'read') return '<span style="color:#0284c7 !important; font-weight:900;" title="Registrado en panel">✓✓</span>';
+        if (status === 'delivered') return '<span style="color:#16a34a !important; font-weight:900;" title="Entregado">✓✓</span>';
         return '<span style="color:#64748b !important; font-weight:900;" title="Enviado">✓</span>';
     }
 
@@ -607,10 +612,10 @@
                         `).join('')}
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                        <input id="spwa-sim-text" type="text" value="${esc(viewState.simMessageText)}" oninput="window.WhatsAppBotsUI.setSimField('simMessageText', this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.WhatsAppBotsUI.sendSimulatedInbound();}" placeholder="Escribe lo que pregunta el jugador por WhatsApp para ver la respuesta real de tu Agente IA..." style="flex:1; min-width:240px; padding:10px 13px; border-radius:11px; border:1.5px solid #475569; background:#0b1120; color:#ffffff !important; font-size:0.83rem;">
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        <input id="spwa-sim-text" type="text" value="${esc(viewState.simMessageText)}" oninput="window.WhatsAppBotsUI.setSimField('simMessageText', this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.WhatsAppBotsUI.sendSimulatedInbound();}" placeholder="Escribe lo que pregunta el jugador por WhatsApp para generar (y auto-enviar si está activo) la respuesta IA..." style="flex:1; min-width:240px; padding:10px 13px; border-radius:11px; border:1.5px solid #475569; background:#0b1120; color:#ffffff !important; font-size:0.83rem;">
                         <button type="button" class="c20-btn-neon" style="background:#25d366;" ${viewState.isGenerating ? 'disabled' : ''} onclick="window.WhatsAppBotsUI.sendSimulatedInbound()">
-                            <i class="fas fa-bolt"></i> ${viewState.isGenerating ? 'Generando con IA...' : 'Probar Respuesta IA'}
+                            <i class="fas fa-bolt"></i> ${viewState.isGenerating ? 'Procesando y enviando...' : (engine.config.autoSendRealWhatsApp && selectedRealPlayer ? '⚡ Responder y Auto-Enviar IA' : '⚡ Probar Respuesta IA')}
                         </button>
                     </div>
                 </div>
@@ -674,14 +679,14 @@
                                 </div>
                             </div>
                             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                                ${activeConv.phoneDigits ? `
-                                    <button type="button" class="c20-btn-mini" style="background:#25d366; border-color:#16a34a; color:#052e16 !important;" onclick="window.WhatsAppBotsUI.openRealWhatsAppForConv('${esc(activeConv.id)}')" title="Abrir chat real en WhatsApp Web / App con este número">
-                                        <i class="fab fa-whatsapp" style="color:#052e16 !important;"></i> Abrir WhatsApp Real ↗
-                                    </button>
-                                ` : ''}
                                 <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.regenerateDraft('${esc(activeConv.id)}')" title="Pedir al Agente IA que prepare un mensaje personalizado con datos reales">
                                     <i class="fas fa-wand-magic-sparkles"></i> Generar Respuesta IA
                                 </button>
+                                ${activeConv.phoneDigits ? `
+                                    <button type="button" class="c20-btn-mini" style="background:#f1f5f9; border-color:#cbd5e1; color:#334155 !important;" onclick="window.WhatsAppBotsUI.openRealWhatsAppForConv('${esc(activeConv.id)}')" title="Opcional: abrir chat en WhatsApp Web si quieres revisarlo allí">
+                                        <i class="fab fa-whatsapp" style="color:#16a34a !important;"></i> Chat Web ↗
+                                    </button>
+                                ` : ''}
                                 <button type="button" class="c20-btn-mini" style="background:${activeConv.aiEnabled ? '#dcfce7' : '#fee2e2'}; border-color:${activeConv.aiEnabled ? '#22c55e' : '#ef4444'}; color:${activeConv.aiEnabled ? '#166534' : '#991b1b'} !important;" onclick="window.WhatsAppBotsUI.toggleChatAi('${esc(activeConv.id)}', ${!activeConv.aiEnabled})">
                                     ${activeConv.aiEnabled ? '🟢 IA ON' : '🔴 IA OFF'}
                                 </button>
@@ -701,14 +706,22 @@
                                         ${m.provider ? `<span style="font-weight:700; opacity:0.7;">${esc(m.provider)}</span>` : ''}
                                     </div>
                                     <div style="color:#0f172a !important;">${formatWaRichText(m.text)}</div>
-                                    <div style="display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:0.64rem; color:#64748b !important; margin-top:5px;">
+                                    ${m.deliveryError ? `
+                                        <div style="margin-top:6px; padding:5px 8px; border-radius:7px; background:#fffbeb; border:1px solid #fcd34d; color:#92400e !important; font-size:0.66rem; font-weight:700;">
+                                            ℹ️ ${esc(m.deliveryError)}
+                                        </div>
+                                    ` : ''}
+                                    <div style="display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; font-size:0.64rem; color:#64748b !important; margin-top:5px;">
                                         ${m.direction === 'outbound' && activeConv.phoneDigits ? `
-                                            <button type="button" onclick="window.WhatsAppBotsUI.sendBubbleToRealWhatsApp('${esc(activeConv.id)}', ${mIdx})" style="border:none; background:rgba(22,163,74,0.14); color:#15803d !important; font-weight:900; font-size:0.63rem; padding:2px 7px; border-radius:6px; cursor:pointer;" title="Enviar este texto al WhatsApp real del jugador">
-                                                📲 Enviar en WhatsApp Real ↗
+                                            <button type="button" ${m.status === 'sending' ? 'disabled' : ''} onclick="window.WhatsAppBotsUI.autoSendBubbleNow('${esc(activeConv.id)}', ${mIdx})" style="border:none; background:${m.autoSent ? 'rgba(22,163,74,0.12)' : '#16a34a'}; color:${m.autoSent ? '#15803d' : '#ffffff'} !important; font-weight:900; font-size:0.64rem; padding:3px 9px; border-radius:6px; cursor:pointer;" title="Enviar automáticamente en segundo plano sin abrir WhatsApp Web">
+                                                ${m.status === 'sending' ? '⏳ Enviando solo...' : (m.autoSent ? '🔄 Reenviar Auto' : '⚡ Auto-Enviar Solo')}
+                                            </button>
+                                            <button type="button" onclick="window.WhatsAppBotsUI.sendBubbleToRealWhatsApp('${esc(activeConv.id)}', ${mIdx})" style="border:1px solid #cbd5e1; background:rgba(255,255,255,0.75); color:#475569 !important; font-weight:800; font-size:0.61rem; padding:2px 6px; border-radius:6px; cursor:pointer;" title="Alternativa manual: abrir en WhatsApp Web">
+                                                ↗
                                             </button>
                                         ` : ''}
                                         <span>${fmtTime(m.timestamp)}</span>
-                                        ${m.direction === 'outbound' ? statusTicksHtml(m.status) : ''}
+                                        ${m.direction === 'outbound' ? statusTicksHtml(m.status, Boolean(m.autoSent)) : ''}
                                     </div>
                                 </div>
                             `).join('')}
@@ -730,26 +743,29 @@
                                     <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.regenerateDraft('${esc(activeConv.id)}')">
                                         🔄 Otra versión
                                     </button>
-                                    <button type="button" class="c20-btn-mini" style="background:#0f172a; border-color:#0f172a; color:#ccff00 !important;" onclick="window.WhatsAppBotsUI.approveDraft('${esc(activeConv.id)}', false)">
-                                        ✓ Aprobar en Panel
+                                    <button type="button" class="c20-btn-mini" style="background:#0f172a; border-color:#0f172a; color:#ccff00 !important;" onclick="window.WhatsAppBotsUI.approveDraft('${esc(activeConv.id)}', 'panel')">
+                                        ✓ Guardar solo en Panel
                                     </button>
                                     ${activeConv.phoneDigits ? `
-                                        <button type="button" class="c20-btn-mini" style="background:#16a34a; border-color:#16a34a; color:#ffffff !important;" onclick="window.WhatsAppBotsUI.approveDraft('${esc(activeConv.id)}', true)">
-                                            <i class="fab fa-whatsapp" style="color:#ffffff !important;"></i> Aprobar y Enviar WhatsApp REAL ↗
+                                        <button type="button" class="c20-btn-mini" style="background:#16a34a; border-color:#16a34a; color:#ffffff !important;" onclick="window.WhatsAppBotsUI.approveDraft('${esc(activeConv.id)}', 'auto')">
+                                            <i class="fas fa-bolt" style="color:#ffffff !important;"></i> Aprobar y Auto-Enviar Solo
                                         </button>
                                     ` : ''}
                                 </div>
                             </div>
                         ` : ''}
 
-                        <form class="spwa-chat-composer" onsubmit="window.WhatsAppBotsUI.sendManual(event, '${esc(activeConv.id)}', false)">
-                            <input id="spwa-manual-input" type="text" value="${esc(viewState.manualDraft)}" oninput="window.WhatsAppBotsUI.setManualDraft(this.value)" placeholder="Escribe manualmente como Alex / Somos Pádel..." style="flex:1; padding:10px 13px; border:1.5px solid #cbd5e1; border-radius:999px; font-size:0.82rem; background:#ffffff; color:#0f172a !important;">
-                            <button type="submit" class="c20-btn-mini" style="border-radius:999px; padding:9px 14px; background:#0f172a; color:#ccff00 !important; border-color:#0f172a;">
-                                Guardar/Chat
+                        <form class="spwa-chat-composer" onsubmit="window.WhatsAppBotsUI.sendManual(event, '${esc(activeConv.id)}', '${activeConv.phoneDigits && engine.config.autoSendRealWhatsApp ? 'auto' : 'panel'}')">
+                            <input id="spwa-manual-input" type="text" value="${esc(viewState.manualDraft)}" oninput="window.WhatsAppBotsUI.setManualDraft(this.value)" placeholder="Escribe como Alex / Somos Pádel y pulsa Enter para auto-enviar..." style="flex:1; padding:10px 13px; border:1.5px solid #cbd5e1; border-radius:999px; font-size:0.82rem; background:#ffffff; color:#0f172a !important;">
+                            <button type="button" onclick="window.WhatsAppBotsUI.sendManual(null, '${esc(activeConv.id)}', 'panel')" class="c20-btn-mini" style="border-radius:999px; padding:9px 12px; background:#0f172a; color:#ccff00 !important; border-color:#0f172a;" title="Registrar únicamente en el historial interno sin enviar WhatsApp">
+                                Solo Panel
                             </button>
                             ${activeConv.phoneDigits ? `
-                                <button type="button" onclick="window.WhatsAppBotsUI.sendManual(null, '${esc(activeConv.id)}', true)" class="c20-btn-neon" style="border-radius:999px; padding:9px 15px; background:#16a34a; color:#ffffff !important;" title="Registrar y abrir directamente en WhatsApp Real hacia el jugador">
-                                    <i class="fab fa-whatsapp" style="color:#ffffff !important;"></i> WhatsApp REAL ↗
+                                <button type="button" onclick="window.WhatsAppBotsUI.sendManual(null, '${esc(activeConv.id)}', 'auto')" class="c20-btn-neon" style="border-radius:999px; padding:9px 15px; background:#16a34a; color:#ffffff !important;" title="Enviar automáticamente por WhatsApp en segundo plano sin abrir WhatsApp Web">
+                                    <i class="fas fa-bolt" style="color:#ffffff !important;"></i> Auto-Enviar WhatsApp
+                                </button>
+                                <button type="button" onclick="window.WhatsAppBotsUI.sendManual(null, '${esc(activeConv.id)}', 'web')" class="c20-btn-mini" style="border-radius:999px; padding:9px 10px;" title="Alternativa: abrir en pestaña WhatsApp Web">
+                                    ↗
                                 </button>
                             ` : ''}
                         </form>
@@ -1006,8 +1022,11 @@
                         <span style="color:#64748b !important;"> · N${esc(p.level)} · ${esc(p.phoneDisplay)}</span>
                     </div>
                     <div style="display:flex; gap:5px; flex-shrink:0;">
-                        <button type="button" class="c20-btn-mini" style="padding:3px 8px; font-size:0.66rem; background:#dcfce7; border-color:#22c55e; color:#166534 !important;" onclick="window.WhatsAppBotsUI.openDirectWaLink('${esc(p.phoneDigits)}', '${encMsg}')" title="Enviar este mensaje personalizado ahora por WhatsApp Real">
-                            📲 Enviar Real
+                        <button type="button" class="c20-btn-mini" style="padding:3px 8px; font-size:0.66rem; background:#16a34a; border-color:#15803d; color:#ffffff !important;" onclick="window.WhatsAppBotsUI.autoSendCampaignItem('${esc(p.phoneDigits)}', '${encMsg}', '${esc(p.name)}')" title="Auto-enviar este mensaje directamente en segundo plano sin abrir WhatsApp Web">
+                            ⚡ Auto-Enviar
+                        </button>
+                        <button type="button" class="c20-btn-mini" style="padding:3px 6px; font-size:0.66rem;" onclick="window.WhatsAppBotsUI.openDirectWaLink('${esc(p.phoneDigits)}', '${encMsg}')" title="Alternativa manual: abrir en WhatsApp Web">
+                            ↗
                         </button>
                         <button type="button" class="c20-btn-mini" style="padding:3px 7px; font-size:0.66rem; color:#dc2626 !important; border-color:#fecaca;" onclick="window.WhatsAppBotsUI.setConsent('${esc(p.phoneDigits)}', 'revoked', '${esc(p.name)}')">
                             Dar Baja
@@ -1291,9 +1310,9 @@
                         </div>
 
                         <div style="font-size:0.75rem; color:#475569 !important; line-height:1.45;">
-                            <strong>2 formas de enviar WhatsApp REAL:</strong><br>
-                            1️⃣ <strong>Gratis inmediato (0 €):</strong> Usa el botón verde <em>"WhatsApp REAL ↗"</em> en cualquier conversación del panel para enviarlo con 1 clic desde tu sesión de WhatsApp.<br>
-                            2️⃣ <strong>100% Automático 24/7 vía Meta Cloud API:</strong> Pega abajo tus credenciales de <em>developers.facebook.com</em>, sella en servidor y activa producción arriba.
+                            <strong>2 canales de AUTO-ENVÍO REAL (sin entrar a WhatsApp Web a pulsar Enviar):</strong><br>
+                            1️⃣ <strong>Gratis 0,00 € en 2º plano (Recomendado):</strong> Ejecuta <code>EJECUTAR_AUTOENVIO_WHATSAPP.bat</code> en tu carpeta. Vinculas el QR 1 sola vez y el sistema auto-enviará todos los WhatsApps solo.<br>
+                            2️⃣ <strong>Nube 24/7 vía Meta Cloud API:</strong> Pega abajo tus credenciales oficiales de <em>developers.facebook.com</em>, sella en servidor y activa producción arriba.
                         </div>
 
                         <div style="background:#0f172a; color:#e2e8f0 !important; padding:9px 11px; border-radius:10px; font-size:0.72rem;">
@@ -1365,8 +1384,38 @@
         }
 
         const cfg = engine.config;
+        const bs = engine.bridgeStatus || {};
+        const hasMetaCloudReady = Boolean(cfg.liveSendingEnabled && cfg.metaConfig?.hasServerToken);
+        const isAutoChannelReady = Boolean(bs.connected || hasMetaCloudReady);
         const unreadTotal = engine.conversations.filter(c => (c.unreadCount || 0) > 0).length;
         const approvalTotal = engine.conversations.filter(c => c.awaitingApproval).length;
+
+        let channelBadgeHtml = '';
+        if (bs.connected) {
+            channelBadgeHtml = `
+                <button type="button" onclick="window.WhatsAppBotsUI.checkBridgeNow()" style="border:1px solid #22c55e; background:rgba(34,197,94,0.22); color:#4ade80 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;" title="Puente local conectado. Haz clic para refrescar estado.">
+                    🟢 AUTO-ENVÍO DIRECTO ACTIVO (${bs.sentCount || 0} enviados · 0,00 € en 2º plano)
+                </button>
+            `;
+        } else if (bs.qrRequired) {
+            channelBadgeHtml = `
+                <button type="button" onclick="window.WhatsAppBotsUI.launchOrFocusBridge()" style="border:1px solid #f59e0b; background:rgba(245,158,11,0.25); color:#fde68a !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;">
+                    🟡 PUENTE ABIERTO: ESCANEA EL QR 1 VEZ (Pulsa para mostrar ventana)
+                </button>
+            `;
+        } else if (hasMetaCloudReady) {
+            channelBadgeHtml = `
+                <span style="background:rgba(34,197,94,0.22); border:1px solid #22c55e; color:#4ade80 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px;">
+                    🌐 AUTO-ENVÍO META CLOUD API ACTIVO (24/7)
+                </span>
+            `;
+        } else {
+            channelBadgeHtml = `
+                <button type="button" onclick="window.WhatsAppBotsUI.toggleBridgeGuide()" style="border:1.5px solid #ccff00; background:rgba(204,255,0,0.18); color:#ccff00 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;">
+                    ⚡ CONECTAR AUTO-ENVÍO EN 2º PLANO (Sin ir a WhatsApp Web)
+                </button>
+            `;
+        }
 
         return `
             <div class="spwa-wrap" id="sp-wa-bots-root">
@@ -1376,9 +1425,7 @@
                             <span style="background:#25d366; color:#052e16 !important; font-size:0.66rem; font-weight:900; padding:3px 9px; border-radius:999px; letter-spacing:0.5px;">
                                 <i class="fab fa-whatsapp" style="color:#052e16 !important;"></i> LÍNEA ASOCIADA: ${esc(cfg.businessPhone)}
                             </span>
-                            <span style="background:rgba(204,255,0,0.16); border:1px solid rgba(204,255,0,0.45); color:#ccff00 !important; font-size:0.65rem; font-weight:900; padding:3px 9px; border-radius:999px;">
-                                ${cfg.liveSendingEnabled ? '🌐 META CLOUD API REAL ACTIVA' : '⚡ WHATSAPP DIRECTO REAL (1-CLIC) + SIMULADOR IA (0,00 €)'}
-                            </span>
+                            ${channelBadgeHtml}
                             <span style="font-size:0.68rem; opacity:0.86;">
                                 Firestore en vivo: <strong>${engine.appData.players.length} jugadores</strong> · ${engine.appData.openAmericanas.length} americanas · ${engine.appData.openEntrenos.length} entrenos
                             </span>
@@ -1394,16 +1441,19 @@
                                 🔍 Buscar Jugador App (${engine.appData.players.length})
                             </button>
                         ` : ''}
+                        <button type="button" onclick="window.WhatsAppBotsUI.toggleAutoSendReal(${cfg.autoSendRealWhatsApp === false})" style="border:2px solid ${cfg.autoSendRealWhatsApp !== false ? '#25d366' : '#64748b'}; background:${cfg.autoSendRealWhatsApp !== false ? 'rgba(37,211,102,0.22)' : 'rgba(100,116,139,0.2)'}; padding:8px 12px; border-radius:12px; font-weight:900; font-size:0.74rem; cursor:pointer;" title="Cuando está activo, la IA y tus mensajes aprobados se envían solos al WhatsApp del jugador sin abrir WhatsApp Web">
+                            ${cfg.autoSendRealWhatsApp !== false ? '🚀 AUTO-ENVÍO: ON' : '⏸️ AUTO-ENVÍO: OFF'}
+                        </button>
                         <div>
                             <div style="font-size:0.61rem; font-weight:800; opacity:0.75; margin-bottom:3px;">MODO DE FUNCIONAMIENTO</div>
                             <div class="spwa-mode-pill-group">
-                                <button type="button" class="spwa-mode-btn ${cfg.operationMode === 'manual' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setOperationMode('manual')" title="La IA prepara borradores y tú los envías">
+                                <button type="button" class="spwa-mode-btn ${cfg.operationMode === 'manual' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setOperationMode('manual')" title="La IA prepara borradores y tú los apruebas">
                                     ✍️ Manual
                                 </button>
-                                <button type="button" class="spwa-mode-btn ${cfg.operationMode === 'supervised' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setOperationMode('supervised')" title="La IA responde consultas sencillas y pide aprobación en casos complejos">
+                                <button type="button" class="spwa-mode-btn ${cfg.operationMode === 'supervised' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setOperationMode('supervised')" title="La IA responde y auto-envía consultas sencillas, y pide aprobación en casos complejos">
                                     🛡️ Supervisado
                                 </button>
-                                <button type="button" class="spwa-mode-btn ${cfg.operationMode === 'automatic' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setOperationMode('automatic')" title="La IA responde sin intervención humana dentro de las reglas">
+                                <button type="button" class="spwa-mode-btn ${cfg.operationMode === 'automatic' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setOperationMode('automatic')" title="La IA responde y auto-envía al instante sin intervención humana">
                                     ⚡ Automático
                                 </button>
                             </div>
@@ -1414,6 +1464,36 @@
                         </button>
                     </div>
                 </div>
+
+                ${(!isAutoChannelReady && (viewState.showBridgeSetupGuide || bs.qrRequired)) ? `
+                    <div class="c20-card" style="background:linear-gradient(135deg,#052e16 0%,#0f172a 100%); border:2px solid #25d366; color:#f8fafc !important; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                        <div style="flex:1; min-width:260px;">
+                            <div style="font-size:0.72rem; font-weight:900; color:#ccff00 !important; text-transform:uppercase; letter-spacing:0.4px;">
+                                ⚡ Auto-Envío Real 100% Automático (Sin entrar a WhatsApp Web a pulsar Enviar)
+                            </div>
+                            <div style="font-size:0.81rem; color:#e2e8f0 !important; margin-top:4px; line-height:1.45;">
+                                ${bs.qrRequired
+                                    ? '📱 <strong>Ventana del Puente Abierta:</strong> Escanea el código QR <strong>una sola vez</strong> con el móvil del club (+34 694 58 48 26). Después se minimizará sola y enviará todos los WhatsApps automáticamente.'
+                                    : (bs.canAutoStartFromServer
+                                        ? '🚀 Pulsa <strong>"Iniciar Puente Automático Ahora"</strong> aquí a la derecha. Vincularás el QR una sola vez y desde ese momento todos los mensajes saldrán solos en segundo plano (0,00 €).'
+                                        : '🚀 Abre tu carpeta <code>AMERICANAS</code> y haz doble clic en <strong><code>EJECUTAR_AUTOENVIO_WHATSAPP.bat</code></strong>. Vinculas el QR 1 sola vez, se minimiza solo y la app auto-enviará todos los mensajes sin abrir pestañas (0,00 €).')}
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                            ${(bs.canAutoStartFromServer || bs.running) ? `
+                                <button type="button" class="c20-btn-neon" style="background:#25d366; color:#052e16 !important;" onclick="window.WhatsAppBotsUI.launchOrFocusBridge()">
+                                    ⚡ ${bs.running ? 'Mostrar Ventana QR' : 'Iniciar Puente Automático Ahora'}
+                                </button>
+                            ` : ''}
+                            <button type="button" class="c20-btn-mini" style="background:#0f172a; border-color:#25d366; color:#4ade80 !important;" onclick="window.WhatsAppBotsUI.checkBridgeNow()">
+                                🔄 Ya lo abrí · Comprobar conexión
+                            </button>
+                            <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.toggleBridgeGuide(false)">
+                                Cerrar ✕
+                            </button>
+                        </div>
+                    </div>
+                ` : ''}
 
                 <div class="spwa-subnav">
                     <button type="button" class="spwa-subtab ${viewState.subTab === 'inbox' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setSubTab('inbox')">
@@ -1465,8 +1545,100 @@
 
         async initData() {
             if (!window.WhatsAppBots) return;
-            await window.WhatsAppBots.syncSomosPadelData(true);
+            await Promise.all([
+                window.WhatsAppBots.syncSomosPadelData(true),
+                window.WhatsAppBots.checkLocalBridgeStatus({ silent: true }).catch(() => {})
+            ]);
             refreshDomInPlace();
+        },
+
+        toggleBridgeGuide(forceVal) {
+            viewState.showBridgeSetupGuide = typeof forceVal === 'boolean' ? forceVal : !viewState.showBridgeSetupGuide;
+            refreshDomInPlace();
+        },
+
+        async checkBridgeNow() {
+            if (!window.WhatsAppBots) return;
+            const st = await window.WhatsAppBots.checkLocalBridgeStatus();
+            refreshDomInPlace();
+            if (st.connected) {
+                viewState.showBridgeSetupGuide = false;
+                refreshDomInPlace();
+                toast('✅ Puente Auto-Envío conectado. Todos los mensajes se enviarán solos en segundo plano.');
+            } else if (st.qrRequired) {
+                viewState.showBridgeSetupGuide = true;
+                refreshDomInPlace();
+                toast('📱 Puente detectado: escanea el código QR una sola vez en la ventana abierta.', 'info');
+            } else {
+                viewState.showBridgeSetupGuide = true;
+                refreshDomInPlace();
+                toast('ℹ️ Puente aún no detectado. Haz doble clic en EJECUTAR_AUTOENVIO_WHATSAPP.bat.', 'info');
+            }
+        },
+
+        async launchOrFocusBridge() {
+            if (!window.WhatsAppBots) return;
+            toast('⚡ Conectando con el Puente Auto-Envío WhatsApp...', 'info');
+            const st = await window.WhatsAppBots.startOrFocusLocalBridge();
+            refreshDomInPlace();
+            if (st.connected) {
+                viewState.showBridgeSetupGuide = false;
+                refreshDomInPlace();
+                toast('✅ WhatsApp vinculado y listo para auto-enviar.');
+            } else if (st.running) {
+                toast('📱 Ventana de WhatsApp abierta. Escanea el QR una sola vez.', 'info');
+            }
+        },
+
+        async toggleAutoSendReal(enable) {
+            await window.WhatsAppBots.updateConfig({ autoSendRealWhatsApp: Boolean(enable) });
+            if (enable) {
+                const st = await window.WhatsAppBots.checkLocalBridgeStatus({ silent: true });
+                if (!st.connected && !(window.WhatsAppBots.config.liveSendingEnabled && window.WhatsAppBots.config.metaConfig?.hasServerToken)) {
+                    viewState.showBridgeSetupGuide = true;
+                }
+            }
+            refreshDomInPlace();
+            toast(
+                enable
+                    ? '🚀 Auto-Envío Real ACTIVADO: los mensajes saldrán solos sin ir a WhatsApp Web.'
+                    : '⏸️ Auto-Envío Real pausado (modo simulación solo en panel).',
+                enable ? 'success' : 'info'
+            );
+        },
+
+        async autoSendBubbleNow(convId, msgIndex) {
+            try {
+                const p = window.WhatsAppBots.autoSendExistingMessage(convId, msgIndex);
+                refreshDomInPlace();
+                const res = await p;
+                refreshDomInPlace();
+                if (res && res.ok) {
+                    toast('✅ Mensaje auto-enviado por WhatsApp en segundo plano.');
+                } else {
+                    viewState.showBridgeSetupGuide = true;
+                    refreshDomInPlace();
+                    toast(res?.error || 'Activa el Puente Auto-Envío para enviarlo solo.', 'error');
+                }
+            } catch (err) {
+                refreshDomInPlace();
+                toast(err?.message || 'Error al auto-enviar mensaje', 'error');
+            }
+        },
+
+        async autoSendCampaignItem(phoneDigits, encodedText, contactName = '') {
+            let txt = '';
+            try { txt = decodeURIComponent(encodedText || ''); } catch (_) { txt = String(encodedText || ''); }
+            toast(`⏳ Auto-enviando WhatsApp a ${contactName || phoneDigits}...`, 'info');
+            const res = await window.WhatsAppBots.dispatchRealWhatsApp(phoneDigits, txt, { contactName });
+            refreshDomInPlace();
+            if (res && res.ok) {
+                toast(`✅ WhatsApp auto-enviado a ${contactName || phoneDigits}.`);
+            } else {
+                viewState.showBridgeSetupGuide = true;
+                refreshDomInPlace();
+                toast(res?.error || 'Conecta el Puente Auto-Envío primero.', 'error');
+            }
         },
 
         setSubTab(tab) {
@@ -1649,38 +1821,71 @@
             viewState.manualDraft = val;
         },
 
-        async sendManual(event, convId, openRealWa = false) {
+        async sendManual(event, convId, sendMode = 'auto') {
             if (event) event.preventDefault();
             const input = document.getElementById('spwa-manual-input');
-            const txt = (input ? input.value : viewState.manualDraft || '').trim();
+            const txt = ((input && input.value.trim()) ? input.value : (viewState.manualDraft || '')).trim();
             if (!txt) {
                 toast('Escribe un mensaje primero.', 'error');
                 return;
             }
             const conv = window.WhatsAppBots.conversations.find(c => c.id === convId);
             viewState.manualDraft = '';
-            await window.WhatsAppBots.sendManualMessage(convId, txt);
+
+            if (sendMode === 'web') {
+                await window.WhatsAppBots.sendManualMessage(convId, txt, { skipAutoSend: true });
+                refreshDomInPlace();
+                if (conv && conv.phoneDigits) {
+                    const url = window.WhatsAppBots.buildDirectWhatsAppUrl(conv.phoneDigits, txt);
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                }
+                return;
+            }
+
+            const wantAuto = sendMode === 'auto' || sendMode === true;
+            const sendPromise = window.WhatsAppBots.sendManualMessage(convId, txt, {
+                forceAutoSend: wantAuto,
+                skipAutoSend: !wantAuto
+            });
+            refreshDomInPlace();
+            const sentMsg = await sendPromise;
             refreshDomInPlace();
 
-            if (openRealWa && conv && conv.phoneDigits) {
-                const url = window.WhatsAppBots.buildDirectWhatsAppUrl(conv.phoneDigits, txt);
-                window.open(url, '_blank', 'noopener,noreferrer');
+            if (wantAuto) {
+                if (sentMsg?.autoSent) {
+                    toast('✅ Mensaje auto-enviado directamente al WhatsApp del jugador.');
+                } else if (sentMsg?.deliveryError) {
+                    viewState.showBridgeSetupGuide = true;
+                    refreshDomInPlace();
+                    toast(sentMsg.deliveryError, 'error');
+                }
+            } else {
+                toast('💾 Mensaje registrado en el panel interno.');
             }
         },
 
-        async approveDraft(convId, openRealWa = false) {
+        async approveDraft(convId, sendMode = 'auto') {
             const editor = document.getElementById('spwa-suggestion-editor');
             const edited = editor ? editor.value : null;
-            const conv = window.WhatsAppBots.conversations.find(c => c.id === convId);
-            const sentMsg = await window.WhatsAppBots.approveSuggestion(convId, edited);
+            const wantAuto = sendMode === 'auto' || sendMode === true;
+            const approvePromise = window.WhatsAppBots.approveSuggestion(convId, edited, {
+                forceAutoSend: wantAuto,
+                skipAutoSend: !wantAuto
+            });
+            refreshDomInPlace();
+            const sentMsg = await approvePromise;
             refreshDomInPlace();
 
-            if (openRealWa && conv && conv.phoneDigits && sentMsg) {
-                const url = window.WhatsAppBots.buildDirectWhatsAppUrl(conv.phoneDigits, sentMsg.text);
-                window.open(url, '_blank', 'noopener,noreferrer');
-                toast('📲 Respuesta aprobada y abierta en WhatsApp Real hacia el jugador.');
+            if (wantAuto) {
+                if (sentMsg?.autoSent) {
+                    toast('✅ Respuesta aprobada y auto-enviada sola al WhatsApp del jugador.');
+                } else {
+                    viewState.showBridgeSetupGuide = true;
+                    refreshDomInPlace();
+                    toast(sentMsg?.deliveryError || 'Guardada en chat. Activa el Puente Auto-Envío para que salga sola.', 'error');
+                }
             } else {
-                toast('✅ Respuesta aprobada y registrada en el chat.');
+                toast('✅ Respuesta aprobada y guardada solo en el panel.');
             }
         },
 
@@ -1708,7 +1913,10 @@
         },
 
         async fireQuickSimulation(idx) {
-            viewState.simMessageText = QUICK_SIM_MESSAGES[idx] || QUICK_SIM_MESSAGES[0];
+            const msg = QUICK_SIM_MESSAGES[idx] || QUICK_SIM_MESSAGES[0];
+            viewState.simMessageText = msg;
+            const textEl = document.getElementById('spwa-sim-text');
+            if (textEl) textEl.value = msg;
             await this.sendSimulatedInbound();
         },
 
@@ -1717,9 +1925,9 @@
             const phoneEl = document.getElementById('spwa-sim-phone');
             const textEl = document.getElementById('spwa-sim-text');
 
-            const name = (nameEl ? nameEl.value : viewState.simCustomName || 'Jugador Prueba').trim();
-            const phone = (phoneEl ? phoneEl.value : viewState.simCustomPhone || '+34 612 34 51 01').trim();
-            const text = (textEl ? textEl.value : viewState.simMessageText || '').trim();
+            const name = ((nameEl && nameEl.value.trim()) ? nameEl.value : (viewState.simCustomName || 'Jugador Prueba')).trim();
+            const phone = ((phoneEl && phoneEl.value.trim()) ? phoneEl.value : (viewState.simCustomPhone || '+34 612 34 51 01')).trim();
+            const text = ((textEl && textEl.value.trim()) ? textEl.value : (viewState.simMessageText || '')).trim();
             if (!text) {
                 toast('Escribe o pulsa una pregunta rápida para probar la IA.', 'error');
                 return;
@@ -1730,12 +1938,13 @@
             refreshDomInPlace();
 
             try {
+                const isRealSelected = Boolean(viewState.simSelectedPlayerId);
                 const res = await window.WhatsAppBots.receiveInboundMessage({
                     playerId: viewState.simSelectedPlayerId || null,
                     phone,
                     contactName: name,
                     text,
-                    isSimulated: true
+                    isSimulated: !isRealSelected
                 });
                 viewState.isGenerating = false;
                 if (res?.conversation) {
@@ -1745,9 +1954,18 @@
                 if (res?.deduplicated) {
                     toast('🛡️ Mensaje duplicado bloqueado por protección anti-bucle.', 'info');
                 } else if (res?.action === 'draft_prepared') {
-                    toast('📝 Respuesta preparada por la IA lista para aprobar o enviar a WhatsApp Real.');
+                    toast('📝 Propuesta IA lista: pulsa "Aprobar y Auto-Enviar Solo" (o cambia arriba a Modo ⚡ Automático para no pedir confirmación).');
                 } else if (res?.action === 'auto_replied' || res?.action === 'auto_replied_gdpr') {
-                    toast('⚡ Agente IA respondió con datos reales de la App.');
+                    const lastOut = [...(res.conversation?.messages || [])].reverse().find(m => m.direction === 'outbound');
+                    if (lastOut?.autoSent) {
+                        toast('✅ Agente IA respondió y AUTO-ENVIÓ el WhatsApp al jugador en segundo plano.');
+                    } else if (lastOut?.deliveryError && isRealSelected) {
+                        viewState.showBridgeSetupGuide = true;
+                        refreshDomInPlace();
+                        toast(`⚡ Respuesta IA generada. ${lastOut.deliveryError}`, 'info');
+                    } else {
+                        toast('⚡ Agente IA respondió con datos reales de la App.');
+                    }
                 }
             } catch (e) {
                 viewState.isGenerating = false;

@@ -133,14 +133,17 @@ Tus funciones:
         businessPhone: OFFICIAL_BUSINESS_PHONE,
         businessPhoneDigits: OFFICIAL_BUSINESS_PHONE_DIGITS,
         globalAiEnabled: true,
-        operationMode: 'supervised', // 'manual' | 'supervised' | 'automatic'
+        operationMode: 'automatic', // 'manual' | 'supervised' | 'automatic' (Automático por defecto: trabaja solo)
+        autonomousDefaultApplied: true,
         defaultAgentId: 'wa_atencion',
         autoRouteByIntent: true,
         aiProvider: 'auto', // 'auto' | 'gemini' | 'ollama' | 'local_nlu'
         ollamaBaseUrl: 'http://localhost:11434',
         ollamaModel: 'llama3.1:8b',
         environmentMode: 'sandbox', // 'sandbox' (€0 pruebas) | 'production' (Meta Cloud API)
-        liveSendingEnabled: false,  // BLOQUEO DE SEGURIDAD FASE DESARROLLO: nunca envía mensajes reales sin activación explícita
+        liveSendingEnabled: false,  // Meta Cloud API 24/7
+        autoSendRealWhatsApp: true, // Auto-envío real directo sin abrir pestañas de WhatsApp Web
+        localBridgeUrl: 'http://127.0.0.1:8766',
         metaConfig: {
             phoneNumberId: '',
             wabaId: '',
@@ -233,6 +236,13 @@ Tus funciones:
         return `+${norm}`;
     }
 
+    const DEMO_SEED_PHONES = new Set(['34612345101', '34655889202', '34677112303']);
+
+    function isDemoPhone(digits) {
+        const clean = String(digits || '').replace(/[^\d]/g, '');
+        return !clean || DEMO_SEED_PHONES.has(clean);
+    }
+
     function uid(prefix = 'wa') {
         return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     }
@@ -266,21 +276,52 @@ Tus funciones:
             this.listeners = [];
             this._rateWindowByPhone = new Map();
             this._recentInboundHashes = new Map();
+            this.bridgeStatus = {
+                checked: false,
+                running: false,
+                connected: false,
+                qrRequired: false,
+                canAutoStartFromServer: false,
+                state: 'unknown',
+                sentCount: 0,
+                lastError: null
+            };
 
             // Inicializar conversaciones simuladas de demostración si está vacío (Fase 1-5 sin coste externo)
             if (!Array.isArray(this.conversations) || this.conversations.length === 0) {
                 this._seedInitialSandboxConversations();
+            } else {
+                // Sanear conversaciones reales guardadas previamente como isSimulated: true
+                this.conversations.forEach(c => {
+                    if (c && !isDemoPhone(c.phoneDigits) && (c.playerId || !String(c.contactName || '').includes('(Simulación)'))) {
+                        c.isDemoContact = false;
+                        c.isSimulated = false;
+                    } else if (c) {
+                        c.isDemoContact = true;
+                    }
+                });
             }
+
+            // Sondear puente local de auto-envío en segundo plano sin bloquear carga
+            setTimeout(() => {
+                this.checkLocalBridgeStatus().catch(() => {});
+            }, 350);
         }
 
         _mergeConfig(saved) {
             const base = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
             if (!saved || typeof saved !== 'object') return base;
+            // Migración única a modo automático para que trabaje solo sin pedir aprobación manual por defecto
+            const migratedMode = saved.autonomousDefaultApplied
+                ? (saved.operationMode || 'automatic')
+                : 'automatic';
             return {
                 ...base,
                 ...saved,
-                businessPhone: saved.businessPhone || OFFICIAL_BUSINESS_PHONE,
-                businessPhoneDigits: normalizePhone(saved.businessPhone || OFFICIAL_BUSINESS_PHONE) || OFFICIAL_BUSINESS_PHONE_DIGITS,
+                operationMode: migratedMode,
+                autonomousDefaultApplied: true,
+                businessPhone: OFFICIAL_BUSINESS_PHONE,
+                businessPhoneDigits: OFFICIAL_BUSINESS_PHONE_DIGITS,
                 metaConfig: { ...base.metaConfig, ...(saved.metaConfig || {}) },
                 limits: { ...base.limits, ...(saved.limits || {}) }
             };
@@ -897,7 +938,8 @@ Tus funciones:
                     phoneDigits: digits,
                     phoneDisplay: digits ? pl.phoneDisplay : 'Sin teléfono en ficha',
                     contactName: pl.name,
-                    isSimulated: !this.config.liveSendingEnabled,
+                    isSimulated: false,
+                    isDemoContact: false,
                     playerId: pl.id,
                     playerSnapshot: { ...pl },
                     assignedAgentId: agentId || this.config.defaultAgentId || 'wa_comunidad',
@@ -918,6 +960,8 @@ Tus funciones:
             } else {
                 conv.playerId = pl.id;
                 conv.contactName = pl.name;
+                conv.isSimulated = false;
+                conv.isDemoContact = false;
                 conv.playerSnapshot = { ...pl };
                 if (digits) {
                     conv.phoneDigits = digits;
@@ -931,6 +975,246 @@ Tus funciones:
             this._syncConversationToFirestore(conv);
             this._notify();
             return conv;
+        }
+
+        isRealRecipientConversation(conv) {
+            if (!conv || !conv.phoneDigits) return false;
+            if (conv.isDemoContact === true || isDemoPhone(conv.phoneDigits)) return false;
+            return isValidRealPhone(conv.phoneDigits);
+        }
+
+        async _fetchJsonWithTimeout(url, options = {}, timeoutMs = 2200) {
+            let controller = null;
+            let timer = null;
+            const opts = { ...options };
+            if (typeof AbortController !== 'undefined') {
+                controller = new AbortController();
+                opts.signal = controller.signal;
+                timer = setTimeout(() => controller.abort(), timeoutMs);
+            }
+            try {
+                const res = await fetch(url, opts);
+                if (timer) clearTimeout(timer);
+                const data = await res.json().catch(() => ({}));
+                return { ok: res.ok, status: res.status, data };
+            } catch (err) {
+                if (timer) clearTimeout(timer);
+                throw err;
+            }
+        }
+
+        async checkLocalBridgeStatus({ silent = false } = {}) {
+            const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
+            try {
+                const resp = await this._fetchJsonWithTimeout(`${base}/api/whatsapp/status`, { method: 'GET' }, 1800);
+                if (resp.ok && resp.data) {
+                    this.bridgeStatus = {
+                        checked: true,
+                        running: resp.data.running !== false,
+                        connected: Boolean(resp.data.connected),
+                        qrRequired: Boolean(resp.data.qrRequired),
+                        canAutoStartFromServer: false,
+                        state: resp.data.state || (resp.data.connected ? 'ready' : 'starting'),
+                        sentCount: Number(resp.data.sentCount || 0),
+                        browserName: resp.data.browserName || '',
+                        lastError: resp.data.lastError || null
+                    };
+                    if (!silent) this._notify();
+                    return this.bridgeStatus;
+                }
+            } catch (_) {
+                // Si se está sirviendo desde server.py (localhost:8000), comprobar si server.py puede autolanzarlo
+                const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+                if (isLocalHost) {
+                    try {
+                        const srvResp = await this._fetchJsonWithTimeout('/api/whatsapp/status', { method: 'GET' }, 1500);
+                        if (srvResp.ok && srvResp.data) {
+                            this.bridgeStatus = {
+                                checked: true,
+                                running: Boolean(srvResp.data.running),
+                                connected: Boolean(srvResp.data.connected),
+                                qrRequired: Boolean(srvResp.data.qrRequired),
+                                canAutoStartFromServer: Boolean(srvResp.data.canAutoStartFromServer),
+                                state: srvResp.data.state || 'offline',
+                                sentCount: Number(srvResp.data.sentCount || 0),
+                                lastError: null
+                            };
+                            if (!silent) this._notify();
+                            return this.bridgeStatus;
+                        }
+                    } catch (_) {}
+                }
+            }
+
+            this.bridgeStatus = {
+                checked: true,
+                running: false,
+                connected: false,
+                qrRequired: false,
+                canAutoStartFromServer: false,
+                state: 'offline',
+                sentCount: 0,
+                lastError: null
+            };
+            if (!silent) this._notify();
+            return this.bridgeStatus;
+        }
+
+        async startOrFocusLocalBridge() {
+            const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
+            const current = await this.checkLocalBridgeStatus({ silent: true });
+
+            if (current.running) {
+                try {
+                    await this._fetchJsonWithTimeout(`${base}/api/whatsapp/focus`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: '{}'
+                    }, 3500);
+                } catch (_) {}
+                return this.checkLocalBridgeStatus();
+            }
+
+            const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+            if (isLocalHost) {
+                try {
+                    await this._fetchJsonWithTimeout('/api/whatsapp/start', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: '{}'
+                    }, 10000);
+                    return this.checkLocalBridgeStatus();
+                } catch (_) {}
+            }
+
+            this._notify();
+            return this.bridgeStatus;
+        }
+
+        async dispatchRealWhatsApp(phoneRaw, text, { contactName = '' } = {}) {
+            const digits = normalizePhone(phoneRaw);
+            const cleanText = String(text || '').trim();
+            if (!digits) {
+                return { ok: false, code: 'INVALID_PHONE', error: 'El contacto no tiene un número móvil válido.' };
+            }
+            if (isDemoPhone(digits)) {
+                return { ok: false, code: 'DEMO_CONTACT', error: 'Contacto ficticio de demostración (no se envía WhatsApp real).' };
+            }
+            if (!cleanText) {
+                return { ok: false, code: 'EMPTY_TEXT', error: 'El texto del mensaje está vacío.' };
+            }
+
+            // 1. Intentar Puente Local Automático en 2º plano (0,00 € · Sin abrir pestañas de WhatsApp Web)
+            const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
+            const payloadStr = JSON.stringify({
+                phone: digits,
+                text: cleanText,
+                contactName: String(contactName || '').trim()
+            });
+
+            let bridgeErr = null;
+            try {
+                const resp = await this._fetchJsonWithTimeout(`${base}/api/whatsapp/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: payloadStr
+                }, 46000);
+
+                if (resp.data && resp.data.ok) {
+                    this.bridgeStatus = {
+                        ...this.bridgeStatus,
+                        checked: true,
+                        running: true,
+                        connected: true,
+                        qrRequired: false,
+                        state: 'ready',
+                        sentCount: (this.bridgeStatus.sentCount || 0) + 1
+                    };
+                    this.logAudit('WA_AUTO_SENT', `WhatsApp auto-enviado en 2º plano a ${contactName || formatPhoneDisplay(digits)}`, 'Auto-Bridge 0€', 'info');
+                    return {
+                        ok: true,
+                        transport: 'local_whatsapp_bridge',
+                        messageId: resp.data.messageId || uid('wabridge')
+                    };
+                }
+                if (resp.data && resp.data.error) {
+                    bridgeErr = {
+                        code: resp.data.code || 'BRIDGE_ERROR',
+                        error: resp.data.error
+                    };
+                    if (resp.data.code === 'QR_REQUIRED') {
+                        this.bridgeStatus.running = true;
+                        this.bridgeStatus.connected = false;
+                        this.bridgeStatus.qrRequired = true;
+                        this.bridgeStatus.state = 'qr_required';
+                    }
+                }
+            } catch (_) {
+                // Si estamos en localhost:8000 (ABRIR_APP.bat), server.py puede autolanzar el puente y enviar
+                const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+                if (isLocalHost) {
+                    try {
+                        const srvSend = await this._fetchJsonWithTimeout('/api/whatsapp/send', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: payloadStr
+                        }, 50000);
+                        if (srvSend.data && srvSend.data.ok) {
+                            await this.checkLocalBridgeStatus({ silent: true });
+                            this.logAudit('WA_AUTO_SENT', `WhatsApp auto-enviado vía servidor local a ${contactName || formatPhoneDisplay(digits)}`, 'Auto-Bridge 0€', 'info');
+                            return {
+                                ok: true,
+                                transport: 'local_whatsapp_bridge',
+                                messageId: srvSend.data.messageId || uid('wabridge')
+                            };
+                        }
+                        if (srvSend.data && srvSend.data.error) {
+                            bridgeErr = {
+                                code: srvSend.data.code || 'BRIDGE_ERROR',
+                                error: srvSend.data.error
+                            };
+                        }
+                    } catch (_) {}
+                }
+            }
+
+            // 2. Fallback / Alternativa Cloud 24/7: Meta WhatsApp Cloud API Oficial (si está activa)
+            if ((this.config.liveSendingEnabled === true || this.config.metaConfig?.hasServerToken) && window.firebase && typeof window.firebase.functions === 'function') {
+                try {
+                    const sendFn = window.firebase.functions().httpsCallable('sendWhatsAppCloudMessage');
+                    const resp = await sendFn({
+                        to: digits,
+                        type: 'text',
+                        text: cleanText
+                    });
+                    if (resp?.data?.messageId) {
+                        this.logAudit('META_AUTO_SENT', `WhatsApp enviado vía Meta Cloud API a ${contactName || formatPhoneDisplay(digits)}`, 'Meta Cloud API', 'info');
+                        return {
+                            ok: true,
+                            transport: 'meta_cloud_api',
+                            messageId: resp.data.messageId
+                        };
+                    }
+                } catch (err) {
+                    this.logAudit('META_SEND_ERROR', `Fallo Meta Cloud API hacia ${formatPhoneDisplay(digits)}: ${err?.message || err}`, 'Meta Cloud API', 'error');
+                    if (!bridgeErr) {
+                        bridgeErr = {
+                            code: 'META_API_ERROR',
+                            error: `Meta Cloud API falló: ${err?.message || err}`
+                        };
+                    }
+                }
+            }
+
+            if (bridgeErr) {
+                return { ok: false, code: bridgeErr.code, error: bridgeErr.error };
+            }
+
+            return {
+                ok: false,
+                code: 'BRIDGE_OFFLINE',
+                error: 'Puente Auto-Envío desconectado. Ejecuta EJECUTAR_AUTOENVIO_WHATSAPP.bat (o configura Meta Cloud API) para que se envíe solo en segundo plano.'
+            };
         }
 
         /**
@@ -1569,7 +1853,8 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             contactName = '',
             text = '',
             messageId = null,
-            isSimulated = true
+            isSimulated = true,
+            skipExternalSend = false
         } = {}) {
             const cleanText = String(text || '').trim();
             if (!cleanText) throw new Error('El mensaje entrante está vacío.');
@@ -1596,6 +1881,7 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
                 normalizePhone(c.phoneDigits) === phoneDigits
             );
             const matchedPlayer = explicitPlayer || this.appData.playersByPhone.get(phoneDigits) || null;
+            const isRealTarget = !isDemoPhone(phoneDigits) && (Boolean(matchedPlayer) || !isSimulated);
 
             if (!conv) {
                 conv = {
@@ -1603,7 +1889,8 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
                     phoneDigits,
                     phoneDisplay: formatPhoneDisplay(phoneDigits),
                     contactName: matchedPlayer ? matchedPlayer.name : (contactName || `Jugador ${formatPhoneDisplay(phoneDigits)}`),
-                    isSimulated: Boolean(isSimulated),
+                    isSimulated: !isRealTarget,
+                    isDemoContact: !isRealTarget,
                     playerId: matchedPlayer ? matchedPlayer.id : null,
                     assignedAgentId: this.config.defaultAgentId || 'wa_atencion',
                     aiEnabled: true,
@@ -1620,8 +1907,14 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
                     messages: []
                 };
                 this.conversations.unshift(conv);
-            } else if (matchedPlayer && !conv.playerId) {
-                conv.playerId = matchedPlayer.id;
+            } else {
+                if (matchedPlayer && !conv.playerId) {
+                    conv.playerId = matchedPlayer.id;
+                }
+                if (isRealTarget) {
+                    conv.isSimulated = false;
+                    conv.isDemoContact = false;
+                }
             }
 
             const nowIso = new Date().toISOString();
@@ -1740,7 +2033,8 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
                 senderName: `${agentObj.emoji} ${agentObj.shortName} (IA)`,
                 agentId: agentObj.id,
                 provider: generated.provider,
-                isSimulated
+                isSimulated,
+                skipAutoSend: skipExternalSend === true
             });
 
             // Si pidió ayuda humana, pausamos IA en este hilo tras confirmar que avisamos a Alex
@@ -1755,40 +2049,23 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             const clean = String(text || '').trim();
             if (!clean) return null;
 
-            let deliveryStatus = 'read'; // En Sandbox simulamos entrega y lectura realista
-            let remoteMessageId = uid('out');
-
-            // Si el usuario activara explícitamente producción en Fase 6 y la conversación NO es simulada:
-            if (this.config.environmentMode === 'production' && this.config.liveSendingEnabled === true && !conv.isSimulated) {
-                if (window.firebase && typeof window.firebase.functions === 'function') {
-                    try {
-                        const sendFn = window.firebase.functions().httpsCallable('sendWhatsAppCloudMessage');
-                        const resp = await sendFn({
-                            to: conv.phoneDigits,
-                            type: 'text',
-                            text: clean
-                        });
-                        if (resp?.data?.messageId) {
-                            remoteMessageId = resp.data.messageId;
-                            deliveryStatus = 'sent';
-                        }
-                    } catch (err) {
-                        deliveryStatus = 'failed';
-                        this.logAudit('META_SEND_ERROR', `Fallo enviando a ${conv.phoneDisplay}: ${err?.message || err}`, 'Meta Cloud API', 'error');
-                    }
-                }
-            }
+            const isRealTarget = this.isRealRecipientConversation(conv);
+            const shouldAutoSend = meta.forceAutoSend === true
+                || (meta.skipAutoSend !== true && this.config.autoSendRealWhatsApp !== false && isRealTarget);
 
             const outMsg = {
-                id: remoteMessageId,
+                id: uid('out'),
                 direction: 'outbound',
                 senderName: meta.senderName || '👤 Admin Somos Pádel',
                 agentId: meta.agentId || null,
                 provider: meta.provider || 'manual_human',
                 text: clean,
                 timestamp: new Date().toISOString(),
-                status: deliveryStatus,
-                isSimulated: conv.isSimulated || !this.config.liveSendingEnabled
+                status: shouldAutoSend ? 'sending' : 'read',
+                autoSent: false,
+                transport: shouldAutoSend ? 'dispatching' : 'panel_only',
+                deliveryError: null,
+                isSimulated: !isRealTarget
             };
 
             conv.messages.push(outMsg);
@@ -1807,10 +2084,67 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             this._persistAll();
             this._syncConversationToFirestore(conv);
             this._notify();
+
+            if (shouldAutoSend) {
+                const dispatchRes = await this.dispatchRealWhatsApp(conv.phoneDigits, clean, {
+                    contactName: conv.contactName
+                });
+                if (dispatchRes.ok) {
+                    outMsg.id = dispatchRes.messageId || outMsg.id;
+                    outMsg.status = 'delivered';
+                    outMsg.autoSent = true;
+                    outMsg.transport = dispatchRes.transport;
+                    outMsg.deliveryError = null;
+                    outMsg.deliveryCode = null;
+                } else {
+                    outMsg.status = dispatchRes.code === 'INVALID_WHATSAPP_NUMBER' ? 'failed' : 'pending_bridge';
+                    outMsg.autoSent = false;
+                    outMsg.transport = 'none';
+                    outMsg.deliveryError = dispatchRes.error || 'No se pudo auto-enviar';
+                    outMsg.deliveryCode = dispatchRes.code || 'SEND_ERROR';
+                }
+                this._persistAll();
+                this._syncConversationToFirestore(conv);
+                this._notify();
+            }
+
             return outMsg;
         }
 
-        async sendManualMessage(convId, text) {
+        async autoSendExistingMessage(convId, msgIndex) {
+            const conv = this.conversations.find(c => c.id === convId);
+            const msg = conv?.messages?.[msgIndex];
+            if (!conv || !msg) throw new Error('Mensaje no encontrado en la conversación.');
+            if (!conv.phoneDigits) throw new Error('Este jugador no tiene teléfono móvil válido.');
+
+            msg.status = 'sending';
+            msg.deliveryError = null;
+            this._notify();
+
+            const res = await this.dispatchRealWhatsApp(conv.phoneDigits, msg.text, {
+                contactName: conv.contactName
+            });
+
+            if (res.ok) {
+                msg.status = 'delivered';
+                msg.autoSent = true;
+                msg.transport = res.transport;
+                msg.deliveryError = null;
+                msg.deliveryCode = null;
+            } else {
+                msg.status = res.code === 'INVALID_WHATSAPP_NUMBER' ? 'failed' : 'pending_bridge';
+                msg.autoSent = false;
+                msg.deliveryError = res.error;
+                msg.deliveryCode = res.code;
+            }
+
+            this._persistAll();
+            this._syncConversationToFirestore(conv);
+            this._notify();
+            return res;
+        }
+
+        async sendManualMessage(convId, text, options = {}) {
             const conv = this.conversations.find(c => c.id === convId);
             if (!conv) throw new Error('Conversación no encontrada.');
             const clean = String(text || '').trim();
@@ -1820,11 +2154,13 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             return this._appendOutboundReply(conv, clean, {
                 senderName: '👤 Alex · Somos Pádel',
                 agentId: null,
-                provider: 'manual_human'
+                provider: 'manual_human',
+                forceAutoSend: options.forceAutoSend === true,
+                skipAutoSend: options.skipAutoSend === true
             });
         }
 
-        async approveSuggestion(convId, editedText = null) {
+        async approveSuggestion(convId, editedText = null, options = {}) {
             const conv = this.conversations.find(c => c.id === convId);
             if (!conv || !conv.pendingSuggestion) throw new Error('No hay respuesta pendiente de aprobar.');
             const sug = conv.pendingSuggestion;
@@ -1833,7 +2169,9 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             return this._appendOutboundReply(conv, finalTxt, {
                 senderName: `${ag.emoji} ${ag.shortName} (Aprobado)`,
                 agentId: ag.id,
-                provider: sug.provider
+                provider: sug.provider,
+                forceAutoSend: options.forceAutoSend === true,
+                skipAutoSend: options.skipAutoSend === true
             });
         }
 
@@ -2165,6 +2503,154 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             await this._syncConfigToFirestore();
             this._notify();
             return { ok: true, metadataOnly: true };
+        }
+
+        // =========================================================================
+        // 11. VIGILANTE AUTÓNOMO EN VIVO (INTERNET FIRESTORE + PUENTE + SIMULADOR)
+        // =========================================================================
+        startAutonomousWatchers() {
+            if (this._watchersStarted) return;
+            this._watchersStarted = true;
+            this.simAutopilotRunning = false;
+            this._simAutopilotTimer = null;
+            this._simTurnCursor = 0;
+
+            // 1. Escuchar conversaciones reales entrantes desde Firestore (Webhook Meta Cloud API 24/7 en Internet)
+            if (window.db && typeof window.db.collection === 'function') {
+                try {
+                    const colRef = window.db.collection('whatsapp_conversations');
+                    if (typeof colRef.onSnapshot === 'function') {
+                        this._firestoreUnsub = colRef.limit(50).onSnapshot((snap) => {
+                            let changed = false;
+                            (snap.docs || []).forEach(doc => {
+                                const d = doc.data ? (doc.data() || {}) : {};
+                                if (!d.phoneDigits) return;
+                                const existing = this.conversations.find(c => c.id === doc.id || c.phoneDigits === d.phoneDigits);
+                                if (!existing) {
+                                    this.conversations.unshift({
+                                        id: doc.id,
+                                        phoneDigits: d.phoneDigits,
+                                        phoneDisplay: formatPhoneDisplay(d.phoneDigits),
+                                        contactName: d.contactName || formatPhoneDisplay(d.phoneDigits),
+                                        isSimulated: Boolean(d.isSimulated),
+                                        isDemoContact: false,
+                                        playerId: d.playerId || null,
+                                        assignedAgentId: d.assignedAgentId || this.config.defaultAgentId || 'wa_atencion',
+                                        aiEnabled: d.aiEnabled !== false,
+                                        unreadCount: Number(d.unreadCount || 0),
+                                        needsHuman: Boolean(d.needsHuman),
+                                        awaitingApproval: Boolean(d.awaitingApproval),
+                                        tags: Array.isArray(d.tags) ? d.tags : ['WhatsApp Live'],
+                                        consentStatus: d.consentStatus || 'granted',
+                                        lastMessageAt: d.lastMessageAt || new Date().toISOString(),
+                                        lastMessagePreview: d.lastMessagePreview || '',
+                                        pendingSuggestion: null,
+                                        memoryNotes: [],
+                                        messages: Array.isArray(d.recentMessages) ? d.recentMessages : []
+                                    });
+                                    changed = true;
+                                } else if (Array.isArray(d.recentMessages) && d.recentMessages.length > (existing.messages || []).length) {
+                                    existing.messages = d.recentMessages;
+                                    existing.lastMessageAt = d.lastMessageAt || existing.lastMessageAt;
+                                    existing.lastMessagePreview = d.lastMessagePreview || existing.lastMessagePreview;
+                                    changed = true;
+                                }
+                            });
+                            if (changed) {
+                                this._relinkConversationsToPlayers();
+                                this._persistAll();
+                                this._notify();
+                            }
+                        }, () => {});
+                    }
+                } catch (_) {}
+            }
+
+            // 2. Polling ligero de mensajes entrantes reales desde el Puente Local (+34 694 58 48 26) si está activo
+            this._bridgeInboundTimer = setInterval(async () => {
+                if (!this.config.globalAiEnabled || !this.bridgeStatus?.connected) return;
+                const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
+                try {
+                    const resp = await this._fetchJsonWithTimeout(`${base}/api/whatsapp/inbound`, { method: 'GET' }, 2500);
+                    const items = Array.isArray(resp?.data?.messages) ? resp.data.messages : [];
+                    for (const item of items) {
+                        if (!item || !item.phone || !item.text) continue;
+                        await this.receiveInboundMessage({
+                            phone: item.phone,
+                            contactName: item.contactName || '',
+                            text: item.text,
+                            messageId: item.id || null,
+                            isSimulated: false
+                        });
+                    }
+                } catch (_) {}
+            }, 6500);
+        }
+
+        /**
+         * Ejecuta un turno autónomo del Simulador en vivo usando jugadores y eventos reales de Firestore
+         * (Sin enviar WhatsApp real al móvil del jugador para poder ver trabajar sola a la IA en somospadel.eu con 0 € y 0 molestias)
+         */
+        async runAutonomousSimulatorStep() {
+            if (!this.appData.loaded) {
+                await this.syncSomosPadelData();
+            }
+
+            const realisticQuestions = [
+                '¡Buenas! ¿Qué americanas tenéis abiertas esta semana y cuántas plazas libres quedan?',
+                'Hola! ¿Cuántos partidos y puntos ELO llevo registrados ahora mismo en mi ficha?',
+                '¡Hola! ¿Tenéis algún entreno abierto próximamente y cómo me apunto?',
+                'Buenas tardes, ¿cómo funciona la inscripción en la web y cuánto cuesta la partida?',
+                '¡Hola equipo! Me han hablado muy bien de Somos Pádel en Barcelona, ¿qué actividades me recomendáis para mi nivel?'
+            ];
+
+            const realPool = this.appData.players.filter(p => p.hasValidPhone);
+            const idx = this._simTurnCursor++;
+            const question = realisticQuestions[idx % realisticQuestions.length];
+
+            let targetPlayer = null;
+            let phone = '+34 612 34 51 01';
+            let name = 'Miguel Ángel Roca (Simulación)';
+
+            if (realPool.length > 0) {
+                targetPlayer = realPool[idx % realPool.length];
+                phone = targetPlayer.phoneDigits;
+                name = targetPlayer.name;
+            }
+
+            const res = await this.receiveInboundMessage({
+                playerId: targetPlayer ? targetPlayer.id : null,
+                phone,
+                contactName: name,
+                text: question,
+                messageId: uid('autosim'),
+                isSimulated: true,
+                skipExternalSend: true // Simulación visual 100% segura en Internet sin molestar al móvil real del jugador
+            });
+
+            return res;
+        }
+
+        toggleSimulatorAutopilot(enable) {
+            const shouldRun = typeof enable === 'boolean' ? enable : !this.simAutopilotRunning;
+            if (this._simAutopilotTimer) {
+                clearInterval(this._simAutopilotTimer);
+                this._simAutopilotTimer = null;
+            }
+            this.simAutopilotRunning = shouldRun;
+            if (shouldRun) {
+                // Asegurar Modo Automático e IA Global activa para que responda sola
+                if (!this.config.globalAiEnabled || this.config.operationMode !== 'automatic') {
+                    this.updateConfig({ globalAiEnabled: true, operationMode: 'automatic' });
+                }
+                this.runAutonomousSimulatorStep().catch(() => {});
+                this._simAutopilotTimer = setInterval(() => {
+                    if (!this.simAutopilotRunning) return;
+                    this.runAutonomousSimulatorStep().catch(() => {});
+                }, 8500);
+            }
+            this._notify();
+            return this.simAutopilotRunning;
         }
     }
 
