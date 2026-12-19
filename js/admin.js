@@ -508,8 +508,8 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
             scripts: [
                 'js/core/CommunitySomos20Engine.js?v=20261218_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V29_VARIETY_CLEARALL_WA_REAL_SEARCH',
                 'js/modules/community-pixel-office.js?v=20261216_C20_V24_PADEL_MATCH',
-                'js/core/WhatsAppBotsEngine.js?v=20261219_WA_AUTOSEND_V3',
-                'js/modules/admin-whatsapp-bots.js?v=20261219_WA_AUTOSEND_V3',
+                'js/core/WhatsAppBotsEngine.js?v=20261219_WA_AUTONOMOUS_V5',
+                'js/modules/admin-whatsapp-bots.js?v=20261219_WA_AUTONOMOUS_V5',
                 'js/modules/admin-community-somos20.js?v=20261218_C20_V16_GEMINI_PUSH_GATE_V1_OFFICE_V29_VARIETY_CLEARALL_WA_REAL_SEARCH'
             ]
         },
