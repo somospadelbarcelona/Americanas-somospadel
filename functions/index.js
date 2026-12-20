@@ -3535,6 +3535,161 @@ exports.sendWhatsAppCloudMessage = functions.https.onCall(async (data, context) 
 });
 
 /**
+ * Genera y envía respuesta automática 24/7 en la nube (Server-Side) para el +34 694 58 48 26
+ * usando los datos reales de Firestore (players, americanas, entrenos) y Gemini Free Tier / Motor Nativo.
+ */
+async function generateAndSendAutonomousCloudReply({ fromDigits, profileName, textBody, isOptOut, creds, convRef }) {
+    if (!creds || !creds.accessToken || !creds.phoneNumberId) return;
+
+    const [sysCfgSnap, convSnap] = await Promise.all([
+        db.collection('system_config').doc('whatsapp_ai_config').get(),
+        convRef.get()
+    ]);
+    const sysCfg = sysCfgSnap.exists ? (sysCfgSnap.data()?.config || {}) : {};
+    const convData = convSnap.exists ? (convSnap.data() || {}) : {};
+
+    if (sysCfg.liveSendingEnabled !== true) return;
+    const aiActive = sysCfg.globalAiEnabled !== false && convData.aiEnabled !== false;
+    const mode = sysCfg.operationMode || 'automatic';
+
+    let replyText = '';
+    let agentLabel = '🤖 Atención Jugador (IA 24/7)';
+
+    if (isOptOut) {
+        replyText = `Hemos procesado tu baja inmediatamente ✅. Tu número (+${fromDigits}) ya no recibirá campañas ni avisos promocionales de Somos Pádel Barcelona conforme al RGPD. Si deseas reactivarlos en el futuro, escribe ALTA. ¡Buen pádel! 🎾`;
+        agentLabel = '🛡️ RGPD Somos Pádel';
+    } else {
+        if (!aiActive || mode === 'manual') return;
+
+        const norm = String(textBody || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const needsHuman = /(hablar con alex|hablar con persona|reembolso|devolucion|queja|reclamacion|lesion|esguince)/.test(norm);
+        if (mode === 'supervised' && needsHuman) {
+            await convRef.set({ needsHuman: true, awaitingApproval: true }, { merge: true });
+            return;
+        }
+
+        // Consultar jugador y eventos abiertos reales en Firestore
+        const [playersSnap, amSnap, entSnap, aiCfgSnap] = await Promise.all([
+            db.collection('players').limit(500).get(),
+            db.collection('americanas').where('status', '==', 'open').limit(6).get(),
+            db.collection('entrenos').where('status', '==', 'open').limit(5).get(),
+            db.collection('config').doc('ai_config').get()
+        ]);
+
+        let matchedPlayer = null;
+        playersSnap.docs.forEach(d => {
+            const p = d.data() || {};
+            const pDigits = normalizeServerPhone(p.phone || p.telefono || p.whatsapp || p.movil || '');
+            if (pDigits && pDigits === fromDigits) {
+                matchedPlayer = {
+                    id: d.id,
+                    name: p.name || profileName,
+                    level: p.level || p.self_rate_level || 'Por definir',
+                    points: Number(p.ranking_points || p.points || 0)
+                };
+            }
+        });
+
+        const mapEv = (doc, kind) => {
+            const d = doc.data() || {};
+            const reg = Array.isArray(d.players) ? d.players.length : 0;
+            const max = Number(d.max_players || (Number(d.max_courts || 4) * 4)) || 16;
+            const free = Math.max(0, max - reg);
+            return `• [${kind}] ${d.name || kind} — ${d.date || ''} ${d.time || ''} en ${d.location || d.club || 'Barcelona'} (Nivel ${d.level || 'Abierto'}) · ${free} plazas libres — https://www.somospadel.eu/?event=${encodeURIComponent(doc.id)}#${kind === 'Entreno' ? 'entrenos' : 'americanas'}`;
+        };
+
+        const openEventsLines = [
+            ...amSnap.docs.map(d => mapEv(d, 'Americana')),
+            ...entSnap.docs.map(d => mapEv(d, 'Entreno'))
+        ];
+
+        const firstName = (matchedPlayer?.name || profileName || 'Jugador').split(' ')[0];
+        const geminiKey = aiCfgSnap.exists ? String(aiCfgSnap.data()?.gemini_api_key || '').trim() : '';
+
+        if (needsHuman) {
+            replyText = `¡Hola ${firstName}! 🙌 Soy el asistente virtual de Somos Pádel Barcelona. He marcado tu mensaje como prioritario y acabo de avisar directamente a Alex para que te atienda personalmente por aquí enseguida. 🎾💛💙`;
+            await convRef.set({ needsHuman: true, aiEnabled: false }, { merge: true });
+        } else if (geminiKey) {
+            try {
+                const prompt = `Eres el asistente virtual oficial de WhatsApp de Somos Pádel Barcelona (+34 694 58 48 26).
+Personalidad: cercana, deportiva, simpática y natural. Nunca te hagas pasar por humano. Usa máximo 2-3 emojis (🎾, 💛💙).
+PROHIBIDO inventar datos. Usa SOLO estos datos verificados:
+Jugador: ${matchedPlayer ? `${matchedPlayer.name} (Nivel ${matchedPlayer.level}, ${matchedPlayer.points} pts ELO)` : `${profileName} (No registrado aún -> invitar a https://www.somospadel.eu/)`}
+Eventos abiertos hoy:
+${openEventsLines.length ? openEventsLines.join('\n') : 'Consultar calendario actualizado en https://www.somospadel.eu/'}
+
+Mensaje del jugador: "${textBody}"
+Responde en máximo 5 líneas claras para WhatsApp:`;
+
+                const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { temperature: 0.65, maxOutputTokens: 350 }
+                    })
+                });
+                if (gRes.ok) {
+                    const gJson = await gRes.json();
+                    replyText = String(gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+                    agentLabel = '⚡ Agente IA Gemini 24/7';
+                }
+            } catch (_) {}
+        }
+
+        if (!replyText) {
+            if (/(americana|torneo|entreno|plaza|jugar)/.test(norm) && openEventsLines.length > 0) {
+                agentLabel = '🎾 Torneos (IA 24/7)';
+                replyText = `¡Hola ${firstName}! 🎾 Soy el asistente virtual de Somos Pádel Barcelona. Aquí tienes las próximas convocatorias abiertas en tiempo real:\n\n${openEventsLines.slice(0, 3).join('\n\n')}\n\n¿Te apetece apuntarte a alguna?`;
+            } else if (matchedPlayer && /(punto|ranking|elo|nivel|estadistica|partido)/.test(norm)) {
+                agentLabel = '💛💙 Comunidad (IA 24/7)';
+                replyText = `¡Hola ${firstName}! 💛💙 Soy el asistente virtual de Somos Pádel. En tu ficha oficial tienes *Nivel ${matchedPlayer.level}* y *${matchedPlayer.points} pts* en el Ranking ELO. Puedes ver los próximos cuadros en https://www.somospadel.eu/ 🎾`;
+            } else {
+                replyText = `¡Hola ${firstName}! 🎾💛💙 Soy el asistente virtual de Somos Pádel Barcelona. Tenemos ${amSnap.size} americanas y ${entSnap.size} entrenos activos en 👉 https://www.somospadel.eu/ . ¿Quieres que te pase las plazas disponibles por fecha y nivel?`;
+            }
+        }
+    }
+
+    if (!replyText) return;
+
+    const graphUrl = `https://graph.facebook.com/v21.0/${encodeURIComponent(creds.phoneNumberId)}/messages`;
+    const sendResp = await fetch(graphUrl, {
+        method: 'POST',
+        headers: {
+            'Authorization': `Bearer ${creds.accessToken}`,
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            recipient_type: 'individual',
+            to: fromDigits,
+            type: 'text',
+            text: { preview_url: true, body: replyText }
+        })
+    });
+    const sendJson = await sendResp.json().catch(() => ({}));
+    const outId = sendJson?.messages?.[0]?.id || `auto_${Date.now()}`;
+    const outIso = new Date().toISOString();
+
+    const outMsg = {
+        id: outId,
+        direction: 'outbound',
+        senderName: agentLabel,
+        text: replyText,
+        timestamp: outIso,
+        status: sendResp.ok ? 'sent' : 'failed',
+        isSimulated: false
+    };
+
+    await convRef.collection('messages').doc(outId).set(outMsg);
+    await convRef.set({
+        lastMessageAt: outIso,
+        lastMessagePreview: replyText.slice(0, 220),
+        recentMessages: admin.firestore.FieldValue.arrayUnion(outMsg)
+    }, { merge: true });
+}
+
+/**
  * HTTP Endpoint: whatsappWebhook
  * Webhook oficial para Meta WhatsApp Cloud API:
  * - GET: Verificación hub.challenge con comparación timing-safe de hub.verify_token
@@ -3644,6 +3799,16 @@ exports.whatsappWebhook = functions.https.onRequest(async (req, res) => {
                         timestamp: nowIso,
                         status: 'received',
                         isSimulated: false
+                    });
+
+                    // C) Respuesta Autónoma 24/7 en Internet desde el servidor (+34 694 58 48 26)
+                    await generateAndSendAutonomousCloudReply({
+                        fromDigits,
+                        profileName,
+                        textBody,
+                        isOptOut,
+                        creds,
+                        convRef
                     });
                 }
             }

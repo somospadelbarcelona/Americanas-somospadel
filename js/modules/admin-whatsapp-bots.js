@@ -558,7 +558,12 @@
                                 Busca cualquier jugador real de Somos Pádel para abrir su chat real o probar cómo le responde la IA
                             </h4>
                         </div>
-                        <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.toggleSimPanel(false)">Ocultar barra ▴</button>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                            <button type="button" class="c20-btn-mini" style="background:${engine.simAutopilotRunning ? '#dc2626' : '#ccff00'}; border-color:${engine.simAutopilotRunning ? '#dc2626' : '#ccff00'}; color:${engine.simAutopilotRunning ? '#ffffff' : '#0f172a'} !important; font-weight:900;" onclick="window.WhatsAppBotsUI.toggleSimAutopilot()">
+                                ${engine.simAutopilotRunning ? '⏹️ Piloto Automático EN MARCHA (Parar)' : '🤖 Hacer que trabaje SOLO (Piloto Automático)'}
+                            </button>
+                            <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.toggleSimPanel(false)">Ocultar barra ▴</button>
+                        </div>
                     </div>
 
                     <div style="display:grid; grid-template-columns:1.5fr 1fr 0.9fr; gap:10px; margin-bottom:10px; align-items:end;">
@@ -1545,11 +1550,29 @@
 
         async initData() {
             if (!window.WhatsAppBots) return;
+            if (typeof window.WhatsAppBots.startAutonomousWatchers === 'function') {
+                window.WhatsAppBots.startAutonomousWatchers();
+            }
             await Promise.all([
                 window.WhatsAppBots.syncSomosPadelData(true),
                 window.WhatsAppBots.checkLocalBridgeStatus({ silent: true }).catch(() => {})
             ]);
             refreshDomInPlace();
+        },
+
+        toggleSimAutopilot() {
+            if (!window.WhatsAppBots || typeof window.WhatsAppBots.toggleSimulatorAutopilot !== 'function') return;
+            const running = window.WhatsAppBots.toggleSimulatorAutopilot();
+            if (running && window.WhatsAppBots.conversations[0]) {
+                viewState.selectedConvId = window.WhatsAppBots.conversations[0].id;
+            }
+            refreshDomInPlace();
+            toast(
+                running
+                    ? '🤖 Piloto Automático ACTIVADO: el sistema del +34 694 58 48 26 está atendiendo y respondiendo SOLO con datos reales.'
+                    : '⏸️ Piloto Automático del simulador detenido.',
+                running ? 'success' : 'info'
+            );
         },
 
         toggleBridgeGuide(forceVal) {

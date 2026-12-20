@@ -309,10 +309,17 @@
             };
             const tA = formatTeam(m.team_a_names, 'Equipo A');
             const tB = formatTeam(m.team_b_names, 'Equipo B');
+            const user = window.Store ? window.Store.getState('currentUser') : null;
+            const uNameLower = (user?.name || '').toLowerCase();
+            const isMyMatch = user && (
+                (m.team_a_ids || []).includes(user.uid) ||
+                (m.team_b_ids || []).includes(user.uid) ||
+                (uNameLower && (tA.toString().toLowerCase().includes(uNameLower) || tB.toString().toLowerCase().includes(uNameLower)))
+            );
 
             if (!isEditing) {
-                return `<div onclick="window.EntrenoLiveView.openEditScore('${m.id}')" style="background:white; border-radius:28px; padding:25px; box-shadow:0 15px 40px rgba(0,0,0,0.03); display:flex; flex-direction:column; gap:15px;">
-                    <div style="display:flex; justify-content:space-between; font-weight:900; font-size:0.7rem;"><span>PISTA ${m.court}</span><span>${isFinished ? '✅' : '🔴'}</span></div>
+                return `<div onclick="window.EntrenoLiveView.openEditScore('${m.id}')" style="background:${isMyMatch ? 'linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%)' : 'white'}; border:${isMyMatch ? '2.5px solid #22c55e' : '1px solid transparent'}; border-radius:28px; padding:25px; box-shadow:${isMyMatch ? '0 15px 35px rgba(34,197,94,0.18)' : '0 15px 40px rgba(0,0,0,0.03)'}; display:flex; flex-direction:column; gap:15px;">
+                    <div style="display:flex; justify-content:space-between; font-weight:900; font-size:0.7rem;"><span style="${isMyMatch ? 'color:#15803d;' : ''}">${isMyMatch ? '⭐ TU PISTA • ' : ''}PISTA ${m.court}</span><span>${isFinished ? '✅' : '🔴'}</span></div>
                     <div style="display:flex; justify-content:space-between; align-items:center;">
                         <span style="font-weight:800; flex:1;">${tA.toString().toUpperCase()}</span>
                         <span style="font-size:2rem; font-weight:950;">${s1}</span>

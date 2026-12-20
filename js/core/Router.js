@@ -63,13 +63,13 @@
                         scripts: [
                             'https://cdn.jsdelivr.net/npm/chart.js',
                             'js/modules/americanas/ControlTowerStandings.js?v=CLEAN_STANDINGS_V2',
-                            'js/modules/americanas/ControlTowerBrackets.js?v=5.0',
+                            'js/modules/americanas/ControlTowerBrackets.js?v=5.1_COURT_ORDER',
                             'js/modules/americanas/ControlTowerStats.js?v=5.2',
                             'js/modules/americanas/ControlTowerReport.js',
                             'js/modules/americanas/ControlTowerSummary.js?v=WHITE_FLYER_HD_V3',
-                            'js/modules/americanas/ControlTowerView.js?v=4049_ARCHIVE_HISTORICAL_FIX',
+                            'js/modules/americanas/ControlTowerView.js?v=4051_CLEAN_TOPBAR',
                             'js/modules/americanas/TVView.js?v=2.0',
-                            'js/modules/americanas/EntrenoLiveView.js'
+                            'js/modules/americanas/EntrenoLiveView.js?v=2.1_COURT_COLOR'
                         ]
                     },
                     archive: {

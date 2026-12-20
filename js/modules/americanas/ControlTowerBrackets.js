@@ -37,13 +37,17 @@
             });
             const playerList = Array.from(playersSet.values()).sort();
 
-            // Group matches by round
+            // Group matches by round (ordered by court number)
             const roundsMap = matches.reduce((acc, m) => {
                 const r = parseInt(m.round) || 1;
                 if (!acc[r]) acc[r] = [];
                 acc[r].push(m);
                 return acc;
             }, {});
+            Object.keys(roundsMap).forEach(r => {
+                roundsMap[r].sort((a, b) => (parseInt(a.court || a.pista || 999)) - (parseInt(b.court || b.pista || 999)));
+            });
+            const currentUser = window.Store ? window.Store.getState('currentUser') : null;
 
             const rounds = Object.keys(roundsMap).sort((a, b) => a - b);
             const totalRounds = Math.max(...rounds.map(Number));
@@ -416,11 +420,17 @@
                                         const teamAName = _toArray(m.team_a_names).join(' & ') || 'POR DEFINIR';
                                         const teamBName = _toArray(m.team_b_names).join(' & ') || 'POR DEFINIR';
                                         const courtNum = m.court || m.pista || 1;
+                                        const uNameLower = (currentUser?.name || '').toLowerCase();
+                                        const isMyNode = currentUser && (
+                                            (m.team_a_ids || []).includes(currentUser.uid) ||
+                                            (m.team_b_ids || []).includes(currentUser.uid) ||
+                                            (uNameLower && (teamAName.toLowerCase().includes(uNameLower) || teamBName.toLowerCase().includes(uNameLower)))
+                                        );
 
                                         return `
-                                            <div class="sp-bracket-node" data-players="${teamAName.toLowerCase()}|${teamBName.toLowerCase()}">
-                                                <div class="sp-bracket-node-header">
-                                                    <span class="sp-node-court-tag">PISTA ${courtNum}</span>
+                                            <div class="sp-bracket-node" data-players="${teamAName.toLowerCase()}|${teamBName.toLowerCase()}" style="${isMyNode ? 'background: linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%); border: 2px solid #22c55e; box-shadow: 0 6px 18px rgba(34, 197, 94, 0.18);' : ''}">
+                                                <div class="sp-bracket-node-header" style="${isMyNode ? 'background: #dcfce7; border-bottom-color: #bbf7d0;' : ''}">
+                                                    <span class="sp-node-court-tag" style="${isMyNode ? 'background: #16a34a; color: #ffffff;' : ''}">${isMyNode ? '⭐ ' : ''}PISTA ${courtNum}</span>
                                                     <span>${isFinished ? 'FINALIZADO' : 'EN JUEGO'}</span>
                                                 </div>
                                                 <div class="sp-bracket-pair ${isWinnerA ? 'winner' : ''}">

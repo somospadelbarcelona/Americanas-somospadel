@@ -43,73 +43,82 @@
             const backTargetRoute = isEntreno ? 'finished' : 'finished_americanas';
 
             return `
-                <div class="tour-header-context" style="background: ${heroBg}; padding: 22px 16px 20px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08); position: relative; overflow: hidden; color: #ffffff;">
+                <div class="tour-header-context" style="background: ${heroBg}; padding: 16px 14px 16px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.08); position: relative; overflow: hidden; color: #ffffff;">
                     <!-- Ambient dynamic glows -->
                     <div style="position: absolute; top: -70px; left: 50%; transform: translateX(-50%); width: 280px; height: 170px; background: ${isEntreno ? 'rgba(168, 85, 247, 0.22)' : 'rgba(204, 255, 0, 0.18)'}; filter: blur(75px); border-radius: 50%; pointer-events: none;"></div>
                     <div style="position: absolute; bottom: -40px; right: -20px; width: 150px; height: 150px; background: rgba(0, 227, 109, 0.12); filter: blur(55px); border-radius: 50%; pointer-events: none;"></div>
 
-                    <!-- Top Action Bar (Modalidad + Acciones Rápidas) -->
-                    <div class="tour-header-action-bar" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; position: relative; z-index: 10; width: 100%; min-width: 0;">
-                        ${isHistoricalArchive ? `
-                            <button type="button"
-                                    onclick="window.Router && typeof window.Router.navigate === 'function' ? window.Router.navigate('${backTargetRoute}') : (window.EventsController && window.EventsController.setTab('${backTargetRoute}'))"
-                                    title="Volver al historial de ${isEntreno ? 'entrenos' : 'americanas'}"
-                                    style="display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; padding: 6px 11px; border-radius: 20px; font-size: 0.66rem; font-weight: 950; cursor: pointer; flex-shrink: 0; white-space: nowrap;">
-                                <i class="fas fa-arrow-left" style="font-size: 0.65rem;"></i>
-                                <span>HISTORIAL</span>
-                            </button>
-                        ` : ''}
-                        <!-- Event Badge Tag -->
-                        <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.14); padding: 6px 13px; border-radius: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); flex-shrink: 0;">
-                            <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: ${heroAccent}; box-shadow: 0 0 10px ${heroAccent};"></span>
-                            <span style="font-size: 0.68rem; font-weight: 950; letter-spacing: 0.8px; text-transform: uppercase; color: ${heroAccentText};">
-                                ${eventBadgeLabel}
-                            </span>
+                    <!-- Top Bar Compacta: Modalidad + Barra de Acciones 100% Visible Sin Cortes -->
+                    <div class="tour-header-action-bar" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; position: relative; z-index: 10; width: 100%;">
+                        
+                        <!-- Fila 1: Volver (si archivo) + Modalidad + Estado Convocado / Modo TV -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;">
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                ${isHistoricalArchive ? `
+                                    <button type="button"
+                                            onclick="window.Router && typeof window.Router.navigate === 'function' ? window.Router.navigate('${backTargetRoute}') : (window.EventsController && window.EventsController.setTab('${backTargetRoute}'))"
+                                            title="Volver al historial de ${isEntreno ? 'entrenos' : 'americanas'}"
+                                            style="display: inline-flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); color: #ffffff; padding: 5px 10px; border-radius: 20px; font-size: 0.64rem; font-weight: 950; cursor: pointer; flex-shrink: 0; white-space: nowrap;">
+                                        <i class="fas fa-arrow-left" style="font-size: 0.62rem;"></i>
+                                        <span>HISTORIAL</span>
+                                    </button>
+                                ` : ''}
+                                <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 255, 255, 0.09); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16); padding: 5px 12px; border-radius: 20px;">
+                                    <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: ${heroAccent}; box-shadow: 0 0 10px ${heroAccent};"></span>
+                                    <span style="font-size: 0.65rem; font-weight: 950; letter-spacing: 0.8px; text-transform: uppercase; color: ${heroAccentText};">
+                                        ${eventBadgeLabel}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                ${isPlayingHere ? `
+                                    <div style="display: inline-flex; align-items: center; gap: 5px; background: rgba(34, 197, 94, 0.2); border: 1px solid rgba(74, 222, 128, 0.48); color: #86efac; padding: 5px 10px; border-radius: 20px; font-size: 0.62rem; font-weight: 950; letter-spacing: 0.4px; text-transform: uppercase;">
+                                        <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#22c55e; animation: livePulseDot 1.5s infinite;"></span>
+                                        <span>CONVOCADO ★</span>
+                                    </div>
+                                ` : ''}
+                                <button type="button" onclick="window.ControlTowerView ? window.ControlTowerView.switchTab('live_feed') : window.openTVMode('${americanaDoc?.id}', '${isEntreno ? 'entreno' : 'americana'}')"
+                                        title="Abrir Centro en Vivo y Modo TV"
+                                        style="background: rgba(255, 255, 255, 0.09); color: #ffffff; padding: 5px 10px; border-radius: 20px; font-weight: 900; font-size: 0.62rem; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.18); display: inline-flex; align-items: center; gap: 5px;">
+                                    <i class="fas fa-tv" style="color: #ef4444; font-size: 0.66rem;"></i>
+                                    <span>TV</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Action Buttons Pill Grid (Carrusel con scroll táctil suave) -->
-                        <div class="tour-header-action-grid" style="display: flex; gap: 8px; align-items: center; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex: 1; min-width: 0; padding-right: 14px;">
-                            <button type="button" onclick="window.ControlTowerView ? window.ControlTowerView.openEventSummaryFlyer() : window.openSessionFlyer('${americanaDoc?.id}')" 
-                                    title="Ver resumen y flyer de clasificación para compartir en WhatsApp e Instagram"
-                                    style="background: linear-gradient(135deg, rgba(204, 255, 0, 0.22) 0%, rgba(204, 255, 0, 0.08) 100%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #CCFF00; padding: 7px 12px; border-radius: 12px; font-weight: 950; font-size: 0.68rem; cursor: pointer; border: 1px solid rgba(204, 255, 0, 0.45); display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s; box-shadow: 0 4px 12px rgba(204,255,0,0.15); flex-shrink: 0; white-space: nowrap;">
-                                <i class="fas fa-trophy" style="color: #CCFF00; font-size: 0.75rem;"></i>
-                                <span>FLYER / PODIO</span>
-                            </button>
-                            <button type="button" onclick="window.ControlTowerView ? window.ControlTowerView.openChronicleAI() : (window.TournamentChronicleModal?.open())" 
-                                    title="Crónica Épica de la Jornada con IA"
-                                    style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(204, 255, 0, 0.12) 100%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #CCFF00; padding: 7px 12px; border-radius: 12px; font-weight: 950; font-size: 0.68rem; cursor: pointer; border: 1px solid rgba(139, 92, 246, 0.5); display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s; box-shadow: 0 4px 12px rgba(139,92,246,0.2); flex-shrink: 0; white-space: nowrap;">
-                                <span>✨</span>
-                                <span>CRÓNICA ÉPICA</span>
-                            </button>
-                            <button type="button" 
-                                    onclick="window.ChatView?.openEventChat({ id: '${americanaDoc?.id}', name: '${(americanaDoc?.name || '').replace(/'/g, "\\'")}', date: '${americanaDoc?.date || ''}', category: '${americanaDoc?.category || ''}', club: '${(americanaDoc?.sede || americanaDoc?.location || americanaDoc?.club || '').replace(/'/g, "\\'")}', type: '${isEntreno ? 'entreno' : 'americana'}' })"
-                                    title="Chat en vivo de los participantes"
-                                    style="background: linear-gradient(135deg, rgba(204, 255, 0, 0.18) 0%, rgba(15, 23, 42, 0.8) 100%); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #CCFF00; padding: 7px 12px; border-radius: 12px; font-weight: 950; font-size: 0.68rem; cursor: pointer; border: 1.5px solid #CCFF00; display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s; box-shadow: 0 4px 12px rgba(204,255,0,0.15); flex-shrink: 0; white-space: nowrap;">
-                                <i class="fas fa-comment-dots" style="color: #CCFF00; font-size: 0.75rem;"></i>
-                                <span>CHAT DEL EVENTO</span>
-                            </button>
-                            <button type="button" onclick="window.ControlTowerView ? window.ControlTowerView.switchTab('live_feed') : window.openTVMode('${americanaDoc?.id}', '${isEntreno ? 'entreno' : 'americana'}')" 
-                                    title="Abrir Centro en Vivo y Minuto a Minuto"
-                                    style="background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #ffffff; padding: 7px 12px; border-radius: 12px; font-weight: 900; font-size: 0.68rem; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16); display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.15); flex-shrink: 0; white-space: nowrap;">
-                                <i class="fas fa-broadcast-tower" style="color: #ef4444; font-size: 0.75rem;"></i>
-                                <span>EN VIVO / TV</span>
-                            </button>
+                        <!-- Fila 2: Grid de 4 Acciones Principales 100% Visibles (Botón ANIMACIÓN destacado en 1er lugar) -->
+                        <div class="tour-quick-actions-bar" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; width: 100%;">
                             <button type="button" onclick="window.ControlTowerView.replayShuffleAnimation()" 
-                                    title="Repetir animación de sorteo"
-                                    style="background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #ffffff; padding: 7px 12px; border-radius: 12px; font-weight: 900; font-size: 0.68rem; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.16); display: inline-flex; align-items: center; gap: 5px; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.15); flex-shrink: 0; white-space: nowrap;">
-                                <i class="fas fa-random" style="color: ${heroAccent}; font-size: 0.75rem;"></i>
-                                <span>SORTEO</span>
+                                    title="Ver animación oficial de pistas y emparejamientos"
+                                    style="background: linear-gradient(135deg, #f3d474 0%, #c99c2c 100%); color: #050912; padding: 9px 4px; border-radius: 13px; font-weight: 950; font-size: 0.63rem; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.42); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; box-shadow: 0 6px 16px rgba(212, 175, 55, 0.35); transition: transform 0.15s;">
+                                <i class="fas fa-play-circle" style="font-size: 0.96rem; color: #050912;"></i>
+                                <span style="letter-spacing: 0.3px; line-height: 1;">ANIMACIÓN</span>
+                            </button>
+
+                            <button type="button" onclick="window.ControlTowerView ? window.ControlTowerView.openEventSummaryFlyer() : window.openSessionFlyer('${americanaDoc?.id}')" 
+                                    title="Ver resumen y flyer de podio para compartir"
+                                    style="background: rgba(255, 255, 255, 0.09); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #ffffff; padding: 9px 4px; border-radius: 13px; font-weight: 900; font-size: 0.63rem; cursor: pointer; border: 1px solid rgba(204, 255, 0, 0.38); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: transform 0.15s;">
+                                <i class="fas fa-trophy" style="color: #CCFF00; font-size: 0.9rem;"></i>
+                                <span style="letter-spacing: 0.3px; line-height: 1;">PODIO</span>
+                            </button>
+
+                            <button type="button" onclick="window.ControlTowerView ? window.ControlTowerView.openChronicleAI() : (window.TournamentChronicleModal?.open())" 
+                                    title="Crónica Épica de la Jornada"
+                                    style="background: rgba(255, 255, 255, 0.09); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #ffffff; padding: 9px 4px; border-radius: 13px; font-weight: 900; font-size: 0.63rem; cursor: pointer; border: 1px solid rgba(168, 85, 247, 0.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: transform 0.15s;">
+                                <i class="fas fa-bolt" style="color: #c084fc; font-size: 0.9rem;"></i>
+                                <span style="letter-spacing: 0.3px; line-height: 1;">CRÓNICA</span>
+                            </button>
+
+                            <button type="button" 
+                                    onclick="window.ChatView?.openEventChat({ id: '${americanaDoc?.id}', name: '${safeAmName}', date: '${americanaDoc?.date || ''}', category: '${americanaDoc?.category || ''}', club: '${safeSede}', type: '${isEntreno ? 'entreno' : 'americana'}' })"
+                                    title="Chat en vivo de los participantes"
+                                    style="background: rgba(255, 255, 255, 0.09); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #ffffff; padding: 9px 4px; border-radius: 13px; font-weight: 900; font-size: 0.63rem; cursor: pointer; border: 1px solid rgba(56, 189, 248, 0.45); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: transform 0.15s;">
+                                <i class="fas fa-comment-dots" style="color: #38bdf8; font-size: 0.9rem;"></i>
+                                <span style="letter-spacing: 0.3px; line-height: 1;">CHAT</span>
                             </button>
                         </div>
                     </div>
-
-                    <!-- Live User Playing Banner -->
-                    ${isPlayingHere ? `
-                        <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(34, 197, 94, 0.18); border: 1px solid rgba(74, 222, 128, 0.45); color: #86efac; padding: 6px 16px; border-radius: 30px; font-size: 0.7rem; font-weight: 950; margin-bottom: 14px; letter-spacing: 0.8px; text-transform: uppercase; box-shadow: 0 0 20px rgba(34, 197, 94, 0.25);">
-                            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#22c55e; animation: livePulseDot 1.5s infinite;"></span>
-                            ESTÁS CONVOCADO EN ESTE EVENTO ★
-                        </div>
-                    ` : ''}
 
                     <!-- Center Hero Info: Cartel Protagonista + Info (Modo Responsive Híbrido Pro) -->
                     <div class="center-hero-container" style="display: flex; flex-direction: column; align-items: center; gap: 12px; position: relative; z-index: 2; width: 100%;">
@@ -151,21 +160,21 @@
                             <!-- Escudo Deportivo Pro (cuando no hay cartel personalizado) -->
                             <div class="event-poster-wrapper" style="position: relative; display: inline-block;">
                                 <div style="position: absolute; inset: -3px; border-radius: 24px; background: linear-gradient(135deg, ${heroAccent} 0%, #00e36d 100%); filter: blur(10px); opacity: 0.45; pointer-events: none;"></div>
-                                <div class="event-poster-card" style="position: relative; z-index: 2; width: 110px; height: 110px; border-radius: 20px; background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(255, 255, 255, 0.25); display: flex; align-items: center; justify-content: center; padding: 12px; box-shadow: 0 16px 36px rgba(0,0,0,0.5);">
+                                <div class="event-poster-card" style="position: relative; z-index: 2; width: 96px; height: 96px; border-radius: 20px; background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(255, 255, 255, 0.25); display: flex; align-items: center; justify-content: center; padding: 12px; box-shadow: 0 16px 36px rgba(0,0,0,0.5);">
                                     <img src="img/logo_somospadel.png" 
                                          alt="SomosPadel Logo" 
                                          class="event-poster-image"
                                          style="width: 100%; height: 100%; object-fit: contain;">
                                 </div>
-                                <div style="position: absolute; bottom: -4px; right: -4px; background: #ffffff; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.35); z-index: 3; border: 2px solid #0f172a;">
-                                    <span style="font-size: 0.9rem; line-height: 1;">${categoryEmoji}</span>
+                                <div style="position: absolute; bottom: -4px; right: -4px; background: #ffffff; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.35); z-index: 3; border: 2px solid #0f172a;">
+                                    <span style="font-size: 0.82rem; line-height: 1;">${categoryEmoji}</span>
                                 </div>
                             </div>
                         `}
 
                         <!-- Título y Píldoras de Información de Alta Legibilidad -->
                         <div class="hero-details-column" style="display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 94%;">
-                            <h1 style="color: #ffffff; margin: 0; font-family: 'Outfit', sans-serif; font-weight: 1000; font-size: clamp(1.25rem, 4vw, 1.55rem); letter-spacing: -0.5px; line-height: 1.25; text-shadow: 0 2px 14px rgba(0,0,0,0.6);">
+                            <h1 style="color: #ffffff; margin: 0; font-family: 'Outfit', sans-serif; font-weight: 1000; font-size: clamp(1.18rem, 4vw, 1.5rem); letter-spacing: -0.5px; line-height: 1.22; text-shadow: 0 2px 14px rgba(0,0,0,0.6);">
                                 ${amName.toUpperCase()}
                             </h1>
                             <div class="hero-chips-row" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: 600px;">
@@ -194,8 +203,8 @@
                     </div>
                 </div>
 
-                <!-- Sub Navigation Bar (RESULTADOS | POSICIONES | RESUMEN) -->
-                <div class="tour-sub-nav" style="background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 8px 10px; display: flex; gap: 5px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 50px; z-index: 1001; box-shadow: 0 4px 20px rgba(0,0,0,0.04); overflow-x: auto; scrollbar-width: none;">
+                <!-- Sub Navigation Bar (RESULTADOS | POSICIONES | RESUMEN) anclada directamente arriba (top: 0) -->
+                <div class="tour-sub-nav" style="background: rgba(255, 255, 255, 0.97); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 8px 10px; display: flex; gap: 6px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 1001; box-shadow: 0 4px 18px rgba(0,0,0,0.04); overflow-x: auto; scrollbar-width: none;">
                     <button class="tour-subnav-btn ${activeTab === 'results' ? 'active' : ''}" 
                             onclick="window.ControlTowerView.switchTab('results')"
                             style="${activeTab === 'results' ? 'background: #0f172a; color: #ffffff; border-color: #0f172a; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);' : 'background: #f1f5f9; color: #64748b; border-color: #e2e8f0;'}">
@@ -220,12 +229,13 @@
 
                 <style>
                     .tour-sub-nav::-webkit-scrollbar { display: none; }
+                    .tour-quick-actions-bar button:active { transform: scale(0.95); }
                     .tour-subnav-btn {
                         flex: 1;
                         min-width: 80px;
                         padding: 8px 6px;
                         border-radius: 12px;
-                        font-size: 0.65rem;
+                        font-size: 0.66rem;
                         font-weight: 950;
                         border: 1px solid;
                         display: inline-flex;
@@ -271,7 +281,7 @@
                             padding: 2px 4px !important;
                         }
                         .center-hero-container .event-poster-wrapper {
-                            max-width: 95px !important;
+                            max-width: 88px !important;
                             flex-shrink: 0 !important;
                         }
                         .center-hero-container .event-poster-card {
@@ -279,23 +289,23 @@
                             box-shadow: 0 8px 20px rgba(0,0,0,0.5) !important;
                         }
                         .center-hero-container .event-poster-image {
-                            max-height: 125px !important;
-                            min-height: 105px !important;
-                            max-width: 90px !important;
+                            max-height: 115px !important;
+                            min-height: 95px !important;
+                            max-width: 84px !important;
                             border-radius: 10px !important;
                         }
                         .center-hero-container .poster-cat-badge {
                             top: 4px !important;
                             left: 4px !important;
                             padding: 2px 5px !important;
-                            font-size: 0.58rem !important;
+                            font-size: 0.56rem !important;
                             border-radius: 6px !important;
                         }
                         .center-hero-container .poster-expand-badge {
                             bottom: 4px !important;
                             right: 4px !important;
                             padding: 2px 6px !important;
-                            font-size: 0.52rem !important;
+                            font-size: 0.5rem !important;
                             border-radius: 10px !important;
                         }
                         .center-hero-container .hero-details-column {
@@ -317,7 +327,7 @@
                         }
                         .center-hero-container .hero-chips-row > div {
                             padding: 3px 8px !important;
-                            font-size: 0.64rem !important;
+                            font-size: 0.63rem !important;
                             border-radius: 8px !important;
                         }
                     }
@@ -386,7 +396,7 @@
             }
 
             return `
-                <div class="round-tabs-container" style="display: flex; gap: 6px; align-items: center; padding: 4px 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; width: 100%;">
+                <div class="round-tabs-container" style="display: flex; gap: 6px; align-items: center; padding: 3px 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; width: 100%;">
                     ${effectiveRounds.map(r => {
                         const rNum = parseInt(r.number);
                         const isSel = rNum === parseInt(currentNum);
@@ -422,7 +432,6 @@
                             chipShadow = '0 2px 8px rgba(34, 197, 94, 0.15)';
                             badgeMarkup = `<span style="color: #22c55e; font-size: 0.65rem; line-height: 1; margin-left: 2px; animation: pulseRoundLive 1.5s infinite;">●</span>`;
                         } else {
-                            // Ronda Pendiente
                             chipBg = '#f8fafc';
                             chipText = '#64748b';
                             chipBorder = '#e2e8f0';
@@ -436,9 +445,9 @@
                                     style="background: ${chipBg}; 
                                            color: ${chipText}; 
                                            border: 1.5px solid ${chipBorder};
-                                           padding: 6px 12px; border-radius: 12px; font-family: 'Outfit', sans-serif; font-weight: 950; cursor: pointer; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); min-width: 50px;
+                                           padding: 6px 11px; border-radius: 12px; font-family: 'Outfit', sans-serif; font-weight: 950; cursor: pointer; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); min-width: 46px;
                                            box-shadow: ${chipShadow};
-                                           position: relative; font-size: 0.78rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; white-space: nowrap;">
+                                           position: relative; font-size: 0.76rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex-shrink: 0; white-space: nowrap;">
                                 <span style="${isSel ? `color: ${neonColor}; font-weight: 1000;` : ''}">R${r.number}</span>
                                 ${badgeMarkup}
                             </button>

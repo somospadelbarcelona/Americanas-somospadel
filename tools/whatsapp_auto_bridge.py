@@ -44,6 +44,8 @@ LOCAL_APPDATA = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
 PROFILE_DIR = os.path.join(LOCAL_APPDATA, "SomosPadel", "whatsapp_bridge_profile")
 
 COMMAND_QUEUE = queue.Queue()
+INBOUND_BUFFER = []
+SEEN_INBOUND_KEYS = set()
 STATE_LOCK = threading.Lock()
 STATE = {
     "running": True,
@@ -174,6 +176,12 @@ class WhatsAppBridgeHandler(http.server.BaseHTTPRequestHandler):
         if path in ("/api/whatsapp/status", "/status", "/health"):
             snap = get_state_snapshot()
             self._send_json(200, {"ok": True, **snap})
+            return
+        if path in ("/api/whatsapp/inbound", "/inbound"):
+            with STATE_LOCK:
+                items = list(INBOUND_BUFFER)
+                INBOUND_BUFFER.clear()
+            self._send_json(200, {"ok": True, "messages": items})
             return
         self._send_json(404, {"ok": False, "error": "Ruta no encontrada en WhatsApp Auto-Bridge."})
 

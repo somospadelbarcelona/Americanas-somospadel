@@ -861,7 +861,7 @@
                         level_avg: m.level_avg || '3.5',
                         ...m
                     };
-                }).sort((a, b) => a.court - b.court)
+                }).sort((a, b) => (parseInt(a.court || a.pista || 999)) - (parseInt(b.court || b.pista || 999)))
             };
 
             const maxMatchRound = this.allMatches.length > 0
@@ -913,8 +913,7 @@
         }
 
         async switchSection(section) {
-            this.mainSection = section;
-            if (section === 'history') await this.loadHistory();
+            this.mainSection = 'playing';
             this.recalc();
         }
 
@@ -947,25 +946,6 @@
 
             container.innerHTML = `
                 <div class="tournament-layout fade-in" style="background: #ffffff; color: #0a192f;">
-                    
-                    <div style="background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 7px 12px; display: flex; justify-content: center; gap: 8px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 1002; box-shadow: 0 4px 20px rgba(0,0,0,0.03); height: 48px; box-sizing: border-box;">
-                        <button type="button" onclick="window.ControlTowerView.switchSection('playing')" 
-                                style="flex: 1; border: 1px solid ${this.mainSection === 'playing' ? '#0f172a' : '#e2e8f0'}; background: ${this.mainSection === 'playing' ? '#0f172a' : '#f8fafc'}; color: ${this.mainSection === 'playing' ? '#ffffff' : '#64748b'}; padding: 0 6px; border-radius: 12px; font-weight: 950; font-size: 0.68rem; transition: all 0.25s; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                            <i class="fas fa-play-circle" style="${this.mainSection === 'playing' ? 'color: #ccff00;' : ''}"></i>
-                            <span>EN JUEGO</span>
-                        </button>
-                        <button type="button" onclick="window.ControlTowerView.switchSection('history')" 
-                                style="flex: 1; border: 1px solid ${this.mainSection === 'history' ? '#0f172a' : '#e2e8f0'}; background: ${this.mainSection === 'history' ? '#0f172a' : '#f8fafc'}; color: ${this.mainSection === 'history' ? '#ffffff' : '#64748b'}; padding: 0 6px; border-radius: 12px; font-weight: 950; font-size: 0.68rem; transition: all 0.25s; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                            <i class="fas fa-history" style="${this.mainSection === 'history' ? 'color: #38bdf8;' : ''}"></i>
-                            <span>MI PASADO</span>
-                        </button>
-                        <button type="button" onclick="window.ControlTowerView.switchSection('help')" 
-                                style="flex: 1; border: 1px solid ${this.mainSection === 'help' ? '#0f172a' : '#e2e8f0'}; background: ${this.mainSection === 'help' ? '#0f172a' : '#f8fafc'}; color: ${this.mainSection === 'help' ? '#ffffff' : '#64748b'}; padding: 0 6px; border-radius: 12px; font-weight: 950; font-size: 0.68rem; transition: all 0.25s; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                            <i class="fas fa-info-circle" style="${this.mainSection === 'help' ? 'color: #fbbf24;' : ''}"></i>
-                            <span>INFO</span>
-                        </button>
-                    </div>
-
                     ${this.renderMainArea(data, isPlayingHere)}
                 </div>
             `;
@@ -1062,7 +1042,7 @@
                 if (tabsWrapper.innerHTML !== newTabs) tabsWrapper.innerHTML = newTabs;
             }
 
-            const matches = roundData.matches;
+            const matches = [...(roundData.matches || [])].sort((a, b) => (parseInt(a.court || a.pista || 999)) - (parseInt(b.court || b.pista || 999)));
 
             // IF EMPTY State needed
             if (matches.length === 0) {
@@ -1105,14 +1085,18 @@
                     let cardBg = '#ffffff';
                     const user = window.Store ? window.Store.getState('currentUser') : null;
                     const uid = user ? user.uid : '-';
-                    const isMyMatch = (match.team_a_ids || []).includes(uid) || (match.team_b_ids || []).includes(uid);
+                    const uNameLower = (user?.name || '').toLowerCase();
+                    const rawTeamAStr = (Array.isArray(match.team_a_names) ? match.team_a_names.join(' ') : (match.teamA || '')).toLowerCase();
+                    const rawTeamBStr = (Array.isArray(match.team_b_names) ? match.team_b_names.join(' ') : (match.teamB || '')).toLowerCase();
+                    const isMyMatch = (user && uid && ((match.team_a_ids || []).includes(uid) || (match.team_b_ids || []).includes(uid))) ||
+                        (uNameLower && (rawTeamAStr.includes(uNameLower) || rawTeamBStr.includes(uNameLower)));
 
-                    if (isFinished) {
+                    if (isMyMatch) {
+                        cardStyle = 'border: 2.5px solid #22c55e; box-shadow: 0 10px 28px rgba(34, 197, 94, 0.22); z-index: 10;';
+                        cardBg = 'linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 65%, #ffffff 100%)';
+                    } else if (isFinished) {
                         cardStyle = 'border: 1px solid #e2e8f0; z-index: 1;';
                         cardBg = '#fafcff';
-                    } else if (isMyMatch && isLive) {
-                        cardStyle = 'border: 2px solid #72a800; box-shadow: 0 8px 30px rgba(114, 168, 0, 0.15); z-index: 10;';
-                        cardBg = 'linear-gradient(180deg, #fafef5 0%, #ffffff 40px)';
                     }
                     el.style.cssText += cardStyle;
                     el.style.background = cardBg;
@@ -1201,7 +1185,7 @@
                 }
             });
 
-            // 3. REMOVE STALE CARDS (The fix for the user)
+            // 3. REMOVE STALE CARDS & ENSURE COURT NUMBER ORDER IN DOM
             const allCards = Array.from(grid.querySelectorAll('.match-card'));
             allCards.forEach(card => {
                 // Extract ID from e.g. "card-abc1234"
@@ -1209,6 +1193,18 @@
                 if (!validIds.has(id)) {
                     console.log("[SmartUpdate] Removing stale card:", id);
                     card.remove();
+                }
+            });
+
+            const toolbarEl = document.getElementById('round-control-toolbar');
+            matches.forEach(match => {
+                const cardEl = document.getElementById(`card-${match.id}`);
+                if (cardEl) {
+                    if (toolbarEl && toolbarEl.parentNode === grid) {
+                        grid.insertBefore(cardEl, toolbarEl);
+                    } else {
+                        grid.appendChild(cardEl);
+                    }
                 }
             });
 
@@ -1252,22 +1248,13 @@
 
             const isRoundLive = roundData?.matches && roundData.matches.some(m => (m.status === 'live' || m.status === 'en juego') && !m.isFinished);
 
-            // 🎾 Inteligencia de asignación: Si el jugador participa en la ronda, priorizar y destacar su pista en primer lugar
-            let orderedMatches = [...(roundData?.matches || [])];
-            const uid = user ? user.uid : null;
-            if (uid && orderedMatches.length > 1) {
-                const isUserInMatch = (m) => (m.team_a_ids || []).includes(uid) || (m.team_b_ids || []).includes(uid);
-                orderedMatches.sort((a, b) => {
-                    const aMine = isUserInMatch(a);
-                    const bMine = isUserInMatch(b);
-                    if (aMine && !bMine) return -1;
-                    if (!aMine && bMine) return 1;
-                    return (parseInt(a.court || a.pista || 0)) - (parseInt(b.court || b.pista || 0));
-                });
-            }
+            // 🎾 Ordenar siempre todas las pistas por su número (Pista 1, Pista 2, Pista 3...)
+            let orderedMatches = [...(roundData?.matches || [])].sort((a, b) => {
+                return (parseInt(a.court || a.pista || 999)) - (parseInt(b.court || b.pista || 999));
+            });
 
             return `
-                <div class="tour-filter-bar" style="position: sticky; top: 96px; z-index: 1000; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(0,0,0,0.06); box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
+                <div class="tour-filter-bar" style="position: sticky; top: 48px; z-index: 1000; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(0,0,0,0.06); box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
                    <div class="tour-filter-tabs-wrapper" style="flex: 1; min-width: 0; overflow-x: auto; display: flex; align-items: center; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;">
                        <style>
                            .tour-filter-bar div::-webkit-scrollbar,
@@ -1288,10 +1275,19 @@
                        </style>
                        ${tabs}
                    </div>
+                   ${hasMatches ? `
+                       <button type="button"
+                               onclick="window.ControlTowerView.replayShuffleAnimation()"
+                               title="Ver animación de pistas de la Ronda ${roundData.number || 1}"
+                               style="flex-shrink: 0; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f3d474; border: 1px solid rgba(212, 175, 55, 0.55); padding: 6px 11px; border-radius: 11px; font-family: 'Outfit', sans-serif; font-size: 0.66rem; font-weight: 950; letter-spacing: 0.4px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.16); transition: transform 0.15s;">
+                           <i class="fas fa-play" style="font-size: 0.58rem; color: #ccff00;"></i>
+                           <span>PISTAS 3D</span>
+                       </button>
+                   ` : ''}
                    ${isRoundLive ? `
                        <div style="flex-shrink: 0; display: inline-flex; align-items: center;">
-                           <span style="font-size: 0.62rem; color: #15803d; font-weight: 900; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 8px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px;">
-                               <span class="live-pulse-dot"></span> EN VIVO
+                           <span style="font-size: 0.6rem; color: #15803d; font-weight: 900; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 4px 7px; border-radius: 20px; display: inline-flex; align-items: center; gap: 4px;">
+                               <span class="live-pulse-dot" style="margin-right:0;"></span> VIVO
                            </span>
                        </div>
                    ` : ''}
@@ -1515,7 +1511,8 @@
             const matches = this.allMatches || [];
             const isEntreno = !!this.currentAmericanaDoc?.isEntreno;
             const maxRound = matches.length > 0 ? Math.max(...matches.map(m => parseInt(m.round || 1))) : 1;
-            const currentRoundMatches = matches.filter(m => parseInt(m.round) === maxRound).sort((a, b) => a.court - b.court);
+            const currentRoundMatches = matches.filter(m => parseInt(m.round) === maxRound).sort((a, b) => (parseInt(a.court || a.pista || 999)) - (parseInt(b.court || b.pista || 999)));
+            const currentUser = window.Store ? window.Store.getState('currentUser') : null;
 
             // Calcular estadísticas flash en vivo
             const finishedMatches = matches.filter(m => m.status === 'finished' || m.status === 'finalizado');
@@ -1630,12 +1627,18 @@
                                     const sA = parseInt(m.score_a || 0);
                                     const sB = parseInt(m.score_b || 0);
                                     const isDone = m.status === 'finished' || m.status === 'finalizado';
+                                    const uNameLower = (currentUser?.name || '').toLowerCase();
+                                    const isMyCourt = currentUser && (
+                                        (m.team_a_ids || []).includes(currentUser.uid) ||
+                                        (m.team_b_ids || []).includes(currentUser.uid) ||
+                                        (uNameLower && (teamA.toLowerCase().includes(uNameLower) || teamB.toLowerCase().includes(uNameLower)))
+                                    );
 
                                     return `
-                                        <div style="background: #ffffff; border-radius: 16px; border: ${isDone ? '1px solid #e2e8f0' : '2px solid #22c55e'}; padding: 12px 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.03); position: relative;">
+                                        <div style="background: ${isMyCourt ? 'linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 100%)' : '#ffffff'}; border-radius: 16px; border: ${isMyCourt ? '2.5px solid #22c55e' : (isDone ? '1px solid #e2e8f0' : '2px solid #cbd5e1')}; padding: 12px 14px; box-shadow: ${isMyCourt ? '0 8px 22px rgba(34, 197, 94, 0.2)' : '0 4px 14px rgba(0,0,0,0.03)'}; position: relative;">
                                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                                                <span style="font-size: 0.65rem; font-weight: 950; background: #0f172a; color: #ffffff; padding: 3px 8px; border-radius: 8px; text-transform: uppercase;">
-                                                    PISTA ${m.court}
+                                                <span style="font-size: 0.65rem; font-weight: 950; background: ${isMyCourt ? 'linear-gradient(135deg, #16a34a 0%, #059669 100%)' : '#0f172a'}; color: #ffffff; padding: 3px 8px; border-radius: 8px; text-transform: uppercase;">
+                                                    ${isMyCourt ? '⭐ TU PISTA • ' : ''}PISTA ${m.court}
                                                 </span>
                                                 <span style="font-size: 0.6rem; font-weight: 900; color: ${isDone ? '#059669' : '#15803d'}; background: ${isDone ? '#ecfdf5' : 'rgba(34, 197, 94, 0.12)'}; padding: 3px 8px; border-radius: 12px;">
                                                     ${isDone ? '✓ FINALIZADO' : '⚡ EN JUEGO'}

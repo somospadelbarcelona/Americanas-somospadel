@@ -175,11 +175,17 @@
             let cardBorder = 'border: 1px solid #e2e8f0;';
             let cardBg = '#ffffff';
             let cardShadow = '0 4px 18px rgba(0, 0, 0, 0.04)';
+            let headerBg = '#f8fafc';
+            let headerBorder = '#e2e8f0';
+            let courtBadgeStyle = 'background: #0f172a; color: #ffffff;';
 
             if (isMyMatch) {
-                cardBorder = 'border: 2px solid #72a800;';
-                cardBg = 'linear-gradient(180deg, #fafef5 0%, #ffffff 40px)';
-                cardShadow = '0 8px 30px rgba(114, 168, 0, 0.15)';
+                cardBorder = 'border: 2.5px solid #22c55e;';
+                cardBg = 'linear-gradient(180deg, #ecfdf5 0%, #f0fdf4 65%, #ffffff 100%)';
+                cardShadow = '0 10px 28px rgba(34, 197, 94, 0.22)';
+                headerBg = '#dcfce7';
+                headerBorder = '#bbf7d0';
+                courtBadgeStyle = 'background: linear-gradient(135deg, #16a34a 0%, #059669 100%); color: #ffffff; box-shadow: 0 2px 6px rgba(22, 163, 74, 0.3);';
             } else if (isFinished) {
                 cardBorder = 'border: 1px solid #e2e8f0;';
                 cardBg = '#fafcff';
@@ -343,9 +349,9 @@
                     ` : ''}
 
                     <!-- Card Header -->
-                    <div style="padding: 9px 14px; background: #f8fafc; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0;">
+                    <div style="padding: 9px 14px; background: ${headerBg}; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid ${headerBorder};">
                         <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="background: #0f172a; color: #ffffff; padding: 2px 8px; border-radius: 8px; font-size: 0.65rem; font-weight: 950; letter-spacing: 0.5px;">
+                            <span style="${courtBadgeStyle} padding: 2px 8px; border-radius: 8px; font-size: 0.65rem; font-weight: 950; letter-spacing: 0.5px;">
                                 PISTA ${match.court}
                             </span>
                             <span style="font-size: 0.65rem; font-weight: 850; color: #64748b; letter-spacing: 0.5px;">
