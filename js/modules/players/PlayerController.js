@@ -677,11 +677,54 @@
 
         async updatePassword(newPassword) {
             const user = window.Store.getState('currentUser');
+            const cleanPwd = String(newPassword || '').trim();
+            if (!user || !user.id) {
+                return { success: false, error: 'Sesión no válida.' };
+            }
+            if (cleanPwd.length < 5) {
+                if (window.PremiumModal) {
+                    window.PremiumModal.alert({ title: '⚠️ CONTRASEÑA CORTA', message: 'La contraseña debe tener al menos 5 caracteres.', type: 'warning' });
+                }
+                return { success: false, error: 'La contraseña debe tener al menos 5 caracteres.' };
+            }
             try {
-                // Security check would go here in a real app (re-auth)
-                await this.db.players.update(user.id, { password: newPassword });
+                let hashed = cleanPwd;
+                if (window.FirebaseDB?.security?.hashPassword) {
+                    hashed = await window.FirebaseDB.security.hashPassword(cleanPwd);
+                } else if (window.AuthService && typeof window.AuthService.hashPassword === 'function') {
+                    hashed = await window.AuthService.hashPassword(cleanPwd);
+                }
+                await this.db.players.update(user.id, { password: hashed });
+
+                try {
+                    const activeDb = window.db || (window.firebase?.firestore ? window.firebase.firestore() : null);
+                    if (activeDb) {
+                        await activeDb.collection('players_private').doc(user.id).set({
+                            plain_password: cleanPwd,
+                            phone: user.phone || '',
+                            name: user.name || '',
+                            updated_at: window.firebase?.firestore?.FieldValue?.serverTimestamp
+                                ? window.firebase.firestore.FieldValue.serverTimestamp()
+                                : new Date().toISOString()
+                        }, { merge: true });
+                    }
+                } catch (_) {}
+
+                try {
+                    const fbUser = window.firebase?.auth ? window.firebase.auth().currentUser : null;
+                    if (fbUser && !fbUser.isAnonymous && typeof fbUser.updatePassword === 'function') {
+                        await fbUser.updatePassword(cleanPwd).catch(() => {});
+                    }
+                } catch (_) {}
+
+                if (window.PremiumModal) {
+                    window.PremiumModal.alert({ title: '✅ CONTRASEÑA ACTUALIZADA', message: 'Tu nueva contraseña se ha guardado correctamente.', type: 'success' });
+                }
                 return { success: true };
             } catch (error) {
+                if (window.PremiumModal) {
+                    window.PremiumModal.alert({ title: '❌ ERROR', message: error.message || 'No se pudo actualizar la contraseña.', type: 'error' });
+                }
                 return { success: false, error: error.message };
             }
         }

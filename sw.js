@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.12.20-arena-pause-wow-v52';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.21.3';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [
@@ -260,6 +260,8 @@ self.addEventListener('fetch', (event) => {
         url.pathname.includes('RoundAutoRegenerationService.js') ||
         url.pathname.includes('LazyLoader.js') ||
         url.pathname.endsWith('/admin.js') ||
+        url.pathname.includes('admin-users.js') ||
+        url.pathname.includes('AuthService.js') ||
         url.pathname.includes('admin-dashboard.js') ||
         url.pathname.includes('CommunitySomos20Engine.js') ||
         url.pathname.includes('community-pixel-office.js') ||

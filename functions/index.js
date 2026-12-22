@@ -2438,11 +2438,16 @@ exports.setPlayerPassword = functions.https.onCall(async (data, context) => {
         legacySha256: admin.firestore.FieldValue.delete()
     }, { merge: true });
 
-    if (targetData.password !== undefined) {
+        await db.collection('players_private').doc(uid).set({
+            plain_password: cleanNew,
+            phone: targetData.phone || '',
+            name: targetData.name || '',
+            updated_at: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch(() => {});
+
         await db.collection('players').doc(uid).update({
-            password: admin.firestore.FieldValue.delete()
+            password: sha256Hex(cleanNew)
         }).catch(() => {});
-    }
 
     await admin.auth().updateUser(uid, { password: cleanNew }).catch(() => {});
     return { success: true, targetUid: uid };

@@ -670,6 +670,10 @@
 
             const allMatches = Array.isArray(matches) ? matches : [];
             const scoredMatches = allMatches.filter(m => this._isScoredMatch(m));
+            const pendingMatches = allMatches.filter(m => {
+                const st = (m?.status || '').toLowerCase().trim();
+                return st !== 'finished' && st !== 'finalizado';
+            });
             const roundSet = new Set(allMatches.map(m => parseInt(m.round || 1)).filter(n => !isNaN(n)));
             const roundsCount = roundSet.size;
             const totalGames = scoredMatches.reduce((acc, m) => acc + parseInt(m.score_a || 0) + parseInt(m.score_b || 0), 0);
@@ -774,8 +778,10 @@
                 avgLevel,
                 matches: allMatches,
                 scoredMatches,
+                pendingMatches,
                 matchesCount: allMatches.length,
                 scoredMatchesCount: scoredMatches.length,
+                pendingMatchesCount: pendingMatches.length,
                 roundsCount,
                 totalGames,
                 ranking,
@@ -1465,6 +1471,11 @@
                                 <span style="background:#f1f5f9; color:#1e293b; padding:2px 7px; border-radius:7px; font-size:0.6rem; font-weight:900;">${s.formatLabel}</span>
                                 ${s.avgLevel ? `<span style="background:#eef2ff; color:#3730a3; padding:2px 7px; border-radius:7px; font-size:0.6rem; font-weight:900;">Ø NV ${this.escHtml(s.avgLevel)}</span>` : ''}
                                 ${myBadgeHtml}
+                                ${(!s.isCancelled && s.pendingMatchesCount > 0) ? `
+                                    <span style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:2px 7px; border-radius:7px; font-size:0.58rem; font-weight:950;">
+                                        ⏳ ${s.pendingMatchesCount} PENDIENTE${s.pendingMatchesCount > 1 ? 'S' : ''}
+                                    </span>
+                                ` : ''}
                                 <span style="margin-left:auto; background:${s.isCancelled ? '#fee2e2' : '#e2e8f0'}; color:${s.isCancelled ? '#b91c1c' : '#1e293b'}; padding:2px 7px; border-radius:7px; font-size:0.58rem; font-weight:950;">
                                     ${s.isCancelled ? 'ANULADO' : (theme.isAmericana ? 'FINALIZADA' : 'FINALIZADO')}
                                 </span>
@@ -1489,6 +1500,14 @@
 
                     <!-- Botonera de Acciones -->
                     <div style="display:flex; align-items:center; gap:7px; margin-top:auto; padding-top:10px; flex-wrap:wrap;">
+                        ${(!s.isCancelled && s.pendingMatchesCount > 0) ? `
+                            <button type="button"
+                                    onclick="event.stopPropagation(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', 'results')"
+                                    style="flex:1 1 100%; height:42px; border:1.5px solid #f59e0b; border-radius:11px; background:linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); color:#78350f; font-family:'Outfit',sans-serif; font-size:0.74rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 4px 12px rgba(245,158,11,0.22);">
+                                <i class="fas fa-edit" aria-hidden="true"></i>
+                                <span>APUNTAR RESULTADO PENDIENTE (${s.pendingMatchesCount})</span>
+                            </button>
+                        ` : ''}
                         <button type="button"
                                 onclick="event.stopPropagation(); window.FinishedArchiveView.openActaModal('${this.escJs(s.id)}', '${theme.type}')"
                                 style="flex:1 1 155px; height:42px; border:none; border-radius:11px; background:${theme.btnGradient}; color:${theme.btnText}; font-family:'Outfit',sans-serif; font-size:0.74rem; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 4px 12px ${theme.accent}33;">
@@ -1496,7 +1515,7 @@
                             <span>VER ACTA Y RESULTADOS</span>
                         </button>
                         <button type="button"
-                                onclick="event.stopPropagation(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', 'resumen')"
+                                onclick="event.stopPropagation(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', '${s.pendingMatchesCount > 0 ? 'results' : 'resumen'}')"
                                 style="flex:0 1 auto; height:42px; padding:0 12px; border:1.5px solid #cbd5e1; border-radius:11px; background:#ffffff; color:#0f172a; font-family:'Outfit',sans-serif; font-size:0.72rem; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:5px;">
                             <i class="fas fa-trophy" aria-hidden="true" style="color:#d97706;"></i>
                             <span>TORRE / PODIO</span>
@@ -2749,8 +2768,8 @@
                         </div>
                         <button type="button"
                                 class="sp-acta-tower-btn"
-                                onclick="window.FinishedArchiveView.closeActaModal(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', 'resumen')">
-                            🏟️ ABRIR TORRE COMPLETA
+                                onclick="window.FinishedArchiveView.closeActaModal(); window.openResultsView && window.openResultsView('${this.escJs(s.id)}', '${s.type}', '${s.pendingMatchesCount > 0 ? 'results' : 'resumen'}')">
+                            ${s.pendingMatchesCount > 0 ? `✏️ EDITAR PARTIDOS PENDIENTES (${s.pendingMatchesCount})` : '🏟️ ABRIR TORRE COMPLETA'}
                         </button>
                     </div>
                 </div>

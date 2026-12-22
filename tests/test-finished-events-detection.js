@@ -106,4 +106,34 @@ assert.strictEqual(updatedStatus, 'finished', 'Se debió actualizar a status fin
 assert.strictEqual(futureEvent.status, 'open', 'El evento futuro NO debe cambiar de estado.');
 console.log("✅ Test 5 superado: Auto-finalización actualiza silenciosamente eventos expirados.\n");
 
+// 6. Prueba de margen activo de +30 minutos en entrenos (ej. 10:00 - 12:00 sigue activo a las 12:15)
+console.log("Test 6: Margen extra de +30 minutos como entreno activo para apuntar resultados");
+const graceStart = new Date(Date.now() - 130 * 60 * 1000);
+const graceEnd = new Date(Date.now() - 15 * 60 * 1000);
+const pad2 = n => String(n).padStart(2, '0');
+const entrenoInGrace = {
+    id: 'entreno_en_margen_30m',
+    name: 'ENTRENO 10H A 12H',
+    type: 'entreno',
+    date: `${graceStart.getFullYear()}-${pad2(graceStart.getMonth() + 1)}-${pad2(graceStart.getDate())}`,
+    time: `${pad2(graceStart.getHours())}:${pad2(graceStart.getMinutes())}`,
+    time_end: `${pad2(graceEnd.getHours())}:${pad2(graceEnd.getMinutes())}`,
+    status: 'live'
+};
+assert.strictEqual(EventService.isEventFinished(entrenoInGrace), false, 'El entreno dentro de los +30 min posteriores a su hora de fin DEBE seguir ACTIVO.');
+EventService.autoCheckAndFinishEvents([entrenoInGrace]);
+assert.strictEqual(entrenoInGrace.status, 'live', 'autoCheckAndFinishEvents NO debe finalizar un entreno durante sus +30 min de margen.');
+console.log("✅ Test 6 superado: Entreno permanece activo durante +30 min tras su hora de fin.\n");
+
+// 7. Prueba de reapertura temporal (+30 min) para completar último partido colgado
+console.log("Test 7: Reapertura temporal (reopened_until) protege al entreno de auto-cierre");
+const reopenedEntreno = {
+    ...pastEventScreenshot,
+    id: 'entreno_reabierto',
+    status: 'live',
+    reopened_until: new Date(Date.now() + 30 * 60 * 1000).toISOString()
+};
+assert.strictEqual(EventService.isEventFinished(reopenedEntreno), false, 'Un entreno reabierto manualmente debe mantenerse ACTIVO durante su ventana reopened_until.');
+console.log("✅ Test 7 superado: Ventana de reapertura manual protegida con éxito.\n");
+
 console.log("🎉 ¡TODOS LOS TESTS DE DETECCIÓN DE EVENTOS ACABADOS HAN PASADO CON ÉXITO!");

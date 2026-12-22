@@ -1199,6 +1199,38 @@
             return `${year}-${month}-${day}`;
         }
 
+        _isEntrenoEvt(evt) {
+            if (!evt) return false;
+            if (window.EventService && typeof window.EventService.isEntrenoEvent === 'function') {
+                return window.EventService.isEntrenoEvent(evt);
+            }
+            if (evt.isEntreno === true) return true;
+            const t = String(evt.type || '').toLowerCase().trim();
+            if (t === 'entreno') return true;
+            if (t === 'americana') return false;
+            const name = String(evt.name || evt.title || evt.eventName || '').toLowerCase();
+            const format = String(evt.pair_mode || evt.format || evt.mode || '').toLowerCase();
+            return name.includes('entreno') || name.includes('entrenamiento') || name.includes('pozo') || name.includes('clase') || format.includes('entreno') || format.includes('pozo');
+        }
+
+        getEffectiveEventEndTime(evt, precomputedTimes = null) {
+            if (!evt) return null;
+            if (window.EventService && typeof window.EventService.getEffectiveEndTime === 'function') {
+                return window.EventService.getEffectiveEndTime(evt, precomputedTimes);
+            }
+            const times = precomputedTimes || this.getEventTimes(evt.date, evt.time, evt.time_end || evt.timeEnd);
+            if (!times || !times.end) return null;
+            const graceMinutes = this._isEntrenoEvt(evt) ? 30 : 0;
+            let effectiveEnd = new Date(times.end.getTime() + graceMinutes * 60 * 1000);
+            if (evt.reopened_until) {
+                const reopenedUntil = new Date(evt.reopened_until);
+                if (!isNaN(reopenedUntil.getTime()) && reopenedUntil > effectiveEnd) {
+                    effectiveEnd = reopenedUntil;
+                }
+            }
+            return effectiveEnd;
+        }
+
         isEventFinished(evt) {
             if (!evt) return false;
             const todayStr = this.getTodayStr();
@@ -1207,7 +1239,21 @@
             const st = (evt.status || '').toLowerCase().trim();
             if (st === 'finished' || st === 'finalizado' || st === 'completed' || st === 'cancelled') return true;
 
-            // 2. Comprobación directa de fecha: todo lo que sea del día anterior está finalizado
+            const now = new Date();
+            if (evt.reopened_until) {
+                const reopenedUntil = new Date(evt.reopened_until);
+                if (!isNaN(reopenedUntil.getTime()) && now < reopenedUntil) return false;
+            }
+
+            // 2. Comprobación por horarios (incluye +30 min de margen activo en entrenos para apuntar resultados)
+            const times = this.getEventTimes(evt.date, evt.time, evt.time_end || evt.timeEnd);
+            if (times) {
+                const effectiveEnd = this.getEffectiveEventEndTime(evt, times);
+                if (effectiveEnd && now >= effectiveEnd) return true;
+                return false;
+            }
+
+            // 3. Fallback directo por fecha si no hay horario parseable
             const dateStr = evt.normDate || evt.date || '';
             let norm = dateStr;
             if (norm && norm.includes('/')) {
@@ -1221,13 +1267,6 @@
             }
             if (norm && norm < todayStr) return true;
 
-            // 3. Comprobación por horarios del día de hoy (si ya terminó, se marca finalizado)
-            const times = this.getEventTimes(evt.date, evt.time, evt.time_end);
-            if (times) {
-                if (times.normDate && times.normDate < todayStr) return true;
-                const now = new Date();
-                if (now >= times.end) return true;
-            }
             return false;
         }
 
@@ -1478,8 +1517,9 @@
             const todayStr = this.getTodayStr();
 
             allEvents.forEach(evt => {
-                const times = this.getEventTimes(evt.date, evt.time, evt.time_end);
+                const times = this.getEventTimes(evt.date, evt.time, evt.time_end || evt.timeEnd);
                 if (!times) return;
+                const effectiveEnd = this.getEffectiveEventEndTime(evt, times) || times.end;
 
                 const players = evt.players || evt.registeredPlayers || [];
                 const defaultCourts = evt.name && evt.name.toUpperCase().includes('TWISTER') ? 3 : 4;
@@ -1504,7 +1544,7 @@
 
                 // 2. OPEN/PAIRING -> LIVE (a la hora de inicio si está lleno)
                 if (evt.status === 'open' || evt.status === 'pairing') {
-                    if (now >= times.start && now < times.end) {
+                    if (now >= times.start && now < effectiveEnd) {
                         if (isFull) {
                             console.log(`⏰ [AutoAutomation] ${evt.status.toUpperCase()} -> LIVE: ${evt.name}`);
                             if (window.EventService && window.AmericanaService) {
@@ -1516,8 +1556,12 @@
                     }
                 }
 
-                // 3. CUALQUIER ESTADO ACTIVO (live, open, pairing) -> FINISHED si ya concluyó su horario o fecha
-                const isExpired = (now >= times.end) || (times.normDate && times.normDate < todayStr);
+                // 3. CUALQUIER ESTADO ACTIVO (live, open, pairing) -> FINISHED si ya concluyó su horario efectivo (+30 min en entrenos)
+                if (evt.reopened_until) {
+                    const reopenedUntil = new Date(evt.reopened_until);
+                    if (!isNaN(reopenedUntil.getTime()) && now < reopenedUntil) return;
+                }
+                const isExpired = (now >= effectiveEnd);
                 if (isExpired && evt.status !== 'finished' && evt.status !== 'cancelled') {
                     console.log(`🏁 [AutoAutomation] ${evt.status.toUpperCase()} -> FINISHED (horario/fecha superada): ${evt.name}`);
                     evt.status = 'finished'; // Actualizar de inmediato en memoria

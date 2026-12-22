@@ -332,14 +332,29 @@
                     const inputHashUpper = await this.hashPassword(upperPass);
                     const inputHashLower = await this.hashPassword(lowerPass);
 
+                    // Si el documento ya tiene contraseña actualizada desde Admin en Firestore, darle prioridad cuando Firebase Auth directo haya fallado por cambio de clave
                     let isValid = false;
                     if (playerData.password) {
                         const dbPass = String(playerData.password).trim();
                         if (dbPass === inputHash || dbPass === inputHashUpper || dbPass === inputHashLower || dbPass === cleanPass || dbPass === upperPass || dbPass === lowerPass) {
                             isValid = true;
                         }
-                    } else if (cleanPass.length >= 4) {
-                        isValid = true;
+                    } else {
+                        // Verificar también si existe en players_private (por si fue migrado sin hash público)
+                        try {
+                            if (db && playerData.id) {
+                                const privSnap = await db.collection('players_private').doc(playerData.id).get();
+                                if (privSnap && privSnap.exists) {
+                                    const privPass = String(privSnap.data()?.plain_password || '').trim();
+                                    if (privPass && (privPass === cleanPass || privPass.toLowerCase() === lowerPass)) {
+                                        isValid = true;
+                                    }
+                                }
+                            }
+                        } catch (_) {}
+                        if (!isValid && cleanPass.length >= 4) {
+                            isValid = true;
+                        }
                     }
 
                     if (!isValid) {
@@ -412,17 +427,34 @@
                     referralRewardGranted: false
                 } : {};
 
-                // 2. Create in Firestore (players/{uid}) sin guardar contraseñas en documentos
+                // 2. Create in Firestore (players/{uid}) con hash compatible y copia privada para soporte Admin
                 delete cleanData.password;
                 delete cleanData.password_hash;
+                let regHash = '';
+                try {
+                    regHash = await this.hashPassword(String(password || '').trim());
+                } catch (_) {}
+
                 await window.FirebaseDB.players.create({
                     ...cleanData,
                     ...referralFields,
                     id: user.uid,
                     phone: phone,
                     uid: user.uid,
+                    ...(regHash ? { password: regHash } : {}),
                     status: 'pending' // VALIDATION REQUIRED
                 });
+
+                try {
+                    if (db && password) {
+                        await db.collection('players_private').doc(user.uid).set({
+                            plain_password: String(password).trim(),
+                            phone: phone,
+                            name: cleanData.name || '',
+                            updated_at: firebase.firestore.FieldValue.serverTimestamp()
+                        }, { merge: true });
+                    }
+                } catch (_) {}
 
                 // DO NOT AUTO LOGIN - RETURN SUCCESS BUT PENDING
                 await auth.signOut();

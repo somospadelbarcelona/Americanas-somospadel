@@ -141,6 +141,8 @@
             this._currentLoadingId = eventId;
             this.currentAmericanaId = eventId;
             this.selectedRound = 1;
+            this._initialRoundResolved = false;
+            this._userJustFinishedMatch = false;
             this.mainSection = 'playing'; // Ensure we show the game area
             this._trainingFinishedShown = false; // Reset end-of-training modal flag
 
@@ -293,8 +295,8 @@
                     this.currentAmericanaDoc = updatedEvent;
 
                     // AUTO-TRIGGER: If status just changed to 'live', generate matches
-                    // FIX: Ignore if previous status was 'adjusting' (Manual Admin Intervention) to prevent duplicates
-                    if (updatedEvent.status === 'live' && previousStatus !== 'live' && previousStatus !== 'adjusting') {
+                    // FIX: Ignore if previous status was 'adjusting' or 'finished' (or matches already exist) to prevent duplicates on reopen
+                    if (updatedEvent.status === 'live' && previousStatus !== 'live' && previousStatus !== 'adjusting' && previousStatus !== 'finished' && this.allMatches.length === 0) {
                         console.log("🚀 [ControlTowerView] Event status changed to LIVE. Auto-generating matches...");
                         if (window.AmericanaService) {
                             window.AmericanaService.generateFirstRoundMatches(eventId, actualIsEntreno ? 'entreno' : 'americana');
@@ -423,6 +425,16 @@
                     this.allMatches = deduplicated;
                     console.log(`✅ [ControlTowerView] Loaded ${rawMatches.length} matches (${deduplicated.length} unique after deduplication)`);
 
+                    // Auto-posicionar en la ronda activa o con partidos pendientes al abrir el evento (evita quedarse en R1 cuando falta cerrar el último partido)
+                    if (!this._initialRoundResolved && this.allMatches.length > 0) {
+                        this._initialRoundResolved = true;
+                        const roundsAsc = [...new Set(this.allMatches.map(m => parseInt(m.round) || 1))].sort((a, b) => a - b);
+                        const firstPendingRound = roundsAsc.find(r =>
+                            this.allMatches.some(m => (parseInt(m.round) || 1) === r && m.status !== 'finished' && m.status !== 'finalizado')
+                        );
+                        this.selectedRound = firstPendingRound || roundsAsc[roundsAsc.length - 1] || 1;
+                    }
+
                     // Safety net & Fullness Trigger: If event is live OR FULL, and NO matches exist, attempt auto-generation
                     const maxCourts = this.currentAmericanaDoc?.max_courts || 4;
                     const isFull = (this.currentAmericanaDoc?.players?.length || 0) >= (maxCourts * 4);
@@ -509,7 +521,11 @@
         checkRoundCompletion(matches) {
             if (!this.currentAmericanaDoc || matches.length === 0) return;
             const docStatus = (this.currentAmericanaDoc.status || '').toLowerCase();
-            if (['finished', 'finalizado', 'completed', 'cancelled'].includes(docStatus)) return;
+            if (docStatus === 'cancelled') return;
+            const isDocMarkedFinished = ['finished', 'finalizado', 'completed'].includes(docStatus);
+            // Si el evento ya figuraba finalizado por horario, permitir igualmente cerrar el último partido / avanzar ronda cuando el usuario acaba de confirmar un resultado
+            if (isDocMarkedFinished && !this._userJustFinishedMatch) return;
+            this._userJustFinishedMatch = false;
 
             // 1. Determine the Highest Round with matches
             const maxRound = Math.max(...matches.map(m => parseInt(m.round || 1)));
@@ -1208,7 +1224,15 @@
                 }
             });
 
-            // 4. SYNC ROUND CONTROL TOOLBAR
+            // 4. SYNC ROUND CONTROL TOOLBAR & PENDING BANNER
+            const existingBanner = document.getElementById('pending-finished-banner');
+            if (existingBanner) {
+                const anyPending = (this.allMatches || []).some(m => m.status !== 'finished' && m.status !== 'finalizado');
+                const isDocFin = ['finished', 'finalizado', 'completed'].includes((this.currentAmericanaDoc?.status || '').toLowerCase());
+                if (!anyPending || !isDocFin) {
+                    existingBanner.remove();
+                }
+            }
             const existingToolbar = document.getElementById('round-control-toolbar');
             if (existingToolbar) {
                 existingToolbar.outerHTML = this.renderRoundControlToolbar(roundData, this.roundsData || []);
@@ -1253,6 +1277,30 @@
                 return (parseInt(a.court || a.pista || 999)) - (parseInt(b.court || b.pista || 999));
             });
 
+            const docStatusLower = (this.currentAmericanaDoc?.status || '').toLowerCase();
+            const isDocFinished = ['finished', 'finalizado', 'completed'].includes(docStatusLower);
+            const pendingMatchesInEvent = (this.allMatches || []).filter(m => m.status !== 'finished' && m.status !== 'finalizado');
+            const pendingBannerMarkup = (isDocFinished && pendingMatchesInEvent.length > 0) ? `
+                <div id="pending-finished-banner" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1.5px solid #f59e0b; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.14);">
+                    <div style="flex: 1; min-width: 200px;">
+                        <div style="font-size: 0.76rem; font-weight: 950; color: #92400e; display: flex; align-items: center; gap: 6px; text-transform: uppercase;">
+                            <i class="fas fa-clock"></i>
+                            <span>${pendingMatchesInEvent.length} partido${pendingMatchesInEvent.length > 1 ? 's' : ''} pendiente${pendingMatchesInEvent.length > 1 ? 's' : ''} de cerrar</span>
+                        </div>
+                        <div style="font-size: 0.72rem; color: #78350f; font-weight: 700; margin-top: 2px; line-height: 1.35;">
+                            Aunque el horario haya finalizado, puedes apuntar el resultado y pulsar <b>FINALIZAR PARTIDO</b> directamente abajo.
+                        </div>
+                    </div>
+                    ${isAdmin ? `
+                        <button type="button" onclick="window.ControlTowerView.reopenEventWithGrace()"
+                                style="background: #0f172a; color: #CCFF00; border: 1px solid #0f172a; padding: 8px 13px; border-radius: 11px; font-weight: 950; font-size: 0.7rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                            <i class="fas fa-unlock"></i>
+                            <span>REABRIR +30 MIN</span>
+                        </button>
+                    ` : ''}
+                </div>
+            ` : '';
+
             return `
                 <div class="tour-filter-bar" style="position: sticky; top: 48px; z-index: 1000; background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(0,0,0,0.06); box-shadow: 0 2px 12px rgba(0,0,0,0.02);">
                    <div class="tour-filter-tabs-wrapper" style="flex: 1; min-width: 0; overflow-x: auto; display: flex; align-items: center; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;">
@@ -1293,6 +1341,7 @@
                    ` : ''}
                 </div>
                 <div class="tour-grid-container" style="padding: 14px 14px; display: grid; gap: 12px; padding-bottom: calc(140px + env(safe-area-inset-bottom, 24px));">
+                    ${pendingBannerMarkup}
                     ${hasMatches ? '' : emptyStateMarkup}
                     ${orderedMatches.map(match => this.renderTournamentCard(match)).join('')}
                     ${this.renderRoundControlToolbar(roundData, allRounds)}
@@ -2063,12 +2112,14 @@
                 match.score_a = sA;
                 match.score_b = sB;
             }
+            this._userJustFinishedMatch = true;
 
             const matchCardEl = document.getElementById(`card-${matchId}`);
             if (matchCardEl && match) {
                 matchCardEl.outerHTML = this.renderTournamentCard(match);
             }
             this.recalc();
+            this.checkRoundCompletion(this.allMatches);
 
             // Confetti feedback
             if (window.confetti && (sA > 0 || sB > 0)) {
@@ -2168,15 +2219,22 @@
                 });
                 await batch.commit();
 
-                // 3. Update main tournament document to live and current_round = fromRound
+                // 3. Update main tournament document to live and current_round = fromRound (+30 min grace)
                 const eventCol = isEntreno ? 'entrenos' : 'americanas';
-                await window.db.collection(eventCol).doc(eventId).update({
-                    current_round: fromRound,
-                    status: 'live'
-                });
-                if (this.currentAmericanaDoc) {
-                    this.currentAmericanaDoc.current_round = fromRound;
-                    this.currentAmericanaDoc.status = 'live';
+                const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+                try {
+                    await window.db.collection(eventCol).doc(eventId).update({
+                        current_round: fromRound,
+                        status: 'live',
+                        reopened_until: reopenedUntil
+                    });
+                    if (this.currentAmericanaDoc) {
+                        this.currentAmericanaDoc.current_round = fromRound;
+                        this.currentAmericanaDoc.status = 'live';
+                        this.currentAmericanaDoc.reopened_until = reopenedUntil;
+                    }
+                } catch (permErr) {
+                    console.warn("Event status reactivation skipped (non-staff):", permErr);
                 }
 
                 window.PremiumModal.alert({
@@ -2218,13 +2276,20 @@
                 });
                 await batch.commit();
 
-                // Asegurar que el evento esté en live
+                // Asegurar que el evento esté en live (+30 min de margen activo) sin bloquear si es jugador/capitán
                 const eventCol = isEntreno ? 'entrenos' : 'americanas';
-                await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
-                    status: 'live'
-                });
-                if (this.currentAmericanaDoc) {
-                    this.currentAmericanaDoc.status = 'live';
+                const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+                try {
+                    await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
+                        status: 'live',
+                        reopened_until: reopenedUntil
+                    });
+                    if (this.currentAmericanaDoc) {
+                        this.currentAmericanaDoc.status = 'live';
+                        this.currentAmericanaDoc.reopened_until = reopenedUntil;
+                    }
+                } catch (permErr) {
+                    console.warn("Unlock round matches: event status update skipped (non-staff):", permErr);
                 }
 
                 // Reemplazar inmediatamente cada tarjeta en el DOM con sus controles de tanteo
@@ -2305,7 +2370,9 @@
                     window.confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: ['#CCFF00', '#00E36D', '#ffffff'] });
                 }
 
+                this._userJustFinishedMatch = true;
                 this.recalc();
+                this.checkRoundCompletion(this.allMatches);
             } catch (e) {
                 console.error("Finalize all matches failed:", e);
                 window.PremiumModal.alert({ title: "❌ ERROR", message: e.message, type: 'error' });
@@ -2363,15 +2430,18 @@
                     this.allMatches = [...this.allMatches, ...newMatches];
                 }
 
-                // 4. Actualizar documento principal
+                // 4. Actualizar documento principal (+30 min grace)
                 const col = isEntreno ? 'entrenos' : 'americanas';
+                const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
                 await window.db.collection(col).doc(eventId).update({
                     current_round: roundNum,
-                    status: 'live'
+                    status: 'live',
+                    reopened_until: reopenedUntil
                 });
                 if (this.currentAmericanaDoc) {
                     this.currentAmericanaDoc.current_round = roundNum;
                     this.currentAmericanaDoc.status = 'live';
+                    this.currentAmericanaDoc.reopened_until = reopenedUntil;
                 }
 
                 window.PremiumModal.alert({
@@ -2413,13 +2483,14 @@
                 if (eventId && window.db) {
                     try {
                         await window.db.collection(col).doc(eventId).update({
-                            status: 'finished'
+                            status: 'finished',
+                            reopened_until: null
                         });
                     } catch (dbErr) {
                         console.warn("Could not update status in primary db (non-fatal):", dbErr);
                         if (window.FirebaseDB?.americanas?.update) {
                             try {
-                                await window.FirebaseDB.americanas.update(eventId, { status: 'finished' });
+                                await window.FirebaseDB.americanas.update(eventId, { status: 'finished', reopened_until: null });
                             } catch (_) {}
                         }
                     }
@@ -2428,6 +2499,7 @@
                 // 3. Actualizar estado local
                 if (this.currentAmericanaDoc) {
                     this.currentAmericanaDoc.status = 'finished';
+                    this.currentAmericanaDoc.reopened_until = null;
                 }
 
                 // 3B. Publicar Crónica Oficial automática con podio real en Portada App (blog_posts)
@@ -2460,6 +2532,45 @@
                 console.error("Error in finishTournament:", err);
                 // Si ocurre cualquier imprevisto, asegurar que el usuario ve las posiciones
                 this.switchTab('standings');
+            }
+        }
+
+        async reopenEventWithGrace() {
+            if (!this.currentAmericanaDoc || !this.currentAmericanaDoc.id) return;
+            const isEntreno = !!this.currentAmericanaDoc.isEntreno;
+            const eventCol = isEntreno ? 'entrenos' : 'americanas';
+            const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+            try {
+                if (window.EventService && typeof window.EventService.updateEvent === 'function') {
+                    await window.EventService.updateEvent(isEntreno ? 'entreno' : 'americana', this.currentAmericanaDoc.id, {
+                        status: 'live',
+                        reopened_until: reopenedUntil
+                    });
+                } else {
+                    await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
+                        status: 'live',
+                        reopened_until: reopenedUntil
+                    });
+                }
+                this.currentAmericanaDoc.status = 'live';
+                this.currentAmericanaDoc.reopened_until = reopenedUntil;
+                if (window.NotificationService && typeof window.NotificationService.showToast === 'function') {
+                    window.NotificationService.showToast("🔓 Entreno reabierto (+30 min activo para completar resultados)", "success");
+                } else if (window.PremiumModal?.alert) {
+                    window.PremiumModal.alert({
+                        title: "🔓 ENTRENO REABIERTO (+30 MIN)",
+                        message: "El entreno vuelve a estar activo durante 30 minutos para que puedas apuntar y cerrar los resultados pendientes.",
+                        type: 'success'
+                    });
+                }
+                this.recalc();
+            } catch (e) {
+                console.error("Error reopening event:", e);
+                window.PremiumModal?.alert?.({
+                    title: "⚠️ AVISO",
+                    message: "Puedes apuntar y finalizar el marcador directamente en la tarjeta del partido aunque no tengas permisos de administrador para cambiar el estado general.",
+                    type: 'warning'
+                });
             }
         }
 
@@ -2500,13 +2611,20 @@
                     match.isFinished = false;
                 }
 
-                // Si el evento estaba finalizado, reactivarlo a 'live'
+                // Si el evento estaba finalizado, intentar reactivarlo a 'live' (+30 min) sin fallar si el usuario no es staff
                 const eventCol = isEntreno ? 'entrenos' : 'americanas';
-                await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
-                    status: 'live'
-                });
-                if (this.currentAmericanaDoc) {
-                    this.currentAmericanaDoc.status = 'live';
+                const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+                try {
+                    await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
+                        status: 'live',
+                        reopened_until: reopenedUntil
+                    });
+                    if (this.currentAmericanaDoc) {
+                        this.currentAmericanaDoc.status = 'live';
+                        this.currentAmericanaDoc.reopened_until = reopenedUntil;
+                    }
+                } catch (permErr) {
+                    console.warn("Unlock match: event status update skipped (non-staff):", permErr);
                 }
 
                 console.log("Match unlocked:", matchId);
@@ -2608,15 +2726,22 @@
                     await window.AmericanaService.generateEntrenoNextRound(this.currentAmericanaDoc.id, round);
                 }
 
-                // Sincronizar documento principal del evento
+                // Sincronizar documento principal del evento (+30 min grace)
                 const eventCol = isEntreno ? 'entrenos' : 'americanas';
-                await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
-                    current_round: nextRound,
-                    status: 'live'
-                });
-                if (this.currentAmericanaDoc) {
-                    this.currentAmericanaDoc.current_round = nextRound;
-                    this.currentAmericanaDoc.status = 'live';
+                const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+                try {
+                    await window.db.collection(eventCol).doc(this.currentAmericanaDoc.id).update({
+                        current_round: nextRound,
+                        status: 'live',
+                        reopened_until: reopenedUntil
+                    });
+                    if (this.currentAmericanaDoc) {
+                        this.currentAmericanaDoc.current_round = nextRound;
+                        this.currentAmericanaDoc.status = 'live';
+                        this.currentAmericanaDoc.reopened_until = reopenedUntil;
+                    }
+                } catch (permErr) {
+                    console.warn("Trigger next round: event status update skipped:", permErr);
                 }
 
                 // --- AUTO-TRANSITION LOGIC ---

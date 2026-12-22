@@ -415,7 +415,7 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
         matches_results: {
             scripts: [
                 'js/modules/admin-matches.js?v=20260926_EMERGENCY_V7',
-                'js/modules/admin-results.js?v=20260926_EMERGENCY_V7'
+                'js/modules/admin-results.js?v=20261221_MOBILE_RESULTS'
             ]
         },
         simulator: {
@@ -433,7 +433,7 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
             ]
         },
         open_matches: {
-            scripts: ['js/modules/admin-open-matches.js?v=3']
+            scripts: ['js/modules/admin-open-matches.js?v=20261221_MOBILE_RESULTS']
         },
         health_telemetry: {
             scripts: [
@@ -555,11 +555,11 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
             scripts: [
                 'js/modules/admin/ManualRoundModal.js?v=1.0',
                 'js/modules/admin-pairs-ui.js?v=FIXED_PAIRS_SELECTION_v1',
-                'js/modules/admin-americanas.js?v=20261216_FIRESTORE_FIX'
+                'js/modules/admin-americanas.js?v=20261221_MOBILE_RESULTS'
             ]
         },
         admin_entrenos: {
-            scripts: ['js/modules/admin-entrenos.js?v=20261216_TURBO_V1']
+            scripts: ['js/modules/admin-entrenos.js?v=20261221_MOBILE_RESULTS']
         },
         admin_users: {
             scripts: [
@@ -568,7 +568,7 @@ if (window.LazyLoader && typeof window.LazyLoader.registerGroups === 'function')
                 'js/modules/players/PadelFutCard.js?v=FUT_PRO_2026_V10_SIDE_SYNC',
                 'js/modules/logic/LevelReliabilityService.js',
                 'js/utils/RoleMigrationUtil.js?v=ROLES_V2',
-                'js/modules/admin-users.js?v=20261218_A11Y_FIX_V2'
+                'js/modules/admin-users.js?v=20261221_PWD_FIX_V3'
             ]
         },
         bg_agents: {

@@ -2115,57 +2115,57 @@ function renderResultsList(container, matches) {
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                     <span style="font-size: 0.68rem; font-weight: 900; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px;">INTRODUCIR RESULTADO</span>
                     
-                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                    <div class="open-match-sets-grid">
                         <!-- Set 1 Card -->
-                        <div style="background: #f8fafc; border: 1px solid rgba(15,23,42,0.05); padding: 10px; border-radius: 12px; display:flex; flex-direction:column; gap:8px;">
-                            <span style="font-size: 0.65rem; font-weight: 900; color: #0F172A; border-bottom:1px solid #e2e8f0; padding-bottom:4px; text-transform:uppercase;">SET 1</span>
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'a', -1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">-</button>
-                                    <span style="font-weight:950; font-size:1.05rem; font-family:monospace; min-width:14px; text-align:center;">${s1a}</span>
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'a', 1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">+</button>
+                        <div class="open-match-set-card">
+                            <span class="open-match-set-label">SET 1</span>
+                            <div class="open-match-set-controls">
+                                <div class="open-match-stepper">
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'a', -1)" class="open-match-step-btn" aria-label="Restar Set 1 Pareja 1">−</button>
+                                    <span id="om-score-${m.id}-1-a" class="open-match-score-val">${s1a}</span>
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'a', 1)" class="open-match-step-btn is-plus" aria-label="Sumar Set 1 Pareja 1">+</button>
                                 </div>
-                                <span style="font-size:0.7rem; color:#94a3b8; font-weight:800;">-</span>
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'b', -1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">-</button>
-                                    <span style="font-weight:950; font-size:1.05rem; font-family:monospace; min-width:14px; text-align:center;">${s1b}</span>
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'b', 1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">+</button>
+                                <span class="open-match-set-sep">:</span>
+                                <div class="open-match-stepper">
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'b', -1)" class="open-match-step-btn" aria-label="Restar Set 1 Pareja 2">−</button>
+                                    <span id="om-score-${m.id}-1-b" class="open-match-score-val">${s1b}</span>
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 1, 'b', 1)" class="open-match-step-btn is-plus" aria-label="Sumar Set 1 Pareja 2">+</button>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Set 2 Card -->
-                        <div style="background: #f8fafc; border: 1px solid rgba(15,23,42,0.05); padding: 10px; border-radius: 12px; display:flex; flex-direction:column; gap:8px;">
-                            <span style="font-size: 0.65rem; font-weight: 900; color: #0F172A; border-bottom:1px solid #e2e8f0; padding-bottom:4px; text-transform:uppercase;">SET 2</span>
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'a', -1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">-</button>
-                                    <span style="font-weight:950; font-size:1.05rem; font-family:monospace; min-width:14px; text-align:center;">${s2a}</span>
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'a', 1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">+</button>
+                        <div class="open-match-set-card">
+                            <span class="open-match-set-label">SET 2</span>
+                            <div class="open-match-set-controls">
+                                <div class="open-match-stepper">
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'a', -1)" class="open-match-step-btn" aria-label="Restar Set 2 Pareja 1">−</button>
+                                    <span id="om-score-${m.id}-2-a" class="open-match-score-val">${s2a}</span>
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'a', 1)" class="open-match-step-btn is-plus" aria-label="Sumar Set 2 Pareja 1">+</button>
                                 </div>
-                                <span style="font-size:0.7rem; color:#94a3b8; font-weight:800;">-</span>
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'b', -1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">-</button>
-                                    <span style="font-weight:950; font-size:1.05rem; font-family:monospace; min-width:14px; text-align:center;">${s2b}</span>
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'b', 1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">+</button>
+                                <span class="open-match-set-sep">:</span>
+                                <div class="open-match-stepper">
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'b', -1)" class="open-match-step-btn" aria-label="Restar Set 2 Pareja 2">−</button>
+                                    <span id="om-score-${m.id}-2-b" class="open-match-score-val">${s2b}</span>
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 2, 'b', 1)" class="open-match-step-btn is-plus" aria-label="Sumar Set 2 Pareja 2">+</button>
                                 </div>
                             </div>
                         </div>
 
                         <!-- Set 3 Card -->
-                        <div style="background: #f8fafc; border: 1px solid rgba(15,23,42,0.05); padding: 10px; border-radius: 12px; display:flex; flex-direction:column; gap:8px;">
-                            <span style="font-size: 0.65rem; font-weight: 900; color: #0F172A; border-bottom:1px solid #e2e8f0; padding-bottom:4px; text-transform:uppercase;">SET 3</span>
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px;">
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'a', -1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">-</button>
-                                    <span style="font-weight:950; font-size:1.05rem; font-family:monospace; min-width:14px; text-align:center;">${s3a}</span>
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'a', 1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">+</button>
+                        <div class="open-match-set-card">
+                            <span class="open-match-set-label">SET 3</span>
+                            <div class="open-match-set-controls">
+                                <div class="open-match-stepper">
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'a', -1)" class="open-match-step-btn" aria-label="Restar Set 3 Pareja 1">−</button>
+                                    <span id="om-score-${m.id}-3-a" class="open-match-score-val">${s3a}</span>
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'a', 1)" class="open-match-step-btn is-plus" aria-label="Sumar Set 3 Pareja 1">+</button>
                                 </div>
-                                <span style="font-size:0.7rem; color:#94a3b8; font-weight:800;">-</span>
-                                <div style="display:flex; align-items:center; gap:4px;">
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'b', -1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">-</button>
-                                    <span style="font-weight:950; font-size:1.05rem; font-family:monospace; min-width:14px; text-align:center;">${s3b}</span>
-                                    <button onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'b', 1)" class="btn-micro" style="width:24px; height:24px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; font-size:0.8rem; font-weight:900; display:flex; align-items:center; justify-content:center; cursor:pointer;">+</button>
+                                <span class="open-match-set-sep">:</span>
+                                <div class="open-match-stepper">
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'b', -1)" class="open-match-step-btn" aria-label="Restar Set 3 Pareja 2">−</button>
+                                    <span id="om-score-${m.id}-3-b" class="open-match-score-val">${s3b}</span>
+                                    <button type="button" onclick="window.adjustOpenMatchSetScore('${m.id}', 3, 'b', 1)" class="open-match-step-btn is-plus" aria-label="Sumar Set 3 Pareja 2">+</button>
                                 </div>
                             </div>
                         </div>
@@ -2190,7 +2190,7 @@ function renderResultsList(container, matches) {
     }).join('');
 
     container.innerHTML = `
-        <div class="planning-area" style="max-width: 650px; margin: 0 auto; display: flex; flex-direction: column; height: calc(100vh - 140px);">
+        <div class="planning-area" style="max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; padding-bottom: 24px;">
             <!-- Help Guide Card -->
             <div style="background: rgba(46,97,255,0.04); border: 1.5px solid rgba(46,97,255,0.1); border-radius: 18px; padding: 16px; display: flex; gap: 12px; align-items: flex-start; margin-bottom: 20px;">
                 <i class="fas fa-info-circle" style="color: #2E61FF; font-size: 1.25rem; margin-top: 2px; flex-shrink: 0;"></i>
@@ -2203,7 +2203,7 @@ function renderResultsList(container, matches) {
             </div>
 
             <!-- Matches List -->
-            <div style="flex: 1; overflow-y: auto; padding-right: 6px;">
+            <div>
                 ${listHtml || '<div class="glass-card-enterprise text-center" style="padding: 4rem; color: #64748b;"><p>No hay partidas creadas para registrar resultados.</p></div>'}
             </div>
         </div>
@@ -2213,6 +2213,15 @@ function renderResultsList(container, matches) {
 window.adjustOpenMatchSetScore = async function (matchId, setNum, teamKey, delta) {
     try {
         if (!window.db) throw new Error("Firebase Firestore no está inicializado");
+
+        // Actualización optimista inmediata en DOM
+        const scoreEl = document.getElementById(`om-score-${matchId}-${setNum}-${teamKey}`);
+        let optimisticVal = null;
+        if (scoreEl) {
+            const cur = parseInt(scoreEl.textContent, 10) || 0;
+            optimisticVal = Math.max(0, Math.min(7, cur + delta));
+            scoreEl.textContent = String(optimisticVal);
+        }
 
         const docRef = window.db.collection(OPEN_MATCHES_COLLECTION).doc(matchId);
         const doc = await docRef.get();
@@ -2227,7 +2236,7 @@ window.adjustOpenMatchSetScore = async function (matchId, setNum, teamKey, delta
         }
 
         let currentVal = result[setKey][teamKey] !== undefined ? result[setKey][teamKey] : 0;
-        let newVal = currentVal + delta;
+        let newVal = optimisticVal !== null ? optimisticVal : (currentVal + delta);
         if (newVal < 0) newVal = 0;
         if (newVal > 7) newVal = 7;
 

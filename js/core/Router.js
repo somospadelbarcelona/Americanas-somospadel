@@ -67,7 +67,7 @@
                             'js/modules/americanas/ControlTowerStats.js?v=5.2',
                             'js/modules/americanas/ControlTowerReport.js',
                             'js/modules/americanas/ControlTowerSummary.js?v=WHITE_FLYER_HD_V3',
-                            'js/modules/americanas/ControlTowerView.js?v=4051_CLEAN_TOPBAR',
+                            'js/modules/americanas/ControlTowerView.js?v=4052_GRACE30_PENDING_FIX',
                             'js/modules/americanas/TVView.js?v=2.0',
                             'js/modules/americanas/EntrenoLiveView.js?v=2.1_COURT_COLOR'
                         ]
@@ -75,7 +75,7 @@
                     archive: {
                         scripts: [
                             'js/modules/americanas/ArchiveExportService.js?v=20261214_EXPORT_PRO_V2',
-                            'js/modules/americanas/FinishedArchiveView.js?v=20261214_ARCHIVE_HEADER_CLEAN_V2',
+                            'js/modules/americanas/FinishedArchiveView.js?v=20261220_GRACE30_PENDING_FIX',
                             'js/modules/ai/TournamentChronicleService.js?v=2.0_AUTO_BLOG',
                             'js/modules/ai/TournamentChronicleModal.js?v=ATTRACTIVE_CHRONICLE_EMOJIS_V5'
                         ]

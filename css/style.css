@@ -2795,9 +2795,9 @@ textarea {
     }
 
     /* ====================================================================== */
-    /* 📱 ADAPTACIÓN RESULTADOS & AMERICANAS (.dashboard-header-pro)          */
+    /* 📱 ADAPTACIÓN RESULTADOS & AMERICANAS (.dashboard-header-pro legacy)   */
     /* ====================================================================== */
-    .dashboard-header-pro {
+    .dashboard-header-pro:not(.results-control-header) {
         padding: 1rem 0.85rem !important;
         border-radius: 14px !important;
         margin-bottom: 1.25rem !important;
@@ -2808,8 +2808,8 @@ textarea {
     }
 
     /* Convertir todos los grids internos a columna única fluida */
-    .dashboard-header-pro > div[style*="grid"],
-    .dashboard-header-pro div[style*="grid-template-columns"],
+    .dashboard-header-pro:not(.results-control-header) > div[style*="grid"],
+    .dashboard-header-pro:not(.results-control-header) div[style*="grid-template-columns"],
     #filter-bar[style*="grid"] {
         display: flex !important;
         flex-direction: column !important;
@@ -2819,7 +2819,7 @@ textarea {
         box-sizing: border-box !important;
     }
 
-    .dashboard-header-pro #event-title-header {
+    .dashboard-header-pro:not(.results-control-header) #event-title-header {
         font-size: 1.25rem !important;
         letter-spacing: -0.3px !important;
         word-break: break-word !important;
@@ -2827,15 +2827,15 @@ textarea {
     }
 
     /* Columna derecha: Selector de evento y Stepper de pistas */
-    .dashboard-header-pro div[style*="align-items: flex-end"] {
+    .dashboard-header-pro:not(.results-control-header) div[style*="align-items: flex-end"] {
         align-items: stretch !important;
         width: 100% !important;
         box-sizing: border-box !important;
     }
 
-    .dashboard-header-pro select,
-    .dashboard-header-pro #event-selector,
-    .dashboard-header-pro #americana-select {
+    .dashboard-header-pro:not(.results-control-header) select,
+    .dashboard-header-pro:not(.results-control-header) #event-selector,
+    .dashboard-header-pro:not(.results-control-header) #americana-select {
         width: 100% !important;
         max-width: 100% !important;
         height: 44px !important;
@@ -2843,13 +2843,13 @@ textarea {
         box-sizing: border-box !important;
     }
 
-    .dashboard-header-pro div[style*="justify-content: space-between"] {
+    .dashboard-header-pro:not(.results-control-header) div[style*="justify-content: space-between"] {
         width: 100% !important;
         box-sizing: border-box !important;
     }
 
     /* Tabs de resultados (PARTIDOS, POSICIONES, ESTADÍSTICAS) */
-    .dashboard-header-pro div[style*="margin-top: 10px"] {
+    .dashboard-header-pro:not(.results-control-header) div[style*="margin-top: 10px"] {
         width: 100% !important;
         box-sizing: border-box !important;
         display: flex !important;
@@ -2857,7 +2857,7 @@ textarea {
         padding: 4px !important;
     }
 
-    .dashboard-header-pro .tab-btn {
+    .dashboard-header-pro:not(.results-control-header) .tab-btn {
         flex: 1 1 0 !important;
         min-width: 0 !important;
         padding: 8px 3px !important;
@@ -2871,14 +2871,14 @@ textarea {
     }
 
     /* Botones de acción del evento en columna */
-    .dashboard-header-pro div[style*="flex-direction: column"] > div[style*="display: flex"] {
+    .dashboard-header-pro:not(.results-control-header) div[style*="flex-direction: column"] > div[style*="display: flex"] {
         width: 100% !important;
         display: flex !important;
         flex-direction: column !important;
         gap: 8px !important;
     }
 
-    .dashboard-header-pro div[style*="flex-direction: column"] > div[style*="display: flex"] button {
+    .dashboard-header-pro:not(.results-control-header) div[style*="flex-direction: column"] > div[style*="display: flex"] button {
         width: 100% !important;
         margin: 0 !important;
         padding: 10px !important;

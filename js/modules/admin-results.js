@@ -1,17 +1,121 @@
 /**
  * admin-results.js
  * Unified Controller for Results Management (Americanas & Entrenos).
- * Replaces old admin-matches.js and embedded entreno results logic.
+ * Mobile-First Responsive Scoreboard + Optimistic Score Persistence.
  */
 
 window.AdminViews = window.AdminViews || {};
 
-window.AdminController = {
+window.AdminController = Object.assign({
     currentRound: 1,
     activeEvent: null,
     activeTab: 'matches', // 'matches', 'standings', 'stats'
-    matchesBuffer: []
-};
+    matchesBuffer: [],
+    isOfflineEmergency: false,
+    _pendingScoreSaves: {},
+    _scoreSaveTimers: {},
+    _autoRoundResolvedForEvent: null,
+    _cascadeCheckedKey: null
+}, window.AdminController || {});
+
+/**
+ * Normaliza fechas YYYY-MM-DD o DD/MM/YYYY (+ hora opcional) a timestamp comparable.
+ */
+function parseAdminEventTimestamp(evt) {
+    if (!evt || !evt.date) return 0;
+    let isoDate = String(evt.date).trim();
+    if (isoDate.includes('/')) {
+        const parts = isoDate.split('/');
+        if (parts.length === 3) {
+            const [d, m, y] = parts;
+            isoDate = `${y.length === 2 ? '20' + y : y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+    }
+    let timePart = '12:00';
+    if (evt.time && typeof evt.time === 'string') {
+        const cleanTime = evt.time.split('-')[0].trim();
+        if (/^\d{1,2}:\d{2}$/.test(cleanTime)) {
+            const [hh, mm] = cleanTime.split(':');
+            timePart = `${String(hh).padStart(2, '0')}:${mm}`;
+        }
+    }
+    const ts = Date.parse(`${isoDate}T${timePart}:00`);
+    return Number.isNaN(ts) ? 0 : ts;
+}
+
+function escapeHtmlAttr(val) {
+    return String(val == null ? '' : val)
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+/**
+ * Persiste cambios de un partido en Firestore con fallback entre wrapper y colecciones.
+ */
+async function persistAdminMatchPatch(matchId, patch, forcedType = null) {
+    const evt = window.AdminController.activeEvent;
+    const type = forcedType || (evt && evt.type) || 'americana';
+
+    if (String(matchId).startsWith('emergency_') || window.AdminController.isOfflineEmergency) {
+        if (evt) {
+            try {
+                localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(window.AdminController.matchesBuffer || []));
+            } catch (_) {}
+        }
+        return true;
+    }
+
+    const primaryCollName = (type === 'entreno') ? 'entrenos_matches' : 'matches';
+    const secondaryCollName = (type === 'entreno') ? 'matches' : 'entrenos_matches';
+    const wrapperColl = (type === 'entreno')
+        ? (window.FirebaseDB && window.FirebaseDB.entrenos_matches)
+        : (window.FirebaseDB && window.FirebaseDB.matches);
+
+    let lastErr = null;
+
+    if (wrapperColl && typeof wrapperColl.update === 'function') {
+        try {
+            await wrapperColl.update(matchId, patch);
+            return true;
+        } catch (err) {
+            lastErr = err;
+        }
+    }
+
+    if (window.db) {
+        try {
+            await window.db.collection(primaryCollName).doc(matchId).update(patch);
+            return true;
+        } catch (err1) {
+            lastErr = err1;
+            try {
+                await window.db.collection(secondaryCollName).doc(matchId).update(patch);
+                return true;
+            } catch (err2) {
+                lastErr = err2;
+            }
+        }
+    }
+
+    if (lastErr) throw lastErr;
+    return false;
+}
+
+/**
+ * Sincroniza caché local rápida (NO activa modo emergencia offline).
+ */
+function saveAdminMatchesCache(eventId, matches) {
+    if (!eventId || !Array.isArray(matches)) return;
+    try {
+        localStorage.setItem(`sp_cached_matches_${eventId}`, JSON.stringify(matches));
+        if (window.AdminController.isOfflineEmergency) {
+            localStorage.setItem(`emergency_matches_${eventId}`, JSON.stringify(matches));
+        }
+    } catch (_) {}
+}
 
 /**
  * Generic Entry Point
@@ -20,13 +124,14 @@ window.AdminController = {
 window.loadResultsView = async function (forcedType = null) {
     const content = document.getElementById('content-area');
     const titleEl = document.getElementById('page-title');
+    if (!content) return;
 
-    if (titleEl) titleEl.textContent = 'Centro de Control de Resultados';
+    if (titleEl) {
+        titleEl.textContent = forcedType === 'entreno'
+            ? 'Resultados Entrenos'
+            : (forcedType === 'americana' ? 'Resultados & Marcadores' : 'Centro de Control de Resultados');
+    }
     content.innerHTML = '<div class="loader"></div>';
-
-    // 1. Fetch Candidates (Live or Open)
-    // We fetch ALL events if no type forced, or specific.
-    // For simplicity, let's fetch both and merge, OR use the forcedType to decide.
 
     let events = [];
     if (!forcedType || forcedType === 'entreno') {
@@ -38,23 +143,39 @@ window.loadResultsView = async function (forcedType = null) {
         events.push(...am.map(e => ({ ...e, type: 'americana' })));
     }
 
-    // Sort: Live first, then Date
+    // Priorizar eventos activos (live/pairing o dentro de ventana +30m), luego más recientes
+    const statusWeight = (e) => {
+        if (e.status === 'live') return 0;
+        if (e.status === 'pairing') return 1;
+        if (e.status === 'open') return 2;
+        if (e.status === 'finished') return 3;
+        return 4;
+    };
+
     events.sort((a, b) => {
-        if (a.status === 'live' && b.status !== 'live') return -1;
-        if (a.status !== 'live' && b.status === 'live') return 1;
-        return new Date(b.date) - new Date(a.date);
+        const wa = statusWeight(a);
+        const wb = statusWeight(b);
+        if (wa !== wb) return wa - wb;
+        return parseAdminEventTimestamp(b) - parseAdminEventTimestamp(a);
     });
 
     let activeEvent = events[0];
     if (window.selectedEventId) {
-        activeEvent = events.find(e => e.id === window.selectedEventId) || activeEvent;
+        const found = events.find(e => e.id === window.selectedEventId);
+        if (found) activeEvent = found;
     }
 
     if (!activeEvent) {
-        content.innerHTML = `<div class="glass-card-enterprise text-center" style="padding: 4rem;"><p>No hay eventos activos.</p></div>`;
+        content.innerHTML = `<div class="glass-card-enterprise text-center" style="padding: 3rem 1.5rem;"><p style="margin:0; font-weight:700; color:#64748b;">No hay eventos disponibles para mostrar resultados.</p></div>`;
         return;
     }
 
+    const prevEventId = window.AdminController.activeEvent && window.AdminController.activeEvent.id;
+    if (prevEventId !== activeEvent.id) {
+        window.AdminController._autoRoundResolvedForEvent = null;
+        window.AdminController._cascadeCheckedKey = null;
+        window.AdminController.currentRound = 1;
+    }
     window.AdminController.activeEvent = activeEvent;
 
     // 2. Render UI
@@ -63,370 +184,353 @@ window.loadResultsView = async function (forcedType = null) {
     // 3. Load Matches
     renderMatchesGrid(activeEvent.id, activeEvent.type, window.AdminController.currentRound);
 
-    // 4. REMOVED: statusInterval - Now using Real-Time onSnapshot listeners
-    // The Smart DOM Patching handles all updates automatically
+    // 4. Clean legacy interval if any
     if (window.AdminController.statusInterval) {
         clearInterval(window.AdminController.statusInterval);
         window.AdminController.statusInterval = null;
     }
-
 };
 
 // Aliases for Sidebar access
 window.AdminViews.americanas_results = () => window.loadResultsView('americana');
 window.AdminViews.entrenos_results = () => window.loadResultsView('entreno');
-window.AdminViews.matches = () => window.loadResultsView(); // Generic fallback
+window.AdminViews.matches = () => window.loadResultsView();
 
-// Helper: Render Frame
+/**
+ * Actualiza pestañas de rondas (resaltado activo + indicador de estado por ronda)
+ */
+function syncRoundTabsUI(activeRound = window.AdminController.currentRound) {
+    const tabsWrap = document.getElementById('round-tabs-container');
+    if (!tabsWrap) return;
+
+    const evt = window.AdminController.activeEvent;
+    const matches = window.AdminController.matchesBuffer || [];
+    const maxBufferRound = matches.length > 0
+        ? Math.max(...matches.map(m => parseInt(m.round, 10) || 1))
+        : 1;
+    const totalRounds = Math.max(6, parseInt(evt && evt.rounds_count, 10) || 6, maxBufferRound, parseInt(activeRound, 10) || 1);
+
+    // Si faltan botones para rondas extra (ej: R7, R8), reconstruir la tira
+    const existingButtons = tabsWrap.querySelectorAll('.btn-round-tab');
+    if (existingButtons.length !== totalRounds) {
+        const roundsArr = [];
+        for (let r = 1; r <= totalRounds; r++) roundsArr.push(r);
+        tabsWrap.innerHTML = roundsArr.map(r => `
+            <button type="button" class="btn-round-tab ${Number(activeRound) === r ? 'active' : ''}"
+                    data-round="${r}"
+                    onclick="window.Actions.switchRound(${r})">
+                <span class="round-tab-label">R${r}</span>
+                <span class="round-tab-full">RONDA ${r}</span>
+                <span class="round-tab-dot" id="round-dot-${r}"></span>
+            </button>
+        `).join('');
+    }
+
+    let activeBtnEl = null;
+    tabsWrap.querySelectorAll('.btn-round-tab').forEach(btn => {
+        const rNum = parseInt(btn.dataset.round, 10);
+        const isTarget = rNum === Number(activeRound);
+        btn.classList.toggle('active', isTarget);
+        if (isTarget) activeBtnEl = btn;
+
+        const rMatches = matches.filter(m => (parseInt(m.round, 10) || 1) === rNum);
+        const dot = btn.querySelector('.round-tab-dot');
+        if (dot) {
+            if (rMatches.length === 0) {
+                dot.className = 'round-tab-dot is-empty';
+                dot.textContent = '';
+            } else if (rMatches.every(m => m.status === 'finished' || m.status === 'finalizado')) {
+                dot.className = 'round-tab-dot is-done';
+                dot.textContent = '✓';
+            } else {
+                dot.className = 'round-tab-dot is-live';
+                dot.textContent = `${rMatches.filter(m => m.status !== 'finished' && m.status !== 'finalizado').length}`;
+            }
+        }
+    });
+
+    if (activeBtnEl && typeof activeBtnEl.scrollIntoView === 'function') {
+        try {
+            activeBtnEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } catch (_) {}
+    }
+}
+
 // Helper: Render Frame
 function renderResultsFrame(container, activeEvent, allEvents) {
     const isEntreno = activeEvent.type === 'entreno';
     const color = isEntreno ? '#FF2D55' : '#CCFF00';
 
-    // --- REAL-TIME HEADER UDPATES ---
-    // If we have an active listener for the event doc, clear it first
     if (window.AdminController.eventUnsubscribe) {
         window.AdminController.eventUnsubscribe();
+        window.AdminController.eventUnsubscribe = null;
     }
 
-    // Determine collection
     const collectionName = isEntreno ? 'entrenos' : 'americanas';
 
-    // Setup Listener
-    window.AdminController.eventUnsubscribe = window.db.collection(collectionName).doc(activeEvent.id)
-        .onSnapshot(doc => {
-            if (doc.exists) {
-                const newData = doc.data();
-                // Update local ref
-                window.AdminController.activeEvent = { ...activeEvent, ...newData };
+    if (window.db) {
+        window.AdminController.eventUnsubscribe = window.db.collection(collectionName).doc(activeEvent.id)
+            .onSnapshot(doc => {
+                if (doc.exists) {
+                    const newData = doc.data();
+                    window.AdminController.activeEvent = { ...activeEvent, ...newData };
 
-                // Update Badge UI directly
-                const badge = document.getElementById('event-status-badge');
-                if (badge) {
-                    const status = newData.status; // 'open', 'live', 'finished'
-                    const isLive = status === 'live';
-                    const baseColor = isEntreno ? '#FF2D55' : '#CCFF00';
-                    const badgeText = (isEntreno ? 'CONTROL DE CLASE/ENTRENO' : 'CONTROL DE TORNEO') + ' • ' + status.toUpperCase();
+                    const badge = document.getElementById('event-status-badge');
+                    if (badge) {
+                        const status = newData.status || 'open';
+                        const baseColor = isEntreno ? '#FF2D55' : '#CCFF00';
+                        const badgeText = (isEntreno ? 'ENTRENO' : 'TORNEO') + ' • ' + status.toUpperCase();
 
-                    badge.style.color = baseColor;
-                    badge.innerHTML = `<span style="width: 6px; height: 6px; border-radius: 50%; background: ${baseColor}; display: inline-block; box-shadow: 0 0 8px ${baseColor};"></span> ${badgeText}`;
-                    
-                    const titleEl = document.getElementById('event-title-header');
-                    if (titleEl && newData.name) titleEl.innerText = newData.name;
+                        badge.style.color = baseColor;
+                        badge.innerHTML = `<span style="width: 6px; height: 6px; border-radius: 50%; background: ${baseColor}; display: inline-block; box-shadow: 0 0 8px ${baseColor};"></span> ${badgeText}`;
 
-                    const courtLabel = document.getElementById('telemetry-courts-label');
-                    if (courtLabel && newData.max_courts !== undefined) courtLabel.innerText = `${newData.max_courts} pistas`;
+                        const titleEl = document.getElementById('event-title-header');
+                        if (titleEl && newData.name) titleEl.innerText = newData.name;
 
-                    const courtInput = document.getElementById('quick-courts');
-                    if (courtInput && newData.max_courts !== undefined) courtInput.value = newData.max_courts;
+                        const courtLabel = document.getElementById('telemetry-courts-label');
+                        if (courtLabel && newData.max_courts !== undefined) courtLabel.innerText = `${newData.max_courts} pistas`;
+
+                        const courtInput = document.getElementById('quick-courts');
+                        if (courtInput && newData.max_courts !== undefined) courtInput.value = newData.max_courts;
+
+                        const reopenBtn = document.getElementById('btn-reopen-grace-header');
+                        if (reopenBtn) {
+                            reopenBtn.style.display = status === 'finished' ? 'inline-flex' : 'none';
+                        }
+                    }
                 }
-            }
-        }, err => {
-            console.warn("⚠️ [admin-results] Error escuchando evento en tiempo real:", err?.message || err);
-        });
+            }, err => {
+                console.warn("⚠️ [admin-results] Error escuchando evento en tiempo real:", err?.message || err);
+            });
+    }
+
+    const totalRounds = Math.max(6, parseInt(activeEvent.rounds_count, 10) || 6);
+    const roundsList = [];
+    for (let r = 1; r <= totalRounds; r++) roundsList.push(r);
+
+    const formatBadgeHtml = (activeEvent.pair_mode === 'swiss' || (activeEvent.name && activeEvent.name.toUpperCase().includes('SUIZ')))
+        ? '<i class="fas fa-flag" style="color: #ef4444;"></i> 🇨🇭 Suizo'
+        : ((activeEvent.pair_mode === 'rotating' || activeEvent.pair_mode === 'twister')
+            ? '<i class="fas fa-shuffle" style="color: #A78BFA;"></i> 🌪️ Twister'
+            : '<i class="fas fa-user-friends" style="color: #60A5FA;"></i> 🔒 Parejas Fijas');
 
     container.innerHTML = `
-        <div class="dashboard-header-pro" style="margin-bottom: 2rem; background: linear-gradient(135deg, #0d0e12 0%, #15181f 100%); padding: 2rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 15px 35px rgba(0,0,0,0.4);">
-            <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 2rem; align-items: start;">
+        <div class="dashboard-header-pro results-control-header" data-event-type="${isEntreno ? 'entreno' : 'americana'}">
+            <div class="results-header-top">
                 
                 <!-- COLUMNA IZQUIERDA: INFO & METADATA -->
-                <div style="display: flex; flex-direction: column; gap: 1.2rem;">
-                    <!-- Badge & Icon Row -->
-                    <div style="display: flex; align-items: center; gap: 1rem;">
-                        <div style="width: 54px; height: 54px; border-radius: 16px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; box-shadow: 0 8px 20px rgba(0,0,0,0.3);">
+                <div class="results-header-info">
+                    <div class="results-brand-row">
+                        <div class="results-event-icon">
                             ${isEntreno ? '🏋️' : '🏆'}
                         </div>
-                        <div>
-                            <span id="event-status-badge" style="display: inline-flex; align-items: center; gap: 6px; color: ${color}; background: rgba(${isEntreno ? '255,45,85' : '204,255,0'}, 0.08); border: 1px solid rgba(${isEntreno ? '255,45,85' : '204,255,0'}, 0.2); padding: 4px 10px; border-radius: 8px; font-weight: 800; letter-spacing: 1px; font-size: 0.7rem; text-transform: uppercase;">
+                        <div class="results-title-wrap">
+                            <span id="event-status-badge" class="results-status-pill" style="color: ${color}; background: rgba(${isEntreno ? '255,45,85' : '204,255,0'}, 0.1); border-color: rgba(${isEntreno ? '255,45,85' : '204,255,0'}, 0.3);">
                                 <span style="width: 6px; height: 6px; border-radius: 50%; background: ${color}; display: inline-block; box-shadow: 0 0 8px ${color};"></span>
-                                ${isEntreno ? 'CONTROL DE CLASE/ENTRENO' : 'CONTROL DE TORNEO'} • ${activeEvent.status.toUpperCase()}
+                                ${isEntreno ? 'ENTRENO' : 'TORNEO'} • ${(activeEvent.status || 'OPEN').toUpperCase()}
                             </span>
-                            <h1 id="event-title-header" style="margin: 6px 0 0 0; color: white; font-size: 1.8rem; font-weight: 900; letter-spacing: -0.5px;">${activeEvent.name}</h1>
+                            <h1 id="event-title-header">${escapeHtmlAttr(activeEvent.name || 'Evento')}</h1>
                         </div>
                     </div>
 
                     <!-- Telemetry Chips Row -->
-                    <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-                        <!-- Sede Chip -->
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 700; color: #a0aec0; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-map-marker-alt" style="color: #60A5FA;"></i> ${activeEvent.location || 'Sede no definida'}
+                    <div class="results-telemetry-row">
+                        <div class="results-telemetry-chip">
+                            <i class="fas fa-map-marker-alt" style="color: #60A5FA;"></i>
+                            <span>${escapeHtmlAttr(activeEvent.location || activeEvent.club || 'Sede SomosPadel')}</span>
                         </div>
-                        <!-- Formato Chip -->
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 700; color: #a0aec0; display: flex; align-items: center; gap: 6px;">
-                            ${(activeEvent.pair_mode === 'swiss' || (activeEvent.name && activeEvent.name.toUpperCase().includes('SUIZ')))
-                                ? '<i class="fas fa-flag" style="color: #ef4444;"></i> Formato: 🇨🇭 Suizo (Individual)'
-                                : (activeEvent.pair_mode === 'rotating'
-                                    ? '<i class="fas fa-shuffle" style="color: #A78BFA;"></i> Formato: 🌪️ Twister Individual'
-                                    : '<i class="fas fa-user-friends" style="color: #60A5FA;"></i> Formato: 🔒 Parejas Fijas')}
+                        <div class="results-telemetry-chip">
+                            ${formatBadgeHtml}
                         </div>
-                        <!-- Modo de juego -->
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); padding: 6px 12px; border-radius: 10px; font-size: 0.75rem; font-weight: 700; color: #a0aec0; display: flex; align-items: center; gap: 6px;">
-                            <i class="fas fa-table-tennis-paddle-ball" style="color: #F59E0B;"></i> <span id="telemetry-courts-label">${activeEvent.max_courts || 4} pistas</span>
+                        <div class="results-telemetry-chip">
+                            <i class="fas fa-table-tennis-paddle-ball" style="color: #F59E0B;"></i>
+                            <span id="telemetry-courts-label">${activeEvent.max_courts || 4} pistas</span>
                         </div>
+                        ${activeEvent.time ? `
+                        <div class="results-telemetry-chip">
+                            <i class="fas fa-clock" style="color: #34d399;"></i>
+                            <span>${escapeHtmlAttr(activeEvent.time)}${activeEvent.time_end && !String(activeEvent.time).includes('-') ? ' - ' + escapeHtmlAttr(activeEvent.time_end) : ''}</span>
+                        </div>` : ''}
                     </div>
                 </div>
 
                 <!-- COLUMNA DERECHA: SELECTOR DE EVENTO & STEPPER -->
-                <div style="display: flex; flex-direction: column; gap: 12px; align-items: flex-end;">
-                    <!-- Event Selector -->
-                    <div style="width: 100%; position: relative;">
-                        <select id="event-selector" class="pro-input" onchange="window.locationSelectEvent(this.value)" style="width:100%; height: 48px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding-left: 15px; font-weight: 700;">
-                            ${allEvents.map(e => `<option value="${e.id}" ${e.id === activeEvent.id ? 'selected' : ''}>[${e.type.substring(0, 3).toUpperCase()}] ${e.name}</option>`).join('')}
+                <div class="results-selector-col">
+                    <div class="results-event-select-wrap">
+                        <select id="event-selector" class="pro-input" onchange="window.locationSelectEvent(this.value)">
+                            ${allEvents.map(e => {
+                                const tag = e.status === 'live' ? '🟢 ' : (e.status === 'finished' ? '🏁 ' : '');
+                                return `<option value="${escapeHtmlAttr(e.id)}" ${e.id === activeEvent.id ? 'selected' : ''}>${tag}[${e.type.substring(0, 3).toUpperCase()}] ${escapeHtmlAttr(e.name)} (${escapeHtmlAttr(e.date || '')})</option>`;
+                            }).join('')}
                         </select>
                     </div>
 
-                    <!-- Stepper Control de Pistas -->
-                    <div style="display: flex; align-items: center; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; height: 48px; padding: 0 4px; width: 100%; justify-content: space-between;">
-                        <span style="font-size: 0.75rem; font-weight: 800; color: #888; padding: 0 12px; text-transform: uppercase; letter-spacing: 0.5px;">Gestionar Pistas</span>
-                        <div style="display: flex; align-items: center; gap: 5px;">
-                            <button type="button" onclick="window.Actions.adjustCourts(-1)" style="width: 34px; height: 34px; border-radius: 8px; border: none; background: rgba(255,255,255,0.06); color: white; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">-</button>
-                            <input type="number" id="quick-courts" value="${activeEvent.max_courts || 4}" readonly style="width: 35px; border: none; background: transparent; color: white; text-align: center; font-weight: 900; font-size: 1.1rem; -moz-appearance: textfield; pointer-events: none; margin: 0;">
-                            <button type="button" onclick="window.Actions.adjustCourts(1)" style="width: 34px; height: 34px; border-radius: 8px; border: none; background: rgba(255,255,255,0.06); color: white; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">+</button>
+                    <div class="results-courts-stepper">
+                        <span class="results-courts-label">Gestionar Pistas</span>
+                        <div class="results-courts-controls">
+                            <button type="button" class="courts-step-btn" onclick="window.Actions.adjustCourts(-1)" aria-label="Menos pistas">−</button>
+                            <input type="number" id="quick-courts" class="courts-stepper-input" value="${activeEvent.max_courts || 4}" readonly tabindex="-1">
+                            <button type="button" class="courts-step-btn" onclick="window.Actions.adjustCourts(1)" aria-label="Más pistas">+</button>
                         </div>
                     </div>
                 </div>
 
             </div>
 
-            <!-- SEPARADOR SLEEK -->
-            <div style="height: 1px; background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.08) 20%, rgba(255,255,255,0.08) 80%, rgba(255,255,255,0) 100%); margin: 1.5rem 0;"></div>
+            <div class="results-header-divider"></div>
 
-            <!-- FILAS INFERIORES: TABS & ACTION BUTTONS GRID -->
-            <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 2rem; align-items: start;">
+            <!-- FILAS INFERIORES: TABS & ACTION BUTTONS -->
+            <div class="results-toolbar-row">
                 
-                <!-- TABS DE RESULTADOS (Izquierda) -->
-                <div style="display: flex; gap: 6px; background: rgba(255,255,255,0.02); padding: 6px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.04); margin-top: 10px;">
-                    <button onclick="window.setTab('matches')" class="tab-btn ${window.AdminController.activeTab === 'matches' ? 'active' : ''}" id="tab-matches" style="flex:1; border:none; padding:10px 15px; border-radius:10px; font-weight:900; font-size: 0.8rem; letter-spacing: 0.5px; background:${window.AdminController.activeTab === 'matches' ? color : 'transparent'}; color:${window.AdminController.activeTab === 'matches' ? '#000' : '#888'}; cursor: pointer; transition: all 0.3s;">PARTIDOS</button>
-                    <button onclick="window.setTab('standings')" class="tab-btn ${window.AdminController.activeTab === 'standings' ? 'active' : ''}" id="tab-standings" style="flex:1; border:none; padding:10px 15px; border-radius:10px; font-weight:900; font-size: 0.8rem; letter-spacing: 0.5px; background:${window.AdminController.activeTab === 'standings' ? color : 'transparent'}; color:${window.AdminController.activeTab === 'standings' ? '#000' : '#888'}; cursor: pointer; transition: all 0.3s;">POSICIONES</button>
-                    <button onclick="window.setTab('stats')" class="tab-btn ${window.AdminController.activeTab === 'stats' ? 'active' : ''}" id="tab-stats" style="flex:1; border:none; padding:10px 15px; border-radius:10px; font-weight:900; font-size: 0.8rem; letter-spacing: 0.5px; background:${window.AdminController.activeTab === 'stats' ? color : 'transparent'}; color:${window.AdminController.activeTab === 'stats' ? '#000' : '#888'}; cursor: pointer; transition: all 0.3s;">ESTADÍSTICAS</button>
+                <!-- TABS DE RESULTADOS -->
+                <div class="results-tabs-bar">
+                    <button type="button" onclick="window.setTab('matches')" class="tab-btn ${window.AdminController.activeTab === 'matches' ? 'active' : ''}" id="tab-matches" style="background:${window.AdminController.activeTab === 'matches' ? color : 'transparent'}; color:${window.AdminController.activeTab === 'matches' ? '#000' : '#94a3b8'};">PARTIDOS</button>
+                    <button type="button" onclick="window.setTab('standings')" class="tab-btn ${window.AdminController.activeTab === 'standings' ? 'active' : ''}" id="tab-standings" style="background:${window.AdminController.activeTab === 'standings' ? color : 'transparent'}; color:${window.AdminController.activeTab === 'standings' ? '#000' : '#94a3b8'};">POSICIONES</button>
+                    <button type="button" onclick="window.setTab('stats')" class="tab-btn ${window.AdminController.activeTab === 'stats' ? 'active' : ''}" id="tab-stats" style="background:${window.AdminController.activeTab === 'stats' ? color : 'transparent'}; color:${window.AdminController.activeTab === 'stats' ? '#000' : '#94a3b8'};">ESTADÍSTICAS</button>
                 </div>
 
-                <!-- ACCIONES DEL EVENTO EN FILA PREMIUM OPTIMIZADA (Derecha) -->
-                <div style="display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: flex-end;">
-                    
-                    <div style="font-size: 0.65rem; font-weight: 800; color: #555; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 2px;">
-                        Control del evento
-                    </div>
-
-                    <div style="display: flex; gap: 8px; align-items: center; justify-content: flex-end; width: 100%; flex-wrap: wrap;">
-                        
-                        <!-- Botón Circular de Ayuda ❔ (Naranja/Amber) -->
-                        <button onclick="window.Actions.toggleHelpMode()" id="btn-toggle-help"
-                            style="width: 38px; height: 38px; border-radius: 50%;
-                                   border: 1.5px solid rgba(251, 191, 36, 0.5);
-                                   background: rgba(251, 191, 36, 0.08);
-                                   color: #fbbf24; font-size: 0.9rem; cursor: pointer;
-                                   display: flex; align-items: center; justify-content: center;
-                                   transition: all 0.25s; box-shadow: 0 0 8px rgba(251,191,36,0.2);"
-                            title="Activar Modo Ayuda"
-                            onmouseover="this.style.background='rgba(251,191,36,0.18)'; this.style.boxShadow='0 0 14px rgba(251,191,36,0.4)';"
-                            onmouseout="this.style.background='rgba(251,191,36,0.08)'; this.style.boxShadow='0 0 8px rgba(251,191,36,0.2)';">
-                            <i class="fas fa-question"></i>
+                <!-- ACCIONES DEL EVENTO -->
+                <div class="results-actions-wrap">
+                    <div class="results-actions-row">
+                        <button type="button" id="btn-reopen-grace-header"
+                            onclick="window.Actions.reopenEventGrace()"
+                            class="results-action-btn results-btn-reopen"
+                            style="display: ${activeEvent.status === 'finished' ? 'inline-flex' : 'none'};"
+                            title="Reabrir evento durante 30 minutos para terminar de anotar resultados">
+                            <i class="fas fa-clock-rotate-left"></i> +30 MIN ACTIVO
                         </button>
 
-                        <!-- Botón COMPARTIR 📢 (Violeta) -->
-                        <button onclick="window.Actions.shareStandings()"
-                            style="height: 38px; padding: 0 14px; border-radius: 10px;
-                                   font-weight: 800; font-size: 0.72rem; letter-spacing: 0.3px;
-                                   border: 1.5px solid rgba(167, 139, 250, 0.5);
-                                   background: rgba(167, 139, 250, 0.08);
-                                   color: #a78bfa; cursor: pointer;
-                                   display: flex; align-items: center; gap: 6px;
-                                   transition: all 0.25s; box-shadow: 0 0 8px rgba(167,139,250,0.15);"
-                            title="Copiar clasificación para WhatsApp/compartir"
-                            onmouseover="this.style.background='rgba(167,139,250,0.18)'; this.style.boxShadow='0 0 14px rgba(167,139,250,0.35)';"
-                            onmouseout="this.style.background='rgba(167,139,250,0.08)'; this.style.boxShadow='0 0 8px rgba(167,139,250,0.15)';">
-                            <i class="fas fa-share-nodes"></i> COMPARTIR
-                        </button>
-
-                        <!-- Dropdown de Herramientas 🛠️ (Azul) -->
-                        <div style="position: relative; display: inline-block;" id="tools-dropdown-wrapper">
-                            <button onclick="window.Actions.toggleToolsDropdown(event)" id="btn-tools-dropdown"
-                                style="height: 38px; padding: 0 14px; border-radius: 10px;
-                                       font-weight: 800; font-size: 0.72rem; letter-spacing: 0.3px;
-                                       border: 1.5px solid rgba(96, 165, 250, 0.5);
-                                       background: rgba(96, 165, 250, 0.08);
-                                       color: #60a5fa; cursor: pointer;
-                                       display: flex; align-items: center; gap: 6px;
-                                       transition: all 0.25s; box-shadow: 0 0 8px rgba(96,165,250,0.15);"
-                                onmouseover="this.style.background='rgba(96,165,250,0.18)'; this.style.boxShadow='0 0 14px rgba(96,165,250,0.35)';"
-                                onmouseout="this.style.background='rgba(96,165,250,0.08)'; this.style.boxShadow='0 0 8px rgba(96,165,250,0.15)';">
-                                <i class="fas fa-tools"></i> HERRAMIENTAS <i class="fas fa-chevron-down" style="font-size: 0.55rem; opacity: 0.7;"></i>
-                            </button>
-                            
-                            <!-- MENÚ FLOTANTE GLASSMORPHIC -->
-                            <div id="tools-dropdown-menu" style="display: none; position: absolute; right: 0; top: 46px; width: 270px;
-                                background: rgba(13, 14, 20, 0.97); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-                                border: 1px solid rgba(255,255,255,0.1); border-radius: 14px;
-                                box-shadow: 0 15px 40px rgba(0,0,0,0.7), 0 0 0 1px rgba(96,165,250,0.1);
-                                z-index: 200; padding: 8px; flex-direction: column; gap: 3px;">
-
-                                <!-- Header del menú -->
-                                <div style="padding: 6px 10px 10px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); margin-bottom: 4px;">
-                                    <span style="font-size: 0.6rem; font-weight: 900; color: #555; text-transform: uppercase; letter-spacing: 1px;">🛠️ Herramientas de Control</span>
-                                </div>
-
-                                <!-- SANEAR: Amarillo con fondo sutil -->
-                                <div style="display: flex; flex-direction: column; width: 100%;">
-                                    <button onclick="window.Actions.sanitizeCurrentRound(); window.Actions.toggleToolsDropdown()"
-                                        style="width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px;
-                                               border: 1px solid rgba(241,196,15,0.2);
-                                               background: rgba(241,196,15,0.06);
-                                               color: #f1c40f; font-weight: 700; font-size: 0.76rem;
-                                               display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s;"
-                                        onmouseover="this.style.background='rgba(241,196,15,0.14)'; this.style.borderColor='rgba(241,196,15,0.4)';"
-                                        onmouseout="this.style.background='rgba(241,196,15,0.06)'; this.style.borderColor='rgba(241,196,15,0.2)';">
-                                        <span style="width:22px; height:22px; border-radius:6px; background:rgba(241,196,15,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fas fa-broom" style="font-size:0.7rem;"></i></span>
-                                        <span>Sanear Ronda</span>
-                                    </button>
-                                    <p class="action-help-text" style="display: none; font-size: 0.62rem; color: #a0aec0; padding: 4px 12px 8px 44px; margin: 0; line-height: 1.4;">
-                                        Limpia partidos duplicados o fantasma si hubo micro-cortes de red.
-                                    </p>
-                                </div>
-
-                                <!-- REPARAR: Verde neón con fondo sutil -->
-                                <div style="display: flex; flex-direction: column; width: 100%;">
-                                    <button onclick="window.Actions.repairCurrentRound(); window.Actions.toggleToolsDropdown()"
-                                        style="width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px;
-                                               border: 1px solid rgba(0,227,109,0.2);
-                                               background: rgba(0,227,109,0.06);
-                                               color: #00E36D; font-weight: 700; font-size: 0.76rem;
-                                               display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s;"
-                                        onmouseover="this.style.background='rgba(0,227,109,0.14)'; this.style.borderColor='rgba(0,227,109,0.4)';"
-                                        onmouseout="this.style.background='rgba(0,227,109,0.06)'; this.style.borderColor='rgba(0,227,109,0.2)';">
-                                        <span style="width:22px; height:22px; border-radius:6px; background:rgba(0,227,109,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fas fa-wrench" style="font-size:0.7rem;"></i></span>
-                                        <span>Reparar Pistas</span>
-                                    </button>
-                                    <p class="action-help-text" style="display: none; font-size: 0.62rem; color: #a0aec0; padding: 4px 12px 8px 44px; margin: 0; line-height: 1.4;">
-                                        Detecta jugadores sin partido y reconstruye sus pistas de juego.
-                                    </p>
-                                </div>
-
-                                <!-- SIMULAR / AZAR (Condicional): Naranja -->
-                                ${activeEvent.pair_mode === 'rotating' || activeEvent.pair_mode === 'swiss' || activeEvent.type === 'entreno' ? `
-                                <div style="display: flex; flex-direction: column; width: 100%;">
-                                    <button onclick="window.Actions.resetEvent(true); window.Actions.toggleToolsDropdown()"
-                                        style="width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px;
-                                               border: 1px solid rgba(243,156,18,0.2);
-                                               background: rgba(243,156,18,0.06);
-                                               color: #f39c12; font-weight: 700; font-size: 0.76rem;
-                                               display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s;"
-                                        onmouseover="this.style.background='rgba(243,156,18,0.14)'; this.style.borderColor='rgba(243,156,18,0.4)';"
-                                        onmouseout="this.style.background='rgba(243,156,18,0.06)'; this.style.borderColor='rgba(243,156,18,0.2)';">
-                                        <span style="width:22px; height:22px; border-radius:6px; background:rgba(243,156,18,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fas fa-dice" style="font-size:0.7rem;"></i></span>
-                                        <span>Reiniciar con Azar</span>
-                                    </button>
-                                    <p class="action-help-text" style="display: none; font-size: 0.62rem; color: #a0aec0; padding: 4px 12px 8px 44px; margin: 0; line-height: 1.4;">
-                                        Reinicia y regenera la Ronda 1 con parejas al 100% de azar (social).
-                                    </p>
-                                </div>
-                                ` : ''}
-
-                                <!-- SEPARADOR -->
-                                <div style="height: 1px; background: rgba(255,255,255,0.05); margin: 3px 0;"></div>
-
-                                <!-- RESET (Reiniciar Balanceado): Rojo -->
-                                <div style="display: flex; flex-direction: column; width: 100%;">
-                                    <button onclick="window.Actions.resetEvent(); window.Actions.toggleToolsDropdown()"
-                                        style="width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px;
-                                               border: 1px solid rgba(239,68,68,0.2);
-                                               background: rgba(239,68,68,0.06);
-                                               color: #ef4444; font-weight: 700; font-size: 0.76rem;
-                                               display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s;"
-                                        onmouseover="this.style.background='rgba(239,68,68,0.14)'; this.style.borderColor='rgba(239,68,68,0.4)';"
-                                        onmouseout="this.style.background='rgba(239,68,68,0.06)'; this.style.borderColor='rgba(239,68,68,0.2)';">
-                                        <span style="width:22px; height:22px; border-radius:6px; background:rgba(239,68,68,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fas fa-rotate" style="font-size:0.7rem;"></i></span>
-                                        <span>Reiniciar Balanceado</span>
-                                    </button>
-                                    <p class="action-help-text" style="display: none; font-size: 0.62rem; color: #a0aec0; padding: 4px 12px 8px 44px; margin: 0; line-height: 1.4;">
-                                        ⚠️ Borra TODOS los partidos y regenera la Ronda 1 por niveles.
-                                    </p>
-                                </div>
-
-                                <!-- BORRAR POSTERIORES (Seguridad): Rojo oscuro -->
-                                <div id="btn-purge-safe-wrapper" style="display: none; width: 100%;">
-                                    <button id="btn-purge-safe" onclick="window.Actions.purgeFutureRoundsFromUI(); window.Actions.toggleToolsDropdown()"
-                                        style="width: 100%; text-align: left; padding: 10px 12px; border-radius: 9px;
-                                               border: 1px solid rgba(239,68,68,0.2);
-                                               background: rgba(239,68,68,0.04);
-                                               color: #ef4444; font-weight: 700; font-size: 0.76rem;
-                                               display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all 0.2s;"
-                                        onmouseover="this.style.background='rgba(239,68,68,0.12)'; this.style.borderColor='rgba(239,68,68,0.4)';"
-                                        onmouseout="this.style.background='rgba(239,68,68,0.04)'; this.style.borderColor='rgba(239,68,68,0.2)';">
-                                        <span style="width:22px; height:22px; border-radius:6px; background:rgba(239,68,68,0.15); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><i class="fas fa-trash-alt" style="font-size:0.7rem;"></i></span>
-                                        <span>Borrar Posteriores</span>
-                                    </button>
-                                    <p class="action-help-text" style="display: none; font-size: 0.62rem; color: #a0aec0; padding: 4px 12px 8px 44px; margin: 0; line-height: 1.4;">
-                                        Elimina rondas siguientes para corregir resultados anteriores.
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- BOTÓN RONDA MANUAL (ADMIN / SUPERADMIN) -->
-                        <button onclick="window.Actions.openManualRoundModal()"
-                            style="height: 38px; padding: 0 14px; border-radius: 10px;
-                                   font-weight: 800; font-size: 0.75rem; letter-spacing: 0.3px;
-                                   border: 1px solid rgba(168, 85, 247, 0.4); cursor: pointer;
-                                   background: rgba(168, 85, 247, 0.15);
-                                   color: #d8b4fe; display: flex; align-items: center; gap: 6px; transition: all 0.25s;"
-                            onmouseover="this.style.background='rgba(168, 85, 247, 0.28)'; this.style.borderColor='rgba(168, 85, 247, 0.7)';"
-                            onmouseout="this.style.background='rgba(168, 85, 247, 0.15)'; this.style.borderColor='rgba(168, 85, 247, 0.4)';"
-                            title="Definir o editar manualmente los partidos y pistas de esta ronda (Admin/Superadmin)">
-                            <i class="fas fa-sliders"></i> ✍️ Ronda Manual
-                        </button>
-
-                        <!-- ROND+1: Botón Principal Neón (Azul/Cian brillante) -->
-                        <button onclick="window.Actions.generateRound()"
-                            style="height: 38px; padding: 0 18px; border-radius: 10px;
-                                   font-weight: 900; font-size: 0.75rem; letter-spacing: 0.5px;
-                                   border: none; cursor: pointer;
-                                   background: linear-gradient(135deg, #00d4ff 0%, #0072ff 100%);
-                                   color: white; box-shadow: 0 0 14px rgba(0,212,255,0.4), 0 2px 8px rgba(0,114,255,0.3);
-                                   display: flex; align-items: center; gap: 6px; transition: all 0.25s;"
-                            onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(0,212,255,0.55), 0 0 30px rgba(0,114,255,0.3)';"
-                            onmouseout="this.style.transform='none'; this.style.boxShadow='0 0 14px rgba(0,212,255,0.4), 0 2px 8px rgba(0,114,255,0.3)';">
+                        <button type="button" onclick="window.Actions.generateRound()"
+                            class="results-action-btn results-btn-next-round"
+                            title="Generar siguiente ronda automáticamente">
                             <i class="fas fa-wand-magic-sparkles"></i> ⚡ ROND+1
                         </button>
 
+                        <button type="button" onclick="window.Actions.openManualRoundModal()"
+                            class="results-action-btn results-btn-manual"
+                            title="Definir o editar manualmente los partidos y pistas de esta ronda">
+                            <i class="fas fa-sliders"></i> ✍️ Ronda Manual
+                        </button>
+
+                        <div class="results-tools-wrapper" id="tools-dropdown-wrapper">
+                            <button type="button" onclick="window.Actions.toggleToolsDropdown(event)" id="btn-tools-dropdown"
+                                class="results-action-btn results-btn-tools">
+                                <i class="fas fa-tools"></i> HERRAMIENTAS <i class="fas fa-chevron-down" style="font-size: 0.55rem; opacity: 0.75;"></i>
+                            </button>
+                            
+                            <!-- MENÚ FLOTANTE HERRAMIENTAS -->
+                            <div id="tools-dropdown-menu" class="results-tools-menu" style="display: none;">
+                                <div class="results-tools-header">
+                                    <span>🛠️ Herramientas de Control</span>
+                                    <button type="button" class="results-tools-close" onclick="window.Actions.toggleToolsDropdown()" aria-label="Cerrar">✕</button>
+                                </div>
+
+                                <div class="results-tool-item">
+                                    <button type="button" onclick="window.Actions.sanitizeCurrentRound(); window.Actions.toggleToolsDropdown()" class="results-tool-btn tool-amber">
+                                        <span class="results-tool-icon"><i class="fas fa-broom"></i></span>
+                                        <span>Sanear Ronda</span>
+                                    </button>
+                                    <p class="action-help-text" style="display: none;">Limpia partidos duplicados o fantasma si hubo micro-cortes de red.</p>
+                                </div>
+
+                                <div class="results-tool-item">
+                                    <button type="button" onclick="window.Actions.repairCurrentRound(); window.Actions.toggleToolsDropdown()" class="results-tool-btn tool-green">
+                                        <span class="results-tool-icon"><i class="fas fa-wrench"></i></span>
+                                        <span>Reparar Pistas</span>
+                                    </button>
+                                    <p class="action-help-text" style="display: none;">Detecta jugadores sin partido y reconstruye sus pistas de juego.</p>
+                                </div>
+
+                                ${activeEvent.pair_mode === 'rotating' || activeEvent.pair_mode === 'twister' || activeEvent.pair_mode === 'swiss' || activeEvent.type === 'entreno' ? `
+                                <div class="results-tool-item">
+                                    <button type="button" onclick="window.Actions.resetEvent(true); window.Actions.toggleToolsDropdown()" class="results-tool-btn tool-orange">
+                                        <span class="results-tool-icon"><i class="fas fa-dice"></i></span>
+                                        <span>Reiniciar con Azar</span>
+                                    </button>
+                                    <p class="action-help-text" style="display: none;">Reinicia y regenera la Ronda 1 con parejas al 100% de azar (social).</p>
+                                </div>
+                                ` : ''}
+
+                                <div class="results-tools-sep"></div>
+
+                                <div class="results-tool-item">
+                                    <button type="button" onclick="window.Actions.resetEvent(); window.Actions.toggleToolsDropdown()" class="results-tool-btn tool-red">
+                                        <span class="results-tool-icon"><i class="fas fa-rotate"></i></span>
+                                        <span>Reiniciar Balanceado</span>
+                                    </button>
+                                    <p class="action-help-text" style="display: none;">⚠️ Borra TODOS los partidos y regenera la Ronda 1 por niveles.</p>
+                                </div>
+
+                                <div id="btn-purge-safe-wrapper" class="results-tool-item" style="display: none;">
+                                    <button type="button" id="btn-purge-safe" onclick="window.Actions.purgeFutureRoundsFromUI(); window.Actions.toggleToolsDropdown()" class="results-tool-btn tool-red">
+                                        <span class="results-tool-icon"><i class="fas fa-trash-alt"></i></span>
+                                        <span>Borrar Posteriores</span>
+                                    </button>
+                                    <p class="action-help-text" style="display: none;">Elimina rondas siguientes para corregir resultados anteriores.</p>
+                                </div>
+
+                                ${activeEvent.status !== 'finished' ? `
+                                <div class="results-tool-item">
+                                    <button type="button" onclick="window.Actions.finishEvent(); window.Actions.toggleToolsDropdown()" class="results-tool-btn tool-slate">
+                                        <span class="results-tool-icon"><i class="fas fa-flag-checkered"></i></span>
+                                        <span>Finalizar Evento</span>
+                                    </button>
+                                </div>` : ''}
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="window.Actions.shareStandings()"
+                            class="results-action-btn results-btn-share"
+                            title="Copiar clasificación para WhatsApp">
+                            <i class="fas fa-share-nodes"></i> COMPARTIR
+                        </button>
+
+                        <button type="button" onclick="window.Actions.toggleHelpMode()" id="btn-toggle-help"
+                            class="results-action-btn results-btn-help"
+                            title="Activar Modo Ayuda">
+                            <i class="fas fa-question"></i>
+                        </button>
                     </div>
                 </div>
 
             </div>
 
-             <!-- PESTAÑAS DE RONDAS -->
-             <div id="round-tabs-container" style="display: flex; gap: 8px; margin-top: 1.5rem; overflow-x: auto; padding-bottom: 5px; -webkit-overflow-scrolling: touch;">
-                ${[1, 2, 3, 4, 5, 6].map(r => `
-                    <button class="btn-round-tab ${window.AdminController.currentRound === r ? 'active' : ''}" 
-                            onclick="window.Actions.switchRound(${r})" style="font-size: 0.75rem; padding: 10px 18px; border-radius: 10px;">
-                        RONDA ${r}
+            <!-- PESTAÑAS DE RONDAS -->
+            <div id="round-tabs-container" class="results-round-tabs" style="display: ${window.AdminController.activeTab === 'matches' ? 'flex' : 'none'};">
+                ${roundsList.map(r => `
+                    <button type="button" class="btn-round-tab ${window.AdminController.currentRound === r ? 'active' : ''}"
+                            data-round="${r}"
+                            onclick="window.Actions.switchRound(${r})">
+                        <span class="round-tab-label">R${r}</span>
+                        <span class="round-tab-full">RONDA ${r}</span>
+                        <span class="round-tab-dot" id="round-dot-${r}"></span>
                     </button>`).join('')}
-             </div>
+            </div>
 
         </div>
 
-        <div id="results-main-layout" style="display: grid; grid-template-columns: 3fr 1fr; gap: 2rem;">
+        <div id="results-main-layout" class="results-main-layout ${window.AdminController.activeTab !== 'matches' ? 'is-single-col' : ''}">
             <div id="matches-grid"><div class="loader"></div></div>
-            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div id="results-sidebar-column" class="results-sidebar-col" style="display: ${window.AdminController.activeTab === 'matches' ? 'flex' : 'none'};">
+                <!-- CLASIFICACIÓN -->
+                <div id="sidebar-container" class="glass-card-enterprise results-side-card">
+                    <h3 class="results-side-title"><i class="fas fa-ranking-star" style="color:#eab308;"></i> CLASIFICACIÓN EN VIVO</h3>
+                    <div id="standings-list"></div>
+                </div>
                 <!-- PRESENCIA EN TIEMPO REAL -->
-                <div class="glass-card-enterprise" style="padding: 1.5rem; border-color: rgba(0,227,109,0.3); border-radius:16px;">
-                    <h3 style="margin:0 0 1rem 0; color:#00E36D; font-size:0.85rem; font-weight:900; letter-spacing:1px; display:flex; align-items:center; gap:8px;">
+                <div class="glass-card-enterprise results-side-card" style="border-color: rgba(16,185,129,0.35);">
+                    <h3 class="results-side-title" style="color:#059669 !important;">
                         <i class="fas fa-satellite-dish"></i> RADAR DE PRESENCIA
                     </h3>
                     <div id="presence-list">
-                        <div style="color:rgba(255,255,255,0.3); font-size:0.75rem; text-align:center; padding:10px;">Cargando presencias...</div>
+                        <div style="color:#64748b; font-size:0.78rem; text-align:center; padding:10px;">Cargando presencias...</div>
                     </div>
-                    <div style="margin-top:10px; font-size:0.6rem; color:rgba(255,255,255,0.2); text-align:center;">Actualización: cada 30s</div>
-                </div>
-                <!-- CLASIFICACIÓN -->
-                <div id="sidebar-container" class="glass-card-enterprise" style="border-radius:16px;">
-                    <h3 style="margin:0 0 1rem 0; color:white; font-size:1rem;">CLASIFICACIÓN</h3>
-                    <div id="standings-list"></div>
+                    <div style="margin-top:8px; font-size:0.65rem; color:#94a3b8; text-align:center;">Actualización automática cada 30s</div>
                 </div>
             </div>
         </div>
     `;
-    // Start Presence Radar for admin
+
     startPresenceRadar(activeEvent);
 }
 
@@ -434,7 +538,7 @@ async function renderMatchesGrid(eventId, type, round) {
     const container = document.getElementById('matches-grid');
     if (!container) return;
 
-    // Clear Listeners
+    // Clear previous Firestore match listeners
     if (window.AdminController.matchesUnsubscribers) {
         window.AdminController.matchesUnsubscribers.forEach(u => u && u());
     }
@@ -444,32 +548,68 @@ async function renderMatchesGrid(eventId, type, round) {
         window.AdminController.matchesUnsubscribe = null;
     }
 
-    // Initial Loader only if empty
-    if (!container.innerHTML.includes('match-card') && !container.innerHTML.includes('smart-grid')) {
+    if (!container.querySelector('.admin-match-card') && !container.querySelector('.smart-grid')) {
         container.innerHTML = '<div class="loader"></div>';
     }
 
-    // Synchronous immediate check from local cache / emergency storage
+    // Comprobar si el evento fue puesto explícitamente en modo emergencia local
+    const explicitEmergency = localStorage.getItem(`sp_emergency_mode_${eventId}`) === '1';
+    window.AdminController.isOfflineEmergency = explicitEmergency;
+
+    // Precarga instantánea desde caché local (sin activar erróneamente modo emergencia)
     let preloaded = null;
     try {
-        const raw = localStorage.getItem(`emergency_matches_${eventId}`);
+        const raw = explicitEmergency
+            ? (localStorage.getItem(`emergency_matches_${eventId}`) || localStorage.getItem(`sp_cached_matches_${eventId}`))
+            : localStorage.getItem(`sp_cached_matches_${eventId}`);
         if (raw) preloaded = JSON.parse(raw);
     } catch (_) {}
 
     if (preloaded && Array.isArray(preloaded) && preloaded.length > 0) {
-        console.log("🛡️ [admin-results] Partidos precargados inmediatamente desde almacenamiento local:", preloaded.length);
         window.AdminController.matchesBuffer = preloaded;
-        window.AdminController.isOfflineEmergency = true;
-    } else {
+    } else if (!Array.isArray(window.AdminController.matchesBuffer)) {
         window.AdminController.matchesBuffer = [];
     }
+
+    const resolveInitialActiveRoundIfNeeded = (buffer) => {
+        if (window.AdminController._autoRoundResolvedForEvent === eventId) return;
+        if (!Array.isArray(buffer) || buffer.length === 0) return;
+
+        window.AdminController._autoRoundResolvedForEvent = eventId;
+        const roundsPresent = [...new Set(buffer.map(m => parseInt(m.round, 10) || 1))].sort((a, b) => a - b);
+        let bestRound = roundsPresent[roundsPresent.length - 1] || 1;
+        for (const rNum of roundsPresent) {
+            const rMatches = buffer.filter(m => (parseInt(m.round, 10) || 1) === rNum);
+            if (rMatches.some(m => m.status !== 'finished' && m.status !== 'finalizado')) {
+                bestRound = rNum;
+                break;
+            }
+        }
+        round = bestRound;
+        window.AdminController.currentRound = bestRound;
+    };
 
     const updateUI = () => {
         const gridContainer = document.getElementById('matches-grid');
         if (!gridContainer) return;
 
+        const currentR = window.AdminController.currentRound || round || 1;
+        syncRoundTabsUI(currentR);
+        renderStandingsInternal(window.AdminController.matchesBuffer);
+
+        // Actualizar visibilidad de "Borrar Posteriores"
+        const maxR = window.AdminController.matchesBuffer.length > 0
+            ? Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round, 10) || 1))
+            : 1;
+        const btnPurgeWrapper = document.getElementById('btn-purge-safe-wrapper');
+        if (btnPurgeWrapper) btnPurgeWrapper.style.display = (currentR < maxR) ? 'flex' : 'none';
+
         if (window.AdminController.activeTab === 'standings') {
-            gridContainer.innerHTML = '<div class="glass-card-enterprise" style="padding:2rem;">' + document.getElementById('standings-list').innerHTML.replace(/display:flex/g, 'display:grid; grid-template-columns: 1fr auto; font-size: 1.2rem; padding: 15px;') + '</div>';
+            gridContainer.innerHTML = `<div class="glass-card-enterprise results-full-standings-card">
+                <h2 class="results-section-heading"><i class="fas fa-trophy" style="color:#eab308;"></i> Clasificación General</h2>
+                <div id="standings-full-target"></div>
+            </div>`;
+            renderStandingsInternal(window.AdminController.matchesBuffer, document.getElementById('standings-full-target'), true);
             return;
         }
 
@@ -479,143 +619,144 @@ async function renderMatchesGrid(eventId, type, round) {
         }
 
         const roundMatches = window.AdminController.matchesBuffer
-            .filter(m => (m.round == round) || (!m.round && round == 1))
-            .sort((a, b) => a.court - b.court);
+            .filter(m => (parseInt(m.round, 10) || 1) === Number(currentR))
+            .sort((a, b) => (parseInt(a.court, 10) || 0) - (parseInt(b.court, 10) || 0));
+
+        // Limpiar aviso offline si ya volvimos a estar online
+        const existingBanner = gridContainer.querySelector('#emergency-offline-notice');
+        if (!window.AdminController.isOfflineEmergency && existingBanner) {
+            existingBanner.remove();
+        }
 
         if (roundMatches.length === 0) {
-            container.innerHTML = `
-            <div style="text-align:center; padding: 4rem; color: #666;">
-                <h3>Sin partidos en Ronda ${round}</h3>
-                <p>Genera los cruces o comprueba otra ronda.</p>
+            gridContainer.innerHTML = `
+            <div class="glass-card-enterprise results-empty-round">
+                <div style="font-size: 2.2rem; margin-bottom: 8px;">🎾</div>
+                <h3 style="margin: 0 0 6px 0; font-weight: 900; color: #0f172a;">Sin partidos en Ronda ${currentR}</h3>
+                <p style="margin: 0 0 16px 0; color: #64748b; font-size: 0.88rem;">Pulsa <b>⚡ ROND+1</b> o <b>✍️ Ronda Manual</b> para crear los cruces de esta ronda.</p>
+                <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" onclick="window.Actions.generateRound(${currentR})" class="btn-primary-pro" style="padding: 12px 20px; font-weight: 900; border-radius: 12px;">
+                        ⚡ GENERAR RONDA ${currentR}
+                    </button>
+                    <button type="button" onclick="window.Actions.openManualRoundForRound(${currentR})" class="btn-outline-pro" style="padding: 12px 18px; font-weight: 800; border-radius: 12px;">
+                        ✍️ DEFINIR A MANO
+                    </button>
+                </div>
             </div>`;
             return;
         }
 
-        // Setup Grid Container
-        if (window.AdminController.isOfflineEmergency) {
-            let banner = container.querySelector('#emergency-offline-notice');
-            if (!banner) {
-                container.insertAdjacentHTML('afterbegin', `
-                    <div id="emergency-offline-notice" style="background: rgba(245, 158, 11, 0.12); border: 1.5px solid #f59e0b; color: #fbbf24; padding: 10px 16px; border-radius: 12px; font-weight: 800; font-size: 0.8rem; margin-bottom: 1.2rem; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span>⚠️ <b>MODO LOCAL OFFLINE ACTIVO:</b> Cuota de Firebase agotada. Los marcadores y resultados se guardan en este dispositivo para que puedas continuar con el evento sin pausas.</span>
-                        <span style="background: #f59e0b; color: #000; padding: 2px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 900;">LOCAL</span>
-                    </div>
-                `);
-            }
+        // Eliminar estado vacío o loader si existía
+        const loaderOrEmpty = gridContainer.querySelector('.loader, .results-empty-round');
+        if (loaderOrEmpty) loaderOrEmpty.remove();
+
+        if (window.AdminController.isOfflineEmergency && !gridContainer.querySelector('#emergency-offline-notice')) {
+            gridContainer.insertAdjacentHTML('afterbegin', `
+                <div id="emergency-offline-notice" class="results-offline-banner">
+                    <span>⚠️ <b>MODO LOCAL OFFLINE:</b> Sin conexión con Firebase. Los resultados se guardan en este dispositivo.</span>
+                    <span class="results-offline-pill">LOCAL</span>
+                </div>
+            `);
         }
 
-        let grid = container.querySelector('.smart-grid');
+        let grid = gridContainer.querySelector('.smart-grid');
         if (!grid) {
-            container.insertAdjacentHTML('beforeend', `<div class="smart-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem; animation: fadeIn 0.3s;"></div>`);
-            grid = container.querySelector('.smart-grid');
+            gridContainer.insertAdjacentHTML('beforeend', `<div class="smart-grid admin-matches-smart-grid"></div>`);
+            grid = gridContainer.querySelector('.smart-grid');
         }
 
         const validIds = new Set();
 
         roundMatches.forEach(match => {
-            validIds.add(match.id);
+            validIds.add(String(match.id));
             const cardId = `card-${match.id}`;
-            let el = document.getElementById(cardId);
+            const el = document.getElementById(cardId);
+            const isFinished = match.status === 'finished' || match.status === 'finalizado';
 
             if (el) {
-                // --- SMART UPDATE ---
-                // 1. Status
-                const statusEl = document.getElementById(`status-${match.id}`);
-                const isFinished = match.status === 'finished';
-                const newStatusHTML = isFinished ?
-                    '<span style="font-size:0.6rem; background:#00ff64; color:black; padding:2px 6px; border-radius:4px; font-weight:800;">FINALIZADO</span>' :
-                    '<span style="font-size:0.6rem; color:#ff9f43; animation: blink 1s infinite;">EN JUEGO</span>';
+                const wasFinished = el.dataset.finished === '1';
+                if (wasFinished !== isFinished) {
+                    // Si cambió estado (en juego <-> finalizado), re-renderizar tarjeta completa para mantener botones 100% sincronizados
+                    el.outerHTML = renderMatchCard(match);
+                } else {
+                    const scoreA = parseInt(match.score_a, 10) || 0;
+                    const scoreB = parseInt(match.score_b, 10) || 0;
 
-                if (statusEl && statusEl.innerHTML !== newStatusHTML) {
-                    statusEl.innerHTML = newStatusHTML;
-                    el.style.border = isFinished ? '1px solid #333' : '1px solid var(--primary-glow)';
+                    const sA_el = document.getElementById(`score-a-${match.id}`);
+                    const sB_el = document.getElementById(`score-b-${match.id}`);
+                    if (sA_el) {
+                        if (sA_el.innerText !== String(scoreA)) sA_el.innerText = String(scoreA);
+                        sA_el.classList.toggle('is-leading', scoreA > scoreB);
+                    }
+                    if (sB_el) {
+                        if (sB_el.innerText !== String(scoreB)) sB_el.innerText = String(scoreB);
+                        sB_el.classList.toggle('is-leading', scoreB > scoreA);
+                    }
 
-                    // Update Action Button too
+                    const nameAEl = document.getElementById(`name-a-${match.id}`);
+                    const nameBEl = document.getElementById(`name-b-${match.id}`);
+                    const teamAStr = formatMatchTeamNames(match.teamA || match.team_a_names);
+                    const teamBStr = formatMatchTeamNames(match.teamB || match.team_b_names);
+                    if (nameAEl && nameAEl.innerText !== teamAStr) nameAEl.innerText = teamAStr;
+                    if (nameBEl && nameBEl.innerText !== teamBStr) nameBEl.innerText = teamBStr;
+
                     const btnFinish = document.getElementById(`btn-finish-${match.id}`);
-                    if (btnFinish) {
-                        btnFinish.innerText = isFinished ? '✓ RESULTADO CONFIRMADO' : 'ACEPTAR RESULTADO';
-                        btnFinish.style.background = isFinished ? 'rgba(255,255,255,0.05)' : 'var(--primary)';
-                        btnFinish.style.color = isFinished ? '#666' : 'black';
-                        btnFinish.setAttribute('onclick', `window.Actions.finishMatch('${match.id}', ${!isFinished})`);
+                    if (btnFinish && !isFinished) {
+                        btnFinish.classList.toggle('is-ready', scoreA > 0 || scoreB > 0);
                     }
                 }
-
-                // 2. Scores (Update Spans)
-                const sA_el = document.getElementById(`score-a-${match.id}`);
-                const sB_el = document.getElementById(`score-b-${match.id}`);
-                const pA_el = document.getElementById(`score-primary-a-${match.id}`);
-                const pB_el = document.getElementById(`score-primary-b-${match.id}`);
-
-                const scoreA = match.score_a || 0;
-                const scoreB = match.score_b || 0;
-
-                if (sA_el && sA_el.innerText != scoreA) sA_el.innerText = scoreA;
-                if (sB_el && sB_el.innerText != scoreB) sB_el.innerText = scoreB;
-                if (pA_el && pA_el.innerText != scoreA) pA_el.innerText = scoreA;
-                if (pB_el && pB_el.innerText != scoreB) pB_el.innerText = scoreB;
-
-                // 3. Names (Update names if they changed)
-                const nameAEl = document.getElementById(`name-a-${match.id}`);
-                const nameBEl = document.getElementById(`name-b-${match.id}`);
-                const teamAStr = match.teamA || (Array.isArray(match.team_a_names) ? match.team_a_names.join(' / ') : match.team_a_names);
-                const teamBStr = match.teamB || (Array.isArray(match.team_b_names) ? match.team_b_names.join(' / ') : match.team_b_names);
-
-                if (nameAEl && nameAEl.innerText !== teamAStr) nameAEl.innerText = teamAStr;
-                if (nameBEl && nameBEl.innerText !== teamBStr) nameBEl.innerText = teamBStr;
-
             } else {
-                // --- INSERT ---
                 grid.insertAdjacentHTML('beforeend', renderMatchCard(match));
             }
         });
 
-        // Remove old
-        grid.querySelectorAll('.match-card').forEach(card => {
+        grid.querySelectorAll('.admin-match-card').forEach(card => {
             const id = card.id.replace('card-', '');
             if (!validIds.has(id)) card.remove();
         });
 
-        // --- NEW: NEXT ROUND PROMPT IN ADMIN PANEL ---
-        const maxMatchRound = Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round) || 1));
+        // Prompt de siguiente ronda cuando todos los partidos de la última ronda han finalizado
+        const maxMatchRound = Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round, 10) || 1));
         const isCurrentRoundFinished = roundMatches.length > 0 && roundMatches.every(m => m.status === 'finished' || m.status === 'finalizado');
 
         const existingPrompt = document.getElementById('admin-next-round-prompt');
         if (existingPrompt) existingPrompt.remove();
 
-        if (isCurrentRoundFinished && round === maxMatchRound) {
+        if (isCurrentRoundFinished && Number(currentR) === maxMatchRound) {
             const promptHTML = `
-                <div id="admin-next-round-prompt" class="glass-card-enterprise animate-pop-in" style="grid-column: 1 / -1; margin-top: 2rem; padding: 2.5rem; border: 2px solid var(--primary); text-align: center; background: rgba(204,255,0,0.05);">
-                    <h2 style="color: var(--primary); margin: 0 0 10px 0; font-weight: 900;">🎯 RONDA ${round} COMPLETADA</h2>
-                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 2rem;">Todos los partidos de esta ronda han finalizado. ¿Deseas generar la siguiente ronda ahora?</p>
-                    <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                        <button onclick="window.Actions.generateRound(${round + 1})" class="btn-primary-pro" style="padding: 14px 32px; font-size: 1rem;">
-                            🚀 GENERAR RONDA ${round + 1} (AUTO)
+                <div id="admin-next-round-prompt" class="glass-card-enterprise results-next-round-cta">
+                    <h2 style="margin: 0 0 8px 0; font-weight: 950; font-size: 1.2rem; color: #0f172a !important;">🎯 RONDA ${currentR} COMPLETADA</h2>
+                    <p style="color: #475569 !important; margin: 0 0 16px 0; font-size: 0.9rem;">Todos los partidos de esta ronda están confirmados. ¿Generamos la Ronda ${Number(currentR) + 1}?</p>
+                    <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                        <button type="button" onclick="window.Actions.generateRound(${Number(currentR) + 1})" class="btn-primary-pro" style="padding: 13px 24px; font-size: 0.92rem; font-weight: 900; border-radius: 12px;">
+                            🚀 GENERAR RONDA ${Number(currentR) + 1}
                         </button>
-                        <button onclick="window.Actions.openManualRoundForRound(${round + 1})" class="btn-outline-pro" 
-                            style="padding: 14px 28px; font-size: 1rem; border-color: #a855f7; color: #d8b4fe; background: rgba(168, 85, 247, 0.12); cursor: pointer;">
-                            <i class="fas fa-sliders"></i> ✍️ DEFINIR RONDA ${round + 1} A MANO
+                        <button type="button" onclick="window.Actions.openManualRoundForRound(${Number(currentR) + 1})" class="btn-outline-pro" style="padding: 13px 20px; font-size: 0.9rem; font-weight: 800; border-radius: 12px;">
+                            ✍️ DEFINIR RONDA ${Number(currentR) + 1} A MANO
                         </button>
                     </div>
                 </div>
             `;
             grid.insertAdjacentHTML('beforeend', promptHTML);
         }
-
-        renderStandingsInternal(window.AdminController.matchesBuffer);
     };
 
-    // If matches already preloaded from storage, render UI immediately!
     if (window.AdminController.matchesBuffer.length > 0) {
+        resolveInitialActiveRoundIfNeeded(window.AdminController.matchesBuffer);
         updateUI();
+    }
+
+    // Si estamos en modo emergencia explícito con partidos locales `emergency_`, no sobrescribir con snapshot vacío
+    if (explicitEmergency && window.AdminController.matchesBuffer.some(m => String(m.id).startsWith('emergency_'))) {
+        return;
     }
 
     const primaryColl = (type === 'entreno') ? 'entrenos_matches' : 'matches';
 
-    // Safety timeout: Never let the loader hang indefinitely if Firestore 429 quota halts connection
     let snapshotFired = false;
     const fallbackTimer = setTimeout(async () => {
         if (snapshotFired) return;
-        console.warn("⚠️ [admin-results] onSnapshot excedió 4s sin respuesta (Google aún propagando el cambio de plan o cuota agotada). Activando contingencia...");
+        console.warn("⚠️ [admin-results] Tiempo de espera agotado conectando a Firestore (6.5s). Revisando caché...");
 
         if (window.AdminController.matchesBuffer && window.AdminController.matchesBuffer.length > 0) {
             window.AdminController.isOfflineEmergency = true;
@@ -627,36 +768,34 @@ async function renderMatchesGrid(eventId, type, round) {
             try {
                 const cached = await window.CacheService.get('matches', `event_${eventId}`);
                 if (cached && Array.isArray(cached) && cached.length > 0) {
-                    console.log("🛡️ [admin-results] Partidos recuperados de CacheService por contingencia:", cached.length);
                     window.AdminController.matchesBuffer = cached;
                     window.AdminController.isOfflineEmergency = true;
+                    resolveInitialActiveRoundIfNeeded(cached);
                     updateUI();
                     return;
                 }
             } catch (_) {}
         }
 
-        // Si no hay datos en absoluto, romper inmediatamente el spinner
         container.innerHTML = `
-            <div class="glass-card-enterprise text-center" style="padding: 2.5rem 2rem; border: 1.5px solid #f59e0b; max-width: 650px; margin: 2rem auto; border-radius: 18px; background: rgba(15, 23, 42, 0.95); box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
-                <div style="font-size: 3rem; margin-bottom: 0.8rem;">⚡</div>
-                <h3 style="color: #fbbf24; margin: 0 0 10px 0; font-weight: 900; font-size: 1.3rem;">
-                    CUOTA DE FIREBASE AGOTADA / MODO OFFLINE REQUERIDO
+            <div class="glass-card-enterprise text-center" style="padding: 2rem 1.25rem; border: 1.5px solid #f59e0b !important; max-width: 620px; margin: 1.5rem auto; border-radius: 18px;">
+                <div style="font-size: 2.5rem; margin-bottom: 0.6rem;">⚡</div>
+                <h3 style="color: #b45309 !important; margin: 0 0 8px 0; font-weight: 900; font-size: 1.15rem;">
+                    CONEXIÓN LENTA O SIN ACCESO A FIREBASE
                 </h3>
-                <p style="color: #cbd5e1; font-size: 0.95rem; line-height: 1.6; margin: 0 auto 1.8rem auto;">
-                    La base de datos gratuita de Firebase ha alcanzado el límite diario (50.000 lecturas/día).<br>
-                    <b>Puedes continuar el entreno ahora mismo anotando resultados en Modo Local sin interrupciones.</b>
+                <p style="color: #475569 !important; font-size: 0.88rem; line-height: 1.5; margin: 0 auto 1.4rem auto;">
+                    No hemos recibido respuesta de la nube a tiempo. Puedes reintentar o continuar anotando resultados en Modo Local sin interrupciones.
                 </p>
-                <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
-                    <button onclick="window.Actions.startLocalEmergencyMode()" class="btn-primary-pro" style="padding: 14px 28px; font-weight:900; font-size: 1rem; background: #CCFF00; color: #000; border-radius: 12px; box-shadow: 0 0 20px rgba(204,255,0,0.4); cursor: pointer;">
-                        ⚡ CONTINUAR EN MODO LOCAL (OFFLINE)
+                <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                    <button type="button" onclick="window.loadResultsView('${type}')" class="btn-primary-pro" style="padding: 12px 22px; font-weight:900; border-radius: 12px;">
+                        🔄 REINTENTAR CONEXIÓN
                     </button>
-                    <button onclick="window.loadResultsView('${type}')" class="btn-outline-pro" style="padding: 12px 20px; font-weight:800; border-radius: 12px; cursor: pointer;">
-                        🔄 REINTENTAR
+                    <button type="button" onclick="window.Actions.startLocalEmergencyMode()" class="btn-outline-pro" style="padding: 12px 20px; font-weight:800; border-radius: 12px;">
+                        ⚡ MODO LOCAL (OFFLINE)
                     </button>
                 </div>
             </div>`;
-    }, 1200);
+    }, 6500);
 
     try {
         const sub = window.db.collection(primaryColl)
@@ -664,30 +803,44 @@ async function renderMatchesGrid(eventId, type, round) {
             .onSnapshot(snap => {
                 snapshotFired = true;
                 clearTimeout(fallbackTimer);
-                window.AdminController.matchesBuffer = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                // Guardar en caché local para resiliencia ante cortes o límites de cuota
+
+                // Conectado en vivo: limpiar bandera de emergencia
+                window.AdminController.isOfflineEmergency = false;
+                try { localStorage.removeItem(`sp_emergency_mode_${eventId}`); } catch (_) {}
+
+                const pendingMap = window.AdminController._pendingScoreSaves || {};
+                const freshDocs = snap.docs.map(d => {
+                    const data = { id: d.id, ...d.data() };
+                    // Respetar ediciones optimistas que aún estén enviándose a Firestore
+                    if (pendingMap[d.id]) {
+                        Object.assign(data, pendingMap[d.id]);
+                    }
+                    return data;
+                });
+
+                window.AdminController.matchesBuffer = freshDocs;
+                resolveInitialActiveRoundIfNeeded(freshDocs);
+
                 try {
-                    if (window.CacheService && snap.docs.length > 0) {
-                        window.CacheService.set('matches', `event_${eventId}`, window.AdminController.matchesBuffer);
+                    if (window.CacheService && freshDocs.length > 0) {
+                        window.CacheService.set('matches', `event_${eventId}`, freshDocs);
                     }
-                    if (snap.docs.length > 0) {
-                        localStorage.setItem(`emergency_matches_${eventId}`, JSON.stringify(window.AdminController.matchesBuffer));
-                    }
+                    saveAdminMatchesCache(eventId, freshDocs);
                 } catch (_) {}
+
                 updateUI();
             }, async err => {
                 snapshotFired = true;
                 clearTimeout(fallbackTimer);
                 console.error("❌ Error en onSnapshot de partidos:", err);
 
-                // 1. Intentar servir de caché local previa (CacheService o emergency localStorage)
                 if (window.CacheService) {
                     try {
                         const cached = await window.CacheService.get('matches', `event_${eventId}`);
                         if (cached && Array.isArray(cached) && cached.length > 0) {
-                            console.log("🛡️ [admin-results] Partidos servidos desde caché local tras error:", cached.length);
                             window.AdminController.matchesBuffer = cached;
                             window.AdminController.isOfflineEmergency = true;
+                            resolveInitialActiveRoundIfNeeded(cached);
                             updateUI();
                             return;
                         }
@@ -695,191 +848,192 @@ async function renderMatchesGrid(eventId, type, round) {
                 }
 
                 try {
-                    const localRaw = localStorage.getItem(`emergency_matches_${eventId}`);
+                    const localRaw = localStorage.getItem(`emergency_matches_${eventId}`) || localStorage.getItem(`sp_cached_matches_${eventId}`);
                     if (localRaw) {
                         const parsed = JSON.parse(localRaw);
                         if (Array.isArray(parsed) && parsed.length > 0) {
-                            console.log("🛡️ [admin-results] Partidos servidos desde emergency localStorage:", parsed.length);
                             window.AdminController.matchesBuffer = parsed;
                             window.AdminController.isOfflineEmergency = true;
+                            resolveInitialActiveRoundIfNeeded(parsed);
                             updateUI();
                             return;
                         }
                     }
                 } catch (_) {}
 
-                // 2. Si no hay caché y falló por cuota de Firebase
                 const msg = err?.message || String(err || '');
-                const isQuota = (err?.code === 'resource-exhausted') || 
-                                (msg.toLowerCase().includes('quota') || msg.toLowerCase().includes('resource_exhausted'));
-
                 container.innerHTML = `
-                    <div class="glass-card-enterprise text-center" style="padding: 3rem 2rem; border: 1px solid rgba(239, 68, 68, 0.4); max-width: 620px; margin: 2rem auto; border-radius: 16px;">
-                        <i class="fas fa-exclamation-triangle" style="font-size: 2.8rem; color: #ef4444; margin-bottom: 1rem;"></i>
-                        <h3 style="color: #ef4444; margin: 0 0 10px 0; font-weight: 900; font-size: 1.2rem;">
-                            ${isQuota ? 'CUOTA DIARIA DE FIREBASE AGOTADA (429)' : 'ERROR AL CARGAR PARTIDOS'}
+                    <div class="glass-card-enterprise text-center" style="padding: 2rem 1.25rem; border: 1.5px solid #ef4444 !important; max-width: 620px; margin: 1.5rem auto; border-radius: 16px;">
+                        <i class="fas fa-exclamation-triangle" style="font-size: 2.4rem; color: #ef4444 !important; margin-bottom: 0.8rem;"></i>
+                        <h3 style="color: #dc2626 !important; margin: 0 0 8px 0; font-weight: 900; font-size: 1.15rem;">
+                            NO SE PUDIERON CARGAR LOS PARTIDOS
                         </h3>
-                        <p style="color: #cbd5e1; font-size: 0.9rem; line-height: 1.5; margin: 0 auto 1.5rem auto;">
-                            ${isQuota 
-                                ? 'La base de datos de Firebase ha alcanzado el límite diario gratuito (50.000 lecturas/día). Puedes activar el <b>Modo Offline de Emergencia</b> para continuar anotando resultados y gestionando las rondas sin depender de Firebase.' 
-                                : `No se pudieron recuperar los partidos en tiempo real: ${msg}`}
+                        <p style="color: #475569 !important; font-size: 0.88rem; line-height: 1.5; margin: 0 auto 1.4rem auto;">
+                            ${escapeHtmlAttr(msg)}
                         </p>
                         <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-                            <button onclick="window.Actions.startLocalEmergencyMode()" class="btn-primary-pro" style="padding: 12px 24px; font-weight:900; background: #CCFF00; color: #000; box-shadow: 0 0 15px rgba(204,255,0,0.4);">⚡ CONTINUAR EN MODO LOCAL (OFFLINE)</button>
-                            <button onclick="window.loadResultsView('${type}')" class="btn-outline-pro" style="padding: 10px 20px; font-weight:800;">🔄 REINTENTAR</button>
+                            <button type="button" onclick="window.loadResultsView('${type}')" class="btn-primary-pro" style="padding: 12px 22px; font-weight:900; border-radius: 12px;">🔄 REINTENTAR</button>
+                            <button type="button" onclick="window.Actions.startLocalEmergencyMode()" class="btn-outline-pro" style="padding: 12px 20px; font-weight:800; border-radius: 12px;">⚡ MODO LOCAL (OFFLINE)</button>
                         </div>
                     </div>`;
             });
 
         window.AdminController.matchesUnsubscribers = [sub];
-
-        // --- NEW: UI DYNAMICS FOR PURGE BUTTON ---
-        setTimeout(() => {
-            const maxR = Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round) || 1));
-            const btnPurgeWrapper = document.getElementById('btn-purge-safe-wrapper');
-            if (btnPurgeWrapper) btnPurgeWrapper.style.display = (round < maxR) ? 'block' : 'none';
-        }, 500);
-
     } catch (e) {
-        container.innerHTML = `Error: ${e.message}`;
+        container.innerHTML = `<div class="glass-card-enterprise" style="padding:1.5rem; color:#dc2626 !important;">Error: ${escapeHtmlAttr(e.message)}</div>`;
     }
+}
+
+// Exponer globalmente para llamadas desde window.setTab, switchRound y módulos externos
+window.renderMatchesGrid = renderMatchesGrid;
+
+function formatMatchPlayerShort(fullName) {
+    if (!fullName) return '';
+    const parts = String(fullName).trim().split(/\s+/);
+    if (parts.length <= 2) return parts.join(' ');
+    return `${parts[0]} ${parts[1]}`;
+}
+
+function formatMatchTeamNames(names) {
+    if (!names) return 'Equipo';
+    if (Array.isArray(names)) return names.map(n => formatMatchPlayerShort(n)).filter(Boolean).join(' / ') || 'Equipo';
+    if (typeof names === 'string' && names.includes(' / ')) {
+        return names.split(' / ').map(n => formatMatchPlayerShort(n)).filter(Boolean).join(' / ');
+    }
+    return formatMatchPlayerShort(names);
 }
 
 function renderMatchCard(match) {
     const isFinished = match.status === 'finished' || match.status === 'finalizado';
-    const sA = match.score_a || 0;
-    const sB = match.score_b || 0;
+    const sA = parseInt(match.score_a, 10) || 0;
+    const sB = parseInt(match.score_b, 10) || 0;
 
-    const formatNameSimple = (fullName) => {
-        if (!fullName) return '';
-        const parts = fullName.trim().split(/\s+/);
-        if (parts.length <= 2) return fullName;
-        return `${parts[0]} ${parts[1]}`;
-    };
+    const teamA = formatMatchTeamNames(match.teamA || match.team_a_names);
+    const teamB = formatMatchTeamNames(match.teamB || match.team_b_names);
 
-    const formatTeam = (names) => {
-        if (!names) return 'Equipo';
-        if (Array.isArray(names)) return names.map(n => formatNameSimple(n)).join(' / ');
-        if (typeof names === 'string' && names.includes(' / ')) {
-            return names.split(' / ').map(n => formatNameSimple(n)).join(' / ');
-        }
-        return formatNameSimple(names);
-    };
-
-    const teamA = formatTeam(match.teamA || match.team_a_names);
-    const teamB = formatTeam(match.teamB || match.team_b_names);
-
-    // Presence Radar: Check if players are physically at the club
     const presenceCache = window._presenceCache || {};
     const teamAIds = match.team_a_ids || [];
     const teamBIds = match.team_b_ids || [];
     const aPresent = teamAIds.some(id => presenceCache[id]);
     const bPresent = teamBIds.some(id => presenceCache[id]);
-    const presenceBadgeA = aPresent ? '<span title="Jugadores presentes en el club" style="font-size:0.6rem; background:rgba(0,227,109,0.2); color:#00E36D; padding:2px 6px; border-radius:4px; margin-left:6px;"><i class="fas fa-location-dot"></i> EN CLUB</span>' : '';
-    const presenceBadgeB = bPresent ? '<span title="Jugadores presentes en el club" style="font-size:0.6rem; background:rgba(0,227,109,0.2); color:#00E36D; padding:2px 6px; border-radius:4px; margin-left:6px;"><i class="fas fa-location-dot"></i> EN CLUB</span>' : '';
+    const presenceBadgeA = aPresent ? '<span class="amc-presence-pill" title="Jugadores en el club"><i class="fas fa-location-dot"></i> EN CLUB</span>' : '';
+    const presenceBadgeB = bPresent ? '<span class="amc-presence-pill" title="Jugadores en el club"><i class="fas fa-location-dot"></i> EN CLUB</span>' : '';
 
-    const scoreControls = `
-        <div style="position: relative; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 16px; margin-top: 15px; border: 1px solid rgba(255,255,255,0.05);">
-            <!-- OPTIONAL OCR SCAN BUTTON (Moved to corner) -->
-            <button onclick="window.Actions.scanMatchScore('${match.id}')" title="Escanear Marcador con IA" style="position: absolute; right: 10px; top: 10px; background: rgba(204, 255, 0, 0.1); border: 1px solid var(--primary); color: var(--primary); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; z-index: 5;">
-                <i class="fas fa-camera" style="font-size: 0.9rem;"></i>
-            </button>
-
-            <div style="display: flex; gap: 15px; justify-content: center; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <button onclick="window.Actions.adjustScore('${match.id}', 'score_a', -1)" style="width:32px; height:32px; border-radius:50%; border:1px solid #444; background:#222; color:white; font-weight:900;">-</button>
-                    <span id="score-a-${match.id}" onclick="window.Actions.manualScoreEdit('${match.id}', 'score_a')" style="width: 30px; text-align: center; font-weight: 950; font-size: 1.4rem; color: var(--primary); cursor: pointer;" title="Click para editar">${sA}</span>
-                    <button onclick="window.Actions.adjustScore('${match.id}', 'score_a', 1)" style="width:32px; height:32px; border-radius:50%; border:1px solid var(--primary); background:#222; color:var(--primary); font-weight:900;">+</button>
-                </div>
-                
-                <div style="font-weight: 900; color: rgba(255,255,255,0.1); font-size: 1.5rem;">VS</div>
-                
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <button onclick="window.Actions.adjustScore('${match.id}', 'score_b', -1)" style="width:32px; height:32px; border-radius:50%; border:1px solid #444; background:#222; color:white; font-weight:900;">-</button>
-                    <span id="score-b-${match.id}" onclick="window.Actions.manualScoreEdit('${match.id}', 'score_b')" style="width: 30px; text-align: center; font-weight: 950; font-size: 1.4rem; color: var(--primary); cursor: pointer;" title="Click para editar">${sB}</span>
-                    <button onclick="window.Actions.adjustScore('${match.id}', 'score_b', 1)" style="width:32px; height:32px; border-radius:50%; border:1px solid var(--primary); background:#222; color:var(--primary); font-weight:900;">+</button>
-                </div>
-            </div>
-        </div>
-    `;
+    const aWon = isFinished && sA > sB;
+    const bWon = isFinished && sB > sA;
+    const safeId = escapeHtmlAttr(match.id);
 
     return `
-        <div id="card-${match.id}" class="glass-card-enterprise match-card" style="padding:0; overflow:hidden; border: 1px solid ${isFinished ? '#333' : 'var(--primary-glow)'}; transition: all 0.3s; position:relative;">
-            <div style="background: rgba(255,255,255,0.03); padding: 12px 20px; display:flex; justify-content:space-between; border-bottom:1px solid rgba(255,255,255,0.05); align-items:center;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <span style="font-weight:900; color:var(--primary); font-size:0.75rem; letter-spacing:1px;">PISTA ${match.court}</span>
-                    <button onclick="window.Actions.deleteMatch('${match.id}')" title="Eliminar este partido" style="background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.5); color:#ef4444; border-radius:6px; cursor:pointer; font-size:0.7rem; padding:3px 8px; font-weight:800; line-height:1;">🗑 BORRAR</button>
+        <div id="card-${safeId}" data-finished="${isFinished ? '1' : '0'}" class="glass-card-enterprise match-card admin-match-card ${isFinished ? 'is-finished' : 'is-live'}">
+            <!-- CABECERA DE PISTA Y UTILIDADES -->
+            <div class="amc-header">
+                <div class="amc-header-left">
+                    <span class="amc-court-badge">PISTA ${escapeHtmlAttr(match.court || 1)}</span>
+                    <div id="status-${safeId}" class="amc-status-wrap">
+                        ${isFinished
+                            ? '<span class="amc-status-pill is-done"><i class="fas fa-check"></i> FINALIZADO</span>'
+                            : '<span class="amc-status-pill is-live">⚡ EN JUEGO</span>'}
+                    </div>
                 </div>
-                <div id="status-${match.id}">
-                    ${isFinished ?
-            '<span style="font-size:0.65rem; background:#00ff64; color:black; padding:3px 8px; border-radius:6px; font-weight:950;">FINALIZADO</span>' :
-            '<span style="font-size:0.65rem; color:#CCFF00; font-weight:900; text-shadow:0 0 10px #CCFF0040;">⚡ EN JUEGO</span>'}
+                <div class="amc-header-actions">
+                    <button type="button" class="amc-icon-btn" onclick="window.Actions.swapPlayerInMatch('${safeId}')" title="Sustituir jugador en este partido" aria-label="Sustituir jugador">
+                        <i class="fas fa-user-pen"></i>
+                    </button>
+                    ${window.OcrService ? `
+                    <button type="button" class="amc-icon-btn" onclick="window.Actions.scanMatchScore('${safeId}')" title="Escanear marcador con cámara" aria-label="Escanear marcador">
+                        <i class="fas fa-camera"></i>
+                    </button>` : ''}
+                    <button type="button" class="amc-icon-btn is-danger" onclick="window.Actions.deleteMatch('${safeId}')" title="Eliminar este partido" aria-label="Eliminar partido">
+                        <i class="fas fa-trash-can"></i>
+                    </button>
                 </div>
             </div>
-            <div style="padding: 1.8rem;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        ${isFinished && sA > sB ? '<i class="fas fa-trophy" style="color:var(--primary); font-size:0.8rem;"></i>' : ''}
-                        <span id="name-a-${match.id}" style="font-weight:800; color:${isFinished && sA > sB ? 'white' : 'white'}; font-size:0.95rem; ${isFinished && sA > sB ? 'border-bottom: 3px solid var(--primary); padding-bottom: 2px;' : ''}">${teamA}</span>
-                        <button onclick="window.Actions.swapPlayerInMatch('${match.id}')" title="Sustituir jugador" style="background:none; border:none; color:rgba(255,255,255,0.2); cursor:pointer; font-size:0.7rem; padding: 2px;"><i class="fas fa-sync-alt"></i></button>
+
+            <!-- MARCADOR VERTICAL TÁCTIL (MÓVIL & DESKTOP) -->
+            <div class="amc-body">
+                <!-- PAREJA A -->
+                <div class="amc-team-row ${aWon ? 'is-winner' : ''}">
+                    <div class="amc-team-info">
+                        <div class="amc-team-meta">
+                            <span class="amc-pair-tag">PAREJA A</span>
+                            ${aWon ? '<span class="amc-win-tag"><i class="fas fa-trophy"></i> GANADOR</span>' : ''}
+                            ${presenceBadgeA}
+                        </div>
+                        <div id="name-a-${safeId}" class="amc-team-names">${escapeHtmlAttr(teamA)}</div>
                     </div>
-                    <span id="score-primary-a-${match.id}" style="font-weight:950; font-size:1.4rem; color:${isFinished && sA > sB ? 'var(--primary)' : 'rgba(255,255,255,0.3)'};">${sA}</span>
-                </div>
-                <div style="height:1px; background:rgba(255,255,255,0.05); margin-bottom:12px;"></div>
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        ${isFinished && sB > sA ? '<i class="fas fa-trophy" style="color:var(--primary); font-size:0.8rem;"></i>' : ''}
-                        <span id="name-b-${match.id}" style="font-weight:800; color:${isFinished && sB > sA ? 'white' : 'white'}; font-size:0.95rem; ${isFinished && sB > sA ? 'border-bottom: 3px solid var(--primary); padding-bottom: 2px;' : ''}">${teamB}</span>
-                        <button onclick="window.Actions.swapPlayerInMatch('${match.id}')" title="Sustituir jugador" style="background:none; border:none; color:rgba(255,255,255,0.2); cursor:pointer; font-size:0.7rem; padding: 2px;"><i class="fas fa-sync-alt"></i></button>
+                    <div class="amc-stepper">
+                        <button type="button" class="amc-step-btn amc-step-minus" onclick="window.Actions.adjustScore('${safeId}', 'score_a', -1)" aria-label="Restar juego Pareja A">−</button>
+                        <button type="button" id="score-a-${safeId}" class="amc-score-display ${sA > sB ? 'is-leading' : ''}" onclick="window.Actions.manualScoreEdit('${safeId}', 'score_a')" title="Toca para elegir puntuación rápida">${sA}</button>
+                        <button type="button" class="amc-step-btn amc-step-plus" onclick="window.Actions.adjustScore('${safeId}', 'score_a', 1)" aria-label="Sumar juego Pareja A">+</button>
                     </div>
-                    <span id="score-primary-b-${match.id}" style="font-weight:950; font-size:1.4rem; color:${isFinished && sB > sA ? 'var(--primary)' : 'rgba(255,255,255,0.3)'};">${sB}</span>
                 </div>
-                
-                ${scoreControls}
-                
-                <div style="margin-top:20px; display:flex; flex-direction:column; gap:12px;">
-                     <button id="btn-finish-${match.id}" class="btn-primary-pro ${(!isFinished && (sA > 0 || sB > 0)) ? 'btn-pulse-primary' : ''}" 
-                             onclick="${isFinished ? '' : `window.Actions.finishMatch('${match.id}', true)`}" 
-                             style="width:100%; padding:14px; font-size:0.85rem; font-weight:900; 
-                                    background:${isFinished ? 'rgba(0,255,100,0.1)' : 'var(--primary)'}; 
-                                    box-shadow:${(!isFinished && (sA > 0 || sB > 0)) ? '0 0 20px var(--primary-glow)' : 'none'};
-                                    color:${isFinished ? '#00ff64' : 'black'}; border:none; cursor:${isFinished ? 'default' : 'pointer'}; position:relative; overflow:hidden;">
-                        ${isFinished ? '<i class="fas fa-check-circle"></i> RESULTADO CONFIRMADO' : 'ACEPTAR RESULTADO'}
-                        ${(!isFinished && (sA > 0 || sB > 0)) ? '<div class="confetti-hint"></div>' : ''}
-                     </button>
-                     ${isFinished ? `
-                        <button class="btn-outline-pro" onclick="window.Actions.finishMatch('${match.id}', false)" 
-                                style="width:100%; padding:10px; font-size:0.8rem; font-weight:900; color:#ff9f43; border:1px solid #ff9f43; background:transparent;">
-                            <i class="fas fa-undo"></i> REABRIR / CORREGIR
+
+                <div class="amc-vs-divider"><span>VS</span></div>
+
+                <!-- PAREJA B -->
+                <div class="amc-team-row ${bWon ? 'is-winner' : ''}">
+                    <div class="amc-team-info">
+                        <div class="amc-team-meta">
+                            <span class="amc-pair-tag">PAREJA B</span>
+                            ${bWon ? '<span class="amc-win-tag"><i class="fas fa-trophy"></i> GANADOR</span>' : ''}
+                            ${presenceBadgeB}
+                        </div>
+                        <div id="name-b-${safeId}" class="amc-team-names">${escapeHtmlAttr(teamB)}</div>
+                    </div>
+                    <div class="amc-stepper">
+                        <button type="button" class="amc-step-btn amc-step-minus" onclick="window.Actions.adjustScore('${safeId}', 'score_b', -1)" aria-label="Restar juego Pareja B">−</button>
+                        <button type="button" id="score-b-${safeId}" class="amc-score-display ${sB > sA ? 'is-leading' : ''}" onclick="window.Actions.manualScoreEdit('${safeId}', 'score_b')" title="Toca para elegir puntuación rápida">${sB}</button>
+                        <button type="button" class="amc-step-btn amc-step-plus" onclick="window.Actions.adjustScore('${safeId}', 'score_b', 1)" aria-label="Sumar juego Pareja B">+</button>
+                    </div>
+                </div>
+
+                <!-- BOTONES DE CONFIRMACIÓN / REAPERTURA -->
+                <div class="amc-footer">
+                    ${isFinished ? `
+                        <div class="amc-confirmed-bar">
+                            <span class="amc-confirmed-label"><i class="fas fa-circle-check"></i> RESULTADO CONFIRMADO</span>
+                            <button type="button" class="amc-reopen-btn" onclick="window.Actions.finishMatch('${safeId}', false)">
+                                <i class="fas fa-rotate-left"></i> CORREGIR
+                            </button>
+                        </div>
+                    ` : `
+                        <button type="button" id="btn-finish-${safeId}" class="amc-confirm-btn ${(sA > 0 || sB > 0) ? 'is-ready' : ''}"
+                                onclick="window.Actions.finishMatch('${safeId}', true)">
+                            <i class="fas fa-check-circle"></i> CONFIRMAR RESULTADO
                         </button>
-                     ` : ''}
+                    `}
                 </div>
             </div>
         </div>
     `;
 }
 
-function renderStandingsInternal(matches) {
-    const container = document.getElementById('standings-list');
+function renderStandingsInternal(matches, targetEl = null, isFullView = false) {
+    const container = targetEl || document.getElementById('standings-list');
     if (!container) return;
 
     const stats = {};
     const evt = window.AdminController.activeEvent;
     const isSwiss = evt && (evt.pair_mode === 'swiss' || (evt.name && evt.name.toUpperCase().includes('SUIZ')));
-    const isIndividual = isSwiss || (evt && (evt.pair_mode === 'rotating' || (evt.name && evt.name.toUpperCase().includes('TWISTER'))));
+    const isIndividual = isSwiss || (evt && (evt.pair_mode === 'rotating' || evt.pair_mode === 'twister' || (evt.name && evt.name.toUpperCase().includes('TWISTER'))));
 
-    matches.forEach(m => {
+    (matches || []).forEach(m => {
         if (m.status === 'finished' || m.status === 'finalizado') {
-            const sA = parseInt(m.score_a || 0);
-            const sB = parseInt(m.score_b || 0);
+            const sA = parseInt(m.score_a || 0, 10);
+            const sB = parseInt(m.score_b || 0, 10);
 
-            const processTeams = (namesGroup, scoreWon, scoreLost) => {
+            const processTeams = (namesGroup, fallbackTeamStr, scoreWon, scoreLost) => {
                 let namesToProcess = [];
-                if (Array.isArray(namesGroup)) {
-                    if (isIndividual) namesToProcess = namesGroup; // Process each player individually
-                    else namesToProcess = [namesGroup.join(' / ')]; // Process as one pair
-                } else if (typeof namesGroup === 'string') {
-                    namesToProcess = [namesGroup];
+                if (Array.isArray(namesGroup) && namesGroup.length > 0) {
+                    namesToProcess = isIndividual ? namesGroup : [namesGroup.join(' / ')];
+                } else if (typeof namesGroup === 'string' && namesGroup.trim()) {
+                    namesToProcess = isIndividual && namesGroup.includes(' / ')
+                        ? namesGroup.split(' / ').map(s => s.trim())
+                        : [namesGroup];
+                } else if (typeof fallbackTeamStr === 'string' && fallbackTeamStr.trim()) {
+                    namesToProcess = isIndividual && fallbackTeamStr.includes(' / ')
+                        ? fallbackTeamStr.split(' / ').map(s => s.trim())
+                        : [fallbackTeamStr];
                 }
 
                 namesToProcess.forEach(name => {
@@ -893,8 +1047,8 @@ function renderStandingsInternal(matches) {
                 });
             };
 
-            processTeams(m.team_a_names, sA, sB);
-            processTeams(m.team_b_names, sB, sA);
+            processTeams(m.team_a_names, m.teamA, sA, sB);
+            processTeams(m.team_b_names, m.teamB, sB, sA);
         }
     });
 
@@ -903,63 +1057,115 @@ function renderStandingsInternal(matches) {
         .sort((a, b) => {
             if (b.games !== a.games) return b.games - a.games;
             if (b.diff !== a.diff) return b.diff - a.diff;
-            return a.games_lost - b.games_lost;
+            return b.wins - a.wins;
         });
 
-    if (isSwiss && sorted.length > 0) {
-        let html = `
-            <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 1.1rem;">🇨🇭</span>
-                    <span style="font-size: 0.78rem; font-weight: 900; color: #f87171; text-transform: uppercase;">Sistema Suizo: Puntos = Juegos Ganados</span>
-                </div>
-                <span style="font-size: 0.65rem; color: #cbd5e1; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 6px;">6 Rondas Express</span>
-            </div>
-        `;
-
-        html += sorted.map((s, i) => {
-            let courtLabel = '';
-            let courtBadgeStyle = '';
-            if (i < 4) {
-                courtLabel = 'Pista 1 (Top)';
-                courtBadgeStyle = 'background: rgba(204, 255, 0, 0.15); color: #CCFF00; border: 1px solid rgba(204, 255, 0, 0.3);';
-            } else if (i < 8) {
-                courtLabel = 'Pista 2 (Medios)';
-                courtBadgeStyle = 'background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);';
-            } else {
-                courtLabel = 'Pista 3 (Bajos)';
-                courtBadgeStyle = 'background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3);';
-            }
-
-            const diffStr = (s.diff > 0 ? `+${s.diff}` : `${s.diff}`);
-            return `
-                <div style="display:flex; justify-content:space-between; padding:8px 10px; border-bottom:1px solid rgba(255,255,255,0.05); align-items:center;">
-                    <div style="display:flex; align-items:center; gap:8px; overflow:hidden;">
-                        <span style="color:${i === 0 ? '#facc15' : 'var(--primary)'}; font-weight:900; min-width:25px;">${i === 0 ? '👑 #1' : `#${i + 1}`}</span> 
-                        <span style="color:white; font-size:0.85rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</span>
-                        <span style="font-size: 0.62rem; font-weight: 800; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; ${courtBadgeStyle}">${courtLabel}</span>
-                    </div>
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; font-weight: 700;">(${diffStr} dif)</span>
-                        <div style="color:#CCFF00; font-weight:900; font-size: 0.95rem; background:rgba(204,255,0,0.1); border: 1px solid rgba(204,255,0,0.25); padding:2px 10px; border-radius:6px;">${s.games} <span style="font-size: 0.65rem; color: #94a3b8;">PTS</span></div>
-                    </div>
-                </div>
-            `;
-        }).join('');
-
-        container.innerHTML = html;
+    if (sorted.length === 0) {
+        container.innerHTML = '<div style="padding:1.2rem; color:#64748b !important; font-size:0.85rem; text-align:center;">Esperando partidos confirmados...</div>';
         return;
     }
 
-    container.innerHTML = sorted.map((s, i) => `
-        <div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid rgba(255,255,255,0.05); align-items:center;">
-            <div style="display:flex; align-items:center; gap:8px; overflow:hidden;">
-                <span style="color:var(--primary); font-weight:900; min-width:25px;">#${i + 1}</span> 
-                <span style="color:white; font-size:0.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${s.name}</span>
+    let headerBanner = '';
+    if (isSwiss) {
+        headerBanner = `
+            <div class="results-swiss-banner">
+                <span>🇨🇭 <b>SISTEMA SUIZO:</b> Puntos = Juegos Ganados</span>
+                <span class="results-swiss-tag">${evt.rounds_count || 6} Rondas</span>
             </div>
-            <div style="color:white; font-weight:700; background:rgba(255,255,255,0.05); padding:2px 8px; border-radius:4px;">${s.games}</div>
-        </div>
-    `).join('') || '<div style="padding:1rem; opacity:0.5; text-align:center;">Esperando resultados...</div>';
+        `;
+    }
+
+    const rowsHtml = sorted.map((s, i) => {
+        const diffStr = s.diff > 0 ? `+${s.diff}` : `${s.diff}`;
+        const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : `#${i + 1}`));
+        let courtPill = '';
+        if (isSwiss) {
+            const cNum = Math.floor(i / 4) + 1;
+            courtPill = `<span class="results-standing-court">P${cNum}</span>`;
+        }
+
+        return `
+            <div class="results-standing-row ${isFullView ? 'is-large' : ''}">
+                <div class="results-standing-left">
+                    <span class="results-standing-rank ${i < 3 ? 'is-top' : ''}">${medal}</span>
+                    <div class="results-standing-name-wrap">
+                        <span class="results-standing-name">${escapeHtmlAttr(s.name)}</span>
+                        <span class="results-standing-sub">${s.played} PJ · ${s.wins}V · Dif ${diffStr}</span>
+                    </div>
+                    ${courtPill}
+                </div>
+                <div class="results-standing-pts">
+                    <strong>${s.games}</strong>
+                    <span>JUEGOS</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    container.innerHTML = headerBanner + rowsHtml;
+}
+
+/**
+ * Teclado táctil rápido 0-12 (1 toque, sin abrir el teclado QWERTY del móvil)
+ */
+function openQuickScoreKeypad({ teamName, currentVal }) {
+    return new Promise((resolve) => {
+        const existing = document.getElementById('sp-quick-score-keypad');
+        if (existing) existing.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'sp-quick-score-keypad';
+        overlay.className = 'sp-score-keypad-overlay';
+
+        const nums = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        overlay.innerHTML = `
+            <div class="sp-score-keypad-card" role="dialog" aria-modal="true">
+                <div class="sp-score-keypad-header">
+                    <div>
+                        <div class="sp-score-keypad-kicker">MARCADOR RÁPIDO</div>
+                        <div class="sp-score-keypad-title">${escapeHtmlAttr(teamName)}</div>
+                    </div>
+                    <button type="button" class="sp-score-keypad-close" data-close="1" aria-label="Cerrar">✕</button>
+                </div>
+                <div class="sp-score-keypad-grid">
+                    ${nums.map(n => `
+                        <button type="button" class="sp-score-key ${Number(currentVal) === n ? 'is-current' : ''}" data-score="${n}">
+                            ${n}
+                        </button>
+                    `).join('')}
+                    <button type="button" class="sp-score-key is-custom" data-custom="1">13+</button>
+                </div>
+            </div>
+        `;
+
+        const cleanup = (val) => {
+            overlay.remove();
+            resolve(val);
+        };
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay || e.target.closest('[data-close]')) {
+                cleanup(null);
+                return;
+            }
+            const scoreBtn = e.target.closest('[data-score]');
+            if (scoreBtn) {
+                cleanup(parseInt(scoreBtn.dataset.score, 10));
+                return;
+            }
+            const customBtn = e.target.closest('[data-custom]');
+            if (customBtn) {
+                const raw = prompt(`Introduce los juegos para ${teamName}:`, String(currentVal || 0));
+                if (raw === null) return;
+                const parsed = parseInt(raw, 10);
+                if (!Number.isNaN(parsed) && parsed >= 0) {
+                    cleanup(parsed);
+                }
+            }
+        });
+
+        document.body.appendChild(overlay);
+    });
 }
 
 
@@ -969,11 +1175,11 @@ window.Actions = {
         const evt = window.AdminController.activeEvent;
         if (!evt) return;
 
-        let players = (Array.isArray(evt.players) && evt.players.length > 0)
+        const players = (Array.isArray(evt.players) && evt.players.length > 0)
             ? evt.players
             : (Array.isArray(evt.registeredPlayers) ? evt.registeredPlayers : []);
 
-        const courts = parseInt(evt.max_courts || 2);
+        const courts = parseInt(evt.max_courts || 2, 10);
         const requiredPlayers = courts * 4;
 
         const getPlayerName = (p, idx) => {
@@ -982,26 +1188,22 @@ window.Actions = {
             return p.name || p.displayName || p.alias || p.fullName || `Jugador ${idx}`;
         };
         const getPlayerId = (p, idx) => {
-            if (!p) return `p_${idx}`;
-            if (typeof p === 'string') return `p_${idx}`;
+            if (!p || typeof p === 'string') return `p_${idx}`;
             return p.id || p.uid || `p_${idx}`;
         };
 
         const playerList = [];
         for (let i = 1; i <= requiredPlayers; i++) {
             const p = players[i - 1];
-            playerList.push({
-                id: getPlayerId(p, i),
-                name: getPlayerName(p, i)
-            });
+            playerList.push({ id: getPlayerId(p, i), name: getPlayerName(p, i) });
         }
 
         const generatedMatches = [];
         for (let c = 1; c <= courts; c++) {
-            const p1 = playerList[(c - 1) * 4] || { id: `p_${(c-1)*4+1}`, name: `Jugador ${(c - 1) * 4 + 1}` };
-            const p2 = playerList[(c - 1) * 4 + 1] || { id: `p_${(c-1)*4+2}`, name: `Jugador ${(c - 1) * 4 + 2}` };
-            const p3 = playerList[(c - 1) * 4 + 2] || { id: `p_${(c-1)*4+3}`, name: `Jugador ${(c - 1) * 4 + 3}` };
-            const p4 = playerList[(c - 1) * 4 + 3] || { id: `p_${(c-1)*4+4}`, name: `Jugador ${(c - 1) * 4 + 4}` };
+            const p1 = playerList[(c - 1) * 4] || { id: `p_${(c - 1) * 4 + 1}`, name: `Jugador ${(c - 1) * 4 + 1}` };
+            const p2 = playerList[(c - 1) * 4 + 1] || { id: `p_${(c - 1) * 4 + 2}`, name: `Jugador ${(c - 1) * 4 + 2}` };
+            const p3 = playerList[(c - 1) * 4 + 2] || { id: `p_${(c - 1) * 4 + 3}`, name: `Jugador ${(c - 1) * 4 + 3}` };
+            const p4 = playerList[(c - 1) * 4 + 3] || { id: `p_${(c - 1) * 4 + 4}`, name: `Jugador ${(c - 1) * 4 + 4}` };
 
             generatedMatches.push({
                 id: `emergency_${evt.id}_1_${c}`,
@@ -1022,7 +1224,10 @@ window.Actions = {
 
         window.AdminController.matchesBuffer = generatedMatches;
         window.AdminController.isOfflineEmergency = true;
-        localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(generatedMatches));
+        try {
+            localStorage.setItem(`sp_emergency_mode_${evt.id}`, '1');
+            localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(generatedMatches));
+        } catch (_) {}
         renderMatchesGrid(evt.id, evt.type, 1);
     },
 
@@ -1030,11 +1235,11 @@ window.Actions = {
         const evt = window.AdminController.activeEvent;
         if (!evt) return;
 
-        let players = (Array.isArray(evt.players) && evt.players.length > 0)
+        const players = (Array.isArray(evt.players) && evt.players.length > 0)
             ? evt.players
             : (Array.isArray(evt.registeredPlayers) ? evt.registeredPlayers : []);
 
-        const courts = parseInt(evt.max_courts || 2);
+        const courts = parseInt(evt.max_courts || 2, 10);
         const requiredPlayers = courts * 4;
 
         const getPlayerName = (p, idx) => {
@@ -1043,27 +1248,23 @@ window.Actions = {
             return p.name || p.displayName || p.alias || p.fullName || `Jugador ${idx}`;
         };
         const getPlayerId = (p, idx) => {
-            if (!p) return `p_${idx}`;
-            if (typeof p === 'string') return `p_${idx}`;
+            if (!p || typeof p === 'string') return `p_${idx}`;
             return p.id || p.uid || `p_${idx}`;
         };
 
         const playerList = [];
         for (let i = 1; i <= requiredPlayers; i++) {
             const p = players[i - 1];
-            playerList.push({
-                id: getPlayerId(p, i),
-                name: getPlayerName(p, i)
-            });
+            playerList.push({ id: getPlayerId(p, i), name: getPlayerName(p, i) });
         }
 
         const schedules = [
-            [[[0, 1], [2, 3]], [[4, 5], [6, 7]]], // R1
-            [[[0, 2], [4, 6]], [[1, 3], [5, 7]]], // R2
-            [[[0, 3], [5, 6]], [[1, 2], [4, 7]]], // R3
-            [[[0, 4], [1, 5]], [[2, 6], [3, 7]]], // R4
-            [[[0, 5], [2, 7]], [[1, 6], [3, 4]]], // R5
-            [[[0, 6], [1, 7]], [[2, 4], [3, 5]]]  // R6
+            [[[0, 1], [2, 3]], [[4, 5], [6, 7]]],
+            [[[0, 2], [4, 6]], [[1, 3], [5, 7]]],
+            [[[0, 3], [5, 6]], [[1, 2], [4, 7]]],
+            [[[0, 4], [1, 5]], [[2, 6], [3, 7]]],
+            [[[0, 5], [2, 7]], [[1, 6], [3, 4]]],
+            [[[0, 6], [1, 7]], [[2, 4], [3, 5]]]
         ];
 
         const schedIdx = ((round - 1) % schedules.length);
@@ -1080,14 +1281,10 @@ window.Actions = {
                 pB2 = playerList[courtCfg[1][1]] || playerList[3];
             } else {
                 const offset = (round - 1) * 2;
-                const idx1 = ((c - 1) * 4 + offset) % playerList.length;
-                const idx2 = ((c - 1) * 4 + 1 + offset) % playerList.length;
-                const idx3 = ((c - 1) * 4 + 2 + offset) % playerList.length;
-                const idx4 = ((c - 1) * 4 + 3 + offset) % playerList.length;
-                pA1 = playerList[idx1];
-                pA2 = playerList[idx2];
-                pB1 = playerList[idx3];
-                pB2 = playerList[idx4];
+                pA1 = playerList[((c - 1) * 4 + offset) % playerList.length];
+                pA2 = playerList[((c - 1) * 4 + 1 + offset) % playerList.length];
+                pB1 = playerList[((c - 1) * 4 + 2 + offset) % playerList.length];
+                pB2 = playerList[((c - 1) * 4 + 3 + offset) % playerList.length];
             }
 
             newMatches.push({
@@ -1107,13 +1304,40 @@ window.Actions = {
             });
         }
 
-        const currentBuffer = (window.AdminController.matchesBuffer || []).filter(m => parseInt(m.round) !== round);
+        const currentBuffer = (window.AdminController.matchesBuffer || []).filter(m => parseInt(m.round, 10) !== round);
         window.AdminController.matchesBuffer = [...currentBuffer, ...newMatches];
         window.AdminController.isOfflineEmergency = true;
-        localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(window.AdminController.matchesBuffer));
-        
-        window.Actions.switchRound(round);
-        renderMatchesGrid(evt.id, evt.type, round);
+        try {
+            localStorage.setItem(`sp_emergency_mode_${evt.id}`, '1');
+            localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(window.AdminController.matchesBuffer));
+        } catch (_) {}
+
+        this.switchRound(round);
+    },
+
+    async reopenEventGrace() {
+        const evt = window.AdminController.activeEvent;
+        if (!evt) return;
+        const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+        try {
+            if (window.EventService && typeof window.EventService.updateEvent === 'function') {
+                await window.EventService.updateEvent(evt.type, evt.id, { status: 'live', reopened_until: reopenedUntil });
+            } else if (window.db) {
+                const colName = evt.type === 'entreno' ? 'entrenos' : 'americanas';
+                await window.db.collection(colName).doc(evt.id).update({ status: 'live', reopened_until: reopenedUntil });
+            }
+            evt.status = 'live';
+            evt.reopened_until = reopenedUntil;
+            const reopenBtn = document.getElementById('btn-reopen-grace-header');
+            if (reopenBtn) reopenBtn.style.display = 'none';
+            if (window.NotificationService) {
+                window.NotificationService.showToast('⏱️ Evento reabierto +30 min para introducir resultados', 'success');
+            } else {
+                alert('✅ Evento reabierto durante +30 minutos.');
+            }
+        } catch (err) {
+            alert('❌ No se pudo reabrir el evento: ' + (err.message || err));
+        }
     },
 
     openManualRoundModal() {
@@ -1162,31 +1386,52 @@ window.Actions = {
 
     async generateRound(targetRound = null) {
         const evt = window.AdminController.activeEvent;
+        if (!evt) return;
         const currentR = window.AdminController.currentRound || 1;
         const matches = window.AdminController.matchesBuffer || [];
-        const maxMatchRound = matches.length > 0 ? Math.max(...matches.map(m => parseInt(m.round) || 1)) : 1;
-        
-        // Determine the target round to generate
-        const round = targetRound ? parseInt(targetRound) : (matches.length > 0 ? maxMatchRound + 1 : currentR);
+        const maxMatchRound = matches.length > 0 ? Math.max(...matches.map(m => parseInt(m.round, 10) || 1)) : 1;
 
-        // Si ya estamos en modo local de emergencia, generar ronda localmente de inmediato
-        if (window.AdminController.isOfflineEmergency) {
+        const round = targetRound ? parseInt(targetRound, 10) : (matches.length > 0 ? maxMatchRound + 1 : currentR);
+
+        if (window.AdminController.isOfflineEmergency && localStorage.getItem(`sp_emergency_mode_${evt.id}`) === '1') {
             this.generateEmergencyRound(round);
             return;
         }
 
-        // Restriction check for finished / open status
         if (evt.status !== 'live' && evt.status !== 'pairing') {
             if (evt.status === 'open') {
-                alert("⛔ EL EVENTO ESTÁ 'ABIERTO'\n\nPara empezar a generar partidos, cambia el estado a 'EN JUEGO' o 'EMPAREJAMIENTO'.");
-                return;
-            } else if (evt.status === 'finished') {
-                if (confirm("⛔ EL EVENTO ESTÁ MARCADO COMO 'FINALIZADO' EN LA NUBE.\n\n¿Deseas generar la Ronda " + round + " en Modo Local Offline para continuar jugando?")) {
-                    this.generateEmergencyRound(round);
+                if (!confirm("⚠️ El evento está en estado 'ABIERTA'.\n\n¿Deseas pasarlo a 'EN JUEGO' ahora mismo y generar la Ronda " + round + "?")) {
+                    return;
                 }
-                return;
+                try {
+                    await EventService.updateEvent(evt.type, evt.id, { status: 'live' });
+                    evt.status = 'live';
+                } catch (e) {
+                    alert("No se pudo cambiar el estado del evento: " + e.message);
+                    return;
+                }
+            } else if (evt.status === 'finished') {
+                if (!confirm("⚠️ EL EVENTO FIGURA COMO 'FINALIZADO' POR HORARIO.\n\n¿Deseas REABRIRLO (+30 min activo) y generar la Ronda " + round + " para completar los partidos?")) {
+                    return;
+                }
+                const reopenedUntil = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+                try {
+                    if (window.EventService && typeof window.EventService.updateEvent === 'function') {
+                        await window.EventService.updateEvent(evt.type, evt.id, { status: 'live', reopened_until: reopenedUntil });
+                    } else {
+                        const colName = evt.type === 'entreno' ? 'entrenos' : 'americanas';
+                        await window.db.collection(colName).doc(evt.id).update({ status: 'live', reopened_until: reopenedUntil });
+                    }
+                    evt.status = 'live';
+                    evt.reopened_until = reopenedUntil;
+                } catch (reopenErr) {
+                    if (confirm("No se pudo actualizar en la nube. ¿Deseas generar la Ronda " + round + " en Modo Local Offline?")) {
+                        this.generateEmergencyRound(round);
+                    }
+                    return;
+                }
             } else {
-                alert(`⛔ Estado actual: ${evt.status.toUpperCase()}\n\nEl evento debe estar 'EN JUEGO' o 'EMPAREJAMIENTO' para generar rondas.`);
+                alert(`⛔ Estado actual: ${String(evt.status).toUpperCase()}\n\nEl evento debe estar 'EN JUEGO' o 'EMPAREJAMIENTO' para generar rondas.`);
                 return;
             }
         }
@@ -1200,41 +1445,33 @@ window.Actions = {
 
             if (window.PreFlightRoundVerifier && window.PreFlightRoundVerifier.lastFixApplied) {
                 if (window.NotificationService && typeof window.NotificationService.showToast === 'function') {
-                    window.NotificationService.showToast("🛡️ Ronda verificada y blindada: Cruces optimizados sin repetición de compañeros", "success");
+                    window.NotificationService.showToast("🛡️ Ronda verificada: cruces optimizados sin repetición de compañeros", "success");
                 }
             }
 
-            window.loadResultsView(evt.type); // Refresh
-            if (window.Actions?.switchRound) {
-                setTimeout(() => window.Actions.switchRound(round), 200);
-            }
+            window.AdminController.currentRound = round;
+            window.AdminController._autoRoundResolvedForEvent = evt.id;
+            syncRoundTabsUI(round);
+            renderMatchesGrid(evt.id, evt.type, round);
         } catch (e) {
-            console.warn("⚠️ MatchMakingService falló (posible límite de cuota o error de red):", e);
-            if (e.message.includes('sin finalizar') && confirm(e.message + "\n\n¿Quieres FORZAR la generación de la siguiente ronda?")) {
+            console.warn("⚠️ MatchMakingService falló:", e);
+            if (e.message && e.message.includes('sin finalizar') && confirm(e.message + "\n\n¿Quieres FORZAR la generación de la siguiente ronda?")) {
                 try {
                     if (window.PreFlightRoundVerifier) {
                         window.PreFlightRoundVerifier.lastFixApplied = false;
                     }
-
                     await MatchMakingService.generateRound(evt.id, evt.type, round, true);
-
-                    if (window.PreFlightRoundVerifier && window.PreFlightRoundVerifier.lastFixApplied) {
-                        if (window.NotificationService && typeof window.NotificationService.showToast === 'function') {
-                            window.NotificationService.showToast("🛡️ Ronda verificada y blindada: Cruces optimizados sin repetición de compañeros", "success");
-                        }
-                    }
-
-                    window.loadResultsView(evt.type);
-                    if (window.Actions?.switchRound) {
-                        setTimeout(() => window.Actions.switchRound(round), 200);
-                    }
+                    window.AdminController.currentRound = round;
+                    window.AdminController._autoRoundResolvedForEvent = evt.id;
+                    syncRoundTabsUI(round);
+                    renderMatchesGrid(evt.id, evt.type, round);
                     return;
                 } catch (err) {
                     console.warn("Fallo al forzar generación en servidor:", err);
                 }
             }
 
-            if (confirm(`No se pudo conectar con Firebase (${e.message}).\n\n¿Deseas generar la Ronda ${round} en Modo Local Offline?`)) {
+            if (confirm(`No se pudo generar la ronda en Firebase (${e.message}).\n\n¿Deseas generar la Ronda ${round} en Modo Local Offline?`)) {
                 this.generateEmergencyRound(round);
             }
         }
@@ -1272,19 +1509,14 @@ window.Actions = {
         }
     },
 
-    async switchRound(r) {
-        console.log("📍 Switching to Round:", r);
-        window.AdminController.currentRound = r;
-
-        // Update Tabs UI
-        document.querySelectorAll('.btn-round-tab').forEach(btn => {
-            const isTarget = btn.innerText.includes(String(r));
-            btn.classList.toggle('active', isTarget);
-        });
-
+    switchRound(r) {
+        const roundNum = parseInt(r, 10) || 1;
+        window.AdminController.currentRound = roundNum;
         const evt = window.AdminController.activeEvent;
         if (evt) {
-            window.renderMatchesGrid(evt.id, evt.type, r);
+            window.AdminController._autoRoundResolvedForEvent = evt.id;
+            syncRoundTabsUI(roundNum);
+            renderMatchesGrid(evt.id, evt.type, roundNum);
         }
     },
 
@@ -1297,34 +1529,29 @@ window.Actions = {
             }
             return;
         }
-        // Delegar en el motor canónico (incluye su propio diálogo de confirmación)
         await window.LevelService.recalculateAllLevels({ silent: false });
     },
 
     async simulateRound() {
         const evt = window.AdminController.activeEvent;
         const round = window.AdminController.currentRound;
+        if (!evt) return;
 
-        if (!evt.is_simulation && !confirm("Simular resultados aleatorios?")) return;
+        if (!evt.is_simulation && !confirm("¿Simular resultados aleatorios?")) return;
 
         try {
             await MatchMakingService.simulateRound(evt.id, round, evt.type);
 
-            // IF SIMULATION MODE: Auto-chain to next rounds until R6
             if (evt.is_simulation && round < 6) {
-                console.log(`🤖 Auto-Chaining Simulation: Round ${round} -> ${round + 1}`);
                 const nextRound = round + 1;
                 await MatchMakingService.generateRound(evt.id, evt.type, nextRound);
                 await MatchMakingService.simulateRound(evt.id, nextRound, evt.type);
 
-                // Recursively call for next round (or just loop)
-                // For simplicity, we can just reload and the finishMatch logic will handle it if we triggered it.
-                // But better to do it here explicitly for a "One-Click" feel.
                 for (let r = nextRound + 1; r <= 6; r++) {
                     await MatchMakingService.generateRound(evt.id, evt.type, r);
                     await MatchMakingService.simulateRound(evt.id, r, evt.type);
                 }
-                window.Actions.switchRound(6);
+                this.switchRound(6);
             } else {
                 window.loadResultsView(evt.type);
             }
@@ -1332,126 +1559,192 @@ window.Actions = {
     },
 
     /**
-     * OCR Integration: Scan scoreboard from photo
+     * Desbloquea un partido finalizado en 1 paso si el admin toca +/- o el número directamente.
+     */
+    async _ensureMatchEditable(match) {
+        if (!match) return false;
+        if (match.status !== 'finished' && match.status !== 'finalizado') return true;
+
+        const wantReopen = window.PremiumModal
+            ? await PremiumModal.confirm({
+                title: "🔓 REABRIR PARTIDO PARA EDITAR",
+                message: "Este resultado ya estaba confirmado.<br><br>¿Quieres reabrirlo ahora para corregir el marcador? (Se revertirá el ajuste ELO previo hasta que vuelvas a confirmar).",
+                confirmText: "SÍ, REABRIR Y EDITAR",
+                cancelText: "CANCELAR",
+                type: 'warning'
+            })
+            : confirm("Este partido ya está confirmado. ¿Deseas reabrirlo para editar el marcador?");
+
+        if (!wantReopen) return false;
+
+        if (window.LevelAdjustmentService) {
+            try { await LevelAdjustmentService.rollbackMatchResults(match.id); }
+            catch (e) { console.warn("Rollback ELO:", e); }
+        }
+
+        await this.checkAndPurge(match.id);
+
+        match.status = 'live';
+        try {
+            await persistAdminMatchPatch(match.id, { status: 'live' });
+        } catch (e) {
+            console.warn("⚠️ Reapertura guardada en buffer local:", e);
+        }
+
+        const cardEl = document.getElementById(`card-${match.id}`);
+        if (cardEl) cardEl.outerHTML = renderMatchCard(match);
+        return true;
+    },
+
+    /**
+     * Selector táctil 1-toque (0-12) sin desplegar teclado del móvil
      */
     async manualScoreEdit(matchId, field) {
-        const match = window.AdminController.matchesBuffer.find(m => m.id === matchId);
+        const match = window.AdminController.matchesBuffer.find(m => String(m.id) === String(matchId));
         if (!match) return;
 
-        const currentVal = match[field] || 0;
-        const teamLabel = field === 'score_a' ? 'EQUIPO A' : 'EQUIPO B';
+        const canEdit = await this._ensureMatchEditable(match);
+        if (!canEdit) return;
 
-        // --- NEW: QUICK GRID SELECTOR ---
-        const options = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(v => ({
-            id: v,
-            name: String(v),
-            sub: v === currentVal ? 'ACTUAL' : ''
-        }));
+        const currentVal = parseInt(match[field], 10) || 0;
+        const teamName = field === 'score_a'
+            ? formatMatchTeamNames(match.teamA || match.team_a_names)
+            : formatMatchTeamNames(match.teamB || match.team_b_names);
 
-        const selected = await PremiumModal.selector({
-            title: `SELECCIONAR JUEGOS - ${teamLabel}`,
-            message: `Puntuación actual: ${currentVal}`,
-            items: options,
-            placeholder: 'Filtrar...',
-            type: 'primary'
+        const selected = await openQuickScoreKeypad({
+            teamName: teamName || (field === 'score_a' ? 'Pareja A' : 'Pareja B'),
+            currentVal
         });
 
         if (selected !== null && selected !== undefined) {
-            // Extraer el ID si es un objeto, o usar el valor directo
-            const val = (typeof selected === 'object') ? selected.id : selected;
-            await this.updateScore(matchId, field, val);
+            await this.updateScore(matchId, field, selected, { skipFinishedPrompt: true });
         }
     },
 
     async scanMatchScore(matchId) {
         if (!window.OcrService) {
-            alert("Error: OCR Service no cargado.");
+            if (window.NotificationService) {
+                window.NotificationService.showToast("Escáner OCR no disponible en este dispositivo", "warning");
+            } else {
+                alert("Escáner OCR no disponible.");
+            }
             return;
         }
 
         window.OcrService.captureAndScan(async (scoreA, scoreB) => {
-            console.log(`📸 OCR Result for ${matchId}: ${scoreA}-${scoreB}`);
-            // Update scores in DB
-            const evt = window.AdminController.activeEvent;
-            const collection = (evt && evt.type === 'entreno') ? FirebaseDB.entrenos_matches : FirebaseDB.matches;
-
-            await collection.update(matchId, {
-                score_a: scoreA,
-                score_b: scoreB
-            });
-
-            // UI will update automatically via onSnapshot
+            const sA = parseInt(scoreA, 10) || 0;
+            const sB = parseInt(scoreB, 10) || 0;
+            await this.updateScore(matchId, 'score_a', sA, { skipFinishedPrompt: true });
+            await this.updateScore(matchId, 'score_b', sB, { skipFinishedPrompt: true });
         });
     },
 
-    async updateScore(matchId, field, value) {
-        const match = window.AdminController.matchesBuffer.find(m => m.id === matchId);
-        if (match && (match.status === 'finished' || match.status === 'finalizado')) {
-            const proced = await PremiumModal.confirm({
-                title: "⚠️ PARTIDO FINALIZADO",
-                message: "Este partido ya está cerrado. Para cambiar el resultado, se recomienda reabrirlo primero.<br><br>¿Deseas modificar el marcador de todas formas?",
-                confirmText: "MODIFICAR",
-                cancelText: "CANCELAR",
-                type: 'danger'
-            });
-            if (!proced) return;
+    /**
+     * Actualiza marcador de forma optimista en DOM + persistencia con debounce (o inmediata)
+     */
+    async updateScore(matchId, field, value, opts = {}) {
+        const match = window.AdminController.matchesBuffer.find(m => String(m.id) === String(matchId));
+        if (!match) return;
+
+        if (!opts.skipFinishedPrompt && (match.status === 'finished' || match.status === 'finalizado')) {
+            const canEdit = await this._ensureMatchEditable(match);
+            if (!canEdit) return;
         }
 
+        const cleanVal = Math.max(0, Math.min(99, parseInt(value, 10) || 0));
+        match[field] = cleanVal;
+
+        // 1. Actualizar DOM inmediatamente (0ms latencia en móvil)
+        const sA = parseInt(match.score_a, 10) || 0;
+        const sB = parseInt(match.score_b, 10) || 0;
+        const sAEl = document.getElementById(`score-a-${matchId}`);
+        const sBEl = document.getElementById(`score-b-${matchId}`);
+        if (sAEl) {
+            sAEl.innerText = String(sA);
+            sAEl.classList.toggle('is-leading', sA > sB);
+        }
+        if (sBEl) {
+            sBEl.innerText = String(sB);
+            sBEl.classList.toggle('is-leading', sB > sA);
+        }
+        const btnFinish = document.getElementById(`btn-finish-${matchId}`);
+        if (btnFinish) {
+            btnFinish.classList.toggle('is-ready', sA > 0 || sB > 0);
+        }
+
+        // 2. Registrar en cola optimista y caché local
         const evt = window.AdminController.activeEvent;
-        const collection = (evt && evt.type === 'entreno') ? FirebaseDB.entrenos_matches : FirebaseDB.matches;
-        try {
-            await collection.update(matchId, { [field]: parseInt(value) });
-        } catch (e) {
-            console.warn("⚠️ [updateScore] Firestore no disponible, guardando localmente:", e);
+        window.AdminController._pendingScoreSaves[matchId] = Object.assign(
+            window.AdminController._pendingScoreSaves[matchId] || {},
+            { [field]: cleanVal }
+        );
+        if (evt) saveAdminMatchesCache(evt.id, window.AdminController.matchesBuffer);
+
+        // 3. Persistir en Firestore (con debounce para ráfagas de pulsaciones + / -)
+        const flushSave = async () => {
+            const patch = window.AdminController._pendingScoreSaves[matchId];
+            delete window.AdminController._scoreSaveTimers[matchId];
+            if (!patch) return;
+            try {
+                await persistAdminMatchPatch(matchId, patch);
+                delete window.AdminController._pendingScoreSaves[matchId];
+            } catch (e) {
+                console.warn("⚠️ [updateScore] Error guardando en Firestore, retenido en caché local:", e);
+                delete window.AdminController._pendingScoreSaves[matchId];
+                if (window.NotificationService) {
+                    window.NotificationService.showToast("⚠️ Sin red: marcador guardado localmente", "warning");
+                }
+            }
+        };
+
+        if (window.AdminController._scoreSaveTimers[matchId]) {
+            clearTimeout(window.AdminController._scoreSaveTimers[matchId]);
         }
 
-        if (match) {
-            match[field] = parseInt(value);
-            if (evt) localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(window.AdminController.matchesBuffer));
-            const sEl = document.getElementById(`score-${field === 'score_a' ? 'a' : 'b'}-${matchId}`);
-            if (sEl) sEl.innerText = parseInt(value);
-            const pEl = document.getElementById(`score-primary-${field === 'score_a' ? 'a' : 'b'}-${matchId}`);
-            if (pEl) pEl.innerText = parseInt(value);
+        if (opts.immediate) {
+            await flushSave();
+        } else {
+            window.AdminController._scoreSaveTimers[matchId] = setTimeout(flushSave, 300);
         }
     },
 
     async adjustScore(matchId, field, delta) {
-        const match = window.AdminController.matchesBuffer.find(m => m.id === matchId);
+        const match = window.AdminController.matchesBuffer.find(m => String(m.id) === String(matchId));
         if (!match) return;
 
         if (match.status === 'finished' || match.status === 'finalizado') {
-            console.log("Admin editing finished match score via +/-");
-            // We allow it in admin panel but we could add a subtle toast
+            const canEdit = await this._ensureMatchEditable(match);
+            if (!canEdit) return;
         }
 
-        // CHECK CASCADE
-        await this.checkAndPurge(matchId);
+        // Comprobar cascada solo una vez por sesión/ronda para no bloquear pulsaciones rápidas de +
+        const evt = window.AdminController.activeEvent;
+        const maxRound = Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round, 10) || 1));
+        const cascadeKey = `${evt ? evt.id : ''}_${match.round}`;
+        if ((parseInt(match.round, 10) || 1) < maxRound && window.AdminController._cascadeCheckedKey !== cascadeKey) {
+            window.AdminController._cascadeCheckedKey = cascadeKey;
+            await this.checkAndPurge(matchId);
+        }
 
-        let newVal = (match[field] || 0) + delta;
-        if (newVal < 0) newVal = 0;
-        await this.updateScore(matchId, field, newVal);
+        const currentVal = parseInt(match[field], 10) || 0;
+        const newVal = Math.max(0, currentVal + delta);
+        await this.updateScore(matchId, field, newVal, { skipFinishedPrompt: true });
     },
 
     async checkAndPurge(matchId) {
-        const match = window.AdminController.matchesBuffer.find(m => m.id === matchId);
+        const match = window.AdminController.matchesBuffer.find(m => String(m.id) === String(matchId));
         if (!match) return;
 
-        const maxRound = Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round) || 1));
-        if (match.round < maxRound) {
-            if (confirm(`⚠️ ATENCIÓN: Estás editando la Ronda ${match.round}, pero ya existen rondas posteriores (hasta R${maxRound}).\n\nLos cruces actuales de las rondas R${match.round + 1} a R${maxRound} ya no son válidos con este cambio.\n\n¿Deseas BORRAR las rondas posteriores y regenerar el torneo desde aquí?`)) {
+        const maxRound = Math.max(...window.AdminController.matchesBuffer.map(m => parseInt(m.round, 10) || 1));
+        const matchRound = parseInt(match.round, 10) || 1;
+        if (matchRound < maxRound) {
+            if (confirm(`⚠️ ATENCIÓN: Estás editando la Ronda ${matchRound}, pero ya existen rondas posteriores (hasta R${maxRound}).\n\n¿Deseas BORRAR las rondas posteriores (R${matchRound + 1} a R${maxRound}) para regenerarlas con el nuevo resultado?`)) {
                 const evt = window.AdminController.activeEvent;
-                const currentRoundNum = parseInt(match.round);
+                await MatchMakingService.purgeSubsequentRounds(evt.id, matchRound, evt.type);
 
-                console.log(`🧹 Purging rounds > ${currentRoundNum} for ${evt.id}`);
-                await MatchMakingService.purgeSubsequentRounds(evt.id, currentRoundNum, evt.type);
-
-                // --- AUTO REGENERATE FOR SIMULATIONS ---
                 if (evt.is_simulation) {
-                    console.log("🤖 [Simulation] Auto-regenerating chain after purge...");
-                    // Small delay to let DB settle
                     setTimeout(async () => {
-                        for (let r = currentRoundNum + 1; r <= 6; r++) {
-                            console.log(`🤖 Regenerating R${r}...`);
+                        for (let r = matchRound + 1; r <= 6; r++) {
                             try {
                                 await MatchMakingService.generateRound(evt.id, evt.type, r);
                                 await MatchMakingService.simulateRound(evt.id, r, evt.type);
@@ -1460,7 +1753,7 @@ window.Actions = {
                                 break;
                             }
                         }
-                        window.Actions.switchRound(6);
+                        this.switchRound(6);
                         window.loadResultsView(evt.type);
                     }, 500);
                 } else {
@@ -1471,19 +1764,23 @@ window.Actions = {
     },
 
     async finishMatch(matchId, isFinish) {
-        const match = window.AdminController.matchesBuffer.find(m => m.id === matchId);
+        const match = window.AdminController.matchesBuffer.find(m => String(m.id) === String(matchId));
         if (!match) return;
 
+        // Si había un guardado con debounce pendiente para este partido, cancelarlo y consolidar en esta escritura atómica
+        if (window.AdminController._scoreSaveTimers[matchId]) {
+            clearTimeout(window.AdminController._scoreSaveTimers[matchId]);
+            delete window.AdminController._scoreSaveTimers[matchId];
+        }
+        delete window.AdminController._pendingScoreSaves[matchId];
+
         const evt = window.AdminController.activeEvent;
-        const collection = (evt && evt.type === 'entreno') ? FirebaseDB.entrenos_matches : FirebaseDB.matches;
+        const sA = parseInt(match.score_a || 0, 10);
+        const sB = parseInt(match.score_b || 0, 10);
+        const teamA = formatMatchTeamNames(match.teamA || match.team_a_names);
+        const teamB = formatMatchTeamNames(match.teamB || match.team_b_names);
 
         if (isFinish) {
-            // --- ROBUST CONFIRMATION ---
-            const sA = parseInt(match.score_a || 0);
-            const sB = parseInt(match.score_b || 0);
-            const teamA = match.teamA || (Array.isArray(match.team_a_names) ? match.team_a_names.join(' / ') : match.team_a_names);
-            const teamB = match.teamB || (Array.isArray(match.team_b_names) ? match.team_b_names.join(' / ') : match.team_b_names);
-
             let winnerText = "EMPATE";
             let type = 'warning';
             if (sA > sB) { winnerText = `GANADOR: ${teamA}`; type = 'success'; }
@@ -1492,8 +1789,8 @@ window.Actions = {
             if (sA === 0 && sB === 0) {
                 const confirmZero = await PremiumModal.confirm({
                     title: "⚠️ ¿MARCADOR 0 - 0?",
-                    message: `Has introducido un 0-0. ¿Es este el resultado real o un error?`,
-                    confirmText: "ES CORRECTO (0-0)",
+                    message: `El marcador está 0 - 0. ¿Quieres confirmarlo así o volver a introducir los juegos?`,
+                    confirmText: "CONFIRMAR 0-0",
                     cancelText: "VOLVER A EDITAR",
                     type: 'danger'
                 });
@@ -1503,19 +1800,19 @@ window.Actions = {
             const confirmed = await PremiumModal.confirm({
                 title: "✅ CONFIRMAR RESULTADO",
                 message: `
-                    <div style="background: rgba(0,0,0,0.2); padding: 20px; border-radius: 20px; margin: 15px 0; border: 1px solid rgba(255,255,255,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                            <span style="font-weight: 800; color: white;">${teamA}</span>
-                            <span style="font-size: 1.5rem; font-weight: 950; color: var(--primary);">${sA}</span>
+                    <div style="background: #f8fafc; padding: 16px; border-radius: 16px; margin: 12px 0; border: 1.5px solid #e2e8f0; text-align: left;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;">
+                            <span style="font-weight: 800; color: #0f172a; font-size: 0.92rem;">${escapeHtmlAttr(teamA)}</span>
+                            <span style="font-size: 1.45rem; font-weight: 950; color: ${sA >= sB ? '#15803d' : '#475569'};">${sA}</span>
                         </div>
-                        <div style="height: 1px; background: rgba(255,255,255,0.05); margin: 10px 0;"></div>
-                        <div style="display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 800; color: white;">${teamB}</span>
-                            <span style="font-size: 1.5rem; font-weight: 950; color: var(--primary);">${sB}</span>
+                        <div style="height: 1px; background: #e2e8f0; margin: 8px 0;"></div>
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                            <span style="font-weight: 800; color: #0f172a; font-size: 0.92rem;">${escapeHtmlAttr(teamB)}</span>
+                            <span style="font-size: 1.45rem; font-weight: 950; color: ${sB >= sA ? '#15803d' : '#475569'};">${sB}</span>
                         </div>
                     </div>
-                    <div style="font-weight: 900; color: ${type === 'success' ? '#00ff88' : '#ccff00'}; letter-spacing: 1px; font-size: 0.8rem;">${winnerText.toUpperCase()}</div>
-                    <p style="margin-top: 15px; font-size: 0.85rem; color: #94a3b8;">Al confirmar, se actualizarán los niveles ELO de los jugadores.</p>
+                    <div style="font-weight: 900; color: ${type === 'success' ? '#16a34a' : '#d97706'}; letter-spacing: 0.5px; font-size: 0.82rem;">${escapeHtmlAttr(winnerText.toUpperCase())}</div>
+                    <p style="margin-top: 10px; font-size: 0.8rem; color: #64748b;">Al confirmar se guardará el acta y se actualizará el ranking ELO.</p>
                 `,
                 confirmText: "ACEPTAR Y FINALIZAR",
                 cancelText: "REVISAR",
@@ -1524,139 +1821,138 @@ window.Actions = {
 
             if (!confirmed) return;
         } else {
-            // --- REOPENING LOGIC WITH AUTO-ROLLBACK ---
             const confirmedValue = await PremiumModal.confirm({
                 title: "🔓 REABRIR PARTIDO",
-                message: "¿Estás seguro de que quieres reabrir este partido?<br><br><b>SISTEMA DE SEGURIDAD:</b> Al reabrir, se <u>deshacerán automáticamente</u> los ajustes de nivel ELO realizados previamente para este partido.",
-                confirmText: "SÍ, REABRIR Y REVERTIR",
+                message: "¿Quieres reabrir este partido para corregir el resultado?<br><br>Se revertirá automáticamente el ajuste ELO previo de este partido.",
+                confirmText: "SÍ, REABRIR",
                 cancelText: "CANCELAR",
                 type: 'warning'
             });
             if (!confirmedValue) return;
 
-            // 1. Rollback ELO Results
             if (window.LevelAdjustmentService) {
                 try { await LevelAdjustmentService.rollbackMatchResults(matchId); }
                 catch (e) { console.error("Error en rollback:", e); }
             }
 
-            // 2. CHECK CASCADE (Purge subsequent if user changes rank-critical results later)
             await this.checkAndPurge(matchId);
         }
 
         const newStatus = isFinish ? 'finished' : 'live';
-        try {
-            await collection.update(matchId, { status: newStatus });
-        } catch (netErr) {
-            console.warn("⚠️ [finishMatch] Firestore update falló (cuota/red), persistiendo localmente:", netErr);
-        }
         match.status = newStatus;
-        if (evt) localStorage.setItem(`emergency_matches_${evt.id}`, JSON.stringify(window.AdminController.matchesBuffer));
+        match.score_a = sA;
+        match.score_b = sB;
+
+        // Actualizar tarjeta inmediatamente en la interfaz
+        const cardEl = document.getElementById(`card-${matchId}`);
+        if (cardEl) cardEl.outerHTML = renderMatchCard(match);
+        syncRoundTabsUI(window.AdminController.currentRound);
+        renderStandingsInternal(window.AdminController.matchesBuffer);
+
+        try {
+            await persistAdminMatchPatch(matchId, {
+                score_a: sA,
+                score_b: sB,
+                status: newStatus
+            });
+        } catch (netErr) {
+            console.warn("⚠️ [finishMatch] Firestore update falló, persistiendo localmente:", netErr);
+            if (window.NotificationService) {
+                window.NotificationService.showToast("⚠️ Guardado en caché local (revisa tu conexión)", "warning");
+            }
+        }
+
+        if (evt) saveAdminMatchesCache(evt.id, window.AdminController.matchesBuffer);
 
         try {
             if (isFinish) {
-                // Ajuste de nivel (Pro Smart)
                 if (window.LevelAdjustmentService) {
                     LevelAdjustmentService.processMatchResults(match).catch(e => {
                         console.error("Error ajustando nivel:", e);
                     });
                 }
 
-                // Actualizar fecha de actividad
                 if (window.LevelReliabilityService) {
                     const playerIds = [...(match.team_a_ids || []), ...(match.team_b_ids || [])];
                     window.LevelReliabilityService.updateLastMatchDate(playerIds).catch(e => {
                         console.error("Error actualizando fiabilidad:", e);
                     });
                 }
-            }
 
-            console.log("✅ Estado actualizado en DB.");
+                if (window.NotificationService) {
+                    window.NotificationService.showToast(`✅ Pista ${match.court || ''}: resultado ${sA}-${sB} confirmado`, 'success');
+                }
 
-            if (isFinish) {
-                // Check for round completion
+                // Comprobar si toda la ronda ha finalizado
                 setTimeout(async () => {
                     const round = window.AdminController.currentRound;
-                    // We need to re-fetch or use buffer but buffer might be old. 
-                    // Better to check the latest buffer
-                    const roundMatches = window.AdminController.matchesBuffer.filter(m => parseInt(m.round) == round);
-                    const pending = roundMatches.filter(m => m.status !== 'finished');
+                    const totalExpectedRounds = Math.max(6, parseInt(evt && evt.rounds_count, 10) || 6);
+                    const roundMatches = window.AdminController.matchesBuffer.filter(m => (parseInt(m.round, 10) || 1) === Number(round));
+                    const pending = roundMatches.filter(m => m.status !== 'finished' && m.status !== 'finalizado');
 
                     if (pending.length === 0 && roundMatches.length > 0) {
-                        if (round >= 6) {
+                        // Refrescar para mostrar el banner de ronda completada
+                        renderMatchesGrid(evt.id, evt.type, round);
+
+                        if (round >= totalExpectedRounds) {
                             await PremiumModal.alert({
-                                title: "🏁 EVENTO COMPLETADO",
-                                message: "Se han completado las 6 rondas oficiales con éxito.",
+                                title: "🏁 TODAS LAS RONDAS COMPLETADAS",
+                                message: `Se han completado las ${totalExpectedRounds} rondas del evento con éxito.`,
                                 type: 'success'
                             });
                             return;
                         }
 
-                        const nextRound = round + 1;
-                        const autoGenerate = evt.is_simulation;
+                        const nextRound = Number(round) + 1;
+                        const alreadyExistsNext = window.AdminController.matchesBuffer.some(m => (parseInt(m.round, 10) || 1) === nextRound);
+                        if (alreadyExistsNext) return;
 
+                        const autoGenerate = evt && evt.is_simulation;
                         if (autoGenerate || await PremiumModal.confirm({
                             title: `🚀 RONDA ${round} FINALIZADA`,
                             message: `Todos los partidos de la Ronda ${round} han terminado.<br><br>¿Quieres generar los cruces de la <b>Ronda ${nextRound}</b> ahora?`,
                             confirmText: "GENERAR SIGUIENTE RONDA",
-                            cancelText: "LO HARÉ LUEGO",
+                            cancelText: "MÁS TARDE",
                             type: 'success'
                         })) {
                             try {
-                                await MatchMakingService.generateRound(evt.id, evt.type, nextRound);
+                                await this.generateRound(nextRound);
                                 if (autoGenerate) {
                                     await MatchMakingService.simulateRound(evt.id, nextRound, evt.type);
                                 }
-                                window.Actions.switchRound(nextRound);
                             } catch (e) {
                                 PremiumModal.alert({ title: "ERROR AL GENERAR", message: e.message, type: 'danger' });
                             }
                         }
                     }
-                }, 800);
+                }, 500);
             }
         } catch (e) {
             PremiumModal.alert({ title: "ERROR DB", message: e.message, type: 'danger' });
         }
     },
 
-    async recalculateLevels() {
-        if (!window.LevelService || !window.LevelService.recalculateAllLevels) {
-            alert("Error: Motor de niveles ELO Pro no disponible.");
-            return;
-        }
-        await window.LevelService.recalculateAllLevels({ silent: false });
-    },
-
-    switchRound(r) {
-        window.AdminController.currentRound = r;
-        const evt = window.AdminController.activeEvent;
-        renderMatchesGrid(evt.id, evt.type, r);
-
-        // Update Tabs UI
-        document.querySelectorAll('.btn-round-tab').forEach(b => b.classList.remove('active'));
-        // Find button by text or index... easier to re-render context but that's expensive.
-        // We just re-render frame? No. 
-        // Just cheat and update generic style
-    },
-
     async updateCourts() {
         const val = document.getElementById('quick-courts').value;
         const evt = window.AdminController.activeEvent;
-        await EventService.updateEvent(evt.type, evt.id, { max_courts: parseInt(val) });
+        await EventService.updateEvent(evt.type, evt.id, { max_courts: parseInt(val, 10) });
         alert("Pistas actualizadas");
     },
 
     async adjustCourts(delta) {
         const input = document.getElementById('quick-courts');
         if (!input) return;
-        let val = parseInt(input.value) + delta;
+        let val = (parseInt(input.value, 10) || 1) + delta;
         if (val < 1) val = 1;
         input.value = val;
-        
+
+        const courtLabel = document.getElementById('telemetry-courts-label');
+        if (courtLabel) courtLabel.innerText = `${val} pistas`;
+
         const evt = window.AdminController.activeEvent;
         if (!evt) return;
-        
+        evt.max_courts = val;
+
         try {
             await EventService.updateEvent(evt.type, evt.id, { max_courts: val });
             if (window.NotificationService) {
@@ -1680,24 +1976,25 @@ window.Actions = {
             return;
         }
 
-        // Build stats map (same logic as renderStandingsInternal)
         const stats = {};
-        const isRotating = evt && evt.pair_mode === 'rotating';
+        const isIndividual = evt && (evt.pair_mode === 'rotating' || evt.pair_mode === 'twister' || evt.pair_mode === 'swiss');
         matches.forEach(m => {
             if (m.status !== 'finished' && m.status !== 'finalizado') return;
-            const process = (namesGroup, score) => {
+            const process = (namesGroup, fallbackStr, score) => {
                 let names = [];
-                if (Array.isArray(namesGroup)) names = isRotating ? namesGroup : [namesGroup.join(' / ')];
-                else if (typeof namesGroup === 'string') names = [namesGroup];
+                if (Array.isArray(namesGroup) && namesGroup.length) names = isIndividual ? namesGroup : [namesGroup.join(' / ')];
+                else if (typeof namesGroup === 'string' && namesGroup) names = isIndividual && namesGroup.includes(' / ') ? namesGroup.split(' / ') : [namesGroup];
+                else if (typeof fallbackStr === 'string' && fallbackStr) names = isIndividual && fallbackStr.includes(' / ') ? fallbackStr.split(' / ') : [fallbackStr];
+
                 names.forEach(name => {
                     if (!name || name.includes('VACANTE')) return;
                     if (!stats[name]) stats[name] = { games: 0, played: 0 };
                     stats[name].played++;
-                    stats[name].games += parseInt(score || 0);
+                    stats[name].games += parseInt(score || 0, 10);
                 });
             };
-            process(m.team_a_names, m.score_a);
-            process(m.team_b_names, m.score_b);
+            process(m.team_a_names, m.teamA, m.score_a);
+            process(m.team_b_names, m.teamB, m.score_b);
         });
 
         const sorted = Object.entries(stats)
@@ -1719,8 +2016,8 @@ window.Actions = {
         text += `${'─'.repeat(28)}\n`;
         sorted.forEach((p, i) => {
             const medal = medals[i] || `${i + 1}.`;
-            const first = p.name.split(' ')[0];
-            text += `${medal} *${first}* — ${p.games} juegos (${p.played} PJ)\n`;
+            const shortName = isIndividual ? p.name.split(' ').slice(0, 2).join(' ') : p.name;
+            text += `${medal} *${shortName}* — ${p.games} juegos (${p.played} PJ)\n`;
         });
         text += `${'─'.repeat(28)}\n`;
         text += `⚡ _SomosPadel BCN_`;
@@ -1744,15 +2041,15 @@ window.Actions = {
         if (event) event.stopPropagation();
         const menu = document.getElementById('tools-dropdown-menu');
         if (!menu) return;
-        
+
         if (!event) {
             menu.style.display = 'none';
             return;
         }
-        
+
         const isCurrentlyOpen = menu.style.display === 'flex';
         menu.style.display = isCurrentlyOpen ? 'none' : 'flex';
-        
+
         if (!isCurrentlyOpen) {
             const closeDropdown = (e) => {
                 const wrapper = document.getElementById('tools-dropdown-wrapper');
@@ -1772,31 +2069,24 @@ window.Actions = {
         if (!btn) return;
         const helps = document.querySelectorAll('.action-help-text');
         const isActive = btn.classList.toggle('active');
-        
-        if (isActive) {
-            btn.style.borderColor = 'rgba(204,255,0,0.6)';
-            btn.style.color = '#CCFF00';
-            btn.style.background = 'rgba(204,255,0,0.1)';
-            helps.forEach(h => {
-                h.style.display = 'block';
-                h.style.animation = 'fadeIn 0.2s ease-out';
-            });
-        } else {
-            btn.style.borderColor = 'rgba(255,255,255,0.08)';
-            btn.style.color = '#888';
-            btn.style.background = 'rgba(255,255,255,0.03)';
-            helps.forEach(h => h.style.display = 'none');
+
+        helps.forEach(h => {
+            h.style.display = isActive ? 'block' : 'none';
+        });
+
+        // En móvil o desktop, abrir herramientas para que se vean las explicaciones
+        const menu = document.getElementById('tools-dropdown-menu');
+        if (isActive && menu && menu.style.display === 'none') {
+            menu.style.display = 'flex';
         }
     },
 
     async resetEvent(randomize = false) {
-        let msg = randomize
+        const msg = randomize
             ? "⚠️ ¿ESTÁS SEGURO?\n\nSe borrarán TODOS los partidos y se generará la Ronda 1 con PAREJAS TOTALMENTE NUEVAS (Modo Aleatorio).\n\n¿Continuar?"
-            : "⚠️ ¿ESTÁS SEGURO?\n\nEsta acción es irreversible:\n1. Borrará TODOS los partidos y resultados.\n2. Reiniciará el evento a estado 'Live'.\n3. Generará automáticamente la Ronda 1.\n\n¿Continuar?";
+            : "⚠️ ¿ESTÁS SEGURO?\n\nEsta acción es irreversible:\n1. Borrará TODOS los partidos y resultados.\n2. Reiniciará el evento a estado 'En Juego'.\n3. Generará automáticamente la Ronda 1.\n\n¿Continuar?";
 
         if (!confirm(msg)) return;
-
-        if (randomize) console.log("🎲 Reinicio aleatorio solicitado...");
 
         const evt = window.AdminController.activeEvent;
         if (!evt || !evt.id) {
@@ -1808,80 +2098,51 @@ window.Actions = {
         if (loader) loader.innerHTML = '<div class="loader"></div>';
 
         try {
-            console.log(`🔄 Reiniciando evento: ${evt.name} (${evt.id})`);
-
-            // 1. Delete all matches for this event (Search in BOTH collections)
             const collections = ['matches', 'entrenos_matches'];
-            let totalDeleted = 0;
-
             for (const collName of collections) {
                 try {
                     const snap = await window.db.collection(collName).where('americana_id', '==', evt.id).get();
                     if (!snap.empty) {
                         const batch = window.db.batch();
-                        snap.docs.forEach(doc => {
-                            batch.delete(doc.ref);
-                            totalDeleted++;
-                        });
+                        snap.docs.forEach(doc => batch.delete(doc.ref));
                         await batch.commit();
-                        console.log(`✅ Deleted ${snap.size} matches from ${collName}`);
                     }
                 } catch (err) {
                     console.warn(`⚠️ Error deleting from ${collName}:`, err);
                 }
             }
 
-            console.log(`🔥 Purged ${totalDeleted} matches across all collections.`);
+            try {
+                localStorage.removeItem(`sp_emergency_mode_${evt.id}`);
+                localStorage.removeItem(`emergency_matches_${evt.id}`);
+                localStorage.removeItem(`sp_cached_matches_${evt.id}`);
+            } catch (_) {}
 
-            // 2. Reset Event Status to LIVE (Immediate Restart)
-            console.log("📝 Updating event status to 'live'...");
-
-            // Clean update payload - remove any undefined fields
-            const updatePayload = {
-                status: 'live'
-            };
-
-            // Use EventService if available, otherwise direct DB update
+            const updatePayload = { status: 'live' };
             if (window.EventService && window.EventService.updateEvent) {
                 await EventService.updateEvent(evt.type, evt.id, updatePayload);
             } else {
-                // Fallback to direct DB update
                 const collectionName = evt.type === 'entreno' ? 'entrenos' : 'americanas';
                 await window.db.collection(collectionName).doc(evt.id).update(updatePayload);
             }
-
-            console.log("✅ Event status updated to 'live'");
-
-            // 3. Auto-Generate Round 1
-            console.log("🚀 Auto-generating Round 1 after reset...");
 
             if (!window.MatchMakingService) {
                 throw new Error("MatchMakingService no está disponible");
             }
 
             await MatchMakingService.generateRound(evt.id, evt.type, 1, false, randomize);
-            console.log("✅ Round 1 generated successfully");
 
             if (window.NotificationService) {
                 window.NotificationService.showToast(randomize ? "🎲 Reiniciado con Nuevas Parejas" : "✅ Evento Reiniciado", "success");
-            } else {
-                alert(randomize ? "🎲 Reiniciado con éxito (Nuevas Parejas)" : "✅ Evento reiniciado y Ronda 1 generada.");
             }
 
-            // Reload view
-            if (window.loadResultsView) {
-                window.loadResultsView(evt.type);
-            } else {
-                location.reload();
-            }
-
+            window.AdminController.currentRound = 1;
+            window.loadResultsView(evt.type);
         } catch (e) {
             console.error("❌ Error al reiniciar evento:", e);
-            alert(`❌ Error al reiniciar: ${e.message}\n\nRevisa la consola para más detalles.`);
-
-            // Restore UI
+            alert(`❌ Error al reiniciar: ${e.message}`);
             if (loader) {
-                loader.innerHTML = '<div style="padding:2rem; text-align:center; color:#ff4444;">Error al reiniciar. Recarga la página.</div>';
+                loader.innerHTML = '<div style="padding:2rem; text-align:center; color:#dc2626;">Error al reiniciar. Recarga la página.</div>';
             }
         }
     },
@@ -1893,24 +2154,20 @@ window.Actions = {
             return;
         }
 
-        // Check if all matches are finished
         const allMatches = window.AdminController.matchesBuffer || [];
-        const unfinished = allMatches.filter(m => m.status !== 'finished');
+        const unfinished = allMatches.filter(m => m.status !== 'finished' && m.status !== 'finalizado');
 
         if (unfinished.length > 0) {
-            if (!confirm(`⚠️ ATENCIÓN\n\nAún hay ${unfinished.length} partidos sin finalizar.\n\n¿Deseas finalizar el evento de todas formas?`)) {
+            if (!confirm(`⚠️ ATENCIÓN\n\nAún hay ${unfinished.length} partido(s) sin confirmar.\n\n¿Deseas finalizar el evento de todas formas?`)) {
                 return;
             }
         }
 
-        if (!confirm(`🏁 ¿Finalizar el evento "${evt.name}"?\n\nEsto marcará el evento como terminado y no se podrán generar más rondas.`)) {
+        if (!confirm(`🏁 ¿Finalizar el evento "${evt.name}"?`)) {
             return;
         }
 
         try {
-            console.log(`🏁 Finalizando evento: ${evt.name}`);
-
-            // Update event status to finished
             const updatePayload = {
                 status: 'finished',
                 finishedAt: new Date().toISOString()
@@ -1923,23 +2180,19 @@ window.Actions = {
                 await window.db.collection(collectionName).doc(evt.id).update(updatePayload);
             }
 
-            // Trigger automatic blog generation silently
             if (window.AutoBlogEngine && typeof window.AutoBlogEngine.generate === 'function') {
-                console.log('🤖 Lanzando generación de blog automática tras finalizar evento...');
                 window.AutoBlogEngine.generate({ silent: true }).catch(err => {
                     console.error('Error en generación de blog automática:', err);
                 });
             }
 
-            alert("✅ Evento finalizado correctamente");
-
-            // Reload view
-            if (window.loadResultsView) {
-                window.loadResultsView(evt.type);
+            if (window.NotificationService) {
+                window.NotificationService.showToast("🏁 Evento finalizado correctamente", "success");
             } else {
-                location.reload();
+                alert("✅ Evento finalizado correctamente");
             }
 
+            window.loadResultsView(evt.type);
         } catch (e) {
             console.error("❌ Error al finalizar evento:", e);
             alert(`❌ Error: ${e.message}`);
@@ -1953,24 +2206,22 @@ window.Actions = {
             const evt = window.AdminController.activeEvent;
             const collection = (evt && evt.type === 'entreno') ? 'entrenos_matches' : 'matches';
 
-            // Single DELETE operation — mínima cuota Firebase
-            await db.collection(collection).doc(matchId).delete();
+            if (!String(matchId).startsWith('emergency_') && window.db) {
+                await window.db.collection(collection).doc(matchId).delete();
+            }
 
-            // Remove card from UI immediately
             const card = document.getElementById(`card-${matchId}`);
             if (card) {
-                card.style.transition = 'all 0.3s';
+                card.style.transition = 'all 0.25s';
                 card.style.opacity = '0';
-                card.style.transform = 'scale(0.9)';
-                setTimeout(() => card.remove(), 300);
+                card.style.transform = 'scale(0.95)';
+                setTimeout(() => card.remove(), 250);
             }
 
-            // Update local buffer
             if (window.AdminController.matchesBuffer) {
-                window.AdminController.matchesBuffer = window.AdminController.matchesBuffer.filter(m => m.id !== matchId);
+                window.AdminController.matchesBuffer = window.AdminController.matchesBuffer.filter(m => String(m.id) !== String(matchId));
+                if (evt) saveAdminMatchesCache(evt.id, window.AdminController.matchesBuffer);
             }
-
-            console.log(`✅ Partido ${matchId} eliminado`);
         } catch (e) {
             console.error('Error eliminando partido:', e);
             alert('❌ Error al eliminar: ' + e.message);
@@ -1988,38 +2239,40 @@ window.Actions = {
     async swapPlayerInMatch(matchId) {
         if (!window.PremiumModal) return alert("PremiumModal no disponible");
 
-        const match = window.AdminController.matchesBuffer.find(m => m.id === matchId);
+        const match = window.AdminController.matchesBuffer.find(m => String(m.id) === String(matchId));
         if (!match) return;
 
         const evt = window.AdminController.activeEvent;
-        const players = evt.players || [];
+        const players = evt.players || evt.registeredPlayers || [];
 
         try {
-            // 1. Select player in match to replace
             const teamAIds = match.team_a_ids || [];
             const teamBIds = match.team_b_ids || [];
-            const teamANames = Array.isArray(match.team_a_names) ? match.team_a_names : [match.team_a_names];
-            const teamBNames = Array.isArray(match.team_b_names) ? match.team_b_names : [match.team_b_names];
+            const teamANames = Array.isArray(match.team_a_names)
+                ? match.team_a_names
+                : (typeof match.teamA === 'string' ? match.teamA.split(' / ') : [match.team_a_names]);
+            const teamBNames = Array.isArray(match.team_b_names)
+                ? match.team_b_names
+                : (typeof match.teamB === 'string' ? match.teamB.split(' / ') : [match.team_b_names]);
 
             const matchPlayerItems = [
-                ...teamANames.map((n, i) => ({ id: teamAIds[i], name: n, sub: 'Equipo A' })),
-                ...teamBNames.map((n, i) => ({ id: teamBIds[i], name: n, sub: 'Equipo B' }))
+                ...teamANames.map((n, i) => ({ id: teamAIds[i] || n, name: n, sub: 'Pareja A' })),
+                ...teamBNames.map((n, i) => ({ id: teamBIds[i] || n, name: n, sub: 'Pareja B' }))
             ].filter(p => p.name);
 
             const oldPlayer = await PremiumModal.selector({
                 title: '¿A quién quieres sustituir?',
-                message: 'Selecciona el jugador que NO ha venido o que quieres cambiar en el cuadro.',
+                message: 'Selecciona el jugador que quieres cambiar en el cuadro:',
                 items: matchPlayerItems,
                 type: 'warning'
             });
 
             if (!oldPlayer) return;
 
-            // 2. Select replacement from event players
             const replacementItems = players.map(p => ({
-                id: p.id || p.uid,
+                id: p.id || p.uid || p.name,
                 name: (p.name || 'JUGADOR').toUpperCase(),
-                sub: `Nivel: ${p.level || '3.5'}`
+                sub: `Nivel: ${p.level || p.self_rate_level || '3.5'}`
             })).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 
             const newPlayer = await PremiumModal.selector({
@@ -2032,15 +2285,18 @@ window.Actions = {
 
             if (!newPlayer) return;
 
-            if (confirm(`¿Sustituir a ${oldPlayer.name} por ${newPlayer.name}?\n\nEsto actualizará todos los partidos pendientes donde aparezca ${oldPlayer.name}.`)) {
+            const mmService = window.MatchMakingService || window.MatchmakingService;
+            if (!mmService || typeof mmService.substitutePlayerInMatchesRobust !== 'function') {
+                throw new Error("Servicio de sustitución no disponible");
+            }
 
-                // Show loader or similar
-                const updatesCount = await MatchmakingService.substitutePlayerInMatchesRobust(
+            if (confirm(`¿Sustituir a ${oldPlayer.name} por ${newPlayer.name}?\n\nEsto actualizará los partidos pendientes donde aparezca ${oldPlayer.name}.`)) {
+                const updatesCount = await mmService.substitutePlayerInMatchesRobust(
                     evt.id, oldPlayer.id, oldPlayer.name, newPlayer.id, newPlayer.name, evt.type
                 );
 
                 if (window.NotificationService) {
-                    window.NotificationService.showToast(`Sustitución completada. ${updatesCount} partidos actualizados.`, "success");
+                    window.NotificationService.showToast(`Sustitución completada (${updatesCount} partidos).`, "success");
                 } else {
                     alert(`✓ Éxito: ${updatesCount} partidos actualizados.`);
                 }
@@ -2056,82 +2312,106 @@ window.Actions = {
 
 window.setTab = (tab) => {
     window.AdminController.activeTab = tab;
-    // UI Update
+    const evt = window.AdminController.activeEvent;
+    const activeColor = (evt && evt.type === 'entreno') ? '#FF2D55' : '#CCFF00';
+
     document.querySelectorAll('.tab-btn').forEach(b => {
         const isTarget = b.id === `tab-${tab}`;
-        const activeColor = window.AdminController.activeEvent.type === 'entreno' ? '#FF2D55' : '#CCFF00';
+        b.classList.toggle('active', isTarget);
         b.style.background = isTarget ? activeColor : 'transparent';
-        b.style.color = isTarget ? 'black' : '#888';
+        b.style.color = isTarget ? '#000000' : '#94a3b8';
     });
 
-    // Toggle containers
     const grid = document.getElementById('results-main-layout');
     const roundNav = document.getElementById('round-tabs-container');
-    const sidebar = document.getElementById('sidebar-container');
+    const sidebarCol = document.getElementById('results-sidebar-column');
 
-    if (tab === 'matches') {
-        grid.style.gridTemplateColumns = '3fr 1fr';
-        roundNav.style.display = 'flex';
-        sidebar.style.display = 'block';
-    } else {
-        grid.style.gridTemplateColumns = '1fr';
-        roundNav.style.display = 'none';
-        sidebar.style.display = 'none';
+    if (grid) {
+        grid.classList.toggle('is-single-col', tab !== 'matches');
+    }
+    if (roundNav) {
+        roundNav.style.display = tab === 'matches' ? 'flex' : 'none';
+    }
+    if (sidebarCol) {
+        sidebarCol.style.display = tab === 'matches' ? 'flex' : 'none';
     }
 
-    window.renderMatchesGrid(window.AdminController.activeEvent.id, window.AdminController.activeEvent.type, window.AdminController.currentRound);
+    if (evt) {
+        renderMatchesGrid(evt.id, evt.type, window.AdminController.currentRound);
+    }
 };
 
 function renderFullStatsView(container, matches) {
     const statsMap = {};
-    matches.forEach(m => {
-        if (m.status !== 'finished') return;
-        const process = (ids, names, score, oppScore) => {
-            ids.forEach((id, i) => {
-                if (!statsMap[id]) statsMap[id] = { name: names[i] || id, pj: 0, wins: 0, games: 0 };
-                statsMap[id].pj++;
-                statsMap[id].games += score;
-                if (score > oppScore) statsMap[id].wins++;
+    (matches || []).forEach(m => {
+        if (m.status !== 'finished' && m.status !== 'finalizado') return;
+        const sA = parseInt(m.score_a, 10) || 0;
+        const sB = parseInt(m.score_b, 10) || 0;
+
+        const process = (ids, names, fallbackStr, score, oppScore) => {
+            let cleanNames = [];
+            if (Array.isArray(names) && names.length) cleanNames = names;
+            else if (typeof names === 'string' && names) cleanNames = names.split(' / ');
+            else if (typeof fallbackStr === 'string' && fallbackStr) cleanNames = fallbackStr.split(' / ');
+
+            cleanNames.forEach((n, i) => {
+                const name = String(n || '').trim();
+                if (!name || name.includes('VACANTE')) return;
+                const key = (Array.isArray(ids) && ids[i]) ? ids[i] : name;
+                if (!statsMap[key]) statsMap[key] = { name, pj: 0, wins: 0, games: 0, lost: 0 };
+                statsMap[key].pj++;
+                statsMap[key].games += score;
+                statsMap[key].lost += oppScore;
+                if (score > oppScore) statsMap[key].wins++;
             });
         };
-        process(m.team_a_ids, m.team_a_names, m.score_a, m.score_b);
-        process(m.team_b_ids, m.team_b_names, m.score_b, m.score_a);
+
+        process(m.team_a_ids, m.team_a_names, m.teamA, sA, sB);
+        process(m.team_b_ids, m.team_b_names, m.teamB, sB, sA);
     });
 
     const sorted = Object.values(statsMap).sort((a, b) => b.wins - a.wins || b.games - a.games);
 
+    if (sorted.length === 0) {
+        container.innerHTML = `
+            <div class="glass-card-enterprise text-center" style="padding: 2.5rem 1.25rem;">
+                <p style="margin:0; color:#64748b !important; font-weight:700;">Aún no hay partidos confirmados para calcular estadísticas.</p>
+            </div>`;
+        return;
+    }
+
     container.innerHTML = `
-        <div class="glass-card-enterprise animate-fade-in" style="padding: 2.5rem; border-color: rgba(204,255,0,0.2);">
-            <h2 style="color: var(--primary); margin: 0 0 2rem 0; font-size: 1.5rem; display: flex; align-items: center; gap: 15px;">
-                <i class="fas fa-chart-line"></i> Estadísticas Detalladas del Entreno
+        <div class="glass-card-enterprise results-stats-card animate-fade-in">
+            <h2 class="results-section-heading">
+                <i class="fas fa-chart-line" style="color:#0284c7;"></i> Estadísticas Detalladas
             </h2>
-            <div style="overflow-x: auto; background: rgba(0,0,0,0.2); border-radius: 20px; border: 1px solid rgba(255,255,255,0.05);">
-                <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                    <thead style="background: rgba(255,255,255,0.03);">
+            <div class="table-responsive results-stats-table-wrap">
+                <table class="results-stats-table">
+                    <thead>
                         <tr>
-                            <th style="padding: 20px; color: #666; font-size: 0.7rem; font-weight: 900;">#</th>
-                            <th style="padding: 20px; color: #666; font-size: 0.7rem; font-weight: 900;">JUGADOR</th>
-                            <th style="padding: 20px; color: #666; font-size: 0.7rem; font-weight: 900; text-align: center;">PJ</th>
-                            <th style="padding: 20px; color: #666; font-size: 0.7rem; font-weight: 900; text-align: center;">V</th>
-                            <th style="padding: 20px; color: #666; font-size: 0.7rem; font-weight: 900; text-align: center;">JUEGOS</th>
-                            <th style="padding: 20px; color: #666; font-size: 0.7rem; font-weight: 900; text-align: center;">RENDIMIENTO</th>
+                            <th>#</th>
+                            <th>JUGADOR</th>
+                            <th style="text-align:center;">PJ</th>
+                            <th style="text-align:center;">V</th>
+                            <th style="text-align:center;">JUEGOS</th>
+                            <th style="text-align:center;">% VICT.</th>
                         </tr>
                     </thead>
                     <tbody>
-                        ${sorted.map((p, i) => `
-                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.02);">
-                                <td style="padding: 15px 20px; font-weight: 900; color: var(--primary);">${i + 1}</td>
-                                <td style="padding: 15px 20px; font-weight: 800; color: white;">${p.name}</td>
-                                <td style="padding: 15px 20px; text-align: center; color: #888;">${p.pj}</td>
-                                <td style="padding: 15px 20px; text-align: center; color: #00ff64; font-weight: 900;">${p.wins}</td>
-                                <td style="padding: 15px 20px; text-align: center; font-weight: 900;">${p.games}</td>
-                                <td style="padding: 15px 20px; text-align: center;">
-                                    <span style="background: rgba(204,255,0,0.1); color: #ccff00; padding: 4px 10px; border-radius: 8px; font-weight: 900; font-size: 0.75rem;">
-                                        ${Math.round((p.wins / Math.max(1, p.pj)) * 100)}%
-                                    </span>
+                        ${sorted.map((p, i) => {
+                            const pct = Math.round((p.wins / Math.max(1, p.pj)) * 100);
+                            return `
+                            <tr>
+                                <td class="stat-col-rank">${i + 1}</td>
+                                <td class="stat-col-name">${escapeHtmlAttr(p.name)}</td>
+                                <td style="text-align:center;">${p.pj}</td>
+                                <td style="text-align:center; color:#15803d !important; font-weight:900;">${p.wins}</td>
+                                <td style="text-align:center; font-weight:900;">${p.games}</td>
+                                <td style="text-align:center;">
+                                    <span class="results-winrate-pill">${pct}%</span>
                                 </td>
-                            </tr>
-                        `).join('')}
+                            </tr>`;
+                        }).join('')}
                     </tbody>
                 </table>
             </div>
@@ -2141,19 +2421,13 @@ function renderFullStatsView(container, matches) {
 
 // --- NAVIGATION HANDLER ---
 window.locationSelectEvent = function (id) {
-    console.log("🔄 Changing Event to:", id);
     if (!id) return;
     window.selectedEventId = id;
-
-    // Attempt to preserve the current "Filter Context" (Americana vs Entreno)
-    // based on the current active event's type.
     const currentType = window.AdminController.activeEvent ? window.AdminController.activeEvent.type : null;
-
-    // Reload the view
     window.loadResultsView(currentType);
 };
 
-console.log("🏆 Admin-Results Optimized Loaded");
+console.log("🏆 Admin-Results Mobile-First Loaded");
 
 // =============================================================
 // RADAR DE PRESENCIA: Admin sees who is physically at the club
@@ -2168,7 +2442,6 @@ async function startPresenceRadar(activeEvent) {
         if (!presenceEl) { clearInterval(_presenceInterval); return; }
 
         try {
-            // Who is at the club? Players whose last_location was updated in the last 10 min
             const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
             const snap = await window.db.collection('players')
                 .where('last_location.at_hq', '!=', false)
@@ -2181,40 +2454,35 @@ async function startPresenceRadar(activeEvent) {
                 const data = doc.data();
                 const loc = data.last_location;
                 if (!loc || !loc.at_hq) return;
-                // Only count if in last 10 minutes
                 if (loc.at && loc.at > tenMinutesAgo) {
                     atClub.push({ id: doc.id, name: data.name, hq: loc.at_hq });
                     window._presenceCache[doc.id] = true;
                 }
             });
 
-            // Render the presence widget
             if (atClub.length === 0) {
-                presenceEl.innerHTML = `<div style="color:rgba(255,255,255,0.3); font-size:0.75rem; text-align:center; padding:10px;">Nadie en el club aún</div>`;
+                presenceEl.innerHTML = `<div style="color:#94a3b8 !important; font-size:0.78rem; text-align:center; padding:8px;">Nadie detectado en el club ahora</div>`;
             } else {
                 presenceEl.innerHTML = atClub.map(p => `
-                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #f1f5f9;">
                         <div style="display:flex; align-items:center; gap:8px;">
-                            <span style="width:8px; height:8px; border-radius:50%; background:#00E36D; display:inline-block; box-shadow:0 0 6px #00E36D; flex-shrink:0;"></span>
-                            <span style="color:white; font-size:0.75rem; font-weight:700;">${(p.name || '').split(' ')[0]}</span>
+                            <span style="width:8px; height:8px; border-radius:50%; background:#10b981; display:inline-block; flex-shrink:0;"></span>
+                            <span style="color:#0f172a !important; font-size:0.8rem; font-weight:700;">${escapeHtmlAttr((p.name || '').split(' ')[0])}</span>
                         </div>
-                        <span style="font-size:0.55rem; color:#00E36D; font-weight:800; background:rgba(0,227,109,0.1); padding:2px 6px; border-radius:4px;">${p.hq}</span>
+                        <span style="font-size:0.62rem; color:#047857 !important; font-weight:800; background:#ecfdf5; padding:2px 6px; border-radius:6px;">${escapeHtmlAttr(p.hq)}</span>
                     </div>
                 `).join('');
             }
 
-            // Update badge count in header
             const countBadge = document.getElementById('presence-count-badge');
             if (countBadge) countBadge.textContent = atClub.length;
-
         } catch (e) {
-            console.warn("Presence Radar error:", e.message);
             if (presenceEl) {
-                presenceEl.innerHTML = `<div style="color:rgba(255,255,255,0.3); font-size:0.75rem; text-align:center; padding:10px;">Radar temporalmente no disponible</div>`;
+                presenceEl.innerHTML = `<div style="color:#94a3b8 !important; font-size:0.75rem; text-align:center; padding:8px;">Radar temporalmente no disponible</div>`;
             }
         }
     };
 
-    fetchPresence(); // Run immediately
-    _presenceInterval = setInterval(fetchPresence, 30000); // Then every 30s
+    fetchPresence();
+    _presenceInterval = setInterval(fetchPresence, 30000);
 }

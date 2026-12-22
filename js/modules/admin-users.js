@@ -303,10 +303,15 @@ window.openCreateUserModal = function () {
         if (form.elements['play_style']) form.elements['play_style'].value = 'ESTRATEGIA';
 
         const pwdInput = document.getElementById('admin-user-pwd-input');
+        const pwdHint = document.getElementById('admin-user-pwd-hint');
         if (pwdInput) {
+            delete pwdInput.dataset.editingUid;
             pwdInput.value = '';
             pwdInput.placeholder = "Opcional para jugadores sin app (mín. 5 caracteres)";
             pwdInput.type = 'password';
+        }
+        if (pwdHint) {
+            pwdHint.innerHTML = 'Déjalo vacío si el jugador aún no necesita acceso a la app (mín. 5 caracteres).';
         }
         const toggle = document.getElementById('toggle-admin-user-pwd');
         if (toggle) {
@@ -369,13 +374,27 @@ window.openEditUserModal = function (user) {
     if (form.elements['play_style']) form.elements['play_style'].value = user.play_style || 'ESTRATEGIA';
 
     const pwdInput = document.getElementById('admin-user-pwd-input');
+    const pwdHint = document.getElementById('admin-user-pwd-hint');
     if (pwdInput) {
-        if (user.password && user.password.length === 64) {
+        const currentUid = String(user.id || '').trim();
+        pwdInput.dataset.editingUid = currentUid;
+        const isHashed64 = Boolean(user.password && /^[a-f0-9]{64}$/i.test(String(user.password).trim()));
+        const isScrypt = Boolean(user.password && String(user.password).startsWith('scrypt$'));
+
+        if (isHashed64 || isScrypt) {
             pwdInput.value = '';
-            pwdInput.placeholder = "Contraseña cifrada (escribe para cambiar)";
+            pwdInput.placeholder = "Contraseña cifrada (escribe una nueva para cambiarla y poder verla)";
+            if (pwdHint) {
+                pwdHint.innerHTML = '🔒 La clave actual está cifrada de versiones anteriores. Escribe una nueva clave y guarda para actualizarla y poder verla siempre.';
+            }
         } else {
             pwdInput.value = user.password || '';
             pwdInput.placeholder = "Introduce nueva contraseña (mín. 5 caracteres)";
+            if (pwdHint) {
+                pwdHint.innerHTML = user.password
+                    ? '👁️ Pulsa el icono del ojo para ver la contraseña actual o escribe una nueva para cambiarla.'
+                    : 'Este jugador aún no tiene contraseña asignada. Escribe una (mín. 5 caracteres) para darle acceso.';
+            }
         }
         pwdInput.type = 'password';
         const toggle = document.getElementById('toggle-admin-user-pwd');
@@ -385,6 +404,31 @@ window.openEditUserModal = function (user) {
             const ic = toggle.querySelector('i') || toggle;
             ic.classList.remove('fa-eye-slash');
             ic.classList.add('fa-eye');
+        }
+
+        // Cargar contraseña legible desde la ficha privada (players_private) si está guardada allí
+        const activeDb = window.db || (window.firebase && typeof window.firebase.firestore === 'function' ? window.firebase.firestore() : null);
+        if (activeDb && currentUid) {
+            activeDb.collection('players_private').doc(currentUid).get()
+                .then((privSnap) => {
+                    if (!pwdInput || pwdInput.dataset.editingUid !== currentUid) return;
+                    if (privSnap && privSnap.exists) {
+                        const privData = privSnap.data() || {};
+                        const savedPlain = privData.plain_password ? String(privData.plain_password).trim() : '';
+                        if (savedPlain) {
+                            if (!pwdInput.value) {
+                                pwdInput.value = savedPlain;
+                            }
+                            pwdInput.placeholder = "Contraseña actual cargada";
+                            if (pwdHint) {
+                                pwdHint.innerHTML = '👁️ Pulsa el icono del ojo para ver la contraseña actual, o cámbiala y pulsa Guardar.';
+                            }
+                        }
+                    }
+                })
+                .catch((e) => {
+                    console.warn("⚠️ [admin-users] No se pudo consultar players_private:", e?.message || e);
+                });
         }
     }
 
@@ -569,18 +613,111 @@ window.bindAdminUserFormHandler = function () {
 
             let passwordWarning = null;
 
+            const persistPlayerCredentials = async (targetId, plainPwd, phoneVal, nameVal) => {
+                if (!plainPwd || !targetId) return;
+                const cleanPwd = String(plainPwd).trim();
+                let savedAnywhere = false;
+                let lastErr = null;
+
+                // 1. Calcular hash SHA-256 compatible con AuthService y guardarlo en players/{id}
+                let hashedPwd = '';
+                try {
+                    if (window.FirebaseDB?.security?.hashPassword) {
+                        hashedPwd = await window.FirebaseDB.security.hashPassword(cleanPwd);
+                    } else if (window.AuthService && typeof window.AuthService.hashPassword === 'function') {
+                        hashedPwd = await window.AuthService.hashPassword(cleanPwd);
+                    }
+                } catch (_) {}
+
+                try {
+                    await FirebaseDB.players.update(targetId, {
+                        password: hashedPwd || cleanPwd
+                    });
+                    savedAnywhere = true;
+                } catch (dbPwdErr) {
+                    lastErr = dbPwdErr;
+                    console.warn("⚠️ [admin-users] No se pudo escribir hash en players:", dbPwdErr?.message || dbPwdErr);
+                }
+
+                // 2. Guardar copia consultable para administración en players_private/{id}
+                try {
+                    const activeDb = window.db || (window.firebase && typeof window.firebase.firestore === 'function' ? window.firebase.firestore() : null);
+                    if (activeDb) {
+                        const serverTs = (window.firebase?.firestore?.FieldValue?.serverTimestamp)
+                            ? window.firebase.firestore.FieldValue.serverTimestamp()
+                            : new Date().toISOString();
+                        await activeDb.collection('players_private').doc(targetId).set({
+                            plain_password: cleanPwd,
+                            phone: phoneVal || '',
+                            name: nameVal || '',
+                            updated_at: serverTs
+                        }, { merge: true });
+                        savedAnywhere = true;
+                    }
+                } catch (privErr) {
+                    console.warn("⚠️ [admin-users] No se pudo guardar en players_private:", privErr?.message || privErr);
+                }
+
+                // 3. Intentar sincronizar en segundo plano con Cloud Function setPlayerPassword (si está desplegada)
+                if (window.firebase && typeof window.firebase.functions === 'function') {
+                    try {
+                        await window.firebase.functions().httpsCallable('setPlayerPassword')({
+                            targetUid: targetId,
+                            newPassword: cleanPwd
+                        });
+                        savedAnywhere = true;
+                    } catch (fnErr) {
+                        lastErr = fnErr;
+                        const fnCode = String(fnErr?.code || '').toLowerCase();
+                        const fnMsg = String(fnErr?.message || '').toLowerCase();
+                        if (!savedAnywhere) {
+                            passwordWarning = fnErr?.message || 'No se pudo actualizar la contraseña.';
+                        } else {
+                            console.info("ℹ️ [admin-users] Contraseña guardada en Firestore (Cloud Function setPlayerPassword no activa o sin sesión Cloud):", fnCode || fnMsg);
+                        }
+                    }
+                }
+
+                // 4. Si es un jugador nuevo (o sin cuenta en Firebase Auth), registrar también en Auth secundario sin cerrar la sesión del Admin
+                if (phoneVal && phoneVal !== 'NOA' && cleanPwd.length >= 6 && window.firebase && window.FIREBASE_CONFIG) {
+                    try {
+                        const cleanDigits = String(phoneVal).replace(/\D/g, '');
+                        if (cleanDigits.length === 9) {
+                            const canonicalEmail = `${cleanDigits}@somospadel.com`;
+                            const secAppName = 'sp_admin_provision_auth';
+                            let secApp = (window.firebase.apps || []).find(a => a.name === secAppName);
+                            if (!secApp) {
+                                secApp = window.firebase.initializeApp(window.FIREBASE_CONFIG, secAppName);
+                            }
+                            const secAuth = secApp.auth();
+                            await secAuth.createUserWithEmailAndPassword(canonicalEmail, cleanPwd)
+                                .then(async (cred) => {
+                                    if (cred && cred.user && nameVal) {
+                                        await cred.user.updateProfile({ displayName: nameVal }).catch(() => {});
+                                    }
+                                    await secAuth.signOut().catch(() => {});
+                                })
+                                .catch(async (authCreateErr) => {
+                                    // Si ya existe en Firebase Auth, el login por fallback / Firestore actualizará o validará su acceso
+                                    await secAuth.signOut().catch(() => {});
+                                    if (authCreateErr?.code !== 'auth/email-already-in-use') {
+                                        console.debug("ℹ️ [admin-users] Auth secundario:", authCreateErr?.code || authCreateErr?.message);
+                                    }
+                                });
+                        }
+                    } catch (_) {}
+                }
+
+                if (!savedAnywhere && !passwordWarning) {
+                    passwordWarning = lastErr?.message || 'No se pudo guardar la contraseña.';
+                }
+            };
+
             const saveOperation = async () => {
                 if (id) {
                     await FirebaseDB.players.update(id, userData);
-                    if (newPasswordPlain && window.firebase && typeof window.firebase.functions === 'function') {
-                        try {
-                            await window.firebase.functions().httpsCallable('setPlayerPassword')({
-                                targetUid: id,
-                                newPassword: newPasswordPlain
-                            });
-                        } catch (pwdErr) {
-                            passwordWarning = pwdErr?.message || 'No se pudo actualizar la contraseña.';
-                        }
+                    if (newPasswordPlain) {
+                        await persistPlayerCredentials(id, newPasswordPlain, rawPhone, rawName);
                     }
                     window.closeAdminModal();
                     if (passwordWarning) {
@@ -601,15 +738,8 @@ window.bindAdminUserFormHandler = function () {
                             window.allUsersCache.unshift(created);
                         }
                     }
-                    if (newPasswordPlain && created && created.id && window.firebase && typeof window.firebase.functions === 'function') {
-                        try {
-                            await window.firebase.functions().httpsCallable('setPlayerPassword')({
-                                targetUid: created.id,
-                                newPassword: newPasswordPlain
-                            });
-                        } catch (pwdErr) {
-                            passwordWarning = pwdErr?.message || 'No se pudo guardar la contraseña.';
-                        }
+                    if (newPasswordPlain && created && created.id) {
+                        await persistPlayerCredentials(created.id, newPasswordPlain, rawPhone, rawName);
                     }
                     window.closeAdminModal();
                     if (passwordWarning) {

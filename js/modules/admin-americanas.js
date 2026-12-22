@@ -1386,6 +1386,20 @@ function renderAmericanaCard(e) {
 
                     <button class="btn-micro" 
 
+                            style="background: #0f172a !important; color: #CCFF00 !important; border: 1px solid rgba(204,255,0,0.45); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" 
+
+                            onclick="window.selectedEventId='${e.id}'; window.loadAdminView('matches')" 
+
+                            title="🏆 Abrir Gestor de Resultados de esta americana">
+
+                        <i class="fas fa-trophy" style="font-size: 0.85rem; color: #CCFF00 !important;"></i>
+
+                    </button>
+
+
+
+                    <button class="btn-micro" 
+
                             style="background: #a855f7 !important; color: #fff !important; border: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 8px;" 
 
                             onclick="window.openManualRoundModal('${e.id}', 'americana', 1)" 
@@ -4275,31 +4289,30 @@ window.api.runAmericanaAutomation = () => {
         evts.forEach(evt => {
 
             if (evt.status === 'finished' || evt.status === 'cancelled') return;
-
-
+            if (evt.reopened_until) {
+                const reopenedUntil = new Date(evt.reopened_until);
+                if (!isNaN(reopenedUntil.getTime()) && now < reopenedUntil) return;
+            }
 
             let start, end;
-
             try {
-
-                const parts = (evt.time || '18:00').split('-').map(s => s.trim());
-
-                let dateIso = evt.date;
-
-                if (evt.date && evt.date.includes('/')) {
-
-                    const [d, m, y] = evt.date.split('/');
-
-                    dateIso = `${y}-${m}-${d}`;
-
+                if (window.EventService && typeof window.EventService.getEventTimes === 'function') {
+                    const times = window.EventService.getEventTimes(evt.date, evt.time, evt.time_end || evt.timeEnd);
+                    if (!times) return;
+                    start = times.start;
+                    end = times.end;
+                } else {
+                    const parts = (evt.time || '18:00').split('-').map(s => s.trim());
+                    let dateIso = evt.date;
+                    if (evt.date && evt.date.includes('/')) {
+                        const [d, m, y] = evt.date.split('/');
+                        dateIso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+                    }
+                    start = new Date(`${dateIso}T${parts[0]}:00`);
+                    const endStr = parts[1] || (evt.time_end || '').trim();
+                    if (endStr) end = new Date(`${dateIso}T${endStr}:00`);
+                    else end = new Date(start.getTime() + 120 * 60000);
                 }
-
-                start = new Date(`${dateIso}T${parts[0]}:00`);
-
-                if (parts[1]) end = new Date(`${dateIso}T${parts[1]}:00`);
-
-                else end = new Date(start.getTime() + 120 * 60000);
-
             } catch (e) { return; }
 
 

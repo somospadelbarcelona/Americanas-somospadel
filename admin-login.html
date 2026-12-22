@@ -333,7 +333,33 @@
                             user = await window.FirebaseDB.players.getByPhone(cleanPhone);
                         }
                     } catch (_) {
-                        throw fnErr;
+                        // Fallback compatible con base de datos Firestore cuando Cloud Function no está desplegada
+                        if (window.FirebaseDB?.players) {
+                            let candidate = null;
+                            if (typeof window.FirebaseDB.players.getByIdentifier === 'function') {
+                                candidate = await window.FirebaseDB.players.getByIdentifier(phone);
+                            } else if (typeof window.FirebaseDB.players.getByPhone === 'function') {
+                                candidate = await window.FirebaseDB.players.getByPhone(cleanPhone);
+                            }
+                            if (candidate && candidate.password) {
+                                const dbPass = String(candidate.password).trim();
+                                let hExact = '', hUpper = '', hLower = '';
+                                if (window.FirebaseDB.security && typeof window.FirebaseDB.security.hashPassword === 'function') {
+                                    hExact = await window.FirebaseDB.security.hashPassword(password);
+                                    hUpper = await window.FirebaseDB.security.hashPassword(password.toUpperCase());
+                                    hLower = await window.FirebaseDB.security.hashPassword(password.toLowerCase());
+                                }
+                                if (
+                                    dbPass === hExact || dbPass === hUpper || dbPass === hLower ||
+                                    dbPass === password || dbPass === password.toUpperCase() || dbPass === password.toLowerCase()
+                                ) {
+                                    user = { ...candidate };
+                                }
+                            }
+                        }
+                        if (!user) {
+                            throw new Error('🚫 Credenciales inválidas o usuario no encontrado.');
+                        }
                     }
                 }
 
