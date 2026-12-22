@@ -1,20 +1,22 @@
 # -*- coding: utf-8 -*-
 """
 ===========================================================================
-⚡ PUENTE DE AUTO-ENVÍO DIRECTO WHATSAPP · SOMOS PÁDEL BARCELONA (0,00 €)
+⚡ SERVICIO AUTÓNOMO DE AUTO-ENVÍO WHATSAPP · SOMOS PÁDEL BARCELONA (0,00 €)
 ===========================================================================
-Permite que Community Somos 2.0 (IA) envíe mensajes reales de WhatsApp de
-forma 100% automática en segundo plano (sin abrir pestañas nuevas de wa.me
-ni obligar al administrador a pulsar "Enviar" manualmente en WhatsApp Web).
+Corre 100% solo en segundo plano al iniciar Windows (sin abrir ningún .bat
+y sin que aparezcan ventanas molestas):
 
-- Mantiene una única sesión persistente en %LOCALAPPDATA%\\SomosPadel\\whatsapp_bridge_profile
-  (fuera de OneDrive para evitar bloqueos de sincronización).
-- Expone API local segura en http://127.0.0.1:8766/api/whatsapp/* con soporte
-  CORS + Private Network Access para funcionar tanto desde localhost:8000 como
-  desde https://www.somospadel.eu/admin.html.
+- Incluye servidor de captura de QR en tiempo real (`/api/whatsapp/qr`):
+  el administrador escanea el QR DIRECTAMENTE dentro del panel Admin de la web
+  (sin tener que buscar ninguna ventana externa).
+- Una vez vinculado el QR una sola vez, guarda la sesión persistente en
+  `%LOCALAPPDATA%\\SomosPadel\\whatsapp_bridge_profile` y auto-envía todos los
+  mensajes cuando el admin pulsa "Enviar SÍ" en el panel (o en modo automático).
 ===========================================================================
 """
 
+import argparse
+import base64
 import ctypes
 import http.server
 import json
@@ -41,17 +43,21 @@ BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = int(os.environ.get("SOMOSPADEL_WA_BRIDGE_PORT", "8766"))
 
 LOCAL_APPDATA = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-PROFILE_DIR = os.path.join(LOCAL_APPDATA, "SomosPadel", "whatsapp_bridge_profile")
+SOMOSPADEL_DIR = os.path.join(LOCAL_APPDATA, "SomosPadel")
+PROFILE_DIR = os.path.join(SOMOSPADEL_DIR, "whatsapp_bridge_profile")
+LOG_FILE = os.path.join(SOMOSPADEL_DIR, "whatsapp_auto_bridge.log")
 
 COMMAND_QUEUE = queue.Queue()
 INBOUND_BUFFER = []
-SEEN_INBOUND_KEYS = set()
 STATE_LOCK = threading.Lock()
 STATE = {
     "running": True,
     "state": "starting",  # starting | qr_required | ready | sending | error
     "connected": False,
     "qrRequired": False,
+    "qrImageDataUrl": None,
+    "qrUpdatedAt": None,
+    "headlessMode": False,
     "browserName": "",
     "profileDir": PROFILE_DIR,
     "sentCount": 0,
@@ -64,9 +70,17 @@ STATE = {
 
 
 def log(msg):
-    ts = datetime.now().strftime("%H:%M:%S")
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    line = f"[{ts}] {msg}"
     try:
-        print(f"[{ts}] {msg}", flush=True)
+        if sys.stdout:
+            print(line, flush=True)
+    except Exception:
+        pass
+    try:
+        os.makedirs(SOMOSPADEL_DIR, exist_ok=True)
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
     except Exception:
         pass
 
@@ -76,9 +90,12 @@ def update_state(**kwargs):
         STATE.update(kwargs)
 
 
-def get_state_snapshot():
+def get_state_snapshot(include_qr=False):
     with STATE_LOCK:
         snap = dict(STATE)
+    if not include_qr:
+        snap["hasQrImage"] = bool(snap.get("qrImageDataUrl"))
+        snap.pop("qrImageDataUrl", None)
     snap["queueSize"] = COMMAND_QUEUE.qsize()
     return snap
 
@@ -113,14 +130,12 @@ def find_browser_executable():
     return ("Chromium", None)
 
 
-def minimize_whatsapp_window_if_windows():
-    """Minimiza la ventana del navegador puente una vez vinculada la sesión QR para no molestar."""
+def _iter_whatsapp_hwnds():
+    hwnds = []
     if os.name != "nt":
-        return
+        return hwnds
     try:
         user32 = ctypes.windll.user32
-        SW_MINIMIZE = 6
-
         EnumWindowsProc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
 
         def callback(hwnd, _lparam):
@@ -133,12 +148,39 @@ def minimize_whatsapp_window_if_windows():
             user32.GetWindowTextW(hwnd, buf, length + 1)
             title = buf.value or ""
             if "WhatsApp" in title and ("Edge" in title or "Chrome" in title or "WhatsApp Web" in title):
-                user32.ShowWindow(hwnd, SW_MINIMIZE)
+                hwnds.append(hwnd)
             return True
 
         user32.EnumWindows(EnumWindowsProc(callback), 0)
     except Exception:
         pass
+    return hwnds
+
+
+def minimize_whatsapp_window_if_windows():
+    if os.name != "nt":
+        return
+    try:
+        user32 = ctypes.windll.user32
+        for hwnd in _iter_whatsapp_hwnds():
+            user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+    except Exception:
+        pass
+
+
+def restore_and_focus_whatsapp_window_if_windows():
+    if os.name != "nt":
+        return False
+    focused = False
+    try:
+        user32 = ctypes.windll.user32
+        for hwnd in _iter_whatsapp_hwnds():
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(hwnd)
+            focused = True
+    except Exception:
+        pass
+    return focused
 
 
 class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
@@ -174,15 +216,38 @@ class WhatsAppBridgeHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/api/whatsapp/status", "/status", "/health"):
-            snap = get_state_snapshot()
+            snap = get_state_snapshot(include_qr=False)
             self._send_json(200, {"ok": True, **snap})
             return
+
+        if path in ("/api/whatsapp/qr", "/qr"):
+            # Solicitar captura fresca del QR al hilo Playwright si aún no está conectado
+            if not STATE.get("connected"):
+                evt = threading.Event()
+                job = {"type": "capture_qr", "event": evt, "result": None}
+                COMMAND_QUEUE.put(job)
+                evt.wait(timeout=8.0)
+            snap = get_state_snapshot(include_qr=True)
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "connected": snap.get("connected", False),
+                    "qrRequired": snap.get("qrRequired", False),
+                    "state": snap.get("state", "starting"),
+                    "qrImageDataUrl": snap.get("qrImageDataUrl"),
+                    "qrUpdatedAt": snap.get("qrUpdatedAt"),
+                },
+            )
+            return
+
         if path in ("/api/whatsapp/inbound", "/inbound"):
             with STATE_LOCK:
                 items = list(INBOUND_BUFFER)
                 INBOUND_BUFFER.clear()
             self._send_json(200, {"ok": True, "messages": items})
             return
+
         self._send_json(404, {"ok": False, "error": "Ruta no encontrada en WhatsApp Auto-Bridge."})
 
     def do_POST(self):
@@ -201,8 +266,17 @@ class WhatsAppBridgeHandler(http.server.BaseHTTPRequestHandler):
             evt = threading.Event()
             job = {"type": "focus", "event": evt, "result": {"ok": True}}
             COMMAND_QUEUE.put(job)
-            evt.wait(timeout=5.0)
+            evt.wait(timeout=6.0)
             self._send_json(200, job["result"])
+            return
+
+        if path in ("/api/whatsapp/reload-qr", "/reload-qr"):
+            evt = threading.Event()
+            job = {"type": "reload_qr", "event": evt, "result": {"ok": True}}
+            COMMAND_QUEUE.put(job)
+            evt.wait(timeout=12.0)
+            snap = get_state_snapshot(include_qr=True)
+            self._send_json(200, {"ok": True, **snap})
             return
 
         if path in ("/api/whatsapp/send", "/send"):
@@ -234,7 +308,7 @@ class WhatsAppBridgeHandler(http.server.BaseHTTPRequestHandler):
                     {
                         "ok": False,
                         "code": "TIMEOUT",
-                        "error": "Tiempo de espera agotado enviando por WhatsApp. Comprueba la ventana del puente.",
+                        "error": "Tiempo de espera agotado enviando por WhatsApp.",
                     },
                 )
                 return
@@ -258,19 +332,37 @@ def detect_whatsapp_session_state(page):
     ]
     for sel in logged_selectors:
         try:
-            if page.locator(sel).first.is_visible(timeout=250):
+            if page.locator(sel).first.is_visible(timeout=220):
                 return "ready"
+        except Exception:
+            pass
+
+    # Si aparece botón de recargar QR caducado, pulsarlo automáticamente
+    reload_qr_selectors = [
+        'button:has-text("Recargar")',
+        'button:has-text("Reload")',
+        'div[data-ref] button',
+        'span[data-icon="refresh-large"]',
+    ]
+    for rsel in reload_qr_selectors:
+        try:
+            rb = page.locator(rsel).first
+            if rb.is_visible(timeout=120):
+                rb.click()
+                time.sleep(0.5)
+                break
         except Exception:
             pass
 
     qr_selectors = [
         'canvas[aria-label*="QR"]',
         'canvas[aria-label*="Scan"]',
+        "div[data-ref] canvas",
         "div[data-ref]",
     ]
     for sel in qr_selectors:
         try:
-            if page.locator(sel).first.is_visible(timeout=200):
+            if page.locator(sel).first.is_visible(timeout=180):
                 return "qr_required"
         except Exception:
             pass
@@ -278,8 +370,61 @@ def detect_whatsapp_session_state(page):
     return "loading"
 
 
+def capture_qr_data_url(page):
+    """Extrae la imagen PNG en base64 del código QR directamente del DOM/pantalla para mostrarla dentro del Admin."""
+    st = detect_whatsapp_session_state(page)
+    if st == "ready":
+        update_state(connected=True, qrRequired=False, state="ready", qrImageDataUrl=None)
+        return None
+
+    # 1. Intentar leer el canvas del QR directamente o hacer screenshot del contenedor QR
+    qr_box_selectors = [
+        "div[data-ref]",
+        'canvas[aria-label*="QR"]',
+        'canvas[aria-label*="Scan"]',
+        "canvas",
+    ]
+    png_bytes = None
+    for sel in qr_box_selectors:
+        try:
+            loc = page.locator(sel).first
+            if loc.is_visible(timeout=250):
+                box = loc.bounding_box()
+                if box and box.get("width", 0) >= 120 and box.get("height", 0) >= 120:
+                    pad = 18
+                    clip = {
+                        "x": max(0, box["x"] - pad),
+                        "y": max(0, box["y"] - pad),
+                        "width": box["width"] + pad * 2,
+                        "height": box["height"] + pad * 2,
+                    }
+                    png_bytes = page.screenshot(type="png", clip=clip)
+                    break
+        except Exception:
+            pass
+
+    # 2. Fallback: captura de la página completa de login de WhatsApp Web si el QR aún se está montando
+    if not png_bytes:
+        try:
+            png_bytes = page.screenshot(type="png")
+        except Exception:
+            png_bytes = None
+
+    if png_bytes:
+        b64 = base64.b64encode(png_bytes).decode("ascii")
+        data_url = f"data:image/png;base64,{b64}"
+        now_iso = datetime.now().isoformat()
+        update_state(
+            qrImageDataUrl=data_url,
+            qrUpdatedAt=now_iso,
+            qrRequired=(st == "qr_required"),
+            connected=False,
+        )
+        return data_url
+    return None
+
+
 def get_invalid_number_dialog_text(page):
-    """Comprueba si WhatsApp mostró alerta de número inexistente en WhatsApp."""
     try:
         dialog = page.locator('div[role="dialog"], div[data-animate-modal-popup="true"]').first
         if dialog.is_visible(timeout=150):
@@ -305,7 +450,6 @@ def get_invalid_number_dialog_text(page):
 
 
 def type_multiline_into_composer(page, composer, text):
-    """Inserta texto multilínea de forma segura sin disparar Enter prematuro."""
     composer.click()
     time.sleep(0.15)
     lines = text.split("\n")
@@ -320,14 +464,14 @@ def type_multiline_into_composer(page, composer, text):
 
 
 def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
-    """Abre el chat del destinatario en la sesión persistente y pulsa Enviar automáticamente."""
     current_state = detect_whatsapp_session_state(page)
     if current_state == "qr_required":
+        capture_qr_data_url(page)
         update_state(connected=False, qrRequired=True, state="qr_required")
         return {
             "ok": False,
             "code": "QR_REQUIRED",
-            "error": "Sesión pendiente de QR: escanea el código QR una sola vez en la ventana del puente WhatsApp.",
+            "error": "Escanea el código QR de WhatsApp que aparece ahora mismo en tu pantalla del Admin (solo 1 vez).",
         }
 
     update_state(state="sending", lastError=None)
@@ -338,7 +482,6 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
     send_url = f"https://web.whatsapp.com/send?phone={phone_digits}&text={encoded_text}&type=phone_number&app_absent=0"
 
     try:
-        # Intento ultrarrápido SPA: inyectar enlace interno si WhatsApp Web ya está cargado en memoria
         used_spa_shortcut = False
         if detect_whatsapp_session_state(page) == "ready":
             try:
@@ -397,18 +540,18 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
             if composer is None:
                 time.sleep(0.22)
 
-        # Fallback oficial garantizado por navegación directa si el atajo SPA no abrió el cajón con el texto
         if composer is None:
             page.goto(send_url, wait_until="domcontentloaded", timeout=30000)
             nav_deadline = time.time() + 26.0
             while time.time() < nav_deadline and composer is None:
                 st = detect_whatsapp_session_state(page)
                 if st == "qr_required":
+                    capture_qr_data_url(page)
                     update_state(connected=False, qrRequired=True, state="qr_required")
                     return {
                         "ok": False,
                         "code": "QR_REQUIRED",
-                        "error": "WhatsApp requiere escanear el código QR en la ventana del puente.",
+                        "error": "Escanea el código QR de WhatsApp que aparece en el panel Admin.",
                     }
                 inv = get_invalid_number_dialog_text(page)
                 if inv:
@@ -434,10 +577,9 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
             return {
                 "ok": False,
                 "code": "COMPOSER_TIMEOUT",
-                "error": "WhatsApp tardó demasiado en cargar el chat. Inténtalo de nuevo en unos segundos.",
+                "error": "WhatsApp tardó demasiado en cargar el chat. Reintenta en unos segundos.",
             }
 
-        # Dar margen a WhatsApp Web para hidratar el borrador ?text=...
         time.sleep(0.55)
         current_box_text = ""
         try:
@@ -448,7 +590,6 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
         if not current_box_text:
             type_multiline_into_composer(page, composer, text)
 
-        # Pulsar automáticamente el botón oficial de Enviar (o Enter en el cajón)
         send_btn_selectors = [
             '#main footer button[aria-label="Enviar"]',
             '#main footer button[aria-label="Send"]',
@@ -476,7 +617,6 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
             time.sleep(0.1)
             page.keyboard.press("Enter")
 
-        # Confirmar que el cajón de escritura quedó vacío (mensaje despachado al servidor de WhatsApp)
         confirm_deadline = time.time() + 5.0
         dispatched = False
         while time.time() < confirm_deadline:
@@ -491,7 +631,6 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
             time.sleep(0.2)
 
         if not dispatched:
-            # Segundo intento por teclado Enter si el primer clic no vació el cajón
             try:
                 composer.click()
                 page.keyboard.press("Enter")
@@ -507,6 +646,7 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
             STATE["lastRecipient"] = f"+{phone_digits}"
             STATE["connected"] = True
             STATE["qrRequired"] = False
+            STATE["qrImageDataUrl"] = None
             STATE["state"] = "ready"
             STATE["lastError"] = None
 
@@ -526,48 +666,61 @@ def send_whatsapp_message_sync(page, phone_digits, text, contact_name=""):
         return {
             "ok": False,
             "code": "SEND_EXCEPTION",
-            "error": f"Error durante el auto-envío en el puente local: {err_msg}",
+            "error": f"Error durante el auto-envío: {err_msg}",
         }
 
 
-def run_bridge():
+def run_bridge(headless=True):
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        log("❌ ERROR: Playwright no está instalado en este Python. Ejecuta: pip install playwright")
+        log("❌ ERROR: Playwright no está instalado en este Python.")
         sys.exit(1)
 
     os.makedirs(PROFILE_DIR, exist_ok=True)
     browser_label, browser_exe = find_browser_executable()
-    update_state(browserName=browser_label)
+    update_state(browserName=browser_label, headlessMode=bool(headless))
 
-    # 1. Levantar servidor HTTP local en hilo demonio
     try:
         httpd = ThreadedHTTPServer((BRIDGE_HOST, BRIDGE_PORT), WhatsAppBridgeHandler)
     except OSError as e:
-        log(f"ℹ️ El puerto {BRIDGE_PORT} ya está en uso (probablemente el puente WhatsApp ya está activo): {e}")
+        log(f"ℹ️ El puerto {BRIDGE_PORT} ya está activo (servicio autónomo en ejecución): {e}")
         sys.exit(0)
 
     server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     server_thread.start()
 
     log("======================================================================")
-    log(f"⚡ PUENTE AUTO-ENVÍO WHATSAPP ACTIVO EN http://{BRIDGE_HOST}:{BRIDGE_PORT}")
-    log(f"🌐 Navegador motor: {browser_label}")
+    log(f"⚡ SERVICIO AUTÓNOMO WHATSAPP ACTIVO EN http://{BRIDGE_HOST}:{BRIDGE_PORT}")
+    log(f"🌐 Motor: {browser_label} | Modo Invisible (Headless): {headless}")
     log(f"💾 Sesión persistente: {PROFILE_DIR}")
     log("======================================================================")
 
+    modern_ua = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    )
+
     with sync_playwright() as p:
+        extra_args = [
+            "--disable-blink-features=AutomationControlled",
+            "--no-default-browser-check",
+            "--no-first-run",
+            "--disable-notifications",
+            "--disable-background-timer-throttling",
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+        ]
+        if headless:
+            extra_args.append("--headless=new")
+
         launch_kwargs = {
             "user_data_dir": PROFILE_DIR,
-            "headless": False,
-            "args": [
-                "--disable-blink-features=AutomationControlled",
-                "--no-default-browser-check",
-                "--no-first-run",
-                "--disable-notifications",
-            ],
-            "no_viewport": True,
+            "headless": False if "--headless=new" in extra_args else bool(headless),
+            "user_agent": modern_ua,
+            "viewport": {"width": 1280, "height": 900},
+            "args": extra_args,
         }
         if browser_exe:
             launch_kwargs["executable_path"] = browser_exe
@@ -575,16 +728,16 @@ def run_bridge():
         context = p.chromium.launch_persistent_context(**launch_kwargs)
         page = context.pages[0] if context.pages else context.new_page()
 
-        log("🔄 Abriendo sesión de WhatsApp en segundo plano...")
+        log("🔄 Cargando WhatsApp en segundo plano...")
         try:
             page.goto("https://web.whatsapp.com/", wait_until="domcontentloaded", timeout=45000)
         except Exception as e:
             log(f"⚠️ Aviso inicial al cargar web.whatsapp.com: {e}")
 
         last_poll = 0.0
+        last_qr_snap = 0.0
         try:
             while True:
-                # 1. Procesar trabajos pendientes de envío al instante
                 try:
                     job = COMMAND_QUEUE.get(timeout=0.25)
                 except queue.Empty:
@@ -592,13 +745,35 @@ def run_bridge():
 
                 if job is not None:
                     try:
-                        if job.get("type") == "focus":
+                        jtype = job.get("type")
+                        if jtype == "focus":
+                            restored = False
+                            if not headless:
+                                restored = restore_and_focus_whatsapp_window_if_windows()
+                                try:
+                                    page.bring_to_front()
+                                except Exception:
+                                    pass
+                            qr_url = capture_qr_data_url(page)
+                            job["result"] = {
+                                "ok": True,
+                                "focused": restored,
+                                "headless": headless,
+                                "qrImageDataUrl": qr_url,
+                                "connected": STATE.get("connected", False),
+                            }
+                        elif jtype == "capture_qr":
+                            qr_url = capture_qr_data_url(page)
+                            job["result"] = {"ok": True, "qrImageDataUrl": qr_url}
+                        elif jtype == "reload_qr":
                             try:
-                                page.bring_to_front()
-                                job["result"] = {"ok": True, "focused": True}
-                            except Exception as fe:
-                                job["result"] = {"ok": False, "error": str(fe)}
-                        elif job.get("type") == "send":
+                                page.goto("https://web.whatsapp.com/", wait_until="domcontentloaded", timeout=30000)
+                                time.sleep(1.5)
+                            except Exception:
+                                pass
+                            qr_url = capture_qr_data_url(page)
+                            job["result"] = {"ok": True, "qrImageDataUrl": qr_url}
+                        elif jtype == "send":
                             job["result"] = send_whatsapp_message_sync(
                                 page,
                                 job["phone"],
@@ -609,28 +784,33 @@ def run_bridge():
                         job["event"].set()
                     continue
 
-                # 2. Actualizar estado de conexión cada 1.5 s
                 now = time.time()
                 if now - last_poll >= 1.5:
                     last_poll = now
                     st = detect_whatsapp_session_state(page)
                     if st == "ready":
                         was_ready = STATE.get("connected", False)
-                        update_state(connected=True, qrRequired=False, state="ready")
+                        update_state(
+                            connected=True,
+                            qrRequired=False,
+                            qrImageDataUrl=None,
+                            state="ready",
+                        )
                         if not was_ready:
-                            log("✅ WHATSAPP VINCULADO Y LISTO: Todos los mensajes de la IA se enviarán solos.")
-                        if not STATE.get("minimizedOnce"):
+                            log("✅ WHATSAPP VINCULADO Y AUTÓNOMO: Listo para enviar en 1 clic.")
+                        if not headless and not STATE.get("minimizedOnce"):
                             update_state(minimizedOnce=True)
                             minimize_whatsapp_window_if_windows()
                     elif st == "qr_required":
-                        if not STATE.get("qrRequired"):
-                            log("📱 ACCIÓN ÚNICA REQUERIDA: Escanea el código QR en la ventana abierta con el móvil del club.")
                         update_state(connected=False, qrRequired=True, state="qr_required", minimizedOnce=False)
+                        if now - last_qr_snap >= 3.0 or not STATE.get("qrImageDataUrl"):
+                            last_qr_snap = now
+                            capture_qr_data_url(page)
                     else:
                         if not STATE.get("connected"):
                             update_state(state="starting")
         except KeyboardInterrupt:
-            log("🛑 Cerrando Puente Auto-Envío WhatsApp...")
+            log("🛑 Cerrando Servicio Autónomo WhatsApp...")
         finally:
             try:
                 context.close()
@@ -643,4 +823,11 @@ def run_bridge():
 
 
 if __name__ == "__main__":
-    run_bridge()
+    parser = argparse.ArgumentParser(description="Servicio Autónomo WhatsApp Somos Pádel")
+    parser.add_argument(
+        "--visible",
+        action="store_true",
+        help="Muestra la ventana del navegador en lugar de correr 100%% invisible en segundo plano.",
+    )
+    args = parser.parse_args()
+    run_bridge(headless=not args.visible)

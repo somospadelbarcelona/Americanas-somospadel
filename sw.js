@@ -7,7 +7,7 @@
 //  - Firestore y APIs externas: Excluidas de caché (conexión directa)
 // ============================================================================
 
-const CACHE_NAME = 'somospadel-pwa-v2026.12.22.1-real-crowd-share1080p';
+const CACHE_NAME = 'somospadel-pwa-v2026.12.22.4-wa-5open-priority-v8';
 
 // Recursos críticos para el funcionamiento offline básico (App Shell)
 const PRECACHE_ASSETS = [

@@ -8,7 +8,7 @@
     'use strict';
 
     const viewState = {
-        subTab: 'inbox', // 'inbox' | 'agents' | 'campaigns' | 'settings'
+        subTab: 'smart', // 'smart' | 'inbox' | 'agents' | 'campaigns' | 'settings'
         selectedConvId: null,
         searchQuery: '',
         inboxFilter: 'all', // 'all' | 'unread' | 'approval' | 'human'
@@ -37,7 +37,15 @@
         },
         ollamaTestStatus: null,
         showBridgeSetupGuide: false,
-        sendingBubbleKey: null
+        sendingBubbleKey: null,
+        smartFilter: 'all', // 'all' | 'fill_spot' | 'event_reminder' | 'reactivate' | 'onboarding'
+        smartPresetId: 'auto_ai', // 'auto_ai' | 'invite_event' | 'urgent_last_spots' | 'weekly_agenda' | 'vip_elo_reactivate' | 'bring_partner' | 'event_confirmation'
+        smartEventId: 'auto',
+        cardPresetById: {},
+        cardEventById: {},
+        sendingSmartId: null,
+        editingSmartId: null,
+        smartDraftById: {}
     };
 
     function esc(str) {
@@ -519,6 +527,213 @@
                 </div>
             `;
         }).join('');
+    }
+
+    // =========================================================================
+    // SUB-TAB 0: RECOMENDADOR INTELIGENTE IA ("¿A QUIÉN ENVIAR HOY?" · 1 CLIC ENVIAR SÍ)
+    // =========================================================================
+    function renderSmartQueueSubTab(engine) {
+        const presets = engine.getSmartMessagePresets();
+        const activeEvents = engine.getActiveSelectableEvents();
+        const featuredOpen = typeof engine.getFeaturedMajorOpenEvent === 'function' ? engine.getFeaturedMajorOpenEvent() : null;
+        const selectedGlobalPreset = presets.find(p => p.id === viewState.smartPresetId) || presets[0];
+
+        const recs = engine.computeSmartOutboundRecommendations({
+            limit: 24,
+            filterType: viewState.smartFilter || 'all',
+            preferredEventId: viewState.smartEventId || 'auto',
+            presetId: viewState.smartPresetId || 'auto_ai'
+        });
+        const allRecs = engine.computeSmartOutboundRecommendations({
+            limit: 150,
+            filterType: 'all',
+            preferredEventId: viewState.smartEventId || 'auto',
+            presetId: viewState.smartPresetId || 'auto_ai'
+        });
+        const countByType = (t) => allRecs.filter(r => r.type === t).length;
+        // Restaurar cola completa en engine.smartQueue para acciones por id
+        engine.smartQueue = allRecs;
+
+        const filterPills = [
+            { id: 'all', label: `🎯 Todos recomendados (${allRecs.length})` },
+            { id: 'fill_spot', label: `🔥 Llenar plazas por Nivel (${countByType('fill_spot')})` },
+            { id: 'event_reminder', label: `✅ Confirmados próxima partida (${countByType('event_reminder')})` },
+            { id: 'reactivate', label: `💛💙 Reactivar habituales (${countByType('reactivate')})` },
+            { id: 'onboarding', label: `🆕 Nuevos sin estrenarse (${countByType('onboarding')})` }
+        ];
+
+        return `
+            <div style="display:flex; flex-direction:column; gap:1rem;">
+                <div class="c20-card" style="background:linear-gradient(135deg,#071318 0%,#0f172a 100%); border:2px solid #25d366; color:#f8fafc !important;">
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                        <div>
+                            <span style="background:#ccff00; color:#0f172a !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px;">
+                                🧠 SELECCIÓN INTELIGENTE DE JUGADORES + 6 MENSAJES ESTRATÉGICOS · 1 CLIC
+                            </span>
+                            <h3 style="margin:7px 0 3px; font-size:1.06rem; font-weight:900; color:#ffffff !important;">
+                                Elige qué tipo de mensaje y evento quieres impulsar hoy y pulsa "✅ ENVIAR SÍ"
+                            </h3>
+                            <div style="font-size:0.78rem; color:#cbd5e1 !important;">
+                                La IA personaliza automáticamente cada WhatsApp con el nombre, nivel ELO, partidos jugados, plazas libres reales y enlace directo del evento.
+                            </div>
+                        </div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            ${featuredOpen ? `
+                                <button type="button" class="c20-btn-neon" style="background:linear-gradient(135deg,#f59e0b 0%,#fbbf24 100%); color:#0f172a !important; border:none; font-weight:950; box-shadow:0 6px 18px rgba(245,158,11,0.35);" onclick="window.WhatsAppBotsUI.focusFeaturedMajorOpen('${esc(featuredOpen.id)}')" title="Fijar promoción directa del ${esc(featuredOpen.name)} en todas las tarjetas">
+                                    🏆 Promocionar ${esc(featuredOpen.name)} (${featuredOpen.date || 'Activo'})
+                                </button>
+                            ` : ''}
+                            <button type="button" class="c20-btn-mini" style="background:#1e293b; border-color:#475569; color:#e2e8f0 !important;" onclick="window.WhatsAppBotsUI.refreshSmartRecommendations()">
+                                🔄 Recalcular IA
+                            </button>
+                            ${Object.keys(engine.smartDecisions || {}).length > 0 ? `
+                                <button type="button" class="c20-btn-mini" style="background:transparent; border-color:#64748b; color:#94a3b8 !important;" onclick="window.WhatsAppBotsUI.resetSmartDismissed()" title="Volver a mostrar propuestas omitidas hoy">
+                                    Restaurar omitidos
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- BARRA DE SELECCIÓN DE LOS 6 TIPOS DE MENSAJE + EVENTO ACTIVO -->
+                    <div style="margin-top:13px; padding:12px; border-radius:13px; background:rgba(15,23,42,0.75); border:1px solid rgba(37,211,102,0.35); display:flex; flex-direction:column; gap:10px;">
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;">
+                            <div style="font-size:0.72rem; font-weight:900; color:#ccff00 !important; text-transform:uppercase; letter-spacing:0.3px;">
+                                💬 1. ELIGE EL TIPO DE MENSAJE SUGERIDO (cambia todas las tarjetas al instante):
+                            </div>
+                            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                                <label style="font-size:0.69rem; font-weight:900; color:#94a3b8 !important;">🎾 EVENTO ACTIVO OBJETIVO:</label>
+                                <select onchange="window.WhatsAppBotsUI.setSmartEvent(this.value)" style="padding:6px 10px; border-radius:9px; border:1.5px solid #25d366; background:#020617; color:#ffffff !important; font-size:0.75rem; font-weight:800; max-width:390px;">
+                                    <option value="auto" ${viewState.smartEventId === 'auto' ? 'selected' : ''}>⚡ Automático (Prioriza 5º OPEN + Mejor nivel)</option>
+                                    ${activeEvents.map(ev => `
+                                        <option value="${esc(ev.id)}" ${viewState.smartEventId === ev.id ? 'selected' : ''}>
+                                            ${ev.isMajorOpen ? '🏆' : '🎾'} [${esc(ev.kind)}] ${esc(ev.name)} · ${ev.date || 'Activa'} (${ev.free} libres)
+                                        </option>
+                                    `).join('')}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                            ${presets.map(pr => {
+                                const active = viewState.smartPresetId === pr.id;
+                                return `
+                                    <button type="button" onclick="window.WhatsAppBotsUI.setSmartPreset('${esc(pr.id)}')" style="border:1.5px solid ${active ? '#25d366' : 'rgba(255,255,255,0.18)'}; background:${active ? '#25d366' : 'rgba(255,255,255,0.06)'}; color:${active ? '#052e16' : '#f8fafc'} !important; font-weight:900; font-size:0.73rem; padding:7px 12px; border-radius:10px; cursor:pointer; transition:all 0.15s;" title="${esc(pr.description)}">
+                                        ${esc(pr.shortLabel)}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div style="font-size:0.73rem; color:#94a3b8 !important;">
+                            📌 <strong style="color:#e2e8f0 !important;">${esc(selectedGlobalPreset.title)}:</strong> ${esc(selectedGlobalPreset.description)}
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:11px;">
+                        ${filterPills.map(fp => `
+                            <button type="button" onclick="window.WhatsAppBotsUI.setSmartFilter('${fp.id}')" style="border:1.5px solid ${viewState.smartFilter === fp.id ? '#ccff00' : 'rgba(255,255,255,0.2)'}; background:${viewState.smartFilter === fp.id ? '#ccff00' : 'rgba(255,255,255,0.07)'}; color:${viewState.smartFilter === fp.id ? '#0f172a' : '#e2e8f0'} !important; font-weight:900; font-size:0.72rem; padding:5px 11px; border-radius:999px; cursor:pointer;">
+                                ${esc(fp.label)}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                ${recs.length === 0 ? `
+                    <div class="c20-card" style="text-align:center; padding:2.2rem 1.2rem;">
+                        <div style="font-size:1.8rem; margin-bottom:6px;">🎉</div>
+                        <strong style="font-size:0.96rem; color:#0f172a !important;">¡Todo al día en este filtro!</strong>
+                        <div style="font-size:0.79rem; color:#64748b !important; margin-top:4px;">
+                            ${engine.appData.players.length === 0
+                                ? 'Cargando jugadores reales de Firestore...'
+                                : 'No quedan jugadores pendientes para este criterio ahora mismo (o pulsa arriba "Todos recomendados").'}
+                        </div>
+                    </div>
+                ` : `
+                    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(365px, 1fr)); gap:14px;">
+                        ${recs.map(rec => {
+                            const isSending = viewState.sendingSmartId === rec.id;
+                            const isEditing = viewState.editingSmartId === rec.id;
+                            const cardPreset = viewState.cardPresetById[rec.id] || rec.presetId;
+                            const cardEventId = viewState.cardEventById[rec.id] || rec.eventId || (activeEvents[0]?.id || '');
+                            const cardEventObj = activeEvents.find(e => e.id === cardEventId) || null;
+
+                            let computedCardText = rec.text;
+                            if (viewState.cardPresetById[rec.id] || viewState.cardEventById[rec.id]) {
+                                computedCardText = engine.buildSmartMessageByPreset(cardPreset, rec.playerId, cardEventObj) || rec.text;
+                            }
+                            const draftVal = viewState.smartDraftById[rec.id] !== undefined ? viewState.smartDraftById[rec.id] : computedCardText;
+
+                            return `
+                                <div class="c20-card" style="display:flex; flex-direction:column; gap:9px; border:1.5px solid #cbd5e1; box-shadow:0 8px 20px rgba(15,23,42,0.06);">
+                                    <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
+                                        <div>
+                                            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+                                                <span style="font-size:0.63rem; font-weight:900; padding:2px 8px; border-radius:999px; background:${rec.badgeBg}; color:${rec.badgeColor} !important;">
+                                                    ${esc(rec.badge)}
+                                                </span>
+                                                <span style="font-size:0.63rem; font-weight:900; padding:2px 7px; border-radius:999px; background:#0f172a; color:#ccff00 !important;">
+                                                    Afinidad IA ${rec.score}%
+                                                </span>
+                                            </div>
+                                            <div style="font-weight:900; font-size:0.95rem; color:#0f172a !important;">
+                                                ${esc(rec.playerName)}
+                                            </div>
+                                            <div style="font-size:0.73rem; color:#475569 !important;">
+                                                📱 ${esc(rec.phoneDisplay)} · <strong>Nivel ${esc(rec.playerLevel)}</strong> · 🎾 ${rec.matchesPlayed} part.
+                                            </div>
+                                        </div>
+                                        <button type="button" class="c20-btn-mini" style="padding:4px 8px; font-size:0.67rem;" onclick="window.WhatsAppBotsUI.toggleEditSmartRec('${esc(rec.id)}')" title="Editar libremente el texto de este mensaje">
+                                            ✏️ ${isEditing ? 'Listo' : 'Editar'}
+                                        </button>
+                                    </div>
+
+                                    <div style="background:#f8fafc; border-left:3px solid #25d366; padding:6px 9px; border-radius:7px; font-size:0.71rem; color:#334155 !important;">
+                                        <strong>🧠 Por qué la IA lo eligió:</strong> ${esc(rec.reason)}
+                                    </div>
+
+                                    <!-- SELECTOR INDIVIDUAL DE TIPO DE MENSAJE Y EVENTO EN CADA JUGADOR -->
+                                    <div style="display:grid; grid-template-columns:${activeEvents.length > 1 ? '1.1fr 1fr' : '1fr'}; gap:6px;">
+                                        <select aria-label="Tipo de mensaje para ${esc(rec.playerName)}" onchange="window.WhatsAppBotsUI.changeCardPreset('${esc(rec.id)}', this.value)" style="width:100%; padding:6px 8px; border-radius:8px; border:1.5px solid #94a3b8; background:#f8fafc; color:#0f172a !important; font-size:0.72rem; font-weight:800;">
+                                            ${presets.filter(p => p.id !== 'auto_ai').map(p => `
+                                                <option value="${esc(p.id)}" ${cardPreset === p.id ? 'selected' : ''}>
+                                                    ${esc(p.shortLabel)}
+                                                </option>
+                                            `).join('')}
+                                        </select>
+                                        ${activeEvents.length > 1 ? `
+                                            <select aria-label="Evento objetivo para ${esc(rec.playerName)}" onchange="window.WhatsAppBotsUI.changeCardEvent('${esc(rec.id)}', this.value)" style="width:100%; padding:6px 8px; border-radius:8px; border:1.5px solid #cbd5e1; background:#ffffff; color:#0f172a !important; font-size:0.71rem; font-weight:700;">
+                                                ${activeEvents.map(ev => `
+                                                    <option value="${esc(ev.id)}" ${cardEventId === ev.id ? 'selected' : ''}>
+                                                        ${esc(ev.name)} (${ev.free} lib.)
+                                                    </option>
+                                                `).join('')}
+                                            </select>
+                                        ` : ''}
+                                    </div>
+
+                                    ${isEditing ? `
+                                        <textarea rows="5" oninput="window.WhatsAppBotsUI.setSmartDraft('${esc(rec.id)}', this.value)" style="width:100%; padding:9px 10px; border:1.5px solid #22c55e; border-radius:10px; font-size:0.79rem; font-family:Inter, sans-serif; background:#ffffff; color:#0f172a !important;">${esc(draftVal)}</textarea>
+                                    ` : `
+                                        <div style="background:#d9fdd3; border:1px solid #bbf7d0; border-radius:12px; padding:10px 12px; font-size:0.79rem; line-height:1.45; color:#0f172a !important;">
+                                            ${formatWaRichText(draftVal)}
+                                        </div>
+                                    `}
+
+                                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto; padding-top:4px;">
+                                        <button type="button" ${isSending ? 'disabled' : ''} onclick="window.WhatsAppBotsUI.dismissSmartRec('${esc(rec.id)}')" style="border:1.5px solid #cbd5e1; background:#ffffff; color:#64748b !important; font-weight:850; font-size:0.75rem; padding:9px 13px; border-radius:11px; cursor:pointer;">
+                                            ✕ No / Omitir
+                                        </button>
+                                        <button type="button" ${isSending ? 'disabled' : ''} onclick="window.WhatsAppBotsUI.sendSmartRecYes('${esc(rec.id)}')" style="flex:1; border:none; background:linear-gradient(135deg,#16a34a 0%,#22c55e 100%); color:#ffffff !important; font-weight:900; font-size:0.84rem; padding:10px 16px; border-radius:11px; cursor:pointer; box-shadow:0 6px 16px rgba(22,163,74,0.28); display:inline-flex; align-items:center; justify-content:center; gap:7px;">
+                                            ${isSending ? '⏳ Enviando WhatsApp solo...' : '✅ ENVIAR SÍ (Auto WhatsApp)'}
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `}
+            </div>
+        `;
     }
 
     // =========================================================================
@@ -1398,14 +1613,14 @@
         let channelBadgeHtml = '';
         if (bs.connected) {
             channelBadgeHtml = `
-                <button type="button" onclick="window.WhatsAppBotsUI.checkBridgeNow()" style="border:1px solid #22c55e; background:rgba(34,197,94,0.22); color:#4ade80 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;" title="Puente local conectado. Haz clic para refrescar estado.">
-                    🟢 AUTO-ENVÍO DIRECTO ACTIVO (${bs.sentCount || 0} enviados · 0,00 € en 2º plano)
+                <button type="button" onclick="window.WhatsAppBotsUI.checkBridgeNow()" style="border:1px solid #22c55e; background:rgba(34,197,94,0.22); color:#4ade80 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;" title="Servicio autónomo activo en segundo plano. Haz clic para verificar.">
+                    🟢 SERVICIO AUTÓNOMO CONECTADO (${bs.sentCount || 0} enviados · Sin .bat · 0,00 €)
                 </button>
             `;
         } else if (bs.qrRequired) {
             channelBadgeHtml = `
-                <button type="button" onclick="window.WhatsAppBotsUI.launchOrFocusBridge()" style="border:1px solid #f59e0b; background:rgba(245,158,11,0.25); color:#fde68a !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;">
-                    🟡 PUENTE ABIERTO: ESCANEA EL QR 1 VEZ (Pulsa para mostrar ventana)
+                <button type="button" onclick="window.WhatsAppBotsUI.showInlineQrNow()" style="border:1px solid #f59e0b; background:rgba(245,158,11,0.25); color:#fde68a !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;">
+                    📱 ESCANEA EL QR AQUÍ EN PANTALLA (1 sola vez)
                 </button>
             `;
         } else if (hasMetaCloudReady) {
@@ -1416,8 +1631,8 @@
             `;
         } else {
             channelBadgeHtml = `
-                <button type="button" onclick="window.WhatsAppBotsUI.toggleBridgeGuide()" style="border:1.5px solid #ccff00; background:rgba(204,255,0,0.18); color:#ccff00 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;">
-                    ⚡ CONECTAR AUTO-ENVÍO EN 2º PLANO (Sin ir a WhatsApp Web)
+                <button type="button" onclick="window.WhatsAppBotsUI.checkBridgeNow()" style="border:1.5px solid #ccff00; background:rgba(204,255,0,0.18); color:#ccff00 !important; font-size:0.66rem; font-weight:900; padding:3px 10px; border-radius:999px; cursor:pointer;">
+                    🔄 COMPROBAR SERVICIO AUTÓNOMO WHATSAPP
                 </button>
             `;
         }
@@ -1471,36 +1686,42 @@
                 </div>
 
                 ${(!isAutoChannelReady && (viewState.showBridgeSetupGuide || bs.qrRequired)) ? `
-                    <div class="c20-card" style="background:linear-gradient(135deg,#052e16 0%,#0f172a 100%); border:2px solid #25d366; color:#f8fafc !important; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+                    <div class="c20-card" style="background:linear-gradient(135deg,#052e16 0%,#0f172a 100%); border:2px solid #25d366; color:#f8fafc !important; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
                         <div style="flex:1; min-width:260px;">
-                            <div style="font-size:0.72rem; font-weight:900; color:#ccff00 !important; text-transform:uppercase; letter-spacing:0.4px;">
-                                ⚡ Auto-Envío Real 100% Automático (Sin entrar a WhatsApp Web a pulsar Enviar)
+                            <div style="font-size:0.74rem; font-weight:900; color:#ccff00 !important; text-transform:uppercase; letter-spacing:0.4px;">
+                                📱 VINCULACIÓN DIRECTA WHATSAPP EN PANTALLA (SIN EJECUTAR NINGÚN .BAT)
                             </div>
-                            <div style="font-size:0.81rem; color:#e2e8f0 !important; margin-top:4px; line-height:1.45;">
+                            <div style="font-size:0.82rem; color:#e2e8f0 !important; margin-top:5px; line-height:1.45;">
                                 ${bs.qrRequired
-                                    ? '📱 <strong>Ventana del Puente Abierta:</strong> Escanea el código QR <strong>una sola vez</strong> con el móvil del club (+34 694 58 48 26). Después se minimizará sola y enviará todos los WhatsApps automáticamente.'
-                                    : (bs.canAutoStartFromServer
-                                        ? '🚀 Pulsa <strong>"Iniciar Puente Automático Ahora"</strong> aquí a la derecha. Vincularás el QR una sola vez y desde ese momento todos los mensajes saldrán solos en segundo plano (0,00 €).'
-                                        : '🚀 Abre tu carpeta <code>AMERICANAS</code> y haz doble clic en <strong><code>EJECUTAR_AUTOENVIO_WHATSAPP.bat</code></strong>. Vinculas el QR 1 sola vez, se minimiza solo y la app auto-enviará todos los mensajes sin abrir pestañas (0,00 €).')}
+                                    ? 'Abre WhatsApp en el móvil del club (<strong>+34 694 58 48 26</strong>) ➔ <em>Dispositivos vinculados</em> ➔ <em>Vincular un dispositivo</em> y escanea este código QR directamente aquí. Quedará guardado de forma autónoma para siempre.'
+                                    : 'El servicio autónomo se inicia solo con Windows. Pulsa <strong>"Cargar QR en Pantalla"</strong> para sincronizar o verificar el estado.'}
+                            </div>
+                            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                                <button type="button" class="c20-btn-neon" style="background:#25d366; color:#052e16 !important;" onclick="window.WhatsAppBotsUI.showInlineQrNow()">
+                                    🔄 ${bs.qrImageDataUrl ? 'Actualizar Código QR' : 'Cargar QR en Pantalla'}
+                                </button>
+                                <button type="button" class="c20-btn-mini" style="background:#0f172a; border-color:#25d366; color:#4ade80 !important;" onclick="window.WhatsAppBotsUI.checkBridgeNow()">
+                                    ✅ Ya lo escaneé · Comprobar
+                                </button>
+                                <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.toggleBridgeGuide(false)">
+                                    Ocultar ✕
+                                </button>
                             </div>
                         </div>
-                        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                            ${(bs.canAutoStartFromServer || bs.running) ? `
-                                <button type="button" class="c20-btn-neon" style="background:#25d366; color:#052e16 !important;" onclick="window.WhatsAppBotsUI.launchOrFocusBridge()">
-                                    ⚡ ${bs.running ? 'Mostrar Ventana QR' : 'Iniciar Puente Automático Ahora'}
-                                </button>
-                            ` : ''}
-                            <button type="button" class="c20-btn-mini" style="background:#0f172a; border-color:#25d366; color:#4ade80 !important;" onclick="window.WhatsAppBotsUI.checkBridgeNow()">
-                                🔄 Ya lo abrí · Comprobar conexión
-                            </button>
-                            <button type="button" class="c20-btn-mini" onclick="window.WhatsAppBotsUI.toggleBridgeGuide(false)">
-                                Cerrar ✕
-                            </button>
-                        </div>
+                        ${bs.qrImageDataUrl ? `
+                            <div style="background:#ffffff; padding:10px; border-radius:14px; box-shadow:0 10px 25px rgba(0,0,0,0.35); text-align:center;">
+                                <img src="${bs.qrImageDataUrl}" alt="Código QR WhatsApp Somos Pádel" style="width:210px; height:210px; object-fit:contain; display:block; border-radius:8px;">
+                                <div style="font-size:0.66rem; font-weight:900; color:#0f172a !important; margin-top:5px;">Escanea con WhatsApp</div>
+                            </div>
+                        ` : ''}
                     </div>
                 ` : ''}
 
                 <div class="spwa-subnav">
+                    <button type="button" class="spwa-subtab ${viewState.subTab === 'smart' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setSubTab('smart')">
+                        <i class="fas fa-wand-magic-sparkles"></i> 🎯 IA: ¿A quién enviar hoy? (Enviar SÍ)
+                        ${(engine.computeSmartOutboundRecommendations({ limit: 99, filterType: 'all' }).length) > 0 ? `<span style="background:#ccff00; color:#0f172a !important; padding:1px 7px; border-radius:999px; font-size:0.68rem; font-weight:900;">${engine.smartQueue.length}</span>` : ''}
+                    </button>
                     <button type="button" class="spwa-subtab ${viewState.subTab === 'inbox' ? 'active' : ''}" onclick="window.WhatsAppBotsUI.setSubTab('inbox')">
                         <i class="fab fa-whatsapp"></i> Panel WhatsApp Web
                         ${(unreadTotal + approvalTotal) > 0 ? `<span style="background:#25d366; color:#052e16 !important; padding:1px 7px; border-radius:999px; font-size:0.68rem;">${unreadTotal + approvalTotal}</span>` : ''}
@@ -1517,6 +1738,7 @@
                 </div>
 
                 <div>
+                    ${viewState.subTab === 'smart' ? renderSmartQueueSubTab(engine) : ''}
                     ${viewState.subTab === 'inbox' ? renderInboxSubTab(engine) : ''}
                     ${viewState.subTab === 'agents' ? renderAgentsSubTab(engine) : ''}
                     ${viewState.subTab === 'campaigns' ? renderCampaignsSubTab(engine) : ''}
@@ -1583,33 +1805,180 @@
         async checkBridgeNow() {
             if (!window.WhatsAppBots) return;
             const st = await window.WhatsAppBots.checkLocalBridgeStatus();
+            if (st.qrRequired) {
+                await window.WhatsAppBots.fetchLiveBridgeQr().catch(() => {});
+            }
             refreshDomInPlace();
             if (st.connected) {
                 viewState.showBridgeSetupGuide = false;
                 refreshDomInPlace();
-                toast('✅ Puente Auto-Envío conectado. Todos los mensajes se enviarán solos en segundo plano.');
+                toast('✅ Servicio Autónomo conectado. Tus WhatsApps se envían solos al pulsar "Enviar SÍ".');
             } else if (st.qrRequired) {
                 viewState.showBridgeSetupGuide = true;
                 refreshDomInPlace();
-                toast('📱 Puente detectado: escanea el código QR una sola vez en la ventana abierta.', 'info');
+                toast('📱 Escanea el código QR que aparece ahora mismo aquí en pantalla.', 'info');
             } else {
                 viewState.showBridgeSetupGuide = true;
                 refreshDomInPlace();
-                toast('ℹ️ Puente aún no detectado. Haz doble clic en EJECUTAR_AUTOENVIO_WHATSAPP.bat.', 'info');
+                toast('ℹ️ Conectando con el servicio autónomo en segundo plano...', 'info');
+            }
+        },
+
+        async showInlineQrNow() {
+            if (!window.WhatsAppBots) return;
+            viewState.showBridgeSetupGuide = true;
+            toast('📱 Cargando código QR de WhatsApp directamente aquí en el panel...', 'info');
+            await window.WhatsAppBots.startOrFocusLocalBridge();
+            const qrData = await window.WhatsAppBots.fetchLiveBridgeQr();
+            refreshDomInPlace();
+            if (window.WhatsAppBots.bridgeStatus?.connected) {
+                viewState.showBridgeSetupGuide = false;
+                refreshDomInPlace();
+                toast('✅ ¡Tu WhatsApp ya está vinculado y listo! No hace falta escanear QR.');
+            } else if (qrData?.qrImageDataUrl) {
+                toast('📱 Código QR mostrado en pantalla. Escanéalo con el móvil del club.', 'info');
             }
         },
 
         async launchOrFocusBridge() {
-            if (!window.WhatsAppBots) return;
-            toast('⚡ Conectando con el Puente Auto-Envío WhatsApp...', 'info');
-            const st = await window.WhatsAppBots.startOrFocusLocalBridge();
+            return this.showInlineQrNow();
+        },
+
+        // --- ACCIONES DEL RECOMENDADOR INTELIGENTE IA ("ENVIAR SÍ" EN 1 CLIC + 6 TIPOS DE MENSAJE) ---
+        setSmartFilter(f) {
+            viewState.smartFilter = f || 'all';
             refreshDomInPlace();
-            if (st.connected) {
-                viewState.showBridgeSetupGuide = false;
+        },
+
+        setSmartPreset(presetId) {
+            viewState.smartPresetId = presetId || 'auto_ai';
+            // Al cambiar el tipo de mensaje global, limpiamos overrides individuales para que todos se actualicen al nuevo estilo
+            viewState.cardPresetById = {};
+            viewState.smartDraftById = {};
+            refreshDomInPlace();
+            const meta = window.WhatsAppBots?.getSmartMessagePresets?.()?.find(p => p.id === viewState.smartPresetId);
+            if (meta) toast(`💬 Tipo de mensaje aplicado: ${meta.shortLabel}`);
+        },
+
+        setSmartEvent(eventId) {
+            viewState.smartEventId = eventId || 'auto';
+            viewState.cardEventById = {};
+            viewState.smartDraftById = {};
+            refreshDomInPlace();
+        },
+
+        focusFeaturedMajorOpen(eventId) {
+            viewState.smartEventId = eventId || 'auto';
+            viewState.smartPresetId = 'major_open_promo';
+            viewState.smartFilter = 'all';
+            viewState.cardPresetById = {};
+            viewState.cardEventById = {};
+            viewState.smartDraftById = {};
+            refreshDomInPlace();
+            const ev = window.WhatsAppBots?.getActiveSelectableEvents?.()?.find(e => e.id === eventId);
+            toast(`🏆 Modo Promoción activado para: ${ev ? ev.name : '5º OPEN SOMOS PÁDEL BCN'}`);
+        },
+
+        changeCardPreset(recId, presetId) {
+            viewState.cardPresetById[recId] = presetId;
+            delete viewState.smartDraftById[recId];
+            refreshDomInPlace();
+        },
+
+        changeCardEvent(recId, eventId) {
+            viewState.cardEventById[recId] = eventId;
+            delete viewState.smartDraftById[recId];
+            refreshDomInPlace();
+        },
+
+        refreshSmartRecommendations() {
+            if (!window.WhatsAppBots) return;
+            window.WhatsAppBots.computeSmartOutboundRecommendations({
+                preferredEventId: viewState.smartEventId,
+                presetId: viewState.smartPresetId
+            });
+            refreshDomInPlace();
+            toast(`🧠 IA recalculó ${window.WhatsAppBots.smartQueue.length} recomendaciones prioritarias.`);
+        },
+
+        resetSmartDismissed() {
+            if (!window.WhatsAppBots) return;
+            viewState.cardPresetById = {};
+            viewState.cardEventById = {};
+            viewState.smartDraftById = {};
+            window.WhatsAppBots.resetDismissedSmartRecommendations();
+            refreshDomInPlace();
+            toast('🔄 Propuestas omitidas restauradas.');
+        },
+
+        toggleEditSmartRec(recId) {
+            viewState.editingSmartId = viewState.editingSmartId === recId ? null : recId;
+            refreshDomInPlace();
+        },
+
+        setSmartDraft(recId, val) {
+            viewState.smartDraftById[recId] = val;
+        },
+
+        dismissSmartRec(recId) {
+            if (!window.WhatsAppBots) return;
+            window.WhatsAppBots.dismissSmartRecommendation(recId);
+            delete viewState.smartDraftById[recId];
+            delete viewState.cardPresetById[recId];
+            delete viewState.cardEventById[recId];
+            if (viewState.editingSmartId === recId) viewState.editingSmartId = null;
+            refreshDomInPlace();
+            toast('Propuesta omitida por hoy.', 'info');
+        },
+
+        async sendSmartRecYes(recId) {
+            if (!window.WhatsAppBots || viewState.sendingSmartId) return;
+            const engine = window.WhatsAppBots;
+            const allRecs = engine.computeSmartOutboundRecommendations({
+                limit: 150,
+                filterType: 'all',
+                preferredEventId: viewState.smartEventId || 'auto',
+                presetId: viewState.smartPresetId || 'auto_ai'
+            });
+            const rec = allRecs.find(r => r.id === recId);
+
+            // Calcular el texto exacto seleccionado en la tarjeta (ya sea por tipo de mensaje, evento elegido o edición manual)
+            let finalCustomText = null;
+            if (viewState.smartDraftById[recId] !== undefined) {
+                finalCustomText = viewState.smartDraftById[recId];
+            } else if (rec && (viewState.cardPresetById[recId] || viewState.cardEventById[recId])) {
+                const activeEvents = engine.getActiveSelectableEvents();
+                const cardPreset = viewState.cardPresetById[recId] || rec.presetId;
+                const cardEventId = viewState.cardEventById[recId] || rec.eventId;
+                const cardEv = activeEvents.find(e => e.id === cardEventId) || null;
+                finalCustomText = engine.buildSmartMessageByPreset(cardPreset, rec.playerId, cardEv);
+            } else if (rec) {
+                finalCustomText = rec.text;
+            }
+
+            viewState.sendingSmartId = recId;
+            viewState.editingSmartId = null;
+            refreshDomInPlace();
+            try {
+                const res = await engine.approveAndSendSmartRecommendation(recId, finalCustomText);
+                viewState.sendingSmartId = null;
+                delete viewState.smartDraftById[recId];
+                delete viewState.cardPresetById[recId];
+                delete viewState.cardEventById[recId];
                 refreshDomInPlace();
-                toast('✅ WhatsApp vinculado y listo para auto-enviar.');
-            } else if (st.running) {
-                toast('📱 Ventana de WhatsApp abierta. Escanea el QR una sola vez.', 'info');
+
+                if (res?.message?.autoSent) {
+                    toast(`✅ ¡WhatsApp auto-enviado con éxito a ${res.recommendation.playerName}!`);
+                } else {
+                    viewState.showBridgeSetupGuide = true;
+                    await engine.fetchLiveBridgeQr().catch(() => {});
+                    refreshDomInPlace();
+                    toast(res?.message?.deliveryError || 'Revisa la conexión del QR arriba.', 'error');
+                }
+            } catch (err) {
+                viewState.sendingSmartId = null;
+                refreshDomInPlace();
+                toast(err?.message || 'Error al enviar propuesta IA', 'error');
             }
         },
 

@@ -60,6 +60,9 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/api/whatsapp/status'):
             self.handle_whatsapp_status()
             return
+        if self.path.startswith('/api/whatsapp/qr'):
+            self.handle_whatsapp_qr()
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -73,7 +76,10 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_whatsapp_start()
             return
         if self.path.startswith('/api/whatsapp/focus'):
-            self.handle_whatsapp_proxy('POST', '/api/whatsapp/focus')
+            self.handle_whatsapp_proxy('POST', '/api/whatsapp/focus', auto_start=True)
+            return
+        if self.path.startswith('/api/whatsapp/reload-qr'):
+            self.handle_whatsapp_proxy('POST', '/api/whatsapp/reload-qr', auto_start=True)
             return
         if self.path.startswith('/api/whatsapp/send'):
             self.handle_whatsapp_proxy('POST', '/api/whatsapp/send', auto_start=True)
@@ -110,9 +116,11 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
         if not os.path.exists(bridge_script):
             return False, {'ok': False, 'error': 'No se encontró tools/whatsapp_auto_bridge.py'}
 
-        safe_print("\n[API LOCAL] Arrancando Puente Auto-Envío WhatsApp en segundo plano (puerto 8766)...")
-        creation_flags = getattr(subprocess, 'CREATE_NEW_CONSOLE', 0)
-        subprocess.Popen([sys.executable, bridge_script], cwd=DIRECTORY, creationflags=creation_flags)
+        safe_print("\n[API LOCAL] Arrancando Servicio Autónomo WhatsApp invisible en segundo plano (puerto 8766)...")
+        creation_flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000)
+        pyw_exe = sys.executable.replace('python.exe', 'pythonw.exe')
+        exe_to_use = pyw_exe if os.path.exists(pyw_exe) else sys.executable
+        subprocess.Popen([exe_to_use, bridge_script], cwd=DIRECTORY, creationflags=creation_flags)
 
         deadline = time.time() + 8.0
         while time.time() < deadline:
@@ -129,13 +137,16 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
             code, data = self._query_bridge('GET', '/api/whatsapp/status', timeout_sec=1.5)
             self._send_json(code, data)
         except Exception:
-            self._send_json(200, {
-                'ok': True,
-                'running': False,
-                'connected': False,
-                'canAutoStartFromServer': True,
-                'state': 'offline'
-            })
+            ok, data = self._ensure_bridge_started()
+            self._send_json(200 if ok else 500, data)
+
+    def handle_whatsapp_qr(self):
+        self._ensure_bridge_started()
+        try:
+            code, data = self._query_bridge('GET', '/api/whatsapp/qr', timeout_sec=10.0)
+            self._send_json(code, data)
+        except Exception as e:
+            self._send_json(503, {'ok': False, 'error': str(e)})
 
     def handle_whatsapp_start(self):
         ok, data = self._ensure_bridge_started()
@@ -250,6 +261,15 @@ class SomosPadelHandler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.chdir(DIRECTORY)
+    # Auto-iniciar el servicio invisible de WhatsApp al arrancar server.py
+    try:
+        bridge_path = os.path.join(DIRECTORY, 'tools', 'whatsapp_auto_bridge.py')
+        if os.path.exists(bridge_path):
+            pyw = sys.executable.replace('python.exe', 'pythonw.exe')
+            exe = pyw if os.path.exists(pyw) else sys.executable
+            subprocess.Popen([exe, bridge_path], cwd=DIRECTORY, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000))
+    except Exception:
+        pass
     with ReusableTCPServer(("", PORT), SomosPadelHandler) as httpd:
         safe_print("========================================================")
         safe_print(f"  SERVIDOR SOMOSPADEL ACTIVO EN http://localhost:{PORT}")

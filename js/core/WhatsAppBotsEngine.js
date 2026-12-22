@@ -26,7 +26,8 @@
         CONSENTS: 'sp_wa_ai_consents_v1',
         METRICS: 'sp_wa_ai_metrics_v1',
         AUDIT: 'sp_wa_ai_audit_v1',
-        PROCESSED_IDS: 'sp_wa_ai_processed_ids_v1'
+        PROCESSED_IDS: 'sp_wa_ai_processed_ids_v1',
+        SMART_DECISIONS: 'sp_wa_ai_smart_decisions_v1'
     };
 
     const OFFICIAL_BUSINESS_PHONE = '+34 694 58 48 26';
@@ -258,6 +259,8 @@ Tus funciones:
             this.auditLogs = this._loadLocal(STORAGE_KEYS.AUDIT, []);
             const savedProcessed = this._loadLocal(STORAGE_KEYS.PROCESSED_IDS, []);
             this.processedMessageIds = new Set(Array.isArray(savedProcessed) ? savedProcessed.slice(-400) : []);
+            this.smartDecisions = this._loadLocal(STORAGE_KEYS.SMART_DECISIONS, {});
+            this.smartQueue = [];
 
             this.appData = {
                 loaded: false,
@@ -281,6 +284,7 @@ Tus funciones:
                 running: false,
                 connected: false,
                 qrRequired: false,
+                qrImageDataUrl: null,
                 canAutoStartFromServer: false,
                 state: 'unknown',
                 sentCount: 0,
@@ -388,6 +392,7 @@ Tus funciones:
             this._saveLocal(STORAGE_KEYS.METRICS, this.metrics);
             this._saveLocal(STORAGE_KEYS.AUDIT, this.auditLogs.slice(0, 150));
             this._saveLocal(STORAGE_KEYS.PROCESSED_IDS, Array.from(this.processedMessageIds).slice(-400));
+            this._saveLocal(STORAGE_KEYS.SMART_DECISIONS, this.smartDecisions || {});
         }
 
         subscribe(fn) {
@@ -681,23 +686,35 @@ Tus funciones:
                     const canonicalUrl = (window.WhatsAppService && typeof window.WhatsAppService.getEventCanonicalUrl === 'function')
                         ? window.WhatsAppService.getEventCanonicalUrl({ ...d, id: doc.id, type: kind === 'Entreno' ? 'entreno' : 'americana' })
                         : `https://www.somospadel.eu/?event=${encodeURIComponent(doc.id)}#${kind === 'Entreno' ? 'entrenos' : 'americanas'}`;
+                    const rawName = String(d.name || d.title || `${kind} SomosPadel`).trim();
+                    const isMajorOpen = /\b(\d+\s*[ºªo°]?\s*open|open\s+somos|superamericana|master|torneo)\b/i.test(rawName) || max >= 40 || courts >= 10;
+                    const playtomicUrl = String(d.playtomic_url || d.playtomicUrl || '').trim();
+                    const rawLevelMin = parseFloat(String(d.level_min || '').replace(',', '.'));
+                    const rawLevelMax = parseFloat(String(d.level_max || '').replace(',', '.'));
                     return {
                         id: doc.id,
-                        kind,
-                        name: String(d.name || d.title || `${kind} SomosPadel`).trim(),
+                        kind: isMajorOpen && kind === 'Americana' ? 'Torneo Open' : kind,
+                        isMajorOpen,
+                        name: rawName,
                         status: String(d.status || 'open').toLowerCase(),
-                        date: String(d.date || '').trim(),
+                        date: String(d.date || d.normDate || '').trim(),
                         time: String(d.time || d.startTime || '').trim(),
+                        timeEnd: String(d.time_end || d.endTime || '').trim(),
+                        courts: courts || null,
                         club: String(d.location || d.club || d.sede || 'Barcelona').trim(),
                         level: String(d.level || (d.level_min && d.level_max ? `${d.level_min} - ${d.level_max}` : '') || d.category || 'Abierto').trim(),
+                        levelMin: Number.isFinite(rawLevelMin) ? rawLevelMin : null,
+                        levelMax: Number.isFinite(rawLevelMax) ? rawLevelMax : null,
+                        genderTarget: String(d.gender || d.category_gender || '').toLowerCase().trim(),
                         category: String(d.category || 'open').trim(),
-                        pairMode: d.pair_mode === 'fixed' ? 'Pareja Fija' : 'Twister / Individual',
+                        pairMode: d.pair_mode === 'fixed' || d.format === 'fixed' ? 'Pareja Fija' : 'Twister / Individual',
                         priceMember: d.price_members || d.price_socio || d.price || null,
                         priceExternal: d.price_external || d.price_no_socio || d.price || null,
-                        registered,
+                        registered: Number(d.occupied_players || registered || 0),
                         max,
-                        free,
+                        free: d.spots_left !== undefined ? Math.max(0, Number(d.spots_left)) : free,
                         playerIds,
+                        playtomicUrl,
                         url: canonicalUrl
                     };
                 };
@@ -718,17 +735,37 @@ Tus funciones:
                 this.appData.tournaments = (tournSnap.docs || [])
                     .map(doc => {
                         const d = doc.data() || {};
+                        const st = String(d.status || 'open').toLowerCase();
                         return {
                             id: doc.id,
+                            kind: 'Torneo Oficial',
+                            isMajorOpen: true,
                             name: String(d.name || d.title || 'Torneo SomosPadel').trim(),
-                            status: String(d.status || 'open').toLowerCase(),
-                            date: String(d.date || d.startDate || '').trim(),
+                            status: st,
+                            date: String(d.date || d.dates || d.startDate || '').trim(),
+                            time: String(d.time || '').trim(),
+                            timeEnd: String(d.time_end || '').trim(),
+                            courts: Number(d.courts || 0) || null,
                             club: String(d.location || d.club || 'Barcelona').trim(),
+                            level: Array.isArray(d.categories) ? d.categories.join(', ') : String(d.category || d.level || 'Todas las categorías'),
+                            levelMin: null,
+                            levelMax: null,
+                            genderTarget: '',
                             categories: Array.isArray(d.categories) ? d.categories.join(', ') : String(d.category || d.level || 'Varias categorías'),
-                            freeSpots: d.freeSpots !== undefined ? Number(d.freeSpots) : null
+                            category: String(d.category || 'open').trim(),
+                            pairMode: 'Pareja Fija',
+                            priceMember: d.price || null,
+                            priceExternal: d.price || null,
+                            registered: Number(d.registered || 0),
+                            max: Number(d.max_players || 64),
+                            free: d.freeSpots !== undefined ? Number(d.freeSpots) : 20,
+                            freeSpots: d.freeSpots !== undefined ? Number(d.freeSpots) : null,
+                            playerIds: [],
+                            playtomicUrl: String(d.link && d.link !== '#' ? d.link : '').trim(),
+                            url: (d.link && d.link !== '#' && String(d.link).startsWith('http')) ? String(d.link).trim() : 'https://www.somospadel.eu/#torneos'
                         };
                     })
-                    .filter(t => t.status !== 'cancelled' && t.status !== 'finished');
+                    .filter(t => !/(cancel|finish|finaliz)/.test(t.status));
 
                 this.appData.openMatches = (openMatchesSnap.docs || [])
                     .map(doc => {
@@ -827,6 +864,7 @@ Tus funciones:
                 this.appData.lastSyncAt = new Date().toISOString();
 
                 this._relinkConversationsToPlayers();
+                this.computeSmartOutboundRecommendations();
                 this._saveLocal(STORAGE_KEYS.CONSENTS, this.consents);
                 this._notify();
                 return this.appData;
@@ -1003,42 +1041,81 @@ Tus funciones:
             }
         }
 
+        async fetchLiveBridgeQr() {
+            const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
+            try {
+                const resp = await this._fetchJsonWithTimeout(`${base}/api/whatsapp/qr`, { method: 'GET' }, 9000);
+                if (resp.ok && resp.data) {
+                    this.bridgeStatus.connected = Boolean(resp.data.connected);
+                    this.bridgeStatus.qrRequired = Boolean(resp.data.qrRequired);
+                    this.bridgeStatus.qrImageDataUrl = resp.data.qrImageDataUrl || null;
+                    this.bridgeStatus.state = resp.data.state || this.bridgeStatus.state;
+                    this._notify();
+                    return resp.data;
+                }
+            } catch (_) {
+                const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+                if (isLocalHost) {
+                    try {
+                        const srvQr = await this._fetchJsonWithTimeout('/api/whatsapp/qr', { method: 'GET' }, 11000);
+                        if (srvQr.ok && srvQr.data) {
+                            this.bridgeStatus.running = true;
+                            this.bridgeStatus.connected = Boolean(srvQr.data.connected);
+                            this.bridgeStatus.qrRequired = Boolean(srvQr.data.qrRequired);
+                            this.bridgeStatus.qrImageDataUrl = srvQr.data.qrImageDataUrl || null;
+                            this._notify();
+                            return srvQr.data;
+                        }
+                    } catch (_) {}
+                }
+            }
+            return null;
+        }
+
         async checkLocalBridgeStatus({ silent = false } = {}) {
             const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
             try {
                 const resp = await this._fetchJsonWithTimeout(`${base}/api/whatsapp/status`, { method: 'GET' }, 1800);
                 if (resp.ok && resp.data) {
+                    const needsQr = Boolean(resp.data.qrRequired);
                     this.bridgeStatus = {
                         checked: true,
                         running: resp.data.running !== false,
                         connected: Boolean(resp.data.connected),
-                        qrRequired: Boolean(resp.data.qrRequired),
+                        qrRequired: needsQr,
+                        qrImageDataUrl: resp.data.connected ? null : (this.bridgeStatus.qrImageDataUrl || null),
                         canAutoStartFromServer: false,
                         state: resp.data.state || (resp.data.connected ? 'ready' : 'starting'),
                         sentCount: Number(resp.data.sentCount || 0),
                         browserName: resp.data.browserName || '',
                         lastError: resp.data.lastError || null
                     };
+                    if (needsQr && !this.bridgeStatus.qrImageDataUrl) {
+                        this.fetchLiveBridgeQr().catch(() => {});
+                    }
                     if (!silent) this._notify();
                     return this.bridgeStatus;
                 }
             } catch (_) {
-                // Si se está sirviendo desde server.py (localhost:8000), comprobar si server.py puede autolanzarlo
                 const isLocalHost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
                 if (isLocalHost) {
                     try {
-                        const srvResp = await this._fetchJsonWithTimeout('/api/whatsapp/status', { method: 'GET' }, 1500);
+                        const srvResp = await this._fetchJsonWithTimeout('/api/whatsapp/status', { method: 'GET' }, 2500);
                         if (srvResp.ok && srvResp.data) {
                             this.bridgeStatus = {
                                 checked: true,
                                 running: Boolean(srvResp.data.running),
                                 connected: Boolean(srvResp.data.connected),
                                 qrRequired: Boolean(srvResp.data.qrRequired),
+                                qrImageDataUrl: this.bridgeStatus.qrImageDataUrl || null,
                                 canAutoStartFromServer: Boolean(srvResp.data.canAutoStartFromServer),
                                 state: srvResp.data.state || 'offline',
                                 sentCount: Number(srvResp.data.sentCount || 0),
                                 lastError: null
                             };
+                            if (this.bridgeStatus.qrRequired && !this.bridgeStatus.qrImageDataUrl) {
+                                this.fetchLiveBridgeQr().catch(() => {});
+                            }
                             if (!silent) this._notify();
                             return this.bridgeStatus;
                         }
@@ -1051,6 +1128,7 @@ Tus funciones:
                 running: false,
                 connected: false,
                 qrRequired: false,
+                qrImageDataUrl: null,
                 canAutoStartFromServer: false,
                 state: 'offline',
                 sentCount: 0,
@@ -1066,12 +1144,16 @@ Tus funciones:
 
             if (current.running) {
                 try {
-                    await this._fetchJsonWithTimeout(`${base}/api/whatsapp/focus`, {
+                    const fResp = await this._fetchJsonWithTimeout(`${base}/api/whatsapp/focus`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: '{}'
-                    }, 3500);
+                    }, 6000);
+                    if (fResp.ok && fResp.data?.qrImageDataUrl) {
+                        this.bridgeStatus.qrImageDataUrl = fResp.data.qrImageDataUrl;
+                    }
                 } catch (_) {}
+                await this.fetchLiveBridgeQr().catch(() => {});
                 return this.checkLocalBridgeStatus();
             }
 
@@ -1083,6 +1165,7 @@ Tus funciones:
                         headers: { 'Content-Type': 'application/json' },
                         body: '{}'
                     }, 10000);
+                    await this.fetchLiveBridgeQr().catch(() => {});
                     return this.checkLocalBridgeStatus();
                 } catch (_) {}
             }
@@ -2567,7 +2650,8 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             }
 
             // 2. Polling ligero de mensajes entrantes reales desde el Puente Local (+34 694 58 48 26) si está activo
-            this._bridgeInboundTimer = setInterval(async () => {
+            setInterval(async () => {
+                await this.checkLocalBridgeStatus({ silent: true }).catch(() => {});
                 if (!this.config.globalAiEnabled || !this.bridgeStatus?.connected) return;
                 const base = String(this.config.localBridgeUrl || 'http://127.0.0.1:8766').replace(/\/+$/, '');
                 try {
@@ -2629,6 +2713,506 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
             });
 
             return res;
+        }
+
+        // =========================================================================
+        // 12. RECOMENDADOR INTELIGENTE IA + 6 TIPOS DE MENSAJE ESTRATÉGICOS ("ENVIAR SÍ")
+        // =========================================================================
+        getSmartMessagePresets() {
+            return [
+                {
+                    id: 'auto_ai',
+                    shortLabel: '🧠 Automático IA',
+                    title: '0 · Recomendación Automática IA (Prioriza Gran Torneo Open + Nivel)',
+                    description: 'La IA prioriza automáticamente el Gran Torneo Open activo (ej: 5º OPEN SOMOS PÁDEL BCN) y el encaje del jugador.',
+                    agentId: 'wa_torneos'
+                },
+                {
+                    id: 'major_open_promo',
+                    shortLabel: '🏆 Promo 5º OPEN / Torneo',
+                    title: '1 · Convocatoria Especial Gran Torneo (5º OPEN SOMOS PÁDEL BCN)',
+                    description: 'Promoción estrella para llenar el 5º OPEN (Pareja Fija, sede, horario, pistas, precio e inscripción directa en App y Playtomic).',
+                    agentId: 'wa_torneos'
+                },
+                {
+                    id: 'invite_event',
+                    shortLabel: '🎾 Invitar Evento Activo',
+                    title: '2 · Invitación Directa a Evento Activo (Americana / Entreno / Open)',
+                    description: 'Invita al jugador al evento activo que elijas arriba con fecha, precio, plazas libres y link directo.',
+                    agentId: 'wa_torneos'
+                },
+                {
+                    id: 'bring_partner',
+                    shortLabel: '🤝 Ven con tu Pareja',
+                    title: '3 · Busca Pareja Fija / Ven con un Amigo al Torneo o Americana',
+                    description: 'Ideal para el 5º OPEN (Pareja Fija): anima al jugador a apuntarse con su compañero/a habitual o pedir que le busquéis pareja de su nivel.',
+                    agentId: 'wa_captacion'
+                },
+                {
+                    id: 'weekly_agenda',
+                    shortLabel: '📅 Cartelera + 5º OPEN',
+                    title: '4 · Cartelera Completa (5º OPEN + Americanas y Entrenos Abiertos)',
+                    description: 'Envía de un vistazo todos los eventos activos destacando el 5º OPEN SOMOS PÁDEL BCN junto a las Americanas de la semana.',
+                    agentId: 'wa_torneos'
+                },
+                {
+                    id: 'urgent_last_spots',
+                    shortLabel: '🔥 Últimas Plazas / SOS',
+                    title: '5 · Urgencia: Cerrar Pista / Últimas Plazas',
+                    description: 'Mensaje corto y directo para cerrar pistas pendientes o cubrir bajas de última hora.',
+                    agentId: 'wa_torneos'
+                },
+                {
+                    id: 'vip_elo_reactivate',
+                    shortLabel: '💛💙 Reactivar Habitual',
+                    title: '6 · Fidelización Habituales (Sus Partidos Jugados + Invitación)',
+                    description: 'Reconoce sus partidos jugados en Somos Pádel y le invita personalmente al próximo gran evento del club.',
+                    agentId: 'wa_comunidad'
+                }
+            ];
+        }
+
+        getActiveSelectableEvents() {
+            const combined = [
+                ...(this.appData.openAmericanas || []),
+                ...(this.appData.openEntrenos || []),
+                ...(this.appData.tournaments || [])
+            ];
+            // Deduplicar por id y colocar SIEMPRE primero los Grandes Torneos Open (ej: 5o OPEN SOMOS PÁDEL BCN)
+            const seen = new Set();
+            const unique = [];
+            for (const ev of combined) {
+                if (!ev || !ev.id || seen.has(ev.id)) continue;
+                seen.add(ev.id);
+                unique.push(ev);
+            }
+            unique.sort((a, b) => {
+                const aOpen = /\b5\s*[ºªo°]?\s*open\b/i.test(a.name) ? 2 : (a.isMajorOpen ? 1 : 0);
+                const bOpen = /\b5\s*[ºªo°]?\s*open\b/i.test(b.name) ? 2 : (b.isMajorOpen ? 1 : 0);
+                if (aOpen !== bOpen) return bOpen - aOpen;
+                return String(a.date || '').localeCompare(String(b.date || ''));
+            });
+            return unique;
+        }
+
+        getFeaturedMajorOpenEvent() {
+            const all = this.getActiveSelectableEvents();
+            return all.find(e => /\b5\s*[ºªo°]?\s*open\b/i.test(e.name))
+                || all.find(e => e.isMajorOpen && e.free > 0)
+                || null;
+        }
+
+        buildSmartMessageByPreset(presetId, player, targetEvent = null) {
+            const pl = typeof player === 'string' ? this.appData.playersById.get(player) : player;
+            if (!pl) return '';
+
+            const firstName = String(pl.name || 'Jugador').trim().split(/\s+/)[0] || 'crack';
+            const lvl = (pl.level && pl.level !== 'Sin definir') ? pl.level : 'tu categoría';
+            const matches = Number(pl.matchesPlayed || 0);
+            const points = Number(pl.points || 0);
+
+            const allOpen = this.getActiveSelectableEvents().filter(e => e.free > 0);
+            const majorOpen = this.getFeaturedMajorOpenEvent();
+            const enrolledEv = this.getActiveSelectableEvents().find(e => e.playerIds && e.playerIds.includes(pl.id)) || null;
+            const ev = targetEvent || (presetId === 'major_open_promo' && majorOpen ? majorOpen : null) || majorOpen || enrolledEv || allOpen[0] || null;
+
+            const evPrice = ev && (ev.priceMember || ev.priceExternal)
+                ? ` (${ev.priceMember || ev.priceExternal}€)`
+                : '';
+            const evDate = ev && ev.date
+                ? ` el *${ev.date}*${ev.time ? ` (${ev.time}${ev.timeEnd ? ` - ${ev.timeEnd}h` : ''})` : ''}`
+                : '';
+            const evSpots = ev
+                ? (ev.free <= 2
+                    ? (ev.free === 1 ? '¡solo queda 1 última plaza libre!' : `¡solo quedan ${ev.free} últimas plazas!`)
+                    : `quedan ${ev.free} plazas disponibles`)
+                : 'inscripciones abiertas';
+
+            switch (presetId) {
+                case 'major_open_promo': {
+                    const openEv = (targetEvent && targetEvent.isMajorOpen) ? targetEvent : (majorOpen || ev);
+                    if (!openEv) {
+                        return `¡Hola ${firstName}! 🏆🎾 Ya tenemos abiertas las inscripciones de nuestro próximo *OPEN SOMOS PÁDEL BCN* para tu nivel (${lvl}).\n\nReserva plaza aquí 👉 https://www.somospadel.eu/ 💛💙`;
+                    }
+                    const priceLine = (openEv.priceMember || openEv.priceExternal) ? `\n💶 Inscripción oficial: *${openEv.priceMember || openEv.priceExternal} €*` : '';
+                    const courtsLine = openEv.courts ? ` · *${openEv.courts} pistas*` : '';
+                    const timeSpan = openEv.time ? ` de *${openEv.time}${openEv.timeEnd ? ` a ${openEv.timeEnd}h` : ''}*` : '';
+                    const ptLinkBlock = openEv.playtomicUrl
+                        ? `\n📲 Apúntate directo en Playtomic: ${openEv.playtomicUrl}\n🌐 O míralo en nuestra App: ${openEv.url}`
+                        : `\n👉 Reserva tu plaza aquí: ${openEv.url}`;
+                    return `¡Hola ${firstName}! 🏆🎾 ¡Ya tenemos abiertas las inscripciones para el gran *${openEv.name}*! Queremos contar contigo en pista 🙌\n\n📍 *${openEv.club}*${courtsLine}\n📅 *${openEv.date || 'Próxima fecha'}*${timeSpan}\n👥 Formato *${openEv.pairMode}* (categorías adaptadas a tu nivel *${lvl}*)${priceLine}\n${ptLinkBlock}\n\n¿Tienes ya pareja para apuntarte o quieres que te ayudemos a cuadrar compañero/a de tu nivel? 💛💙`;
+                }
+
+                case 'invite_event': {
+                    if (!ev) {
+                        return `¡Hola ${firstName}! 🎾 Soy el asistente de Somos Pádel Barcelona. Tenemos nuevas convocatorias abiertas para nivel ${lvl} esta semana en 👉 https://www.somospadel.eu/ .\n\n¿Te apetece echar una partida? 💛💙`;
+                    }
+                    if (ev.isMajorOpen) {
+                        const ptExtra = ev.playtomicUrl ? `\n📲 Link Playtomic: ${ev.playtomicUrl}` : '';
+                        return `¡Hola ${firstName}! 🏆🎾 Te escribo desde Somos Pádel Barcelona porque ya tenemos abierto el *${ev.name}*${evPrice} en *${ev.club}*${evDate} (${ev.pairMode}) 🙌.\n\nEncaja genial con tu nivel (${lvl}). Puedes inscribirte aquí 👉 ${ev.url}${ptExtra}\n\n¿Te vienes a jugarlo? 💛💙`;
+                    }
+                    return `¡Hola ${firstName}! 🎾 Soy el asistente de Somos Pádel Barcelona. Te escribo porque tenemos abierto *${ev.name}*${evPrice} en ${ev.club}${evDate}, ideal para tu nivel (${lvl}) y ${evSpots} 🙌.\n\nPuedes apuntarte en 1 clic aquí 👉 ${ev.url}\n\n¿Te reservamos pista? 💛💙`;
+                }
+
+                case 'urgent_last_spots': {
+                    if (!ev) {
+                        return `¡Buenas ${firstName}! 🔥 Nos acaba de quedar hueco de última hora para cerrar pista de nivel ${lvl} en Somos Pádel Barcelona.\n\nMira los detalles aquí 👉 https://www.somospadel.eu/ ¿Te animas a completarla? 🎾`;
+                    }
+                    const needed = Math.max(1, Math.min(ev.free || 2, 4));
+                    const spotWord = ev.isMajorOpen
+                        ? `¡Estamos cerrando parejas por categorías para el gran *${ev.name}*!`
+                        : (ev.free === 1
+                            ? '¡Nos falta *1 solo jugador* para cerrar pista!'
+                            : `¡Estamos cerrando cuadros y solo quedan *${ev.free} plazas* (nos faltan ${needed} para cerrar pista)!`);
+                    const mainLink = ev.playtomicUrl || ev.url;
+                    return `¡Buenas ${firstName}! 🔥 ${spotWord}\n\n🎾 *${ev.name}*${evPrice}\n📍 ${ev.club}${evDate}\n📊 Categoría ideal para tu nivel ${lvl}\n\nSi te cuadra, asegura plaza directo aquí o dime "VOY" y aviso a organización 👉 ${mainLink} 🙌`;
+                }
+
+                case 'weekly_agenda': {
+                    const topList = allOpen.slice(0, 5);
+                    if (topList.length === 0) {
+                        return `¡Hola ${firstName}! 🎾💛💙 Ya puedes consultar la cartelera actualizada de Torneos, Americanas y Entrenos en Somos Pádel Barcelona:\n👉 https://www.somospadel.eu/\n\n¿Qué día te viene mejor jugar?`;
+                    }
+                    const lines = topList.map(item => {
+                        const icon = item.isMajorOpen ? '🏆' : '🎾';
+                        const pr = (item.priceMember || item.priceExternal) ? ` · ${item.priceMember || item.priceExternal}€` : '';
+                        const sp = item.isMajorOpen ? `🔥 ¡Inscripciones Abiertas! (${item.pairMode})` : (item.free <= 2 ? `🔥 Últimas ${item.free} plazas` : `✅ ${item.free} libres`);
+                        return `${icon} *${item.name}*${pr} — ${item.date || 'Próxima'} ${item.time ? `(${item.time})` : ''} en ${item.club} · ${sp}`;
+                    }).join('\n');
+                    return `¡Hola ${firstName}! 🎾💛💙 Te paso las convocatorias abiertas ahora mismo en *Somos Pádel Barcelona* (¡incluyendo nuestro gran Open!):\n\n${lines}\n\nReserva tu plaza en 1 clic aquí 👉 https://www.somospadel.eu/\n¿A cuál te apuntamos? 🙌`;
+                }
+
+                case 'vip_elo_reactivate': {
+                    const statsPhrase = matches > 0
+                        ? `Ya llevas *${matches} partidos* jugados con nosotros${points > 0 ? ` (${points} pts ELO)` : ''} en nivel *${lvl}* 🙌`
+                        : `Tenemos tu ficha activa en nivel *${lvl}* 🙌`;
+                    const starEv = targetEvent || majorOpen || ev;
+                    const nextHook = starEv
+                        ? `Queríamos invitarte especialmente a *${starEv.name}*${starEv.priceMember ? ` (${starEv.priceMember}€)` : ''} en ${starEv.club} (${starEv.date || 'próxima fecha'}) 👉 ${starEv.playtomicUrl || starEv.url}`
+                        : `Mira las próximas partidas equilibradas de tu nivel aquí 👉 https://www.somospadel.eu/`;
+                    return `¡Hola ${firstName}! 🎾💛💙 ¿Cómo va todo? Hace días que no coincidimos por pista en Somos Pádel Barcelona. ${statsPhrase}.\n\n${nextHook}\n\n¿Te animas a jugarlo?`;
+                }
+
+                case 'bring_partner': {
+                    const pairEv = targetEvent || majorOpen || ev;
+                    if (pairEv) {
+                        const linkToUse = pairEv.playtomicUrl || pairEv.url;
+                        return `¡Hola ${firstName}! 🤝🏆 Estamos montando los cuadros de *${pairEv.name}*${(pairEv.priceMember || pairEv.priceExternal) ? ` (${pairEv.priceMember || pairEv.priceExternal}€)` : ''} en *${pairEv.club}* el *${pairEv.date || 'próxima fecha'}* (${pairEv.pairMode}).\n\nAvísale a tu pareja habitual de pádel para apuntaros juntos en tu categoría (Nivel ${lvl}) — y si no tienes pareja cerrada dínoslo y te ayudamos a cuadrar con alguien de tu nivel 🙌.\n\nInscripción directa aquí 👉 ${linkToUse} ¡Os esperamos! 💛💙`;
+                    }
+                    return `¡Hola ${firstName}! 🤝🎾 Esta semana en Somos Pádel Barcelona estamos organizando nuevas competiciones por parejas equilibradas por nivel (${lvl}).\n\nSi tienes pareja de pádel o algún amigo/a que quiera venirse, podéis apuntaros en 👉 https://www.somospadel.eu/ . ¿Os reservamos hueco? 💛💙`;
+                }
+
+                case 'event_confirmation': {
+                    if (enrolledEv) {
+                        return `¡Hola ${firstName}! ✅🎾 Todo confirmado desde Somos Pádel Barcelona para tu partida en *${enrolledEv.name}*${enrolledEv.date ? ` el *${enrolledEv.date}*${enrolledEv.time ? ` (${enrolledEv.time})` : ''}` : ''} en ${enrolledEv.club}.\n\nRecuerda llegar 10-15 min antes para calentar. Puedes ver pistas, compañeros y cruces en vivo aquí 👉 ${enrolledEv.url} ¡Nos vemos en pista! 💛💙`;
+                    }
+                    return `¡Hola ${firstName}! 🎾💛💙 ¡Bienvenido/a a la comunidad de Somos Pádel Barcelona! Vemos que ya tienes tu ficha lista en la App (Nivel ${lvl}).\n\nCuando quieras estrenarte en una Americana o Entreno con gente maja de tu mismo nivel, tienes las convocatorias abiertas aquí 👉 https://www.somospadel.eu/ . ¿Qué días sueles jugar?`;
+                }
+
+                default:
+                    return '';
+            }
+        }
+
+        _parseLevelRangeFromEvent(ev) {
+            if (Number.isFinite(ev.levelMin) && Number.isFinite(ev.levelMax)) {
+                return { min: ev.levelMin, max: ev.levelMax };
+            }
+            const txt = String(ev.level || ev.name || '').replace(/,/g, '.');
+            const rangeMatch = txt.match(/(\d(?:\.\d{1,2})?)\s*[-–a/]\s*(\d(?:\.\d{1,2})?)/i);
+            if (rangeMatch) {
+                const a = parseFloat(rangeMatch[1]);
+                const b = parseFloat(rangeMatch[2]);
+                if (Number.isFinite(a) && Number.isFinite(b)) {
+                    return { min: Math.min(a, b), max: Math.max(a, b) };
+                }
+            }
+            const singleMatch = txt.match(/\b([1-6]\.\d{1,2})\b/);
+            if (singleMatch) {
+                const v = parseFloat(singleMatch[1]);
+                if (Number.isFinite(v)) return { min: Math.max(1, v - 0.45), max: v + 0.45 };
+            }
+            return null;
+        }
+
+        _isGenderCompatibleWithEvent(player, ev) {
+            const evTxt = `${ev.name || ''} ${ev.category || ''} ${ev.genderTarget || ''}`.toLowerCase();
+            const pg = String(player.gender || '').toLowerCase();
+            const isFemalePlayer = pg.startsWith('f') || pg.includes('mujer') || pg.includes('chica');
+            const isMalePlayer = (pg.startsWith('m') && !pg.includes('mix')) || pg.includes('hombre') || pg.includes('chico');
+
+            if (/(femenin|chicas|women|dama)/.test(evTxt) && !/mixt/.test(evTxt)) {
+                if (isMalePlayer) return false;
+            }
+            if (/(masculin|chicos)/.test(evTxt) && !/mixt/.test(evTxt)) {
+                if (isFemalePlayer) return false;
+            }
+            return true;
+        }
+
+        computeSmartOutboundRecommendations({
+            limit = 24,
+            filterType = 'all',
+            preferredEventId = 'auto',
+            presetId = 'auto_ai'
+        } = {}) {
+            const todayKey = new Date().toISOString().slice(0, 10);
+            const decisions = this.smartDecisions || {};
+            const nowMs = Date.now();
+
+            const allSelectableEvents = this.getActiveSelectableEvents();
+            const forcedEvent = (preferredEventId && preferredEventId !== 'auto')
+                ? (allSelectableEvents.find(e => e.id === preferredEventId) || null)
+                : null;
+
+            const openEvents = forcedEvent
+                ? [forcedEvent]
+                : allSelectableEvents.filter(ev => ev.free > 0);
+
+            // Detectar últimos contactos salientes recientes para no ser repetitivos (cooldown 36h)
+            const recentOutboundByPhone = new Map();
+            (this.conversations || []).forEach(c => {
+                if (!c || !c.phoneDigits || isDemoPhone(c.phoneDigits)) return;
+                const lastOut = [...(c.messages || [])].reverse().find(m => m.direction === 'outbound');
+                if (lastOut && lastOut.timestamp) {
+                    const ts = Date.parse(lastOut.timestamp);
+                    if (Number.isFinite(ts)) {
+                        recentOutboundByPhone.set(c.phoneDigits, ts);
+                    }
+                }
+            });
+
+            const candidates = [];
+
+            for (const pl of (this.appData.players || [])) {
+                if (!pl || !pl.hasValidPhone || !pl.phoneDigits || isDemoPhone(pl.phoneDigits)) continue;
+
+                // Respetar estrictamente bajas RGPD
+                const consent = this.consents[pl.phoneDigits]?.status || pl.gdprConsent || 'pending';
+                if (consent === 'revoked') continue;
+
+                // Evitar contactos a los que ya se les escribió en las últimas 36 horas
+                const lastSentTs = recentOutboundByPhone.get(pl.phoneDigits);
+                if (lastSentTs && (nowMs - lastSentTs) < 36 * 3600 * 1000) continue;
+
+                const pLvl = parseFloat(String(pl.level || '').replace(',', '.'));
+                const hasNumericLvl = Number.isFinite(pLvl) && pLvl > 0;
+                const isNewPlayer = (pl.matchesPlayed || 0) === 0 && (pl.enrolledActivities || []).length === 0;
+                const isEnrolled = (pl.enrolledActivities || []).length > 0;
+
+                // Buscar el mejor evento abierto compatible con su nivel y categoría
+                let bestEvent = null;
+                let bestEvScore = -1;
+                let hasExactLevelRangeMatch = false;
+
+                for (const ev of openEvents) {
+                    if (ev.playerIds && ev.playerIds.includes(pl.id)) continue;
+                    if (!this._isGenderCompatibleWithEvent(pl, ev)) continue;
+
+                    let evScore = 38;
+                    const range = this._parseLevelRangeFromEvent(ev);
+                    if (range && hasNumericLvl) {
+                        if (pLvl >= range.min - 0.1 && pLvl <= range.max + 0.1) {
+                            evScore += 44;
+                            hasExactLevelRangeMatch = true;
+                        } else if (pLvl >= range.min - 0.35 && pLvl <= range.max + 0.35) {
+                            evScore += 16;
+                        } else if (!forcedEvent) {
+                            continue;
+                        }
+                    } else {
+                        evScore += 16; // Evento multinivel abierto (ej: AMERICANA + CAFÉ 6€)
+                    }
+
+                    if (ev.isMajorOpen) {
+                        evScore += /\b5\s*[ºªo°]?\s*open\b/i.test(ev.name) ? 38 : 28; // Prioridad estrella para Gran Torneo Open del club
+                    } else if (ev.free >= 1 && ev.free <= 2) {
+                        evScore += 24;
+                    } else if (ev.free <= 4) {
+                        evScore += 16;
+                    } else {
+                        evScore += 6;
+                    }
+
+                    if (pl.club && ev.club && foldSearchText(ev.club).includes(foldSearchText(pl.club))) {
+                        evScore += 10;
+                    }
+
+                    if (evScore > bestEvScore) {
+                        bestEvScore = evScore;
+                        bestEvent = ev;
+                    }
+                }
+
+                // Clasificación inteligente equilibrada:
+                // - Si ya está inscrito en un evento -> event_reminder
+                // - Si es ficha nueva (0 partidos) y no tiene match de nivel cerrado -> onboarding
+                // - Si es veterano habitual (12+ partidos) y el único evento abierto es genérico sin rango estricto -> reactivate (salvo que el admin haya fijado un evento concreto arriba)
+                // - Si encaja en un evento abierto -> fill_spot
+                let categoryType = null;
+                let defaultPresetForCard = 'invite_event';
+                let badge = '🎯 ENCAJE NIVEL IA';
+                let badgeColor = '#0284c7';
+                let badgeBg = '#e0f2fe';
+                let score = 75;
+                let reason = '';
+                let refEvent = bestEvent;
+
+                const enrolledEv = allSelectableEvents.find(ev => ev.playerIds && ev.playerIds.includes(pl.id)) || null;
+
+                if (forcedEvent && forcedEvent.playerIds && forcedEvent.playerIds.includes(pl.id)) {
+                    categoryType = 'event_reminder';
+                    defaultPresetForCard = 'event_confirmation';
+                    refEvent = forcedEvent;
+                    badge = '✅ INSCRITO EN ESTE EVENTO';
+                    badgeColor = '#15803d';
+                    badgeBg = '#dcfce7';
+                    score = 92;
+                    reason = `Ya está inscrito en "${forcedEvent.name}" (${forcedEvent.date || 'próxima fecha'}) · Ideal para confirmación`;
+                } else if (!forcedEvent && isEnrolled && enrolledEv) {
+                    categoryType = 'event_reminder';
+                    defaultPresetForCard = 'event_confirmation';
+                    refEvent = enrolledEv;
+                    badge = '✅ CONFIRMADO EN PISTA';
+                    badgeColor = '#15803d';
+                    badgeBg = '#dcfce7';
+                    score = 88;
+                    reason = `Inscrito en "${enrolledEv.name}" (${enrolledEv.date || 'próxima fecha'}) · Confirmación y enlace al cuadro`;
+                } else if (!forcedEvent && isNewPlayer && !hasExactLevelRangeMatch) {
+                    categoryType = 'onboarding';
+                    defaultPresetForCard = 'event_confirmation';
+                    badge = '🆕 NUEVO SIN ESTRENARSE';
+                    badgeColor = '#ea580c';
+                    badgeBg = '#ffedd5';
+                    score = 78;
+                    reason = `Jugador nuevo en la App (0 partidos · Nivel ${pl.level}) pendiente de jugar su primera partida`;
+                } else if (!forcedEvent && !hasExactLevelRangeMatch && (pl.matchesPlayed || 0) >= 15) {
+                    categoryType = 'reactivate';
+                    defaultPresetForCard = 'vip_elo_reactivate';
+                    badge = '💛💙 HABITUAL A REACTIVAR';
+                    badgeColor = '#7c3aed';
+                    badgeBg = '#f3e8ff';
+                    score = Math.min(93, 72 + Math.round(Math.min(20, (pl.matchesPlayed || 0) * 0.4)));
+                    reason = `Jugador muy habitual (${pl.matchesPlayed} partidos · Nivel ${pl.level}) sin inscripción activa esta semana`;
+                } else if (bestEvent) {
+                    categoryType = 'fill_spot';
+                    defaultPresetForCard = bestEvent.isMajorOpen
+                        ? 'major_open_promo'
+                        : (bestEvent.free <= 3 ? 'urgent_last_spots' : 'invite_event');
+                    badge = bestEvent.isMajorOpen
+                        ? `🏆 ${bestEvent.name.slice(0, 22)}`
+                        : (bestEvent.free <= 2 ? '🔥 CERRAR PISTA' : '🎯 ENCAJE NIVEL IA');
+                    badgeColor = bestEvent.isMajorOpen ? '#b45309' : (bestEvent.free <= 2 ? '#dc2626' : '#0284c7');
+                    badgeBg = bestEvent.isMajorOpen ? '#fef3c7' : (bestEvent.free <= 2 ? '#fee2e2' : '#e0f2fe');
+                    const expBonus = Math.min(14, (pl.matchesPlayed || 0) * 0.6);
+                    score = Math.min(99, Math.round(bestEvScore + expBonus));
+                    const spotsTxt = bestEvent.isMajorOpen
+                        ? `${bestEvent.pairMode} · ${bestEvent.free} plazas disponibles`
+                        : (bestEvent.free <= 2 ? `¡últimas ${bestEvent.free} plazas!` : `quedan ${bestEvent.free} plazas libres`);
+                    reason = `Prioridad Torneo: "${bestEvent.name}" (${spotsTxt}) · Nivel jugador ${pl.level} · ${pl.matchesPlayed || 0} part.`;
+                } else if ((pl.matchesPlayed || 0) >= 3) {
+                    categoryType = 'reactivate';
+                    defaultPresetForCard = 'vip_elo_reactivate';
+                    badge = '💛💙 REACTIVAR HABITUAL';
+                    badgeColor = '#7c3aed';
+                    badgeBg = '#f3e8ff';
+                    score = Math.min(86, 66 + Math.min(18, pl.matchesPlayed || 0));
+                    reason = `Jugador habitual (${pl.matchesPlayed} partidos · Nivel ${pl.level}) sin partida activa esta semana`;
+                } else if (isNewPlayer) {
+                    categoryType = 'onboarding';
+                    defaultPresetForCard = 'event_confirmation';
+                    badge = '🆕 NUEVO EN APP';
+                    badgeColor = '#ea580c';
+                    badgeBg = '#ffedd5';
+                    score = 74;
+                    reason = `Ficha creada en la App (Nivel ${pl.level}) pendiente de estrenarse`;
+                }
+
+                if (!categoryType) continue;
+
+                const recKey = `${todayKey}::${pl.id}`;
+                if (decisions[recKey]) continue;
+
+                if (filterType !== 'all' && categoryType !== filterType) continue;
+
+                const effectivePreset = (presetId && presetId !== 'auto_ai') ? presetId : defaultPresetForCard;
+                const presetMeta = this.getSmartMessagePresets().find(p => p.id === effectivePreset) || this.getSmartMessagePresets()[1];
+                const finalMessageText = this.buildSmartMessageByPreset(effectivePreset, pl, refEvent);
+
+                candidates.push({
+                    id: recKey,
+                    type: categoryType,
+                    presetId: effectivePreset,
+                    defaultPresetId: defaultPresetForCard,
+                    badge,
+                    badgeColor,
+                    badgeBg,
+                    score,
+                    playerId: pl.id,
+                    playerName: pl.name,
+                    phoneDigits: pl.phoneDigits,
+                    phoneDisplay: pl.phoneDisplay,
+                    playerLevel: pl.level,
+                    matchesPlayed: pl.matchesPlayed || 0,
+                    agentId: presetMeta.agentId || 'wa_torneos',
+                    eventId: refEvent ? refEvent.id : null,
+                    eventName: refEvent ? refEvent.name : null,
+                    reason,
+                    text: finalMessageText
+                });
+            }
+
+            candidates.sort((a, b) => b.score - a.score);
+            this.smartQueue = limit > 0 ? candidates.slice(0, limit) : candidates;
+            return this.smartQueue;
+        }
+
+        dismissSmartRecommendation(recId) {
+            if (!recId) return;
+            this.smartDecisions = this.smartDecisions || {};
+            this.smartDecisions[recId] = { action: 'dismissed', at: new Date().toISOString() };
+            this.smartQueue = (this.smartQueue || []).filter(r => r.id !== recId);
+            this._persistAll();
+            this._notify();
+        }
+
+        resetDismissedSmartRecommendations() {
+            this.smartDecisions = {};
+            this._persistAll();
+            this.computeSmartOutboundRecommendations();
+            this._notify();
+        }
+
+        async approveAndSendSmartRecommendation(recId, customText = null) {
+            if (!this.smartQueue || this.smartQueue.length === 0) {
+                this.computeSmartOutboundRecommendations();
+            }
+            const rec = (this.smartQueue || []).find(r => r.id === recId);
+            if (!rec) throw new Error('Propuesta no encontrada o ya procesada.');
+
+            const finalTxt = (customText !== null && String(customText).trim())
+                ? String(customText).trim()
+                : rec.text;
+
+            const conv = this.openRealPlayerConversation(rec.playerId, rec.agentId);
+            const ag = this.getAgentById(rec.agentId);
+
+            const sentMsg = await this._appendOutboundReply(conv, finalTxt, {
+                senderName: `${ag.emoji} ${ag.shortName} (IA Smart · Enviar SÍ)`,
+                agentId: ag.id,
+                provider: 'smart_targeting_ai',
+                forceAutoSend: true
+            });
+
+            if (sentMsg && sentMsg.autoSent) {
+                this.smartDecisions = this.smartDecisions || {};
+                this.smartDecisions[recId] = { action: 'sent', at: new Date().toISOString(), phone: rec.phoneDigits };
+                this.smartQueue = (this.smartQueue || []).filter(r => r.id !== recId);
+                this._persistAll();
+                this._notify();
+            }
+
+            return { conversation: conv, message: sentMsg, recommendation: rec };
         }
 
         toggleSimulatorAutopilot(enable) {
