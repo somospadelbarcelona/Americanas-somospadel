@@ -273,8 +273,12 @@
 
                 <canvas id="shuffle-canvas" class="sp-canvas-bg"></canvas>
 
-                <!-- TOP BAR WITH QUICK ACTIONS (PAUSE/PLAY + SKIP + CLOSE) -->
+                <!-- TOP BAR WITH QUICK ACTIONS (COMPARTIR PRO + PAUSE/PLAY + SKIP + CLOSE) -->
                 <div class="sp-top-actions">
+                    <button id="sp-share-pro-btn" class="sp-action-btn sp-share-pro-btn" title="Compartir vídeo HD 12s o póster 4K en WhatsApp e Instagram">
+                        <i class="fab fa-whatsapp" style="font-size:0.95rem;"></i>
+                        <span>COMPARTIR HD</span>
+                    </button>
                     <button id="sp-pause-btn" class="sp-action-btn sp-pause-btn" title="Pausar o reanudar la animación para revisar las pistas con calma">
                         <i class="fas fa-pause"></i>
                         <span>PAUSAR</span>
@@ -319,6 +323,10 @@
                             </div>
                         </div>
                         <div class="sp-dock-meta">
+                            <button id="sp-dock-share-btn" class="sp-dock-share-btn" title="Compartir vídeo 12s / Póster HD en WhatsApp e Instagram">
+                                <i class="fab fa-whatsapp"></i>
+                                <i class="fab fa-instagram"></i>
+                            </button>
                             <button id="sp-dock-pause-btn" class="sp-dock-pause-btn" title="Pausar pantalla">
                                 <i class="fas fa-pause"></i>
                             </button>
@@ -419,6 +427,42 @@
                         user-select: none;
                         backdrop-filter: blur(18px);
                         -webkit-backdrop-filter: blur(18px);
+                    }
+                    .sp-share-pro-btn {
+                        background: linear-gradient(135deg, #25D366 0%, #059669 100%);
+                        color: #022c22;
+                        border: 1.5px solid #a7f3d0;
+                        padding: 9px 14px;
+                        font-size: 0.74rem;
+                        font-weight: 950;
+                        letter-spacing: 0.5px;
+                        box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+                    }
+                    .sp-share-pro-btn:hover {
+                        transform: translateY(-1px) scale(1.02);
+                        filter: brightness(1.07);
+                    }
+                    .sp-dock-share-btn {
+                        height: 36px;
+                        padding: 0 11px;
+                        border-radius: 10px;
+                        border: 1.5px solid #6ee7b7;
+                        background: linear-gradient(135deg, #25D366 0%, #059669 100%);
+                        color: #022c22;
+                        cursor: pointer;
+                        display: inline-flex;
+                        align-items: center;
+                        justify-content: center;
+                        gap: 5px;
+                        font-size: 0.88rem;
+                        font-weight: 900;
+                        box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+                        transition: all 0.2s;
+                        flex-shrink: 0;
+                    }
+                    .sp-dock-share-btn:hover {
+                        transform: translateY(-1px);
+                        filter: brightness(1.08);
                     }
                     .sp-pause-btn {
                         background: rgba(15, 23, 42, 0.78);
@@ -608,11 +652,13 @@
                         opacity: 1;
                         transform: translateY(0) scale(1);
                     }
-                    /* Pista 1: PISTA CENTRAL ARENA WOW EDITION (Focos Show, Gradas con Espectadores y Vallas LED) */
+                    /* Pista 1: ESTADIO CENTRAL ARENA WOW EDITION (PÚBLICO REAL EN GRADAS, TRUSS JUMBOTRON, FOCOS Y VALLAS LED) */
                     .sp-court-card.is-center-court {
-                        background: radial-gradient(circle at 50% 0%, #2b3c63 0%, #152542 55%, #0e1a30 100%);
-                        border: 2px solid #facc15;
-                        box-shadow: 0 22px 55px rgba(5, 15, 35, 0.72), 0 0 38px rgba(250, 204, 21, 0.32), inset 0 0 25px rgba(250, 204, 21, 0.12);
+                        background:
+                            linear-gradient(180deg, rgba(13, 23, 44, 0.82) 0%, rgba(16, 30, 58, 0.90) 45%, rgba(9, 17, 34, 0.94) 100%),
+                            url('img/padel-event.jpg') center center / cover no-repeat;
+                        border: 2.5px solid #facc15;
+                        box-shadow: 0 24px 60px rgba(4, 12, 30, 0.82), 0 0 42px rgba(250, 204, 21, 0.36), inset 0 0 28px rgba(250, 204, 21, 0.14);
                     }
                     .sp-center-arena-beams {
                         position: absolute;
@@ -624,108 +670,148 @@
                     .sp-arena-beam {
                         position: absolute;
                         top: -35%;
-                        width: 120px;
-                        height: 170%;
-                        background: linear-gradient(180deg, rgba(254, 240, 138, 0.26) 0%, rgba(125, 211, 252, 0.08) 55%, transparent 100%);
+                        width: 130px;
+                        height: 175%;
+                        background: linear-gradient(180deg, rgba(254, 240, 138, 0.30) 0%, rgba(56, 189, 248, 0.11) 58%, transparent 100%);
                         filter: blur(8px);
                         transform-origin: top center;
                     }
                     .sp-arena-beam.beam-left {
-                        left: 8%;
-                        animation: spBeamSweepLeft 3.6s ease-in-out infinite alternate;
+                        left: 6%;
+                        animation: spBeamSweepLeft 3.4s ease-in-out infinite alternate;
                     }
                     .sp-arena-beam.beam-right {
-                        right: 8%;
-                        animation: spBeamSweepRight 3.6s ease-in-out infinite alternate;
+                        right: 6%;
+                        animation: spBeamSweepRight 3.4s ease-in-out infinite alternate;
                     }
                     @keyframes spBeamSweepLeft {
-                        0% { transform: rotate(-22deg); opacity: 0.55; }
-                        100% { transform: rotate(14deg); opacity: 0.95; }
+                        0% { transform: rotate(-24deg); opacity: 0.55; }
+                        100% { transform: rotate(16deg); opacity: 0.98; }
                     }
                     @keyframes spBeamSweepRight {
-                        0% { transform: rotate(22deg); opacity: 0.55; }
-                        100% { transform: rotate(-14deg); opacity: 0.95; }
+                        0% { transform: rotate(24deg); opacity: 0.55; }
+                        100% { transform: rotate(-16deg); opacity: 0.98; }
                     }
 
-                    /* Gradas de Espectadores Ficticios + Flashes de Cámara + Valla LED */
+                    /* Marcador Jumbotron Superior de Estadio en Pista 1 */
+                    .sp-center-jumbotron {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        padding: 4px 10px;
+                        margin-bottom: 6px;
+                        border-radius: 8px;
+                        background: linear-gradient(90deg, rgba(2, 6, 23, 0.92) 0%, rgba(30, 41, 59, 0.92) 50%, rgba(2, 6, 23, 0.92) 100%);
+                        border: 1px solid rgba(250, 204, 21, 0.55);
+                        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+                        z-index: 8;
+                    }
+                    .sp-jumbotron-live {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 5px;
+                        font-size: 0.52rem;
+                        font-weight: 950;
+                        color: #fde047;
+                        letter-spacing: 1px;
+                    }
+                    .sp-jumbotron-crowd-count {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 5px;
+                        font-size: 0.52rem;
+                        font-weight: 900;
+                        color: #e2e8f0;
+                        background: rgba(255, 255, 255, 0.1);
+                        padding: 1.5px 7px;
+                        border-radius: 999px;
+                    }
+
+                    /* Gradas Fotográficas Reales con Público Verdadero + Flashes de Cámara + Valla LED */
                     .sp-stadium-grandstand {
                         position: relative;
                         width: 100%;
-                        height: 28px;
-                        background: linear-gradient(180deg, #0b1324 0%, #17253f 70%, #1e293b 100%);
-                        border-radius: 10px 10px 4px 4px;
-                        border: 1px solid rgba(250, 204, 21, 0.35);
+                        height: 54px;
+                        background: #060d1b;
+                        border-radius: 12px 12px 4px 4px;
+                        border: 1.5px solid rgba(250, 204, 21, 0.55);
                         overflow: hidden;
                         display: flex;
                         flex-direction: column;
                         justify-content: space-between;
-                        margin-bottom: 5px;
-                        box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.7);
+                        margin-bottom: 6px;
+                        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65), inset 0 0 16px rgba(0, 0, 0, 0.55);
                         z-index: 6;
                     }
                     .sp-stadium-grandstand.stand-bottom {
-                        border-radius: 4px 4px 10px 10px;
+                        border-radius: 4px 4px 12px 12px;
                         margin-bottom: 0;
-                        margin-top: 5px;
-                        background: linear-gradient(0deg, #0b1324 0%, #17253f 70%, #1e293b 100%);
+                        margin-top: 6px;
                     }
-                    /* Filas de siluetas de público animado en las gradas */
-                    .sp-crowd-rows {
+                    /* Fotografía real de grada de pádel repleta de espectadores iluminados (padel-event.jpg) */
+                    .sp-real-crowd-photo {
                         flex: 1;
                         width: 100%;
                         position: relative;
                         background-image:
-                            radial-gradient(circle at 6px 6px, #cbd5e1 2.2px, transparent 2.6px),
-                            radial-gradient(circle at 15px 8px, #facc15 2px, transparent 2.5px),
-                            radial-gradient(circle at 24px 5px, #94a3b8 2.3px, transparent 2.7px),
-                            radial-gradient(circle at 33px 7px, #38bdf8 2.1px, transparent 2.5px),
-                            radial-gradient(circle at 42px 6px, #f8fafc 2.2px, transparent 2.6px),
-                            radial-gradient(circle at 10px 14px, #64748b 3px, transparent 3.4px),
-                            radial-gradient(circle at 20px 15px, #475569 3.2px, transparent 3.6px),
-                            radial-gradient(circle at 30px 14px, #94a3b8 3px, transparent 3.4px),
-                            radial-gradient(circle at 40px 15px, #334155 3.2px, transparent 3.6px);
-                        background-size: 48px 18px;
-                        animation: spCrowdWave 1.4s ease-in-out infinite alternate;
-                        opacity: 0.92;
+                            linear-gradient(180deg, rgba(6, 12, 26, 0.15) 0%, rgba(6, 12, 26, 0.35) 100%),
+                            url('img/padel-event.jpg');
+                        background-size: 165% auto;
+                        background-position: 12% 52%;
+                        background-repeat: no-repeat;
+                        filter: contrast(1.18) saturate(1.22) brightness(1.12);
+                        animation: spRealCrowdPan 8s ease-in-out infinite alternate;
                     }
-                    @keyframes spCrowdWave {
-                        0% { transform: translateY(0px); }
-                        100% { transform: translateY(-1.5px); }
+                    .sp-stadium-grandstand.stand-bottom .sp-real-crowd-photo {
+                        background-position: 82% 54%;
+                        animation: spRealCrowdPanBottom 8s ease-in-out infinite alternate;
                     }
-                    /* Flashes de móviles / cámaras en la grada de la Pista Central */
+                    @keyframes spRealCrowdPan {
+                        0% { transform: scale(1.02) translateX(0px); }
+                        100% { transform: scale(1.07) translateX(-8px); }
+                    }
+                    @keyframes spRealCrowdPanBottom {
+                        0% { transform: scale(1.02) translateX(0px); }
+                        100% { transform: scale(1.07) translateX(8px); }
+                    }
+
+                    /* Flashes reales de móviles y cámaras del público en la grada */
                     .sp-camera-flash {
                         position: absolute;
-                        width: 5px;
-                        height: 5px;
+                        width: 6px;
+                        height: 6px;
                         border-radius: 50%;
                         background: #ffffff;
-                        box-shadow: 0 0 10px 3px #ffffff, 0 0 18px 6px #fef08a;
+                        box-shadow: 0 0 12px 4px #ffffff, 0 0 22px 8px #fef08a;
                         opacity: 0;
-                        animation: spFlashPop 2.4s infinite;
+                        animation: spFlashPop 2.1s infinite;
                     }
-                    .sp-camera-flash.f1 { left: 14%; top: 30%; animation-delay: 0.2s; }
-                    .sp-camera-flash.f2 { left: 38%; top: 45%; animation-delay: 1.1s; }
-                    .sp-camera-flash.f3 { left: 67%; top: 25%; animation-delay: 0.7s; }
-                    .sp-camera-flash.f4 { left: 86%; top: 40%; animation-delay: 1.7s; }
+                    .sp-camera-flash.f1 { left: 12%; top: 34%; animation-delay: 0.15s; }
+                    .sp-camera-flash.f2 { left: 32%; top: 52%; animation-delay: 0.95s; }
+                    .sp-camera-flash.f3 { left: 54%; top: 28%; animation-delay: 1.55s; }
+                    .sp-camera-flash.f4 { left: 74%; top: 44%; animation-delay: 0.55s; }
+                    .sp-camera-flash.f5 { left: 89%; top: 36%; animation-delay: 1.85s; }
                     @keyframes spFlashPop {
-                        0%, 86%, 100% { opacity: 0; transform: scale(0.4); }
-                        90% { opacity: 1; transform: scale(1.5); }
-                        94% { opacity: 0.2; transform: scale(0.8); }
+                        0%, 84%, 100% { opacity: 0; transform: scale(0.4); }
+                        89% { opacity: 1; transform: scale(1.65); }
+                        93% { opacity: 0.25; transform: scale(0.9); }
                     }
-                    /* Valla Publicitaria LED Digital a pie de pista central */
+                    /* Valla Publicitaria LED Digital animada a pie de cristal */
                     .sp-led-perimeter-board {
-                        height: 8px;
+                        height: 12px;
                         width: 100%;
-                        background: linear-gradient(90deg, #090d16 0%, #1e293b 50%, #090d16 100%);
-                        border-top: 1px solid rgba(250, 204, 21, 0.55);
+                        background: linear-gradient(90deg, #020617 0%, #1e293b 50%, #020617 100%);
+                        border-top: 1px solid rgba(250, 204, 21, 0.7);
+                        border-bottom: 1px solid rgba(56, 189, 248, 0.45);
                         display: flex;
                         align-items: center;
                         justify-content: space-around;
-                        font-size: 0.36rem;
+                        font-size: 0.42rem;
                         font-weight: 950;
-                        letter-spacing: 1.8px;
+                        letter-spacing: 1.6px;
                         color: #fde047;
-                        text-shadow: 0 0 6px rgba(250, 204, 21, 0.8);
+                        text-shadow: 0 0 8px rgba(250, 204, 21, 0.9);
+                        z-index: 3;
                     }
                     /* Tu Pista: Destacado Verde Esmeralda */
                     .sp-court-card.is-my-court {
@@ -1607,6 +1693,10 @@
                             padding: 9px 11px;
                             font-size: 0.7rem;
                         }
+                        .sp-share-pro-btn {
+                            padding: 9px 11px;
+                            font-size: 0.7rem;
+                        }
                         .sp-broadcast-top-tag .sp-gold-divider,
                         .sp-broadcast-top-tag .sp-fip-tag {
                             display: none;
@@ -1714,18 +1804,25 @@
                         </div>
 
                         ${isCenterCourt ? `
-                            <!-- GRADA NORTE DE ESPECTADORES + FLASHES + VALLA LED -->
+                            <!-- MARCADOR JUMBOTRON ARENA CENTRAL -->
+                            <div class="sp-center-jumbotron">
+                                <span class="sp-jumbotron-live"><span class="sp-live-dot" style="width:6px;height:6px;"></span> PALAU ARENA CENTRAL • SHOW EN VIVO</span>
+                                <span class="sp-jumbotron-crowd-count"><i class="fas fa-users" style="color:#fde047;"></i> GRADA COMPLETA • 100%</span>
+                            </div>
+
+                            <!-- GRADA NORTE CON PÚBLICO REAL + FLASHES + VALLA LED -->
                             <div class="sp-stadium-grandstand stand-top">
-                                <div class="sp-crowd-rows">
+                                <div class="sp-real-crowd-photo">
                                     <span class="sp-camera-flash f1"></span>
                                     <span class="sp-camera-flash f2"></span>
                                     <span class="sp-camera-flash f3"></span>
                                     <span class="sp-camera-flash f4"></span>
+                                    <span class="sp-camera-flash f5"></span>
                                 </div>
                                 <div class="sp-led-perimeter-board">
-                                    <span>★ ARENA CENTRAL</span>
+                                    <span>★ ESTADIO CENTRAL</span>
                                     <span>ENTRENOS SOMOSPADEL</span>
-                                    <span>BCN SHOW ★</span>
+                                    <span>PÚBLICO EN VIVO ★</span>
                                 </div>
                             </div>
                         ` : ''}
@@ -1848,17 +1945,18 @@
                         </div>
 
                         ${isCenterCourt ? `
-                            <!-- GRADA SUR DE ESPECTADORES + FLASHES + VALLA LED -->
+                            <!-- GRADA SUR CON PÚBLICO REAL + FLASHES + VALLA LED -->
                             <div class="sp-stadium-grandstand stand-bottom">
                                 <div class="sp-led-perimeter-board">
-                                    <span>🔥 GRADA LLENA</span>
-                                    <span>SOMOSPADEL BCN</span>
+                                    <span>🔥 AFORO COMPLETO</span>
+                                    <span>SOMOSPADEL BARCELONA</span>
                                     <span>PISTA REINA 🔥</span>
                                 </div>
-                                <div class="sp-crowd-rows">
+                                <div class="sp-real-crowd-photo">
                                     <span class="sp-camera-flash f2"></span>
                                     <span class="sp-camera-flash f4"></span>
                                     <span class="sp-camera-flash f1"></span>
+                                    <span class="sp-camera-flash f5"></span>
                                 </div>
                             </div>
                         ` : ''}
@@ -1885,17 +1983,32 @@
                 });
             }, 95);
 
-            // 7. Bind Actions (Pause/Play + Skip + Close)
+            // 7. Bind Actions (Share HD + Pause/Play + Skip + Close)
             const closeBtn = overlay.querySelector('#sp-close-btn');
             const skipBtn = overlay.querySelector('#sp-skip-btn');
             const ctaBtn = overlay.querySelector('#sp-goto-courts-btn');
             const pauseBtn = overlay.querySelector('#sp-pause-btn');
             const dockPauseBtn = overlay.querySelector('#sp-dock-pause-btn');
+            const shareProBtn = overlay.querySelector('#sp-share-pro-btn');
+            const dockShareBtn = overlay.querySelector('#sp-dock-share-btn');
+
+            const openShareStudio = () => {
+                if (window.ShuffleShareExporter) {
+                    window.ShuffleShareExporter.openShareModal({
+                        roundNum,
+                        numCourts,
+                        matchesData,
+                        playerPool
+                    });
+                }
+            };
 
             closeBtn.onclick = () => this.finishAnimation(overlay, onComplete);
             ctaBtn.onclick = () => this.finishAnimation(overlay, onComplete);
             if (pauseBtn) pauseBtn.onclick = () => this.togglePause();
             if (dockPauseBtn) dockPauseBtn.onclick = () => this.togglePause();
+            if (shareProBtn) shareProBtn.onclick = openShareStudio;
+            if (dockShareBtn) dockShareBtn.onclick = openShareStudio;
             skipBtn.onclick = () => {
                 this.skipAnimation(overlay, matchesData, numCourts, onComplete);
             };
@@ -1968,7 +2081,8 @@
                     marquee.innerText = '✅ ENTRENOS SOMOSPADEL • TODAS LAS PISTAS Y PAREJAS CONFIRMADAS • ¡A JUGAR! • ';
                 }
 
-                this._startAutoCloseProgress(overlay, onComplete, 5500);
+                // Subido a 12 segundos completos para disfrutar las pistas, hacer capturas o compartir con calma
+                this._startAutoCloseProgress(overlay, onComplete, 12000);
             }, totalRevealTime);
         }
 
@@ -2077,7 +2191,7 @@
                 marquee.innerText = '⚡ PISTAS REVELADAS AL INSTANTE • REVISA TU PISTA Y COMPAÑERO • SOMOSPADEL BCN • ';
             }
 
-            this._startAutoCloseProgress(overlay, onComplete, 4500);
+            this._startAutoCloseProgress(overlay, onComplete, 12000);
         }
 
         /**
