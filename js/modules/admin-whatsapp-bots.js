@@ -45,7 +45,9 @@
         cardEventById: {},
         sendingSmartId: null,
         editingSmartId: null,
-        smartDraftById: {}
+        smartDraftById: {},
+        bulkSmartEditorOpen: false,
+        bulkSmartDraft: ''
     };
 
     function esc(str) {
@@ -562,6 +564,26 @@
             { id: 'onboarding', label: `🆕 Nuevos sin estrenarse (${countByType('onboarding')})` }
         ];
 
+        const activePresetKey = viewState.smartPresetId || 'auto_ai';
+        const savedBulkTpl = typeof engine.getCustomSmartTemplate === 'function'
+            ? engine.getCustomSmartTemplate(activePresetKey)
+            : '';
+        const hasCustomBulkActive = Boolean(savedBulkTpl && String(savedBulkTpl).trim());
+        const cleanReadableDefault = typeof engine.getCleanReadableBulkDraft === 'function'
+            ? engine.getCleanReadableBulkDraft(activePresetKey, viewState.smartEventId || 'auto')
+            : (allRecs[0]?.text || '');
+        const currentBulkDraft = viewState.bulkSmartDraft || cleanReadableDefault;
+
+        const previewSamplePlayer = allRecs[0]
+            ? (engine.appData?.playersById?.get(allRecs[0].playerId) || { name: allRecs[0].playerName, level: allRecs[0].playerLevel, matchesPlayed: allRecs[0].matchesPlayed })
+            : { name: 'David', level: '4.08', matchesPlayed: 12 };
+        const normalizedForPreview = typeof engine.normalizeNaturalTextToSmartTemplate === 'function'
+            ? engine.normalizeNaturalTextToSmartTemplate(currentBulkDraft, allRecs[0] || previewSamplePlayer)
+            : currentBulkDraft;
+        const liveWhatsappPreview = typeof engine.renderSmartBulkTemplate === 'function'
+            ? engine.renderSmartBulkTemplate(normalizedForPreview, previewSamplePlayer, null, activePresetKey)
+            : currentBulkDraft;
+
         return `
             <div style="display:flex; flex-direction:column; gap:1rem;">
                 <div class="c20-card" style="background:linear-gradient(135deg,#071318 0%,#0f172a 100%); border:2px solid #25d366; color:#f8fafc !important;">
@@ -578,6 +600,9 @@
                             </div>
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <button type="button" class="c20-btn-neon" style="background:${viewState.bulkSmartEditorOpen || hasCustomBulkActive ? 'linear-gradient(135deg,#ccff00 0%,#a3e635 100%)' : 'linear-gradient(135deg,#25d366 0%,#16a34a 100%)'}; color:#052e16 !important; border:none; font-weight:950; box-shadow:0 6px 18px rgba(37,211,102,0.35);" onclick="window.WhatsAppBotsUI.toggleBulkSmartEditor()" title="Edita el mensaje una sola vez y aplícalo masivamente a todos los jugadores recomendados">
+                                ✏️ ${viewState.bulkSmartEditorOpen ? 'Cerrar Editor Masivo' : (hasCustomBulkActive ? 'Mensaje Masivo Activo (Editar)' : 'Editar Mensaje Masivamente (Todos)')}
+                            </button>
                             ${featuredOpen ? `
                                 <button type="button" class="c20-btn-neon" style="background:linear-gradient(135deg,#f59e0b 0%,#fbbf24 100%); color:#0f172a !important; border:none; font-weight:950; box-shadow:0 6px 18px rgba(245,158,11,0.35);" onclick="window.WhatsAppBotsUI.focusFeaturedMajorOpen('${esc(featuredOpen.id)}')" title="Fijar promoción directa del ${esc(featuredOpen.name)} en todas las tarjetas">
                                     🏆 Promocionar ${esc(featuredOpen.name)} (${featuredOpen.date || 'Activo'})
@@ -616,17 +641,106 @@
                         <div style="display:flex; flex-wrap:wrap; gap:6px;">
                             ${presets.map(pr => {
                                 const active = viewState.smartPresetId === pr.id;
+                                const prHasCustom = Boolean(engine.getCustomSmartTemplate && engine.getCustomSmartTemplate(pr.id));
                                 return `
-                                    <button type="button" onclick="window.WhatsAppBotsUI.setSmartPreset('${esc(pr.id)}')" style="border:1.5px solid ${active ? '#25d366' : 'rgba(255,255,255,0.18)'}; background:${active ? '#25d366' : 'rgba(255,255,255,0.06)'}; color:${active ? '#052e16' : '#f8fafc'} !important; font-weight:900; font-size:0.73rem; padding:7px 12px; border-radius:10px; cursor:pointer; transition:all 0.15s;" title="${esc(pr.description)}">
-                                        ${esc(pr.shortLabel)}
+                                    <button type="button" onclick="window.WhatsAppBotsUI.setSmartPreset('${esc(pr.id)}')" style="border:1.5px solid ${active ? '#25d366' : (prHasCustom ? '#ccff00' : 'rgba(255,255,255,0.18)')}; background:${active ? '#25d366' : 'rgba(255,255,255,0.06)'}; color:${active ? '#052e16' : '#f8fafc'} !important; font-weight:900; font-size:0.73rem; padding:7px 12px; border-radius:10px; cursor:pointer; transition:all 0.15s;" title="${esc(pr.description)}">
+                                        ${esc(pr.shortLabel)}${prHasCustom ? ' ✏️' : ''}
                                     </button>
                                 `;
                             }).join('')}
                         </div>
 
-                        <div style="font-size:0.73rem; color:#94a3b8 !important;">
-                            📌 <strong style="color:#e2e8f0 !important;">${esc(selectedGlobalPreset.title)}:</strong> ${esc(selectedGlobalPreset.description)}
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                            <div style="font-size:0.73rem; color:#94a3b8 !important;">
+                                📌 <strong style="color:#e2e8f0 !important;">${esc(selectedGlobalPreset.title)}:</strong> ${esc(selectedGlobalPreset.description)}
+                            </div>
+                            <button type="button" onclick="window.WhatsAppBotsUI.toggleBulkSmartEditor()" style="border:1px solid #ccff00; background:rgba(204,255,0,0.14); color:#ccff00 !important; font-weight:900; font-size:0.71rem; padding:5px 11px; border-radius:8px; cursor:pointer;">
+                                ✏️ ${viewState.bulkSmartEditorOpen ? 'Ocultar editor masivo' : 'Editar plantilla para TODOS'}
+                            </button>
                         </div>
+
+                        ${hasCustomBulkActive && !viewState.bulkSmartEditorOpen ? `
+                            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; background:rgba(204,255,0,0.12); border:1px solid rgba(204,255,0,0.45); padding:8px 11px; border-radius:10px; font-size:0.73rem;">
+                                <span style="color:#ccff00 !important; font-weight:900;">
+                                    ✅ Plantilla masiva personalizada ACTIVA para "${esc(selectedGlobalPreset.shortLabel)}" (aplicada a los ${allRecs.length} jugadores).
+                                </span>
+                                <div style="display:flex; gap:6px;">
+                                    <button type="button" onclick="window.WhatsAppBotsUI.toggleBulkSmartEditor(true)" style="border:1px solid #ccff00; background:#ccff00; color:#0f172a !important; font-weight:900; font-size:0.69rem; padding:4px 9px; border-radius:7px; cursor:pointer;">
+                                        ✏️ Modificar texto
+                                    </button>
+                                    <button type="button" onclick="window.WhatsAppBotsUI.resetBulkSmartTemplate()" style="border:1px solid rgba(255,255,255,0.3); background:transparent; color:#e2e8f0 !important; font-weight:800; font-size:0.69rem; padding:4px 9px; border-radius:7px; cursor:pointer;">
+                                        ↺ Volver al texto original IA
+                                    </button>
+                                </div>
+                            </div>
+                        ` : ''}
+
+                        ${viewState.bulkSmartEditorOpen ? `
+                            <div style="margin-top:6px; padding:14px; border-radius:14px; background:#020617; border:2px solid #ccff00; display:flex; flex-direction:column; gap:11px;">
+                                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+                                    <div>
+                                        <div style="font-size:0.82rem; font-weight:950; color:#ccff00 !important;">
+                                            ✏️ ESCRIBE TU MENSAJE NORMAL (SIN VARIABLES RARAS) · YO LO ADAPTO A LOS ${allRecs.length} JUGADORES
+                                        </div>
+                                        <div style="font-size:0.74rem; color:#e2e8f0 !important; margin-top:3px;">
+                                            Escribe o pega aquí el texto tal cual quieres que llegue. <strong>No hace falta poner códigos</strong>: aunque escribas <em>"¡Hola David!"</em> o simplemente <em>"¡Hola!"</em>, el sistema pondrá solo el nombre y el nivel de cada jugador en las ${allRecs.length} tarjetas.
+                                        </div>
+                                    </div>
+                                    ${hasCustomBulkActive ? `
+                                        <span style="background:#25d366; color:#052e16 !important; font-size:0.68rem; font-weight:900; padding:4px 10px; border-radius:999px;">
+                                            ✓ ACTIVO EN TODOS
+                                        </span>
+                                    ` : ''}
+                                </div>
+
+                                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; align-items:stretch;">
+                                    <div style="display:flex; flex-direction:column; gap:6px;">
+                                        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+                                            <span style="font-size:0.7rem; font-weight:900; color:#94a3b8 !important;">1️⃣ EDITA AQUÍ EL TEXTO A TU GUSTO:</span>
+                                            <div style="display:flex; gap:5px;">
+                                                <button type="button" onclick="window.WhatsAppBotsUI.insertBulkSmartVar('[NOMBRE]')" style="border:1px solid #25d366; background:rgba(37,211,102,0.16); color:#4ade80 !important; font-size:0.67rem; font-weight:900; padding:2px 8px; border-radius:6px; cursor:pointer;" title="Opcional: insertar el nombre del jugador aquí">
+                                                    + Poner Nombre aquí
+                                                </button>
+                                                <button type="button" onclick="window.WhatsAppBotsUI.insertBulkSmartVar('[NIVEL]')" style="border:1px solid #38bdf8; background:rgba(56,189,248,0.16); color:#38bdf8 !important; font-size:0.67rem; font-weight:900; padding:2px 8px; border-radius:6px; cursor:pointer;" title="Opcional: insertar el nivel del jugador aquí">
+                                                    + Poner Nivel aquí
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <textarea
+                                            id="spwa-bulk-smart-textarea"
+                                            rows="9"
+                                            spellcheck="false"
+                                            oninput="window.WhatsAppBotsUI.onBulkSmartInput(this.value)"
+                                            placeholder="Escribe o pega aquí tu mensaje de WhatsApp normal..."
+                                            style="width:100%; flex:1; padding:11px 13px; border:2px solid #25d366; border-radius:11px; background:#ffffff; color:#0f172a !important; font-size:0.83rem; line-height:1.5; font-family:Inter, system-ui, sans-serif; font-weight:500;"
+                                        >${esc(currentBulkDraft)}</textarea>
+                                    </div>
+
+                                    <div style="display:flex; flex-direction:column; gap:6px;">
+                                        <span style="font-size:0.7rem; font-weight:900; color:#4ade80 !important;">
+                                            2️⃣ ASÍ QUEDARÁ ARREGLADO EN WHATSAPP (Ejemplo real: ${esc(previewSamplePlayer.name)}):
+                                        </span>
+                                        <div id="spwa-bulk-live-preview" style="flex:1; background:#d9fdd3; border:1.5px solid #86efac; border-radius:12px; padding:12px 14px; font-size:0.81rem; line-height:1.48; color:#0f172a !important; overflow-y:auto;">
+                                            ${formatWaRichText(liveWhatsappPreview)}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-top:2px;">
+                                    <button type="button" onclick="window.WhatsAppBotsUI.resetBulkSmartTemplate()" style="border:1px solid #ef4444; background:rgba(239,68,68,0.14); color:#fca5a5 !important; font-weight:800; font-size:0.72rem; padding:8px 12px; border-radius:9px; cursor:pointer;">
+                                        ↺ Volver al mensaje original automático
+                                    </button>
+                                    <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                                        <button type="button" onclick="window.WhatsAppBotsUI.toggleBulkSmartEditor(false)" style="border:1px solid #64748b; background:transparent; color:#cbd5e1 !important; font-weight:800; font-size:0.75rem; padding:9px 14px; border-radius:10px; cursor:pointer;">
+                                            Cerrar
+                                        </button>
+                                        <button type="button" onclick="window.WhatsAppBotsUI.applyBulkSmartTemplateToAll()" style="border:none; background:linear-gradient(135deg,#25d366 0%,#ccff00 100%); color:#052e16 !important; font-weight:950; font-size:0.84rem; padding:10px 20px; border-radius:10px; cursor:pointer; box-shadow:0 6px 18px rgba(37,211,102,0.35);">
+                                            ✨ Arreglar y Aplicar a TODOS (${allRecs.length} jugadores)
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        ` : ''}
                     </div>
 
                     <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:11px;">
@@ -1855,9 +1969,93 @@
             // Al cambiar el tipo de mensaje global, limpiamos overrides individuales para que todos se actualicen al nuevo estilo
             viewState.cardPresetById = {};
             viewState.smartDraftById = {};
+            if (window.WhatsAppBots) {
+                const key = viewState.smartPresetId;
+                viewState.bulkSmartDraft = window.WhatsAppBots.getCleanReadableBulkDraft(key, viewState.smartEventId || 'auto');
+            }
             refreshDomInPlace();
             const meta = window.WhatsAppBots?.getSmartMessagePresets?.()?.find(p => p.id === viewState.smartPresetId);
             if (meta) toast(`💬 Tipo de mensaje aplicado: ${meta.shortLabel}`);
+        },
+
+        toggleBulkSmartEditor(forceOpen) {
+            const nextState = typeof forceOpen === 'boolean' ? forceOpen : !viewState.bulkSmartEditorOpen;
+            viewState.bulkSmartEditorOpen = nextState;
+            if (nextState && window.WhatsAppBots) {
+                const key = viewState.smartPresetId || 'auto_ai';
+                viewState.bulkSmartDraft = window.WhatsAppBots.getCleanReadableBulkDraft(key, viewState.smartEventId || 'auto');
+            }
+            refreshDomInPlace();
+            if (nextState) {
+                setTimeout(() => {
+                    const ta = document.getElementById('spwa-bulk-smart-textarea');
+                    if (ta) ta.focus();
+                }, 30);
+            }
+        },
+
+        onBulkSmartInput(val) {
+            viewState.bulkSmartDraft = val;
+            const previewEl = document.getElementById('spwa-bulk-live-preview');
+            const engine = window.WhatsAppBots;
+            if (previewEl && engine) {
+                const firstRec = (engine.smartQueue && engine.smartQueue[0]) || null;
+                const samplePl = firstRec
+                    ? (engine.appData?.playersById?.get(firstRec.playerId) || { name: firstRec.playerName, level: firstRec.playerLevel, matchesPlayed: firstRec.matchesPlayed })
+                    : { name: 'David', level: '4.08', matchesPlayed: 12 };
+                const normalized = engine.normalizeNaturalTextToSmartTemplate(val, firstRec || samplePl);
+                const rendered = engine.renderSmartBulkTemplate(normalized, samplePl, null, viewState.smartPresetId || 'auto_ai');
+                previewEl.innerHTML = formatWaRichText(rendered);
+            }
+        },
+
+        insertBulkSmartVar(tag) {
+            const ta = document.getElementById('spwa-bulk-smart-textarea');
+            if (!ta) return;
+            const start = ta.selectionStart ?? ta.value.length;
+            const end = ta.selectionEnd ?? ta.value.length;
+            const nextVal = ta.value.slice(0, start) + tag + ta.value.slice(end);
+            ta.value = nextVal;
+            this.onBulkSmartInput(nextVal);
+            ta.focus();
+            const cursor = start + tag.length;
+            ta.setSelectionRange(cursor, cursor);
+        },
+
+        applyBulkSmartTemplateToAll() {
+            const engine = window.WhatsAppBots;
+            if (!engine) return;
+            const ta = document.getElementById('spwa-bulk-smart-textarea');
+            const rawText = (ta ? ta.value : viewState.bulkSmartDraft || '').trim();
+            if (!rawText) {
+                toast('Escribe tu mensaje antes de aplicarlo a todos.', 'error');
+                return;
+            }
+            const firstRec = (engine.smartQueue && engine.smartQueue[0]) || null;
+            const smartAdaptedTpl = engine.normalizeNaturalTextToSmartTemplate(rawText, firstRec);
+            const key = viewState.smartPresetId || 'auto_ai';
+            engine.setCustomSmartTemplate(key, smartAdaptedTpl);
+            // Limpiar ediciones individuales previas para que TODAS las tarjetas reciban el nuevo mensaje masivo
+            viewState.smartDraftById = {};
+            viewState.cardPresetById = {};
+            viewState.editingSmartId = null;
+            viewState.bulkSmartDraft = engine.getCleanReadableBulkDraft(key, viewState.smartEventId || 'auto');
+            viewState.bulkSmartEditorOpen = false;
+            refreshDomInPlace();
+            const total = engine.smartQueue ? engine.smartQueue.length : 0;
+            toast(`✨ ¡Listo! Mensaje adaptado y aplicado a los ${total} jugadores con su nombre y nivel.`);
+        },
+
+        resetBulkSmartTemplate() {
+            const engine = window.WhatsAppBots;
+            if (!engine) return;
+            const key = viewState.smartPresetId || 'auto_ai';
+            engine.clearCustomSmartTemplate(key);
+            viewState.smartDraftById = {};
+            viewState.bulkSmartDraft = engine.getCleanReadableBulkDraft(key, viewState.smartEventId || 'auto');
+            viewState.bulkSmartEditorOpen = false;
+            refreshDomInPlace();
+            toast('↺ Mensaje restaurado al formato automático original de la IA.', 'info');
         },
 
         setSmartEvent(eventId) {

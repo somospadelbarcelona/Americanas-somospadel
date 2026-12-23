@@ -27,7 +27,8 @@
         METRICS: 'sp_wa_ai_metrics_v1',
         AUDIT: 'sp_wa_ai_audit_v1',
         PROCESSED_IDS: 'sp_wa_ai_processed_ids_v1',
-        SMART_DECISIONS: 'sp_wa_ai_smart_decisions_v1'
+        SMART_DECISIONS: 'sp_wa_ai_smart_decisions_v1',
+        SMART_TEMPLATES: 'sp_wa_ai_smart_templates_v1'
     };
 
     const OFFICIAL_BUSINESS_PHONE = '+34 694 58 48 26';
@@ -260,6 +261,7 @@ Tus funciones:
             const savedProcessed = this._loadLocal(STORAGE_KEYS.PROCESSED_IDS, []);
             this.processedMessageIds = new Set(Array.isArray(savedProcessed) ? savedProcessed.slice(-400) : []);
             this.smartDecisions = this._loadLocal(STORAGE_KEYS.SMART_DECISIONS, {});
+            this.smartTemplates = this._loadLocal(STORAGE_KEYS.SMART_TEMPLATES, {});
             this.smartQueue = [];
 
             this.appData = {
@@ -393,6 +395,7 @@ Tus funciones:
             this._saveLocal(STORAGE_KEYS.AUDIT, this.auditLogs.slice(0, 150));
             this._saveLocal(STORAGE_KEYS.PROCESSED_IDS, Array.from(this.processedMessageIds).slice(-400));
             this._saveLocal(STORAGE_KEYS.SMART_DECISIONS, this.smartDecisions || {});
+            this._saveLocal(STORAGE_KEYS.SMART_TEMPLATES, this.smartTemplates || {});
         }
 
         subscribe(fn) {
@@ -2802,9 +2805,232 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
                 || null;
         }
 
+        getDefaultSmartPresetTemplate(presetId) {
+            const templates = {
+                auto_ai: `¡Hola {{nombre}}! 🏆🎾 ¡Ya tenemos abiertas las inscripciones para *{{evento}}*! Queremos contar contigo en pista 🙌\n\n📍 *{{club}}*{{pistas_info}}\n📅 *{{fecha}}*{{horario_info}}\n👥 Formato *{{formato}}* (categorías adaptadas a tu nivel *{{nivel}}*){{precio_linea}}\n👉 Reserva tu plaza aquí: {{enlace}}\n\n¿Te animas a jugarlo? 💛💙`,
+                major_open_promo: `¡Hola {{nombre}}! 🏆🎾 ¡Ya tenemos abiertas las inscripciones para el gran *{{evento}}*! Queremos contar contigo en pista 🙌\n\n📍 *{{club}}*{{pistas_info}}\n📅 *{{fecha}}*{{horario_info}}\n👥 Formato *{{formato}}* (categorías adaptadas a tu nivel *{{nivel}}*){{precio_linea}}\n{{enlaces_bloque}}\n\n¿Tienes ya pareja para apuntarte o quieres que te ayudemos a cuadrar compañero/a de tu nivel? 💛💙`,
+                invite_event: `¡Hola {{nombre}}! 🎾 Soy el asistente de Somos Pádel Barcelona. Te escribo porque tenemos abierto *{{evento}}*{{precio_parentesis}} en *{{club}}* el *{{fecha}}*{{horario_parentesis}}, ideal para tu nivel (*{{nivel}}*) y quedan *{{plazas}}* plazas disponibles 🙌.\n\nPuedes apuntarte en 1 clic aquí 👉 {{enlace}}\n\n¿Te reservamos pista? 💛💙`,
+                bring_partner: `¡Hola {{nombre}}! 🤝🏆 Estamos montando los cuadros de *{{evento}}*{{precio_parentesis}} en *{{club}}* el *{{fecha}}* ({{formato}}).\n\nAvísale a tu pareja habitual de pádel para apuntaros juntos en tu categoría (Nivel {{nivel}}) — y si no tienes pareja cerrada dínoslo y te ayudamos a cuadrar con alguien de tu nivel 🙌.\n\nInscripción directa aquí 👉 {{enlace}} ¡Os esperamos! 💛💙`,
+                weekly_agenda: `¡Hola {{nombre}}! 🎾💛💙 Te paso las convocatorias abiertas ahora mismo en *Somos Pádel Barcelona* (¡incluyendo nuestro gran Open!):\n\n{{cartelera}}\n\nReserva tu plaza en 1 clic aquí 👉 https://www.somospadel.eu/\n¿A cuál te apuntamos? 🙌`,
+                urgent_last_spots: `¡Buenas {{nombre}}! 🔥 ¡Estamos cerrando cuadros y solo quedan *{{plazas}} plazas disponibles*!\n\n🎾 *{{evento}}*{{precio_parentesis}}\n📍 {{club}} · *{{fecha}}*{{horario_parentesis}}\n📊 Categoría ideal para tu nivel {{nivel}}\n\nSi te cuadra, asegura plaza directo aquí o dime "VOY" y aviso a organización 👉 {{enlace}} 🙌`,
+                vip_elo_reactivate: `¡Hola {{nombre}}! 🎾💛💙 ¿Cómo va todo? Hace días que no coincidimos por pista en Somos Pádel Barcelona. Ya llevas *{{partidos}} partidos* jugados con nosotros en nivel *{{nivel}}* 🙌.\n\nQueríamos invitarte especialmente a *{{evento}}*{{precio_parentesis}} en {{club}} ({{fecha}}) 👉 {{enlace}}\n\n¿Te animas a jugarlo?`,
+                event_confirmation: `¡Hola {{nombre}}! ✅🎾 Todo confirmado desde Somos Pádel Barcelona para tu partida en *{{evento}}* el *{{fecha}}*{{horario_parentesis}} en {{club}}.\n\nRecuerda llegar 10-15 min antes para calentar. Puedes ver pistas, compañeros y cruces en vivo aquí 👉 {{enlace}} ¡Nos vemos en pista! 💛💙`
+            };
+            return templates[presetId] || templates.auto_ai;
+        }
+
+        getCustomSmartTemplate(presetId) {
+            return (this.smartTemplates && this.smartTemplates[presetId]) || '';
+        }
+
+        setCustomSmartTemplate(presetId, templateText) {
+            this.smartTemplates = this.smartTemplates || {};
+            const key = presetId || 'auto_ai';
+            const trimmed = String(templateText ?? '');
+            if (trimmed.trim()) {
+                this.smartTemplates[key] = trimmed;
+            } else {
+                delete this.smartTemplates[key];
+            }
+            this._saveLocal(STORAGE_KEYS.SMART_TEMPLATES, this.smartTemplates);
+            this._notify();
+        }
+
+        clearCustomSmartTemplate(presetId) {
+            if (!this.smartTemplates) return;
+            if (presetId) {
+                delete this.smartTemplates[presetId];
+            } else {
+                this.smartTemplates = {};
+            }
+            this._saveLocal(STORAGE_KEYS.SMART_TEMPLATES, this.smartTemplates);
+            this._notify();
+        }
+
+        renderSmartBulkTemplate(templateStr, player, targetEvent = null, presetId = 'auto_ai') {
+            const pl = typeof player === 'string' ? this.appData.playersById.get(player) : player;
+            if (!pl || !templateStr) return '';
+
+            const fullName = String(pl.name || 'Jugador').trim();
+            const firstName = fullName.replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || 'crack';
+            const lvl = (pl.level && pl.level !== 'Sin definir') ? String(pl.level) : 'tu categoría';
+            const matches = String(Number(pl.matchesPlayed || 0));
+            const points = String(Number(pl.points || 0));
+
+            const allOpen = this.getActiveSelectableEvents().filter(e => e.free > 0);
+            const majorOpen = this.getFeaturedMajorOpenEvent();
+            const enrolledEv = this.getActiveSelectableEvents().find(e => e.playerIds && e.playerIds.includes(pl.id)) || null;
+            const ev = targetEvent
+                || (presetId === 'major_open_promo' && majorOpen ? majorOpen : null)
+                || (presetId === 'event_confirmation' && enrolledEv ? enrolledEv : null)
+                || majorOpen
+                || enrolledEv
+                || allOpen[0]
+                || null;
+
+            const evName = ev ? ev.name : 'OPEN SOMOS PÁDEL BCN';
+            const evClub = ev ? ev.club : 'Barcelona';
+            const evDate = (ev && ev.date) ? ev.date : 'Próxima fecha';
+            const evTimeSpan = (ev && ev.time) ? `${ev.time}${ev.timeEnd ? ` a ${ev.timeEnd}h` : ''}` : '';
+            const horarioInfo = evTimeSpan ? ` de *${evTimeSpan}*` : '';
+            const horarioParentesis = (ev && ev.time) ? ` (${ev.time}${ev.timeEnd ? ` - ${ev.timeEnd}h` : ''})` : '';
+            const courtsCount = (ev && ev.courts) ? String(ev.courts) : '';
+            const pistasInfo = courtsCount ? ` · *${courtsCount} pistas*` : '';
+            const formato = (ev && ev.pairMode) ? ev.pairMode : 'Pareja Fija';
+            const rawPrice = ev && (ev.priceMember || ev.priceExternal) ? String(ev.priceMember || ev.priceExternal) : '';
+            const precioParentesis = rawPrice ? ` (${rawPrice}€)` : '';
+            const precioLinea = rawPrice ? `\n💶 Inscripción oficial: *${rawPrice} €*` : '';
+            const plazas = ev ? String(ev.free ?? '') : 'últimas';
+            const urlApp = (ev && ev.url) ? ev.url : 'https://www.somospadel.eu/';
+            const urlPlaytomic = (ev && ev.playtomicUrl) ? ev.playtomicUrl : urlApp;
+            const mainLink = (ev && ev.playtomicUrl) ? ev.playtomicUrl : urlApp;
+            const enlacesBloque = (ev && ev.playtomicUrl)
+                ? `📲 Apúntate directo en Playtomic: ${ev.playtomicUrl}\n🌐 O míralo en nuestra App: ${urlApp}`
+                : `👉 Reserva tu plaza aquí: ${urlApp}`;
+
+            const topList = allOpen.slice(0, 5);
+            const cartelera = topList.length > 0
+                ? topList.map(item => {
+                    const icon = item.isMajorOpen ? '🏆' : '🎾';
+                    const pr = (item.priceMember || item.priceExternal) ? ` · ${item.priceMember || item.priceExternal}€` : '';
+                    const sp = item.isMajorOpen ? `🔥 ¡Inscripciones Abiertas! (${item.pairMode})` : (item.free <= 2 ? `🔥 Últimas ${item.free} plazas` : `✅ ${item.free} libres`);
+                    return `${icon} *${item.name}*${pr} — ${item.date || 'Próxima'} ${item.time ? `(${item.time})` : ''} en ${item.club} · ${sp}`;
+                }).join('\n')
+                : '🎾 Consulta las partidas abiertas en https://www.somospadel.eu/';
+
+            return String(templateStr)
+                .replace(/\[\s*NOMBRE\s*\]/gi, firstName)
+                .replace(/\[\s*NIVEL\s*\]/gi, lvl)
+                .replace(/\[\s*PARTIDOS\s*\]/gi, matches)
+                .replace(/\{\{\s*nombre\s*\}\}/gi, firstName)
+                .replace(/\{\{\s*nombre_completo\s*\}\}/gi, fullName)
+                .replace(/\{\{\s*nivel\s*\}\}/gi, lvl)
+                .replace(/\{\{\s*partidos\s*\}\}/gi, matches)
+                .replace(/\{\{\s*puntos\s*\}\}/gi, points)
+                .replace(/\{\{\s*evento\s*\}\}/gi, evName)
+                .replace(/\{\{\s*club\s*\}\}/gi, evClub)
+                .replace(/\{\{\s*fecha\s*\}\}/gi, evDate)
+                .replace(/\{\{\s*horario\s*\}\}/gi, evTimeSpan || 'Horario oficial')
+                .replace(/\{\{\s*horario_info\s*\}\}/gi, horarioInfo)
+                .replace(/\{\{\s*horario_parentesis\s*\}\}/gi, horarioParentesis)
+                .replace(/\{\{\s*pistas\s*\}\}/gi, courtsCount)
+                .replace(/\{\{\s*pistas_info\s*\}\}/gi, pistasInfo)
+                .replace(/\{\{\s*formato\s*\}\}/gi, formato)
+                .replace(/\{\{\s*precio\s*\}\}/gi, rawPrice ? `${rawPrice}€` : '')
+                .replace(/\{\{\s*precio_parentesis\s*\}\}/gi, precioParentesis)
+                .replace(/\{\{\s*precio_linea\s*\}\}/gi, precioLinea)
+                .replace(/\{\{\s*plazas\s*\}\}/gi, plazas)
+                .replace(/\{\{\s*enlace\s*\}\}/gi, mainLink)
+                .replace(/\{\{\s*enlace_app\s*\}\}/gi, urlApp)
+                .replace(/\{\{\s*enlace_playtomic\s*\}\}/gi, urlPlaytomic)
+                .replace(/\{\{\s*enlaces_bloque\s*\}\}/gi, enlacesBloque)
+                .replace(/\{\{\s*cartelera\s*\}\}/gi, cartelera);
+        }
+
+        /**
+         * Convierte cualquier texto escrito libremente por el usuario en una plantilla inteligente limpia:
+         * - Sin códigos raros ni {{variables}} técnicas.
+         * - Si el usuario escribió un saludo con nombre concreto ("¡Hola David!", "Buenas Carlos") o pegó
+         *   el texto de una tarjeta, la IA lo detecta y lo convierte automáticamente para que cada jugador
+         *   reciba su propio nombre y su propio nivel.
+         */
+        normalizeNaturalTextToSmartTemplate(freeText, samplePlayer = null) {
+            let txt = String(freeText || '').trim();
+            if (!txt) return '';
+
+            // 1. Si pegó o editó el texto de una tarjeta de ejemplo, sustituir el nombre/nivel de ese ejemplo
+            if (samplePlayer) {
+                const sampleFirst = String(samplePlayer.playerName || samplePlayer.name || '')
+                    .replace(/\(.*?\)/g, '')
+                    .trim()
+                    .split(/\s+/)[0];
+                if (sampleFirst && sampleFirst.length >= 2) {
+                    const escFirst = sampleFirst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    txt = txt.replace(new RegExp(`(¡?\\b(?:Hola|Buenas|Hey|Qué tal)\\s+)${escFirst}\\b`, 'gi'), '$1{{nombre}}');
+                }
+                const sampleLvl = String(samplePlayer.playerLevel || samplePlayer.level || '').trim();
+                if (sampleLvl && sampleLvl !== 'Sin definir' && /\d/.test(sampleLvl)) {
+                    const escLvl = sampleLvl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    txt = txt.replace(new RegExp(`(nivel\\s+\\*?)${escLvl}(\\*?)`, 'gi'), '$1{{nivel}}$2');
+                }
+            }
+
+            // 2. Si el usuario escribió manualmente "¡Hola Juan!" o "¡Hola!" sin nombre, adaptarlo automáticamente
+            if (!/\{\{\s*nombre\s*\}\}|\[\s*NOMBRE\s*\]/i.test(txt)) {
+                if (/^(¡?\s*(?:Hola|Buenas))\s*!/i.test(txt)) {
+                    // Ej: "¡Hola!" -> "¡Hola {{nombre}}!"
+                    txt = txt.replace(/^(¡?\s*(?:Hola|Buenas))\s*!/i, '$1 {{nombre}}!');
+                } else if (/^(¡?\s*(?:Hola|Buenas)\s+)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(\s*[!,])/m.test(txt)) {
+                    // Ej: "¡Hola David!" -> "¡Hola {{nombre}}!"
+                    txt = txt.replace(/^(¡?\s*(?:Hola|Buenas)\s+)[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(\s*[!,])/m, '$1{{nombre}}$2');
+                }
+            }
+
+            // 3. Si aparece "tu nivel *4.08*" o "Nivel 3.5" con un número fijo, adaptarlo al nivel real de cada jugador
+            if (!/\{\{\s*nivel\s*\}\}|\[\s*NIVEL\s*\]/i.test(txt)) {
+                txt = txt.replace(/(tu\s+nivel\s+\*?)[1-6]\.\d{1,2}(\*?)/gi, '$1{{nivel}}$2');
+                txt = txt.replace(/(\(\s*Nivel\s+\*?)[1-6]\.\d{1,2}(\*?\s*\))/gi, '$1{{nivel}}$2');
+            }
+
+            // Normalizar [NOMBRE] y [NIVEL] amigables a motor interno
+            txt = txt
+                .replace(/\[\s*NOMBRE\s*\]/gi, '{{nombre}}')
+                .replace(/\[\s*NIVEL\s*\]/gi, '{{nivel}}')
+                .replace(/\[\s*PARTIDOS\s*\]/gi, '{{partidos}}');
+
+            return txt;
+        }
+
+        /**
+         * Devuelve el mensaje limpio y legible (tal como se ve en WhatsApp, sin {{evento}} ni llaves raras)
+         * usando solo [NOMBRE] y [NIVEL] para que el admin lo lea y edite como un WhatsApp normal.
+         */
+        getCleanReadableBulkDraft(presetId = 'auto_ai', preferredEventId = 'auto') {
+            const allSelectable = this.getActiveSelectableEvents();
+            const forcedEvent = (preferredEventId && preferredEventId !== 'auto')
+                ? (allSelectable.find(e => e.id === preferredEventId) || null)
+                : null;
+            const targetEv = forcedEvent || this.getFeaturedMajorOpenEvent() || allSelectable[0] || null;
+
+            const savedTpl = this.getCustomSmartTemplate(presetId);
+            const dummyPlayer = {
+                id: '__preview__',
+                name: '[NOMBRE]',
+                level: '[NIVEL]',
+                matchesPlayed: '[PARTIDOS]',
+                points: 0
+            };
+
+            if (savedTpl && String(savedTpl).trim()) {
+                return this.renderSmartBulkTemplate(savedTpl, dummyPlayer, targetEv, presetId)
+                    .replace(/\b0 partidos\b/g, '[PARTIDOS] partidos');
+            }
+
+            const effectivePreset = (!presetId || presetId === 'auto_ai')
+                ? (targetEv && targetEv.isMajorOpen ? 'major_open_promo' : 'invite_event')
+                : presetId;
+
+            // Generar el mensaje real limpio con todos los datos reales del evento ya rellenados (0 llaves raras)
+            const prevTemplates = this.smartTemplates;
+            this.smartTemplates = {};
+            let cleanMsg = '';
+            try {
+                cleanMsg = this.buildSmartMessageByPreset(effectivePreset, dummyPlayer, targetEv);
+            } finally {
+                this.smartTemplates = prevTemplates;
+            }
+            return cleanMsg;
+        }
+
         buildSmartMessageByPreset(presetId, player, targetEvent = null) {
             const pl = typeof player === 'string' ? this.appData.playersById.get(player) : player;
             if (!pl) return '';
+
+            // Si existe una plantilla masiva editada por el admin (para el preset concreto o global 'auto_ai'), aplicarla a todos
+            const customTpl = (this.smartTemplates && (this.smartTemplates[presetId] || this.smartTemplates.auto_ai)) || '';
+            if (customTpl && String(customTpl).trim()) {
+                return this.renderSmartBulkTemplate(customTpl, pl, targetEvent, presetId);
+            }
 
             const firstName = String(pl.name || 'Jugador').trim().split(/\s+/)[0] || 'crack';
             const lvl = (pl.level && pl.level !== 'Sin definir') ? pl.level : 'tu categoría';
@@ -3137,7 +3363,14 @@ Escribe ÚNICAMENTE el mensaje de respuesta de WhatsApp (sin comillas envolvente
 
                 const effectivePreset = (presetId && presetId !== 'auto_ai') ? presetId : defaultPresetForCard;
                 const presetMeta = this.getSmartMessagePresets().find(p => p.id === effectivePreset) || this.getSmartMessagePresets()[1];
-                const finalMessageText = this.buildSmartMessageByPreset(effectivePreset, pl, refEvent);
+                const globalOrPresetCustom = (this.smartTemplates && (
+                    (presetId === 'auto_ai' && this.smartTemplates.auto_ai)
+                        ? this.smartTemplates.auto_ai
+                        : this.smartTemplates[effectivePreset]
+                )) || '';
+                const finalMessageText = globalOrPresetCustom
+                    ? this.renderSmartBulkTemplate(globalOrPresetCustom, pl, refEvent, effectivePreset)
+                    : this.buildSmartMessageByPreset(effectivePreset, pl, refEvent);
 
                 candidates.push({
                     id: recKey,
